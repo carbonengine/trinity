@@ -35,13 +35,13 @@
   main{flex:1;position:relative;overflow:hidden}
   svg{width:100%;height:100%;display:block;cursor:grab}
   svg.panning{cursor:grabbing}
-  .edge{fill:none;stroke-linecap:round}
+  .edge{fill:none;stroke-linecap:round;transition:opacity .13s ease}
   .edge.inh{stroke:var(--inh);stroke-width:1.4}
   .edge.comp{stroke:var(--comp);stroke-width:1.4}
   .edge.use{stroke:#566;stroke-width:1;stroke-dasharray:3 3}
   .edge.cross{stroke:var(--cross);stroke-width:1.1;opacity:.3}
   .edge.dim{opacity:.06}
-  .node{cursor:pointer}
+  .node{cursor:pointer;transition:opacity .13s ease}
   .node text{fill:var(--fg);font-size:11px;pointer-events:none;dominant-baseline:middle}
   .node .sub-r{stroke-width:2}
   .node.dim{opacity:.12}
@@ -1278,7 +1278,7 @@ function wake(){ if(ticker){ ticker.reheat(); if(ticker.kick) ticker.kick(); } }
 
 /* ---- hierarchical (layered / Sugiyama-style) layout ---- */
 let layoutMode='tree';                    // 'tree' (hierarchical) | 'force'
-let currentDraw=()=>{}, currentRelayout=null, currentNodes=null;
+let currentDraw=()=>{}, currentRelayout=null, currentNodes=null, currentGroupLayer=null, currentFocus=()=>{};
 
 // rank each node by inheritance depth; bases at rank 0, derived below. Returns tree vs isolated split.
 function _rankByInheritance(nodes,links){
@@ -1423,7 +1423,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 
 /* ============ OVERVIEW (subsystem interplay) ============ */
 function showOverview(){
-  view='overview'; curSub=null; highlightId=null;
+  view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; TREE_GROUPS=null;
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -1473,7 +1473,7 @@ function showOverview(){
     nodeEls.forEach(ne=>ne.g.classList.toggle('dim', id && ne.n.id!==id && !links.some(l=>(l.from===id&&l.to===ne.n.id)||(l.to===id&&l.from===ne.n.id))));
     linkEls.forEach(le=>le.p.classList.toggle('dim', id && le.l.from!==id && le.l.to!==id));
   }
-  window.__focusOverview=focusNode;
+  window.__focusOverview=focusNode; currentFocus=focusNode;
   function draw(){
     linkEls.forEach(({l,p})=>{
       const a=l.s,b=l.t; const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
@@ -1484,11 +1484,11 @@ function showOverview(){
     nodeEls.forEach(({n,g})=>g.setAttribute('transform',`translate(${n.x},${n.y})`));
   }
   if(!filt.cross) linkG.style.display='none';
-  currentDraw=draw;
+  currentDraw=draw; currentNodes=nodes;
   if(layoutMode==='tree'){
     if(raf){cancelAnimationFrame(raf);raf=null;}
-    currentRelayout=()=>{ layoutOverview(nodes,links,spread); fitView(nodes); draw(); };
-    currentRelayout();
+    currentRelayout=()=>{ layoutOverview(nodes,links,spread); draw(); };   // no camera change
+    currentRelayout(); fitView(nodes);
   } else {
     currentRelayout=null;
     T={x:40,y:30,k:1}; applyT();
@@ -1540,7 +1540,7 @@ function drillIn(id){
   defs.innerHTML='<marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10 Z" fill="none" stroke="#9aa7b6"/></marker>'+
                  '<marker id="dia" markerWidth="14" markerHeight="10" refX="12" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>';
   vp.appendChild(defs);
-  const groupG=el('g',{}); vp.appendChild(groupG);   // family background boxes (tree mode)
+  const groupG=el('g',{}); vp.appendChild(groupG); currentGroupLayer=groupG;   // family background boxes (tree mode)
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG);vp.appendChild(nodeG);
   const linkEls=links.map(l=>{
@@ -1568,10 +1568,20 @@ function drillIn(id){
     nodeG.appendChild(g);
     g.addEventListener('click',ev=>{ev.stopPropagation(); if(n.dragged){n.dragged=false;return;}
       if(n.ghost){ if(n.subOf) drillIn(n.subOf); return; }
-      selectClass(s,c); highlightId=c.n; });
+      selectClass(s,c); highlightId=c.n; focusDetail(c.n); });          // lock fade on the selected node
+    g.addEventListener('mouseenter',()=>focusDetail(n.id));              // hover fade
+    g.addEventListener('mouseleave',()=>focusDetail(highlightId&&nById[highlightId]?highlightId:null));  // revert to selection (or clear)
     enableDrag(g,n);
     return {n,g,rect};
   });
+  // Fade out everything not connected to `id` (nodes + edges). id=null clears the fade. Matches the overview behaviour.
+  function focusDetail(id){
+    const rel = id ? new Set([id]) : null;
+    if(id) links.forEach(l=>{ if(l.s.id===id) rel.add(l.t.id); if(l.t.id===id) rel.add(l.s.id); });
+    nodeEls.forEach(ne=> ne.g.classList.toggle('dim', !!id && !rel.has(ne.n.id)));
+    linkEls.forEach(le=> le.p.classList.toggle('dim', !!id && le.l.s.id!==id && le.l.t.id!==id));
+  }
+  currentFocus=focusDetail;
   function draw(){
     linkEls.forEach(({l,p})=>{
       const a=l.s,b=l.t; const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
@@ -1581,11 +1591,11 @@ function drillIn(id){
     });
     nodeEls.forEach(({n,g})=>g.setAttribute('transform',`translate(${n.x},${n.y})`));
   }
-  currentDraw=draw;
+  currentDraw=draw; currentNodes=nodes;
   if(layoutMode==='tree'){
     if(raf){cancelAnimationFrame(raf);raf=null;}
-    currentRelayout=()=>{ layoutDetail(nodes,links,spread); renderGroups(groupG); fitView(nodes,{widthFit:true}); draw(); };
-    currentRelayout();
+    currentRelayout=()=>{ layoutDetail(nodes,links,spread); renderGroups(groupG); draw(); };   // no camera change
+    currentRelayout(); fitView(nodes,{widthFit:true});
   } else {
     // Seed force from the grouped layout so families start spread apart (not piled at the center),
     // then relax with weak gravity toward the seed centroid + strong repulsion so edges stay uncluttered.
@@ -1599,7 +1609,7 @@ function drillIn(id){
   }
   // show subsystem summary panel
   selectSubsystem(s);
-  if(highlightId && nById[highlightId]){ /* keep */ }
+  if(highlightId && nById[highlightId]){ focusDetail(highlightId); } else { highlightId=null; }
 }
 
 window.__home=showOverview;
@@ -1628,7 +1638,7 @@ function pill(name){ const sid=classToSub[name];
   return sid?`<span class="pill" onclick="window.__goto('${name}')">${name}</span>`:`<span>${name}</span>`; }
 window.__goto=function(name){ const sid=classToSub[name]; if(!sid)return;
   if(view!==sid) drillIn(sid);
-  const s=subById[sid], c=combined(s).find(x=>x.n===name); if(c){selectClass(s,c);highlightId=name;} };
+  const s=subById[sid], c=combined(s).find(x=>x.n===name); if(c){selectClass(s,c);highlightId=name;currentFocus(name);} };
 
 function selectSubsystem(s){
   panel.classList.remove('hidden');
@@ -1666,9 +1676,9 @@ function selectClass(s,c){
   if(derived.length){ h+=`<h3>Derived by</h3><ul>`; derived.forEach(o=>h+=`<li>${pill(o.n)}</li>`); h+=`</ul>`; }
   panel.innerHTML=h;
 }
-window.__sel=function(sid,name){const s=subById[sid];const c=combined(s).find(x=>x.n===name);if(c)selectClass(s,c);};
+window.__sel=function(sid,name){const s=subById[sid];const c=combined(s).find(x=>x.n===name);if(c){selectClass(s,c); if(view===sid){highlightId=name; currentFocus(name);}}};
 window.__drill=function(id){drillIn(id);};
-window.__closePanel=function(){ if(view==='overview') hidePanel(); else if(curSub) selectSubsystem(curSub); };
+window.__closePanel=function(){ highlightId=null; currentFocus(null); if(view==='overview') hidePanel(); else if(curSub) selectSubsystem(curSub); };
 
 /* ---- tooltip ---- */
 function showTip(ev,html){ tip.innerHTML=html; tip.style.display='block';
@@ -1700,13 +1710,31 @@ search.addEventListener('change',()=>{
 
 /* ---- filters ---- */
 document.getElementById('filters').addEventListener('change',ev=>{
-  const t=ev.target; if(t.dataset.f){filt[t.dataset.f]=t.checked;} if(t.dataset.k){filt[t.dataset.k]=t.checked;}
+  const t=ev.target;
+  if(t.id==='spread'||t.id==='layout') return;   // these have their own handlers — don't trigger a full rebuild
+  if(t.dataset.f){filt[t.dataset.f]=t.checked;} if(t.dataset.k){filt[t.dataset.k]=t.checked;}
   if(t.dataset.mode==='all'){showAll=t.checked;}
   if(view==='overview')showOverview(); else drillIn(view);
 });
 // Spacing slider — relax edges (force: reheat; hierarchical: re-space rows) without re-seeding
-document.getElementById('spread').addEventListener('input',e=>{ spread=parseFloat(e.target.value)||1;
-  if(layoutMode==='force') wake(); else if(currentRelayout) currentRelayout(); });
+// hard isolation: the slider lives inside #filters — never let its events bubble to the rebuild handler
+document.getElementById('spread').addEventListener('change',e=>{ e.stopPropagation(); });
+document.getElementById('spread').addEventListener('input',e=>{
+  e.stopPropagation();
+  const old=spread||1; spread=parseFloat(e.target.value)||1;
+  const r=spread/old; if(!isFinite(r)||r<=0||!currentNodes||!currentNodes.length) return;
+  // Re-space by UNIFORMLY scaling existing positions about the centroid — in BOTH layouts.
+  // No re-layout (so nothing re-wraps/re-orders) and no physics reheat, so the arrangement is preserved.
+  if(raf){cancelAnimationFrame(raf);raf=null;}
+  let sx=0,sy=0; currentNodes.forEach(n=>{sx+=n.x;sy+=n.y;}); sx/=currentNodes.length; sy/=currentNodes.length;
+  currentNodes.forEach(n=>{ n.x=sx+(n.x-sx)*r; n.y=sy+(n.y-sy)*r; if(n.vx!=null){n.vx=0;n.vy=0;} });
+  if(TREE_GROUPS && currentGroupLayer){                      // keep the family boxes aligned with their nodes
+    const sb=b=>{ b.x=sx+(b.x-sx)*r; b.y=sy+(b.y-sy)*r; b.w*=r; b.h*=r; };
+    (TREE_GROUPS.boxes||[]).forEach(sb); if(TREE_GROUPS.singles) sb(TREE_GROUPS.singles);
+    renderGroups(currentGroupLayer);
+  }
+  currentDraw();
+});
 // Layout mode selector
 document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.target.value;
   if(view==='overview')showOverview(); else drillIn(view); });
@@ -1723,7 +1751,8 @@ document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.ta
   document.getElementById('legend').innerHTML=h;
 })();
 
-window.addEventListener('resize',()=>{ if(layoutMode==='force') wake(); else if(currentRelayout) currentRelayout(); });
+window.addEventListener('resize',()=>{ if(layoutMode==='force') wake();
+  else if(currentRelayout){ currentRelayout(); if(currentNodes) fitView(currentNodes, view!=='overview'?{widthFit:true}:{}); } });
 
 // go
 showOverview();
