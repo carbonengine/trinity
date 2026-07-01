@@ -1358,10 +1358,11 @@ function layoutDetail(nodes,links,spread){
   const fams=families.map(members=>{ const sz=_layoutFamily(members,bases,kids,gapX,gapY,targetW*0.96); return {members,w:sz.w,h:sz.h,root:sz.root}; });
   fams.sort((a,b)=>b.members.length-a.members.length);
   const colGap=54*Math.max(0.7,spread), rowGap=54*Math.max(0.7,spread);
-  let cx=0, cy=0, rowH=0;
-  fams.forEach(f=>{ if(cx>0 && cx+f.w>targetW){ cx=0; cy+=rowH+rowGap; rowH=0; }
-    f.ox=cx+f.w/2; f.oy=cy; cx+=f.w+colGap; if(f.h>rowH)rowH=f.h;
+  let cx=0, cy=0, rowH=0, rowIdx=0, ord=0;
+  fams.forEach(f=>{ if(cx>0 && cx+f.w>targetW){ cx=0; cy+=rowH+rowGap; rowH=0; rowIdx++; ord=0; }
+    f.ox=cx+f.w/2; f.oy=cy; f.row=rowIdx; f.ord=ord++; cx+=f.w+colGap; if(f.h>rowH)rowH=f.h;
     f.members.forEach(m=>{ m.x=f.ox+m._lx; m.y=f.oy+m._ly; }); });
+  const singlesRow=rowIdx+1;
   fams.forEach(f=>{ let a=1e9,b=1e9,c=-1e9,d=-1e9;
     f.members.forEach(m=>{const hw=(m.cw||60);a=Math.min(a,m.x-hw);c=Math.max(c,m.x+hw);b=Math.min(b,m.y-17);d=Math.max(d,m.y+17);});
     f.box={x:a-12,y:b-18,w:(c-a)+24,h:(d-b)+34}; });
@@ -1376,9 +1377,9 @@ function layoutDetail(nodes,links,spread){
     const rowsN=Math.ceil(singles.length/perRow), rowW=Math.min(singles.length,perRow)*cell-gapX;
     const gy=maxy + (fams.length? rowGap*1.3 : 0) + 26;
     singles.forEach((n,i)=>{ n.x=midx-rowW/2 + (i%perRow)*cell + n._w/2; n.y=gy + Math.floor(i/perRow)*(gapY*0.7); });
-    singlesBox={x:midx-rowW/2-12, y:gy-30, w:rowW+24, h:(rowsN-1)*(gapY*0.7)+34+18, label:'others · '+singles.length+' (no shown inheritance)'};
+    singlesBox={members:singles, row:singlesRow, ord:0, x:midx-rowW/2-12, y:gy-30, w:rowW+24, h:(rowsN-1)*(gapY*0.7)+34+18, label:'others · '+singles.length+' (no shown inheritance)'};
   }
-  TREE_GROUPS={boxes:fams.map(f=>({x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.root})), singles:singlesBox};
+  TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.root})), singles:singlesBox};
 }
 // draw the family / "others" background boxes + labels into a layer
 function renderGroups(layer){
@@ -1392,6 +1393,39 @@ function renderGroups(layer){
     layer.appendChild(el('rect',{class:'grp',x:s.x,y:s.y,width:s.w,height:s.h,rx:10,'stroke-dasharray':'5 4'}));
     const t=el('text',{class:'grplabel',x:s.x+9,y:s.y+14}); t.textContent=s.label; layer.appendChild(t);
   }
+}
+// bounding box of a set of nodes (+ padding, with room for the label on top)
+function _fitBox(members){
+  let a=1e9,b=1e9,c=-1e9,d=-1e9;
+  (members||[]).forEach(m=>{const hw=(m.cw||60),hh=(m.ch||17); a=Math.min(a,m.x-hw);c=Math.max(c,m.x+hw);b=Math.min(b,m.y-hh);d=Math.max(d,m.y+hh);});
+  return {x:a-12, y:b-18, w:(c-a)+24, h:(d-b)+34};
+}
+// move a whole group (box + all its member nodes) by (dx,dy)
+function _shiftBox(bx,dx,dy){ bx.x+=dx; bx.y+=dy; bx.members.forEach(m=>{m.x+=dx;m.y+=dy;}); }
+// re-fit every group box to its members; when `anchor` (a dragged node) is given, re-flow the boxes
+// in reading order to keep a consistent margin — pushing OUT when a box grows, pulling IN when it
+// shrinks. The dragged node's box stays put; only its row-mates and the row stacking adjust.
+function recomputeGroups(anchor){
+  if(!TREE_GROUPS)return;
+  const all=[];
+  (TREE_GROUPS.boxes||[]).forEach(bx=>{ if(bx.members&&bx.members.length) all.push(bx); });
+  const sg=TREE_GROUPS.singles; if(sg&&sg.members&&sg.members.length) all.push(sg);
+  all.forEach(bx=>{ const nb=_fitBox(bx.members); bx.x=nb.x;bx.y=nb.y;bx.w=nb.w;bx.h=nb.h; });
+  if(anchor){
+    const M=30;                                                  // gap kept between boxes
+    const A=all.find(bx=>bx.members.indexOf(anchor)>=0)||all[0];
+    const rows={}; all.forEach(bx=>{ const r=(bx.row!=null?bx.row:0); (rows[r]=rows[r]||[]).push(bx); });
+    // horizontal: within the anchor's row, keep A fixed and re-space its neighbours at margin M
+    const ar=(A.row!=null?A.row:0), arow=(rows[ar]||[]).slice().sort((p,q)=>(p.ord||0)-(q.ord||0)), ai=arow.indexOf(A);
+    let e=A.x+A.w; for(let i=ai+1;i<arow.length;i++){ const b=arow[i]; _shiftBox(b,(e+M)-b.x,0); e=b.x+b.w; }
+    e=A.x;        for(let i=ai-1;i>=0;i--){ const b=arow[i]; _shiftBox(b,(e-M-b.w)-b.x,0); e=b.x; }
+    // vertical: keep the anchor's row where it is, stack the other rows above/below at margin M
+    const keys=Object.keys(rows).map(Number).sort((p,q)=>p-q);
+    const top=r=>Math.min.apply(null,rows[r].map(b=>b.y)), bot=r=>Math.max.apply(null,rows[r].map(b=>b.y+b.h));
+    let pb=bot(ar); keys.forEach(r=>{ if(r<=ar)return; const dy=(pb+M)-top(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); pb=bot(r); });
+    let nt=top(ar); for(let k=keys.length-1;k>=0;k--){ const r=keys[k]; if(r>=ar)continue; const dy=(nt-M)-bot(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); nt=top(r); }
+  }
+  if(currentGroupLayer) renderGroups(currentGroupLayer);
 }
 function layoutOverview(nodes,links,spread){
   const order=['scene','anim','render','asset','found'];   // top → bottom
@@ -1538,7 +1572,9 @@ function drillIn(id){
   (s.edges||[]).forEach(e=>{ if(e[2]==='comp'||e[2]==='use') addLink(e[0],e[1],e[2]); });
   const defs=el('defs',{});
   defs.innerHTML='<marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10 Z" fill="none" stroke="#9aa7b6"/></marker>'+
-                 '<marker id="dia" markerWidth="14" markerHeight="10" refX="12" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>';
+                 '<marker id="dia" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>'+
+                 '<marker id="caro" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#e0a93b"/></marker>'+
+                 '<marker id="uaro" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#8a94a3"/></marker>';
   vp.appendChild(defs);
   const groupG=el('g',{}); vp.appendChild(groupG); currentGroupLayer=groupG;   // family background boxes (tree mode)
   const linkG=el('g',{}), nodeG=el('g',{});
@@ -1547,7 +1583,8 @@ function drillIn(id){
     const cl = l.type==='inh'?'edge inh':l.type==='comp'?'edge comp':'edge use';
     const p=el('path',{class:cl});
     if(l.type==='inh')p.setAttribute('marker-end','url(#tri)');
-    if(l.type==='comp')p.setAttribute('marker-start','url(#dia)');
+    if(l.type==='comp'){p.setAttribute('marker-start','url(#dia)');p.setAttribute('marker-end','url(#caro)');}
+    if(l.type==='use')p.setAttribute('marker-end','url(#uaro)');
     linkG.appendChild(p); return {l,p};
   });
   const nodeEls=nodes.map(n=>{
@@ -1585,8 +1622,10 @@ function drillIn(id){
   function draw(){
     linkEls.forEach(({l,p})=>{
       const a=l.s,b=l.t; const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
-      const ux=dx/d,uy=dy/d;
-      const ax=a.x+ux*48, ay=a.y+uy*18, bx=b.x-ux*52, by=b.y-uy*20;
+      const ux=dx/d,uy=dy/d, gap=3, ex=Math.abs(ux)||1e-6, ey=Math.abs(uy)||1e-6;
+      const ta=Math.min((a.cw||48)/ex,(a.ch||17)/ey)+gap;   // exit source box border (+gap)
+      const tb=Math.min((b.cw||48)/ex,(b.ch||17)/ey)+gap;   // stop at target box border (+gap)
+      const ax=a.x+ux*ta, ay=a.y+uy*ta, bx=b.x-ux*tb, by=b.y-uy*tb;
       p.setAttribute('d',`M${ax},${ay} L${bx},${by}`);
     });
     nodeEls.forEach(({n,g})=>g.setAttribute('transform',`translate(${n.x},${n.y})`));
@@ -1627,7 +1666,7 @@ function enableDrag(g,n){
     if(!g.hasPointerCapture(ev.pointerId))return;
     const dx=(ev.clientX-sx)/T.k, dy=(ev.clientY-sy)/T.k;
     if(Math.abs(dx)>2||Math.abs(dy)>2)moved=true;
-    n.x=ox+dx;n.y=oy+dy; if(layoutMode==='force') wake(); else currentDraw();
+    n.x=ox+dx;n.y=oy+dy; if(layoutMode==='force') wake(); else { recomputeGroups(n); currentDraw(); }
   });
   g.addEventListener('pointerup',ev=>{ g.releasePointerCapture(ev.pointerId); n.dragged=moved; n.fixed=false; });
 }
@@ -1732,12 +1771,8 @@ document.getElementById('spread').addEventListener('input',e=>{
   if(raf){cancelAnimationFrame(raf);raf=null;}
   let sx=0,sy=0; currentNodes.forEach(n=>{sx+=n.x;sy+=n.y;}); sx/=currentNodes.length; sy/=currentNodes.length;
   currentNodes.forEach(n=>{ n.x=sx+(n.x-sx)*r; n.y=sy+(n.y-sy)*r; if(n.vx!=null){n.vx=0;n.vy=0;} });
-  if(TREE_GROUPS && currentGroupLayer){                      // keep the family boxes aligned with their nodes
-    const sb=b=>{ b.x=sx+(b.x-sx)*r; b.y=sy+(b.y-sy)*r; b.w*=r; b.h*=r; };
-    (TREE_GROUPS.boxes||[]).forEach(sb); if(TREE_GROUPS.singles) sb(TREE_GROUPS.singles);
-    renderGroups(currentGroupLayer);
-  }
   currentDraw();
+  recomputeGroups();          // re-fit family boxes to the re-spaced nodes
 });
 // Layout mode selector
 document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.target.value;
@@ -1749,8 +1784,8 @@ document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.ta
   for(const k in LAYERS) h+=`<div class="row"><span class="sw" style="background:${LAYERS[k].color}"></span>${LAYERS[k].label}</div>`;
   h+='<div style="font-weight:600;margin:6px 0 4px">Relations</div>';
   h+='<div class="row"><span class="ln" style="border-color:#9aa7b6"></span>inheritance ▷</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#e0a93b"></span>composition ◆</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#566;border-style:dashed"></span>uses</div>';
+  h+='<div class="row"><span class="ln" style="border-color:#e0a93b"></span>composition ◆→</div>';
+  h+='<div class="row"><span class="ln" style="border-color:#566;border-style:dashed"></span>uses →</div>';
   h+='<div class="row"><span class="ln" style="border-color:#ff6b6b"></span>cross-subsystem →</div>';
   document.getElementById('legend').innerHTML=h;
 })();
