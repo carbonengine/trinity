@@ -1637,8 +1637,12 @@ function hidePanel(){panel.classList.add('hidden');}
 function pill(name){ const sid=classToSub[name];
   return sid?`<span class="pill" onclick="window.__goto('${name}')">${name}</span>`:`<span>${name}</span>`; }
 window.__goto=function(name){ const sid=classToSub[name]; if(!sid)return;
-  if(view!==sid) drillIn(sid);
-  const s=subById[sid], c=combined(s).find(x=>x.n===name); if(c){selectClass(s,c);highlightId=name;currentFocus(name);} };
+  const s=subById[sid];
+  const isMore = !s.classes.some(c=>c.n===name);           // class only exists in the full ("All classes") set
+  let rebuild = view!==sid;
+  if(isMore && !showAll){ showAll=true; const box=document.querySelector('input[data-mode="all"]'); if(box)box.checked=true; rebuild=true; }
+  if(rebuild) drillIn(sid);
+  const c=combined(s).find(x=>x.n===name); if(c){selectClass(s,c);highlightId=name;currentFocus(name);} };
 
 function selectSubsystem(s){
   panel.classList.remove('hidden');
@@ -1702,7 +1706,7 @@ search.addEventListener('change',()=>{
   const v=search.value.trim(); if(!v)return;
   if(subById[v.replace(/ .*/,'')]){} // ignore
   const sub=SUBSYS.find(s=>s.label===v); if(sub){drillIn(sub.id);return;}
-  const sid=classToSub[v]; if(sid){ drillIn(sid); const s=subById[sid],c=s.classes.find(x=>x.n===v); if(c){selectClass(s,c);highlightId=v;} return; }
+  const sid=classToSub[v]; if(sid){ window.__goto(v); return; }   // navigate + select + fade-focus the class
   // partial
   const hit=[...names].find(n=>n.toLowerCase().includes(v.toLowerCase()));
   if(hit){ search.value=hit; search.dispatchEvent(new Event('change')); }
