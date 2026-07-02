@@ -74,6 +74,14 @@
   #legend .ln{width:18px;height:0;border-top:2px solid;flex:0 0 auto}
   #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(22,28,36,.92);
     border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:11px;color:var(--muted);pointer-events:none}
+  #groupbar{position:absolute;left:10px;top:10px;display:none;flex-wrap:wrap;gap:5px;max-width:calc(100% - 340px);
+    background:rgba(22,28,36,.92);border:1px solid var(--line);border-radius:9px;padding:7px 9px;z-index:6;align-items:center}
+  #groupbar.show{display:flex}
+  #groupbar .gblabel{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-right:2px}
+  .gpill{font-size:11px;padding:2px 8px;border-radius:11px;background:var(--panel2);color:#aeb9c7;
+    cursor:pointer;border:1px solid var(--line);white-space:nowrap;user-select:none}
+  .gpill:hover{background:#2c3742;color:var(--fg)}
+  .gpill.on{background:var(--accent);color:#06121f;border-color:var(--accent);font-weight:600}
   #tip{position:absolute;pointer-events:none;background:#0b0f14;border:1px solid var(--line);
     border-radius:6px;padding:5px 8px;font-size:11px;max-width:260px;display:none;z-index:9;line-height:1.4}
   ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:#2c3742;border-radius:5px}
@@ -131,6 +139,7 @@
   </header>
   <main>
     <svg id="svg"><g id="vp"></g></svg>
+    <div id="groupbar"></div>
     <div id="hint">Drag nodes to arrange · scroll to zoom · click a subsystem to drill in · double-click a class for its source</div>
     <div id="panel" class="hidden"></div>
     <div id="legend"></div>
@@ -1598,10 +1607,13 @@ const DETAIL = {
 const svg=document.getElementById('svg'), vp=document.getElementById('vp');
 const panel=document.getElementById('panel'), crumb=document.getElementById('crumb');
 const backBtn=document.getElementById('back'), tip=document.getElementById('tip');
+const groupbar=document.getElementById('groupbar');
 const SVGNS="http://www.w3.org/2000/svg";
 
 // indices
 let showAll=false;   // "All classes" toggle (false = curated key set only)
+let curGroup=null;   // when a grouped subsystem is drilled with All-classes on, focus one role-group (null = whole subsystem)
+let curGroupKeys=[]; // ordered role-group labels for the current subsystem (index-addressed by the group pills)
 let spread=1;        // "Spacing" slider — multiplies link length & repulsion to relax edges
 const subById={}; SUBSYS.forEach(s=>subById[s.id]=s);
 
@@ -1941,6 +1953,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 /* ============ OVERVIEW (subsystem interplay) ============ */
 function showOverview(){
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
+  curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -2015,11 +2028,20 @@ function showOverview(){
 }
 
 /* ============ DETAIL (class diagram for one subsystem) ============ */
-function drillIn(id){
+function drillIn(id, keepGroup){
   const s=subById[id]; if(!s)return;
+  if(!keepGroup) curGroup=null;
   view=id; curSub=s;
-  const cls=displayClasses(s);
-  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+s.label+'</b> <span style="color:var(--muted)">· '+cls.length+' classes'+(showAll?' (all)':'')+'</span>';
+  // A grouped subsystem shown with All-classes on can be focused on one role-group (an extra hierarchy level).
+  const grouper = (showAll && GROUPERS[s.id]) ? GROUPERS[s.id] : null;
+  const full = displayClasses(s);
+  if(grouper && curGroup && !full.some(c=>grouper(c.n)===curGroup)) curGroup=null;   // stale focus → reset
+  const cls = (grouper && curGroup) ? full.filter(c=>grouper(c.n)===curGroup) : full;
+  const esc = t=>String(t).replace(/&/g,'&amp;');
+  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(s.label)+'</b>'
+    +((grouper&&curGroup)?(' &nbsp;›&nbsp; <b>'+esc(curGroup)+'</b>'):'')
+    +' <span style="color:var(--muted)">· '+cls.length+((grouper&&curGroup)?(' of '+full.length):'')+' classes'+(showAll?' (all)':'')+'</span>';
+  renderGroupBar(s, grouper, full);
   backBtn.style.display='';
   clearVp();
   T={x:40,y:40,k:1}; applyT();
@@ -2044,6 +2066,12 @@ function drillIn(id){
   const links=[]; const eseen=new Set();
   function addLink(from,to,type){
     if(type==='inh'&&!filt.inh)return; if(type==='comp'&&!filt.comp)return; if(type==='use'&&!filt.use)return;
+    // When focused on one role-group, drop edges to same-subsystem classes that are filtered out —
+    // otherwise cross-group refs spawn a swarm of ghost nodes. Genuinely external bases still ghost.
+    if(curGroup){
+      if(!local[from] && classToSub[from]===s.id) return;
+      if(!local[to]   && classToSub[to]===s.id) return;
+    }
     const key=from+'|'+to+'|'+type; if(eseen.has(key))return; eseen.add(key);
     const a=nById[from]||(local[from]?null:ghost(from));
     const b=nById[to]||ghost(to);
@@ -2139,6 +2167,19 @@ function drillIn(id){
 window.__home=showOverview;
 backBtn.addEventListener('click',showOverview);
 
+// Group-focus bar: for grouped subsystems in All-classes mode, offer per-role-group focus pills.
+function renderGroupBar(s, grouper, full){
+  if(!grouper){ groupbar.classList.remove('show'); groupbar.innerHTML=''; curGroupKeys=[]; return; }
+  const esc = t=>String(t).replace(/&/g,'&amp;');
+  const gc={}; full.forEach(c=>{ const k=grouper(c.n); gc[k]=(gc[k]||0)+1; });
+  curGroupKeys = Object.keys(gc).sort((a,b)=>gc[b]-gc[a]);
+  let h='<span class="gblabel">Focus</span>';
+  h+='<span class="gpill'+(!curGroup?' on':'')+'" onclick="window.__group(-1)">All · '+full.length+'</span>';
+  curGroupKeys.forEach((k,i)=>{ h+='<span class="gpill'+(curGroup===k?' on':'')+'" onclick="window.__group('+i+')">'+esc(k)+' · '+gc[k]+'</span>'; });
+  groupbar.innerHTML=h; groupbar.classList.add('show');
+}
+window.__group=function(i){ curGroup=(i<0)?null:(curGroupKeys[i]||null); highlightId=null; drillIn(view,true); };
+
 /* ---- drag ---- */
 function enableDrag(g,n){
   let sx,sy,ox,oy,moved;
@@ -2165,6 +2206,7 @@ window.__goto=function(name){ const sid=classToSub[name]; if(!sid)return;
   const isMore = !s.classes.some(c=>c.n===name);           // class only exists in the full ("All classes") set
   let rebuild = view!==sid;
   if(isMore && !showAll){ showAll=true; const box=document.querySelector('input[data-mode="all"]'); if(box)box.checked=true; rebuild=true; }
+  if(curGroup && view===sid){ curGroup=null; rebuild=true; }   // clear group focus so the target class is not filtered out
   if(rebuild) drillIn(sid);
   const c=combined(s).find(x=>x.n===name); if(c){selectClass(s,c);highlightId=name;currentFocus(name);} };
 
