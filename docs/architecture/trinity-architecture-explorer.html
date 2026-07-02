@@ -1764,11 +1764,15 @@ svg.addEventListener('wheel',ev=>{ev.preventDefault();
   const sc=ev.deltaY<0?1.1:1/1.1; const mx=ev.offsetX,my=ev.offsetY;
   T.x=mx-(mx-T.x)*sc; T.y=my-(my-T.y)*sc; T.k*=sc; applyT();
 },{passive:false});
-let panning=false,px,py;
-svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node'))return; panning=true;px=ev.clientX;py=ev.clientY;svg.classList.add('panning');
-  if(view!=='overview'&&!ev.target.closest('#panel')&&curSub){ /* keep panel */ } });
-svg.addEventListener('pointermove',ev=>{ if(!panning)return; T.x+=ev.clientX-px;T.y+=ev.clientY-py;px=ev.clientX;py=ev.clientY;applyT(); });
-window.addEventListener('pointerup',()=>{panning=false;svg.classList.remove('panning');});
+let panning=false,px,py,startX,startY,panMoved=false;
+svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node'))return; panning=true;panMoved=false;startX=px=ev.clientX;startY=py=ev.clientY;svg.classList.add('panning'); });
+svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-startX)>3||Math.abs(ev.clientY-startY)>3)panMoved=true; T.x+=ev.clientX-px;T.y+=ev.clientY-py;px=ev.clientX;py=ev.clientY;applyT(); });
+window.addEventListener('pointerup',()=>{
+  if(panning && !panMoved && !cv.classList.contains('show') && highlightId){   // a click on blank space (not a drag) → deselect the current node
+    highlightId=null; currentFocus(null); if(view!=='overview'&&curSub) selectSubsystem(curSub);
+  }
+  panning=false;svg.classList.remove('panning');
+});
 
 /* ---- search ---- */
 const search=document.getElementById('search');
