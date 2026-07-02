@@ -39,7 +39,7 @@
   .edge.inh{stroke:var(--inh);stroke-width:1.4}
   .edge.comp{stroke:var(--comp);stroke-width:1.4}
   .edge.use{stroke:#566;stroke-width:1;stroke-dasharray:3 3}
-  .edge.cross{stroke:var(--cross);stroke-width:1.1;opacity:.3}
+  .edge.cross{stroke:var(--cross);stroke-width:1.4;opacity:.85}
   .edge.dim{opacity:.06}
   .node{cursor:pointer;transition:opacity .13s ease}
   .node text{fill:var(--fg);font-size:11px;pointer-events:none;dominant-baseline:middle}
@@ -142,7 +142,6 @@
       <label><input type="checkbox" data-f="inh" checked>Inheritance</label>
       <label><input type="checkbox" data-f="comp" checked>Composition</label>
       <label><input type="checkbox" data-f="use" checked>Uses</label>
-      <label><input type="checkbox" data-f="cross" checked>Cross-deps</label>
       <span style="color:var(--line)">|</span>
       <label><input type="checkbox" data-k="interface" checked>Interfaces</label>
       <label><input type="checkbox" data-k="struct" checked>Structs/Enums</label>
@@ -1697,7 +1696,7 @@ const names=new Set(); SUBSYS.forEach(s=>{names.add(s.label); combined(s).forEac
 
 // view state
 let view='overview', curSub=null, highlightId=null;
-const filt={inh:true,comp:true,use:true,cross:true,interface:true,struct:true,hub:true};
+const filt={inh:true,comp:true,use:true,interface:true,struct:true,hub:true};
 let sim=null;
 
 // transform (zoom/pan)
@@ -2003,7 +2002,7 @@ function showOverview(){
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG); vp.appendChild(nodeG);
   const linkEls=links.map(l=>{
-    const p=el('path',{class:'edge cross','marker-end':'url(#ar)'}); linkG.appendChild(p);
+    const p=el('path',{class:'edge cross','marker-end':'url(#ar)'}); p.style.display='none'; linkG.appendChild(p);   // cross-deps hidden until a node is hovered
     p.addEventListener('mousemove',ev=>showTip(ev,`<b>${subById[l.from].label}</b> → <b>${subById[l.to].label}</b><br><span style="color:#8b97a7">${l.reason}</span>`));
     p.addEventListener('mouseleave',hideTip);
     return {l,p};
@@ -2022,9 +2021,10 @@ function showOverview(){
     enableDrag(g,n);
     return {n,g,c,label};
   });
-  function focusNode(id,fromHover){
+  // Cross-subsystem deps are hidden until a node is hovered; then only that node's edges show (and unrelated nodes dim).
+  function focusNode(id){
     nodeEls.forEach(ne=>ne.g.classList.toggle('dim', id && ne.n.id!==id && !links.some(l=>(l.from===id&&l.to===ne.n.id)||(l.to===id&&l.from===ne.n.id))));
-    linkEls.forEach(le=>le.p.classList.toggle('dim', id && le.l.from!==id && le.l.to!==id));
+    linkEls.forEach(le=>{ le.p.style.display = (id && (le.l.from===id||le.l.to===id)) ? '' : 'none'; });
   }
   window.__focusOverview=focusNode; currentFocus=focusNode;
   function draw(){
@@ -2036,18 +2036,11 @@ function showOverview(){
     });
     nodeEls.forEach(({n,g})=>g.setAttribute('transform',`translate(${n.x},${n.y})`));
   }
-  if(!filt.cross) linkG.style.display='none';
   currentDraw=draw; currentNodes=nodes;
-  if(layoutMode==='tree'){
-    if(raf){cancelAnimationFrame(raf);raf=null;}
-    currentRelayout=()=>{ layoutOverview(nodes,links,spread); draw(); };   // no camera change
-    currentRelayout(); fitView(nodes);
-  } else {
-    currentRelayout=null;
-    T={x:40,y:30,k:1}; applyT();
-    const sim=makeSim(nodes,links,{charge:-9000,linkDist:170,center:0.0075,linkK:0.016,centerXFrac:0.5});
-    runSim(sim,draw);
-  }
+  // The overview ALWAYS uses the hierarchical (layer-banded) layout — it ignores the layout selector (which only affects detail view).
+  if(raf){cancelAnimationFrame(raf);raf=null;}
+  currentRelayout=()=>{ layoutOverview(nodes,links,spread); draw(); };   // no camera change
+  currentRelayout(); fitView(nodes);
 }
 
 /* ============ DETAIL (class diagram for one subsystem) ============ */
@@ -2180,11 +2173,15 @@ function drillIn(id, keepGroup){
     g.__w=w;g.__h=h; n.cw=w/2; n.ch=h/2;
     nodeG.appendChild(g);
     g.addEventListener('click',ev=>{ev.stopPropagation(); if(n.dragged){n.dragged=false;return;}
-      if(n.ghost){ if(n.subOf) drillIn(n.subOf); return; }
+      if(n.ghost){ // single-click an external node: focus it here (description + fade), like a normal node
+        const hs=subById[n.subOf]; const gc=hs?combined(hs).find(x=>x.n===n.id):null;
+        selectClass(hs||s, gc||{n:n.id,k:'class',b:[],h:[],p:''}); highlightId=n.id; focusDetail(n.id); return; }
       selectClass(s,c); highlightId=c.n; focusDetail(c.n); });          // lock fade on the selected node
     g.addEventListener('mouseenter',()=>focusDetail(n.id));              // hover fade
     g.addEventListener('mouseleave',()=>focusDetail(highlightId&&nById[highlightId]?highlightId:null));  // revert to selection (or clear)
-    g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(n.ghost?n.id:c.n); });  // view source
+    g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
+      if(n.ghost){ if(n.subOf) window.__goto(n.id); return; }   // external node: open its subsystem & focus it there
+      showCode(c.n); });                                        // own class: view source
     enableDrag(g,n);
     return {n,g,rect};
   });
