@@ -1991,19 +1991,26 @@ function showOverview(){
   });
   const nodeById={}; nodes.forEach(n=>nodeById[n.id]=n);
   // links (cross-subsystem deps)
-  const links=[];
-  SUBSYS.forEach(s=> (s.deps||[]).forEach(d=>{
-    const t=nodeById[d[0]]; if(t) links.push({s:nodeById[s.id],t,reason:d[1],from:s.id,to:d[0]});
-  }));
-  // defs arrow
+  // collapse mutual deps (A→B and B→A) into a single double-headed link
+  const depReason={}; SUBSYS.forEach(s=> (s.deps||[]).forEach(d=>{ if(nodeById[d[0]]) depReason[s.id+'|'+d[0]]=d[1]; }));
+  const links=[], doneKey=new Set();
+  Object.keys(depReason).forEach(k=>{ if(doneKey.has(k))return; const p=k.split('|'), from=p[0], to=p[1], rev=to+'|'+from;
+    const bidir=depReason[rev]!=null;
+    links.push({s:nodeById[from],t:nodeById[to],from:from,to:to,reason:depReason[k],reason2:bidir?depReason[rev]:null,bidir:bidir});
+    doneKey.add(k); if(bidir) doneKey.add(rev); });
+  // defs arrow (orient="auto-start-reverse" so a start-marker points outward for double-headed links)
   const defs=el('defs',{});
-  defs.innerHTML='<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#ff6b6b" opacity="0.6"/></marker>';
+  defs.innerHTML='<marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L7,3 L0,6 Z" fill="#ff6b6b" opacity="0.6"/></marker>';
   vp.appendChild(defs);
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG); vp.appendChild(nodeG);
   const linkEls=links.map(l=>{
-    const p=el('path',{class:'edge cross','marker-end':'url(#ar)'}); p.style.display='none'; linkG.appendChild(p);   // cross-deps hidden until a node is hovered
-    p.addEventListener('mousemove',ev=>showTip(ev,`<b>${subById[l.from].label}</b> → <b>${subById[l.to].label}</b><br><span style="color:#8b97a7">${l.reason}</span>`));
+    const p=el('path',{class:'edge cross','marker-end':'url(#ar)'}); if(l.bidir) p.setAttribute('marker-start','url(#ar)');
+    p.style.display='none'; linkG.appendChild(p);   // cross-deps hidden until a node is hovered
+    const tip = l.bidir
+      ? `<b>${subById[l.from].label}</b> ↔ <b>${subById[l.to].label}</b><br><span style="color:#8b97a7">→ ${l.reason}</span><br><span style="color:#8b97a7">← ${l.reason2}</span>`
+      : `<b>${subById[l.from].label}</b> → <b>${subById[l.to].label}</b><br><span style="color:#8b97a7">${l.reason}</span>`;
+    p.addEventListener('mousemove',ev=>showTip(ev,tip));
     p.addEventListener('mouseleave',hideTip);
     return {l,p};
   });
@@ -2030,7 +2037,8 @@ function showOverview(){
   function draw(){
     linkEls.forEach(({l,p})=>{
       const a=l.s,b=l.t; const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
-      const ux=dx/d,uy=dy/d; const ax=a.x+ux*a.r, ay=a.y+uy*a.r, bx=b.x-ux*(b.r+8), by=b.y-uy*(b.r+8);
+      const ux=dx/d,uy=dy/d, sg=l.bidir?8:0;   // leave room at the start too when double-headed
+      const ax=a.x+ux*(a.r+sg), ay=a.y+uy*(a.r+sg), bx=b.x-ux*(b.r+8), by=b.y-uy*(b.r+8);
       const mx=(ax+bx)/2-uy*18, my=(ay+by)/2+ux*18;
       p.setAttribute('d',`M${ax},${ay} Q${mx},${my} ${bx},${by}`);
     });
@@ -2109,9 +2117,10 @@ function drillIn(id, keepGroup){
     const deg={}, nbr={};
     links.forEach(l=>{ deg[l.s.id]=(deg[l.s.id]||0)+1; deg[l.t.id]=(deg[l.t.id]||0)+1;
       (nbr[l.s.id]=nbr[l.s.id]||new Set()).add(l.t.id); (nbr[l.t.id]=nbr[l.t.id]||new Set()).add(l.s.id); });
+    // Hub if: cross-cutting (degree>=6 spanning >=3 role-groups) OR simply over-connected (degree>=10, even within one group).
     const cand=Object.keys(deg).map(id=>{ const g2=new Set([...(nbr[id]||[])].map(groupOf)); g2.add(groupOf(id));
       return {id,deg:deg[id],span:g2.size}; })
-      .filter(c=>c.deg>=6 && c.span>=3).sort((a,b)=>b.deg-a.deg).slice(0,8);
+      .filter(c=>(c.deg>=6 && c.span>=3) || c.deg>=10).sort((a,b)=>b.deg-a.deg).slice(0,8);
     cand.forEach(c=>{ hubOf[c.id]={id:c.id,deg:c.deg}; });
     hubList=cand.map(c=>hubOf[c.id]);
     // verb per relationship type & direction: X is-a base, X has/uses a held/used thing
