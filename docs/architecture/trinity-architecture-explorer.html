@@ -83,6 +83,10 @@
   .hubrel .rv{fill:#7f8b99}
   .hubrel .rh{fill:#d8b45f}
   #panel .pill.hubref{color:#ecc267;font-weight:800}
+  .extchip{cursor:pointer}
+  .extchip-bg{fill:#1d2732;stroke:var(--accent);stroke-opacity:.6;stroke-width:1}
+  .extchip:hover .extchip-bg{fill:#26333f;stroke-opacity:1}
+  .extchip-t{fill:var(--accent);font-size:9px;font-weight:600}
   #hublegend{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-wrap:wrap;
     gap:4px 10px;max-width:56%;align-items:center;background:rgba(22,28,36,.94);border:1px solid var(--line);
     border-radius:9px;padding:7px 11px;z-index:6;font-size:11px}
@@ -1785,6 +1789,8 @@ function wake(){ if(ticker){ ticker.reheat(); if(ticker.kick) ticker.kick(); } }
 let layoutMode='tree';                    // 'tree' (hierarchical) | 'force'
 let currentDraw=()=>{}, currentRelayout=null, currentNodes=null, currentGroupLayer=null, currentLabelLayer=null, currentFocus=()=>{};
 let currentHubs=new Set();   // ids of the bundled-hub classes in the current detail view (for panel bolding)
+let currentExtChip=null;     // the "open subsystem" chip currently shown under a selected external (ghost) node
+function hideExtChip(){ if(currentExtChip){ currentExtChip.style.display='none'; currentExtChip=null; } }
 
 // rank each node by inheritance depth; bases at rank 0, derived below. Returns tree vs isolated split.
 function _rankByInheritance(nodes,links){
@@ -1975,7 +1981,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 function showOverview(){
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
-  hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set();
+  hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set(); currentExtChip=null;
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -2055,7 +2061,7 @@ function showOverview(){
 function drillIn(id, keepGroup){
   const s=subById[id]; if(!s)return;
   if(!keepGroup) curGroup=null;
-  view=id; curSub=s;
+  view=id; curSub=s; currentExtChip=null;   // rebuild clears the old chip element
   // A grouped subsystem shown with All-classes on can be focused on one role-group (an extra hierarchy level).
   const grouper = (showAll && GROUPERS[s.id]) ? GROUPERS[s.id] : null;
   const full = displayClasses(s);
@@ -2179,18 +2185,29 @@ function drillIn(id, keepGroup){
       t.appendChild(v);t.appendChild(hn); g.appendChild(t); });
     // this node is itself a bundled hub → glow (styled by CSS .hubnode)
     if(hubOf[n.id]) g.classList.add('hubnode');
+    // external (ghost) node → an unobtrusive "open subsystem" chip below it, shown only while the node is selected
+    if(n.ghost && n.subOf && subById[n.subOf]){
+      const txt='↗ open '+subById[n.subOf].label, cwid=Math.max(74, txt.length*5.5+16);
+      const chip=el('g',{class:'extchip'}); chip.style.display='none'; chip.setAttribute('transform','translate(0,'+(h/2+13)+')');
+      chip.appendChild(el('rect',{class:'extchip-bg',x:-cwid/2,y:-9,width:cwid,height:18,rx:9}));
+      const ct=el('text',{'text-anchor':'middle',y:0,class:'extchip-t'}); ct.textContent=txt; chip.appendChild(ct);
+      chip.addEventListener('pointerdown',ev=>ev.stopPropagation());   // don't start a node drag
+      chip.addEventListener('click',ev=>{ ev.stopPropagation(); window.__goto(n.id); });
+      chip.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); });
+      g.appendChild(chip); n._chip=chip;
+    }
     g.__w=w;g.__h=h; n.cw=w/2; n.ch=h/2;
     nodeG.appendChild(g);
     g.addEventListener('click',ev=>{ev.stopPropagation(); if(n.dragged){n.dragged=false;return;}
-      if(n.ghost){ // single-click an external node: focus it here (description + fade), like a normal node
+      hideExtChip();
+      if(n.ghost){ // single-click an external node: focus it here (description + fade) and offer a chip to open its subsystem
         const hs=subById[n.subOf]; const gc=hs?combined(hs).find(x=>x.n===n.id):null;
-        selectClass(hs||s, gc||{n:n.id,k:'class',b:[],h:[],p:''}); highlightId=n.id; focusDetail(n.id); return; }
+        selectClass(hs||s, gc||{n:n.id,k:'class',b:[],h:[],p:''}); highlightId=n.id; focusDetail(n.id);
+        if(n._chip){ nodeG.appendChild(g); n._chip.style.display=''; currentExtChip=n._chip; } return; }
       selectClass(s,c); highlightId=c.n; focusDetail(c.n); });          // lock fade on the selected node
     g.addEventListener('mouseenter',()=>focusDetail(n.id));              // hover fade
     g.addEventListener('mouseleave',()=>focusDetail(highlightId&&nById[highlightId]?highlightId:null));  // revert to selection (or clear)
-    g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
-      if(n.ghost){ if(n.subOf) window.__goto(n.id); return; }   // external node: open its subsystem & focus it there
-      showCode(c.n); });                                        // own class: view source
+    g.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(n.ghost?n.id:c.n); });  // view source (own or external)
     enableDrag(g,n);
     return {n,g,rect};
   });
@@ -2329,7 +2346,7 @@ function selectClass(s,c){
 }
 window.__sel=function(sid,name){const s=subById[sid];const c=combined(s).find(x=>x.n===name);if(c){selectClass(s,c); if(view===sid){highlightId=name; currentFocus(name);}}};
 window.__drill=function(id){drillIn(id);};
-window.__closePanel=function(){ highlightId=null; currentFocus(null); if(view==='overview') hidePanel(); else if(curSub) selectSubsystem(curSub); };
+window.__closePanel=function(){ highlightId=null; currentFocus(null); hideExtChip(); if(view==='overview') hidePanel(); else if(curSub) selectSubsystem(curSub); };
 
 /* ---- tooltip ---- */
 function showTip(ev,html){ tip.innerHTML=html; tip.style.display='block';
@@ -2346,7 +2363,7 @@ svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node'))return; p
 svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-startX)>3||Math.abs(ev.clientY-startY)>3)panMoved=true; T.x+=ev.clientX-px;T.y+=ev.clientY-py;px=ev.clientX;py=ev.clientY;applyT(); });
 window.addEventListener('pointerup',()=>{
   if(panning && !panMoved && !cv.classList.contains('show') && highlightId){   // a click on blank space (not a drag) → deselect the current node
-    highlightId=null; currentFocus(null); if(view!=='overview'&&curSub) selectSubsystem(curSub);
+    highlightId=null; currentFocus(null); hideExtChip(); if(view!=='overview'&&curSub) selectSubsystem(curSub);
   }
   panning=false;svg.classList.remove('panning');
 });
