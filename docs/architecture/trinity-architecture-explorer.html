@@ -77,6 +77,17 @@
   #groupbar{position:absolute;left:10px;top:10px;display:none;flex-wrap:wrap;gap:5px;max-width:calc(100% - 340px);
     background:rgba(22,28,36,.92);border:1px solid var(--line);border-radius:9px;padding:7px 9px;z-index:6;align-items:center}
   #groupbar.show{display:flex}
+  .hubnode .clsbox{stroke-width:2.6}
+  .hubdot{stroke:var(--bg);stroke-width:.8}
+  #hublegend{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-wrap:wrap;
+    gap:4px 10px;max-width:56%;align-items:center;background:rgba(22,28,36,.94);border:1px solid var(--line);
+    border-radius:9px;padding:7px 11px;z-index:6;font-size:11px}
+  #hublegend.show{display:flex}
+  #hublegend .hblabel{color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-size:10px;margin-right:2px}
+  #hublegend .hbitem{display:flex;align-items:center;gap:5px;cursor:pointer;color:#cbd5e1;white-space:nowrap}
+  #hublegend .hbitem:hover{color:var(--fg)}
+  #hublegend .hbsw{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+  #hublegend .hbdeg{color:var(--muted);font-size:10px}
   #groupbar .gblabel{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-right:2px}
   .gpill{font-size:11px;padding:2px 8px;border-radius:11px;background:var(--panel2);color:#aeb9c7;
     cursor:pointer;border:1px solid var(--line);white-space:nowrap;user-select:none}
@@ -132,6 +143,8 @@
       <label><input type="checkbox" data-k="interface" checked>Interfaces</label>
       <label><input type="checkbox" data-k="struct" checked>Structs/Enums</label>
       <span style="color:var(--line)">|</span>
+      <label title="Hide edges of high-degree cross-cutting base classes (e.g. EveEntity); show them as coloured badges on the connected nodes instead"><input type="checkbox" data-f="hub" checked>Bundle hubs</label>
+      <span style="color:var(--line)">|</span>
       <label title="Relax edges: spread connected nodes further apart">Spacing
         <input type="range" id="spread" min="0.6" max="4" step="0.1" value="1" style="vertical-align:middle;width:96px">
       </label>
@@ -140,6 +153,7 @@
   <main>
     <svg id="svg"><g id="vp"></g></svg>
     <div id="groupbar"></div>
+    <div id="hublegend"></div>
     <div id="hint">Drag nodes to arrange · scroll to zoom · click a subsystem to drill in · double-click a class for its source</div>
     <div id="panel" class="hidden"></div>
     <div id="legend"></div>
@@ -1608,6 +1622,8 @@ const svg=document.getElementById('svg'), vp=document.getElementById('vp');
 const panel=document.getElementById('panel'), crumb=document.getElementById('crumb');
 const backBtn=document.getElementById('back'), tip=document.getElementById('tip');
 const groupbar=document.getElementById('groupbar');
+const hublegend=document.getElementById('hublegend');
+const HUB_PALETTE=['#e0703a','#3aa0e0','#6fbf5b','#c76fd6','#d8b13a','#48c2b0','#e0607f','#9a8cf0'];
 const SVGNS="http://www.w3.org/2000/svg";
 
 // indices
@@ -1677,7 +1693,7 @@ const names=new Set(); SUBSYS.forEach(s=>{names.add(s.label); combined(s).forEac
 
 // view state
 let view='overview', curSub=null, highlightId=null;
-const filt={inh:true,comp:true,use:true,cross:true,interface:true,struct:true};
+const filt={inh:true,comp:true,use:true,cross:true,interface:true,struct:true,hub:true};
 let sim=null;
 
 // transform (zoom/pan)
@@ -1954,6 +1970,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 function showOverview(){
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
+  hublegend.classList.remove('show'); hublegend.innerHTML='';
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -2081,6 +2098,26 @@ function drillIn(id, keepGroup){
   nodes.forEach(n=>{ if(n.ghost)return; (n.cls.b||[]).forEach(base=>{ if(!HIDE_BASES.has(base)) addLink(n.cls.n, base, 'inh'); }); });
   // composition / uses come from the curated edge set (key classes)
   (s.edges||[]).forEach(e=>{ if(e[2]==='comp'||e[2]==='use') addLink(e[0],e[1],e[2]); });
+  // ---- Hub bundling: a few base classes (EveEntity, EveChildTransform, IEveSpaceObjectChild…) are high-degree AND
+  //      cross-cutting (their neighbours span many role-groups); drawing all their edges hairballs the view. Suppress
+  //      those edges and instead tag each connected node with a colour-coded badge for the hub. Edges stay in `links`
+  //      (so layout & hover-highlight still work) but are not drawn.
+  const hubOf={}, badgeOf={}, suppressed=new Set(); let hubList=[];
+  if(filt.hub){
+    const grp=(showAll && GROUPERS[s.id])?GROUPERS[s.id]:null;
+    const groupOf=id=> grp?grp(id):(classToSub[id]||'?');
+    const deg={}, nbr={};
+    links.forEach(l=>{ deg[l.s.id]=(deg[l.s.id]||0)+1; deg[l.t.id]=(deg[l.t.id]||0)+1;
+      (nbr[l.s.id]=nbr[l.s.id]||new Set()).add(l.t.id); (nbr[l.t.id]=nbr[l.t.id]||new Set()).add(l.s.id); });
+    const cand=Object.keys(deg).map(id=>{ const g2=new Set([...(nbr[id]||[])].map(groupOf)); g2.add(groupOf(id));
+      return {id,deg:deg[id],span:g2.size}; })
+      .filter(c=>c.deg>=6 && c.span>=3).sort((a,b)=>b.deg-a.deg).slice(0,HUB_PALETTE.length);
+    cand.forEach((c,i)=>{ hubOf[c.id]={id:c.id,color:HUB_PALETTE[i],deg:c.deg}; });
+    hubList=cand.map(c=>hubOf[c.id]);
+    links.forEach(l=>{ const sh=hubOf[l.s.id], th=hubOf[l.t.id]; if(!sh && !th) return; suppressed.add(l);
+      if(sh && l.t.id!==sh.id){ (badgeOf[l.t.id]=badgeOf[l.t.id]||{})[sh.id]=sh; }
+      if(th && l.s.id!==th.id){ (badgeOf[l.s.id]=badgeOf[l.s.id]||{})[th.id]=th; } });
+  }
   const defs=el('defs',{});
   defs.innerHTML='<marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10 Z" fill="none" stroke="#9aa7b6"/></marker>'+
                  '<marker id="dia" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>'+
@@ -2091,7 +2128,7 @@ function drillIn(id, keepGroup){
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG);vp.appendChild(nodeG);
   const groupLabelG=el('g',{}); vp.appendChild(groupLabelG); currentLabelLayer=groupLabelG;   // group labels (drawn on top of edges/nodes)
-  const linkEls=links.map(l=>{
+  const linkEls=links.filter(l=>!suppressed.has(l)).map(l=>{
     const cl = l.type==='inh'?'edge inh':l.type==='comp'?'edge comp':'edge use';
     const p=el('path',{class:cl});
     if(l.type==='inh')p.setAttribute('marker-end','url(#tri)');
@@ -2113,6 +2150,15 @@ function drillIn(id, keepGroup){
     const t2=el('text',{'text-anchor':'middle',y:10,class:'clskind'});
     t2.textContent=n.ghost?('↗ '+(n.subOf?subById[n.subOf].label:'external')):c.k;
     g.appendChild(rect);g.appendChild(t1);g.appendChild(t2);
+    // this node is itself a bundled hub → give its box the hub colour
+    if(hubOf[n.id]){ g.classList.add('hubnode'); rect.setAttribute('stroke',hubOf[n.id].color); rect.setAttribute('stroke-opacity','1'); }
+    // coloured badges for hubs this node connects to (edges bundled away, shown here instead)
+    const bdg = badgeOf[n.id] ? Object.values(badgeOf[n.id]) : [];
+    if(bdg.length){
+      const bw=7.5, by=-h/2+5, startx=w/2 - bdg.length*bw - 1;
+      bdg.forEach((hb,bi)=>{ const dot=el('circle',{class:'hubdot',cx:startx+bi*bw+bw/2,cy:by,r:3,fill:hb.color});
+        const tt=el('title',{}); tt.textContent='⇢ inherits/uses '+hb.id; dot.appendChild(tt); g.appendChild(dot); });
+    }
     g.__w=w;g.__h=h;
     nodeG.appendChild(g);
     g.addEventListener('click',ev=>{ev.stopPropagation(); if(n.dragged){n.dragged=false;return;}
@@ -2132,6 +2178,16 @@ function drillIn(id, keepGroup){
     linkEls.forEach(le=> le.p.classList.toggle('dim', !!id && le.l.s.id!==id && le.l.t.id!==id));
   }
   currentFocus=focusDetail;
+  // hub legend (colour → hub class); hovering a chip highlights that hub's connected nodes
+  if(hubList.length){
+    let hh='<span class="hblabel">Bundled hubs</span>';
+    hubList.forEach(hb=>{ hh+='<span class="hbitem" data-hub="'+hb.id+'"><span class="hbsw" style="background:'+hb.color+'"></span>'+hb.id+' <span class="hbdeg">·'+hb.deg+'</span></span>'; });
+    hublegend.innerHTML=hh; hublegend.classList.add('show');
+    [...hublegend.querySelectorAll('.hbitem')].forEach(it=>{ const hid=it.getAttribute('data-hub');
+      it.addEventListener('mouseenter',()=>focusDetail(hid));
+      it.addEventListener('mouseleave',()=>focusDetail(highlightId&&nById[highlightId]?highlightId:null));
+      it.addEventListener('click',()=>{ const hn=nById[hid]; if(hn&&!hn.ghost)selectClass(s,hn.cls); highlightId=hid; focusDetail(hid); }); });
+  } else { hublegend.classList.remove('show'); hublegend.innerHTML=''; }
   function draw(){
     linkEls.forEach(({l,p})=>{
       const a=l.s,b=l.t; const dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
