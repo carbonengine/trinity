@@ -1486,6 +1486,24 @@ const HIDE_BASES=new Set(["IRoot","IInitialize","INotify","IListNotify","ISimTim
  "ITr2GrannyAnimationOwner","IEveSpaceObjectDecalOwner","IEveSpaceObjectAttachmentOwner","ITr2VisualizationModeRenderer",
  "ITr2MultiPassScene","ICcpStatisticsAccumulator","IBlueStructureListNotify","ITr2FontMeasurerNotifyTarget","ITr2AtlasTextureNotifyTarget"]);
 
+// Role-based grouping for subsystems whose inheritance collapses into one giant family (e.g. everything
+// under EveEntity). Returns a group label for a class name, or "Other" as the catch-all. Subsystems with
+// no grouper fall back to automatic inheritance-family grouping.
+const GROUPERS = {
+  "Eve-Objects": function(n){
+    if(/Distribution/.test(n)) return "Distribution system";
+    if(/FxAttribute/.test(n)) return "FX attributes";
+    if(/^EveChild|^IEveSpaceObjectChild$|^IEveEffectChildrenOwner$|^IEveInheritPropertiesOwner$|^EveCloudEditableVolume$/.test(n)) return "Object children";
+    if(/^EveTurret/.test(n)) return "Turrets";
+    if(/^EveBooster|^EveTrailsSet$/.test(n)) return "Boosters & trails";
+    if(/^EveStretch|FiringEffect|^IEveFiringEffectElement$|PositionCurve$/.test(n)) return "Firing effects";
+    if(/^EveSprite|^EveHaze|^EvePlane|^EveSpotlight|^EveBanner|Decal|^EveImpactOverlay$|^EveMeshOverlayEffect$|^IEveSpaceObjectAttachment/.test(n)) return "Attachments";
+    if(/^EveSOF/.test(n)) return "Ship Object Factory";
+    if(/^EveEntity$|^EveSpaceObject2$|^EveMobile$|^EveShip2$|^EveStation2$|^EveMissile|^EveSwarm|^EveUiObject$|EveSpaceObjectVSData|EveSpaceObjectPSData|EveSpacePerObjectData/.test(n)) return "Space objects";
+    return "Other";
+  }
+};
+
 // combined (curated key + full-enumeration extra) class list per subsystem, memoized
 const _combined={};
 function combined(s){
@@ -1663,14 +1681,22 @@ function layoutDetail(nodes,links,spread){
   const bases={}, kids={}, adj={}; nodes.forEach(n=>{bases[n.id]=[];kids[n.id]=[];adj[n.id]=[];});
   links.forEach(l=>{ if(l.type!=='inh')return; if(!has[l.s.id]||!has[l.t.id])return;
     bases[l.s.id].push(l.t.id); kids[l.t.id].push(l.s.id); adj[l.s.id].push(l.t.id); adj[l.t.id].push(l.s.id); });
-  const seen={}, families=[], singles=[];
-  nodes.forEach(n=>{ if(seen[n.id])return; const comp=[],q=[n.id]; seen[n.id]=1;
-    while(q.length){ const id=q.pop(); if(has[id])comp.push(has[id]); (adj[id]||[]).forEach(m=>{ if(!seen[m]&&has[m]){seen[m]=1;q.push(m);} }); }
-    if(comp.length>1) families.push(comp); else singles.push(comp[0]); });
+  // connected components of the inheritance graph — used for automatic grouping and to label untagged groups
+  const compId={}; let ncomp=0;
+  nodes.forEach(n=>{ if(compId[n.id]!=null)return; const q=[n.id]; compId[n.id]=ncomp;
+    while(q.length){ const id=q.pop(); (adj[id]||[]).forEach(m=>{ if(has[m]&&compId[m]==null){compId[m]=ncomp;q.push(m);} }); } ncomp++; });
+  const compSize={}; nodes.forEach(n=>compSize[compId[n.id]]=(compSize[compId[n.id]]||0)+1);
+  // group each node: by an explicit role grouper for this subsystem if one exists, else by inheritance component
+  const grouper=(curSub&&GROUPERS[curSub.id])||null;
+  const groupMap={}, singles=[];
+  nodes.forEach(n=>{ const tag=grouper?grouper(n.id):null;
+    if(tag){ (groupMap['t:'+tag]=groupMap['t:'+tag]||{label:tag,members:[]}).members.push(n); }
+    else if(compSize[compId[n.id]]>1){ const k='c:'+compId[n.id]; (groupMap[k]=groupMap[k]||{label:null,members:[]}).members.push(n); }
+    else singles.push(n); });
   // width-fit target: pack to ~viewport width so it zooms to a readable level and scrolls vertically
   const rp=(view!=='overview')?330:0;
   const targetW=Math.max(560, W()-rp-70)/0.82;
-  const fams=families.map(members=>{ const sz=_layoutFamily(members,bases,kids,gapX,gapY,targetW*0.96); return {members,w:sz.w,h:sz.h,root:sz.root}; });
+  const fams=Object.keys(groupMap).map(k=>{ const g=groupMap[k]; const sz=_layoutFamily(g.members,bases,kids,gapX,gapY,targetW*0.96); return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root}; });
   fams.sort((a,b)=>b.members.length-a.members.length);
   const colGap=54*Math.max(0.7,spread), rowGap=54*Math.max(0.7,spread);
   let cx=0, cy=0, rowH=0, rowIdx=0, ord=0;
@@ -1694,7 +1720,7 @@ function layoutDetail(nodes,links,spread){
     singles.forEach((n,i)=>{ n.x=midx-rowW/2 + (i%perRow)*cell + n._w/2; n.y=gy + Math.floor(i/perRow)*(gapY*0.7); });
     singlesBox={members:singles, row:singlesRow, ord:0, x:midx-rowW/2-12, y:gy-30, w:rowW+24, h:(rowsN-1)*(gapY*0.7)+34+18, label:'others · '+singles.length+' (no shown inheritance)'};
   }
-  TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.root})), singles:singlesBox};
+  TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.label})), singles:singlesBox};
 }
 // draw the family / "others" background boxes + labels into a layer
 function renderGroups(layer){
