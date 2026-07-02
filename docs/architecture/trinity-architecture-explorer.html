@@ -77,8 +77,12 @@
   #groupbar{position:absolute;left:10px;top:10px;display:none;flex-wrap:wrap;gap:5px;max-width:calc(100% - 340px);
     background:rgba(22,28,36,.92);border:1px solid var(--line);border-radius:9px;padding:7px 9px;z-index:6;align-items:center}
   #groupbar.show{display:flex}
-  .hubnode .clsbox{stroke-width:2.6}
-  .hubdot{stroke:var(--bg);stroke-width:.8}
+  .hubnode .clsbox{stroke:#ffd166!important;stroke-width:2.4;stroke-opacity:1!important}
+  .node.hubnode{filter:drop-shadow(0 0 4px rgba(255,209,102,.95)) drop-shadow(0 0 10px rgba(255,193,71,.5))}
+  .hubrel{font-size:9px}
+  .hubrel .rv{fill:#7f8b99}
+  .hubrel .rh{fill:#d8b45f}
+  #panel .pill.hubref{color:#ecc267;font-weight:800}
   #hublegend{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-wrap:wrap;
     gap:4px 10px;max-width:56%;align-items:center;background:rgba(22,28,36,.94);border:1px solid var(--line);
     border-radius:9px;padding:7px 11px;z-index:6;font-size:11px}
@@ -86,7 +90,7 @@
   #hublegend .hblabel{color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-size:10px;margin-right:2px}
   #hublegend .hbitem{display:flex;align-items:center;gap:5px;cursor:pointer;color:#cbd5e1;white-space:nowrap}
   #hublegend .hbitem:hover{color:var(--fg)}
-  #hublegend .hbsw{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+  #hublegend .hbsw{width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:#ffd166;box-shadow:0 0 5px rgba(255,209,102,.95)}
   #hublegend .hbdeg{color:var(--muted);font-size:10px}
   #groupbar .gblabel{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-right:2px}
   .gpill{font-size:11px;padding:2px 8px;border-radius:11px;background:var(--panel2);color:#aeb9c7;
@@ -1781,6 +1785,7 @@ function wake(){ if(ticker){ ticker.reheat(); if(ticker.kick) ticker.kick(); } }
 /* ---- hierarchical (layered / Sugiyama-style) layout ---- */
 let layoutMode='tree';                    // 'tree' (hierarchical) | 'force'
 let currentDraw=()=>{}, currentRelayout=null, currentNodes=null, currentGroupLayer=null, currentLabelLayer=null, currentFocus=()=>{};
+let currentHubs=new Set();   // ids of the bundled-hub classes in the current detail view (for panel bolding)
 
 // rank each node by inheritance depth; bases at rank 0, derived below. Returns tree vs isolated split.
 function _rankByInheritance(nodes,links){
@@ -1845,7 +1850,8 @@ function _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW){
 }
 // detail layout: split into inheritance families, tile them; non-inheriting types go to an "others" grid
 function layoutDetail(nodes,links,spread){
-  const gapX=22*Math.max(0.6,spread), gapY=94*Math.max(0.8,spread*0.85);
+  let maxH=34; nodes.forEach(n=>{ if(n.ch) maxH=Math.max(maxH,n.ch*2); });   // rows must clear the tallest box (hub-relationship nodes grow)
+  const gapX=22*Math.max(0.6,spread), gapY=Math.max(94,maxH+28)*Math.max(0.8,spread*0.85);
   const has={}; nodes.forEach(n=>has[n.id]=n);
   const bases={}, kids={}, adj={}; nodes.forEach(n=>{bases[n.id]=[];kids[n.id]=[];adj[n.id]=[];});
   links.forEach(l=>{ if(l.type!=='inh')return; if(!has[l.s.id]||!has[l.t.id])return;
@@ -1970,7 +1976,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 function showOverview(){
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
-  hublegend.classList.remove('show'); hublegend.innerHTML='';
+  hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set();
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -2100,24 +2106,31 @@ function drillIn(id, keepGroup){
   (s.edges||[]).forEach(e=>{ if(e[2]==='comp'||e[2]==='use') addLink(e[0],e[1],e[2]); });
   // ---- Hub bundling: a few base classes (EveEntity, EveChildTransform, IEveSpaceObjectChild…) are high-degree AND
   //      cross-cutting (their neighbours span many role-groups); drawing all their edges hairballs the view. Suppress
-  //      those edges and instead tag each connected node with a colour-coded badge for the hub. Edges stay in `links`
-  //      (so layout & hover-highlight still work) but are not drawn.
-  const hubOf={}, badgeOf={}, suppressed=new Set(); let hubList=[];
+  //      those edges and instead write the relationship into each connected node ("is/has/uses <Hub>"); the hub node
+  //      itself glows. Edges stay in `links` (so layout & hover-highlight still work) but are not drawn. Active in both
+  //      key and All-classes modes (the grouper is used for group-span detection even when only key classes are shown).
+  const hubOf={}, relOf={}, suppressed=new Set(); let hubList=[];
   if(filt.hub){
-    const grp=(showAll && GROUPERS[s.id])?GROUPERS[s.id]:null;
+    const grp=GROUPERS[s.id]||null;                    // grouper drives cross-group detection even in key mode
     const groupOf=id=> grp?grp(id):(classToSub[id]||'?');
     const deg={}, nbr={};
     links.forEach(l=>{ deg[l.s.id]=(deg[l.s.id]||0)+1; deg[l.t.id]=(deg[l.t.id]||0)+1;
       (nbr[l.s.id]=nbr[l.s.id]||new Set()).add(l.t.id); (nbr[l.t.id]=nbr[l.t.id]||new Set()).add(l.s.id); });
     const cand=Object.keys(deg).map(id=>{ const g2=new Set([...(nbr[id]||[])].map(groupOf)); g2.add(groupOf(id));
       return {id,deg:deg[id],span:g2.size}; })
-      .filter(c=>c.deg>=6 && c.span>=3).sort((a,b)=>b.deg-a.deg).slice(0,HUB_PALETTE.length);
-    cand.forEach((c,i)=>{ hubOf[c.id]={id:c.id,color:HUB_PALETTE[i],deg:c.deg}; });
+      .filter(c=>c.deg>=6 && c.span>=3).sort((a,b)=>b.deg-a.deg).slice(0,8);
+    cand.forEach(c=>{ hubOf[c.id]={id:c.id,deg:c.deg}; });
     hubList=cand.map(c=>hubOf[c.id]);
+    // verb per relationship type & direction: X is-a base, X has/uses a held/used thing
+    const verb=(type,out)=> type==='inh' ? (out?'is':'base of') : type==='comp' ? (out?'has':'in') : (out?'uses':'used by');
+    const put=(nodeId,hub,type,out)=>{ if(hub.id===nodeId) return;
+      const k=hub.id+'|'+type+'|'+(out?'o':'i');
+      (relOf[nodeId]=relOf[nodeId]||{})[k]={hub:hub.id,type,out,verb:verb(type,out)}; };
     links.forEach(l=>{ const sh=hubOf[l.s.id], th=hubOf[l.t.id]; if(!sh && !th) return; suppressed.add(l);
-      if(sh && l.t.id!==sh.id){ (badgeOf[l.t.id]=badgeOf[l.t.id]||{})[sh.id]=sh; }
-      if(th && l.s.id!==th.id){ (badgeOf[l.s.id]=badgeOf[l.s.id]||{})[th.id]=th; } });
+      if(th) put(l.s.id, th, l.type, true);     // l.s → hub(l.t): source's relationship to the hub
+      if(sh) put(l.t.id, sh, l.type, false); }); // hub(l.s) → l.t: target's relationship from the hub
   }
+  currentHubs=new Set(Object.keys(hubOf));
   const defs=el('defs',{});
   defs.innerHTML='<marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10 Z" fill="none" stroke="#9aa7b6"/></marker>'+
                  '<marker id="dia" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>'+
@@ -2136,30 +2149,35 @@ function drillIn(id, keepGroup){
     if(l.type==='use')p.setAttribute('marker-end','url(#uaro)');
     linkG.appendChild(p); return {l,p};
   });
+  const RELORD={inh:0,comp:1,use:2};
   const nodeEls=nodes.map(n=>{
     const g=el('g',{class:'node'+(n.ghost?' ghost':'')});
     const c=n.ghost?n.id:n.cls;
     const kind=n.ghost?'class':c.k;
     const col=KIND_COLOR[kind]||'#4ea1ff';
     const label=n.ghost?n.id:c.n;
-    const w=Math.max(96, label.length*7.0+18), h=34;
+    // bundled-hub relationships written into this node ("is/has/uses <Hub>")
+    const rels=(relOf[n.id]?Object.values(relOf[n.id]):[]).sort((a,b)=> (RELORD[a.type]-RELORD[b.type]) || a.hub.localeCompare(b.hub));
+    const relTxt=rels.map(r=>r.verb+' '+r.hub);
+    const relMax=relTxt.reduce((m,t)=>Math.max(m,t.length),0);
+    const nrl=rels.length;
+    const w=Math.max(96, label.length*7.0+18, relMax*5.4+22);
+    const h=34+(nrl?nrl*11+3:0);
     const rect=el('rect',{class:'clsbox',x:-w/2,y:-h/2,width:w,height:h,rx:5,
       fill:n.ghost?'#10151b':'#1b2530', stroke:col,'stroke-opacity':n.ghost?0.5:1,
       'stroke-dasharray':kind==='interface'?'4 3':(n.ghost?'2 3':'')});
-    const t1=el('text',{'text-anchor':'middle',y:-2,class:'clslabel',fill:n.ghost?'#7d8a99':'#e6edf3'}); t1.textContent=label;
-    const t2=el('text',{'text-anchor':'middle',y:10,class:'clskind'});
+    const t1=el('text',{'text-anchor':'middle',y:-h/2+14,class:'clslabel',fill:n.ghost?'#7d8a99':'#e6edf3'}); t1.textContent=label;
+    const t2=el('text',{'text-anchor':'middle',y:-h/2+25,class:'clskind'});
     t2.textContent=n.ghost?('↗ '+(n.subOf?subById[n.subOf].label:'external')):c.k;
     g.appendChild(rect);g.appendChild(t1);g.appendChild(t2);
-    // this node is itself a bundled hub → give its box the hub colour
-    if(hubOf[n.id]){ g.classList.add('hubnode'); rect.setAttribute('stroke',hubOf[n.id].color); rect.setAttribute('stroke-opacity','1'); }
-    // coloured badges for hubs this node connects to (edges bundled away, shown here instead)
-    const bdg = badgeOf[n.id] ? Object.values(badgeOf[n.id]) : [];
-    if(bdg.length){
-      const bw=7.5, by=-h/2+5, startx=w/2 - bdg.length*bw - 1;
-      bdg.forEach((hb,bi)=>{ const dot=el('circle',{class:'hubdot',cx:startx+bi*bw+bw/2,cy:by,r:3,fill:hb.color});
-        const tt=el('title',{}); tt.textContent='⇢ inherits/uses '+hb.id; dot.appendChild(tt); g.appendChild(dot); });
-    }
-    g.__w=w;g.__h=h;
+    // relationship lines (edges to bundled hubs are drawn here as text instead)
+    rels.forEach((r,ri)=>{ const t=el('text',{'text-anchor':'middle',y:-h/2+37+ri*11,class:'hubrel'});
+      const v=el('tspan',{class:'rv'}); v.textContent=r.verb+' ';
+      const hn=el('tspan',{class:'rh'}); hn.textContent=r.hub;
+      t.appendChild(v);t.appendChild(hn); g.appendChild(t); });
+    // this node is itself a bundled hub → glow (styled by CSS .hubnode)
+    if(hubOf[n.id]) g.classList.add('hubnode');
+    g.__w=w;g.__h=h; n.cw=w/2; n.ch=h/2;
     nodeG.appendChild(g);
     g.addEventListener('click',ev=>{ev.stopPropagation(); if(n.dragged){n.dragged=false;return;}
       if(n.ghost){ if(n.subOf) drillIn(n.subOf); return; }
@@ -2178,10 +2196,10 @@ function drillIn(id, keepGroup){
     linkEls.forEach(le=> le.p.classList.toggle('dim', !!id && le.l.s.id!==id && le.l.t.id!==id));
   }
   currentFocus=focusDetail;
-  // hub legend (colour → hub class); hovering a chip highlights that hub's connected nodes
+  // hub legend: the glowing, edge-bundled classes; hovering a chip highlights that hub's connected nodes
   if(hubList.length){
-    let hh='<span class="hblabel">Bundled hubs</span>';
-    hubList.forEach(hb=>{ hh+='<span class="hbitem" data-hub="'+hb.id+'"><span class="hbsw" style="background:'+hb.color+'"></span>'+hb.id+' <span class="hbdeg">·'+hb.deg+'</span></span>'; });
+    let hh='<span class="hblabel">Glowing hubs · edges bundled into nodes</span>';
+    hubList.forEach(hb=>{ hh+='<span class="hbitem" data-hub="'+hb.id+'"><span class="hbsw"></span>'+hb.id+' <span class="hbdeg">·'+hb.deg+'</span></span>'; });
     hublegend.innerHTML=hh; hublegend.classList.add('show');
     [...hublegend.querySelectorAll('.hbitem')].forEach(it=>{ const hid=it.getAttribute('data-hub');
       it.addEventListener('mouseenter',()=>focusDetail(hid));
@@ -2255,8 +2273,8 @@ function enableDrag(g,n){
 
 /* ---- panels ---- */
 function hidePanel(){panel.classList.add('hidden');}
-function pill(name){ const sid=classToSub[name];
-  return sid?`<span class="pill" onclick="window.__goto('${name}')">${name}</span>`:`<span>${name}</span>`; }
+function pill(name,cls){ const sid=classToSub[name]; const k='pill'+(cls?' '+cls:'');
+  return sid?`<span class="${k}" onclick="window.__goto('${name}')">${name}</span>`:`<span class="${cls||''}">${name}</span>`; }
 window.__goto=function(name){ const sid=classToSub[name]; if(!sid)return;
   const s=subById[sid];
   const isMore = !s.classes.some(c=>c.n===name);           // class only exists in the full ("All classes") set
@@ -2296,8 +2314,8 @@ function selectClass(s,c){
   h+=`<span class="tag" style="background:#2a323d;color:#cbd5e1">${s.label}</span>`;
   h+=`<div class="pp">${c.p||''}</div>`;
   if(DETAIL[c.n]) h+=`<div class="ppd">${DETAIL[c.n]}</div>`;
-  if(c.b&&c.b.length){ h+=`<h3>Inherits</h3><ul>`; c.b.forEach(b=>h+=`<li>${pill(b)}</li>`); h+=`</ul>`; }
-  if(c.h&&c.h.length){ h+=`<h3>Holds / composes</h3><ul>`; c.h.forEach(x=>h+=`<li>${pill(x)}</li>`); h+=`</ul>`; }
+  if(c.b&&c.b.length){ h+=`<h3>Inherits</h3><ul>`; c.b.forEach(b=>h+=`<li>${pill(b, currentHubs.has(b)?'hubref':'')}</li>`); h+=`</ul>`; }
+  if(c.h&&c.h.length){ h+=`<h3>Holds / composes</h3><ul>`; c.h.forEach(x=>h+=`<li>${pill(x, currentHubs.has(x)?'hubref':'')}</li>`); h+=`</ul>`; }
   // derived
   const derived=combined(s).filter(o=>(o.b||[]).includes(c.n));
   if(derived.length){ h+=`<h3>Derived by</h3><ul>`; derived.forEach(o=>h+=`<li>${pill(o.n)}</li>`); h+=`</ul>`; }
