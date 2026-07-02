@@ -784,7 +784,6 @@ const SUBSYS = [
   {n:"EveStation2",k:"class",b:["EveSpaceObject2"],h:["EveSpriteSet"],p:"Station"},
   {n:"EveMissile",k:"class",b:["EveSpaceObject2"],h:["EveMissileWarhead"],p:"Missile / MIRV"},
   {n:"EveSwarm",k:"class",b:["IEveSpaceObject2"],h:["EveSwarmRenderable"],p:"Collective swarm behavior"},
-  {n:"EveChildMesh",k:"class",b:["EveEntity","IEveSpaceObjectChild","ITr2Renderable","ITr2MeshMorph","ITr2GrannyAnimationOwner","IEveShadowCaster"],h:["Tr2MeshBase","Tr2GrannyAnimation","Tr2Light","EveSpaceObjectDecal"],p:"Renderable child mesh of a space object (mesh + animation + morphs + lights)"},
   {n:"EveTurretSet",k:"class",b:["EveEntity","ITr2Renderable","IEveShadowCaster"],h:["EveTurretTarget","EveTurretFiringFX","Tr2Effect","Tr2Light"],p:"Instanced turrets: tracking, firing, anim"},
   {n:"EveTurretTarget",k:"class",b:["IRoot"],h:["ITriTargetable"],p:"Turret targeting state"},
   {n:"EveTurretFiringFX",k:"class",b:["EveEntity","ITr2ControllerOwner"],h:["IEveFiringEffectElement","TriCurveSet"],p:"Firing FX: muzzles & stretch"},
@@ -818,7 +817,51 @@ const SUBSYS = [
   ["Particle","GPU emitters on children"],
   ["Audio","ITr2SoundEmitterOwner occlusion"],
   ["Curves","TriCurveSet animation"],
+  ["Eve-Children","EveChild* effect hierarchy attached to objects"],
   ["Utilities","Vector3d, math"],
+  ["Blue","IRoot/IInitialize/INotify"],
+ ]},
+
+{id:"Eve-Children",label:"Eve · Object Children",layer:"scene",
+ purpose:"The building blocks of every EVE effect/object hierarchy: the EveChild* family (meshes, particles, clouds, line sets, quads, containers, instancing, plugs/sockets) plus the subsystems that drive them — swarm behaviours, smart-light sets, socket parameters, per-frame transform modifiers, procedural child selection and line-set paths.",
+ classes:[
+  {n:"IEveSpaceObjectChild",k:"interface",b:[],h:[],p:"Core contract for anything attached to a space object: update, visibility, render, transform, LOD"},
+  {n:"EveChildTransform",k:"class",b:[],h:[],p:"Base transform for children (SRT + matrix, static/parent modes, LOD culling)"},
+  {n:"EveChildContainer",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["EveChildTransform","TriCurveSet","Tr2Light"],p:"General container aggregating children, curves, lights, controllers, attachments"},
+  {n:"EveChildMesh",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["Tr2MeshBase","Tr2GrannyAnimation","Tr2Light","EveSpaceObjectDecal"],p:"Renderable child mesh (mesh + animation + morphs + lights + decals)"},
+  {n:"EveChildParticleSystem",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["Tr2ParticleSystem"],p:"Owns particle systems/emitters with dynamic LOD; the standard particle child"},
+  {n:"EveChildCloud2",k:"class",b:["EveEntity","IEveSpaceObjectChild"],h:["Tr2Light"],p:"Advanced volumetric cloud: depth slices, lightmap, shadows, quality tiers"},
+  {n:"EveChildInstancedMeshes",k:"class",b:["EveEntity","IEveSpaceObjectChild","IEveShadowCaster"],h:["Tr2InstancedMesh"],p:"Aggregates instanced meshes with per-area effects, shadows and raytracing"},
+  {n:"EveChildBehaviorSystem",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["BehaviorGroup","SplineTunnelGroup","EveKDdroneManagementTree"],p:"GPU-driven swarm behaviour groups & spline tunnels, instanced"},
+  {n:"EveChildSmartLightSet",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["IEveSmartLightGroup"],p:"Child that hosts data-driven smart-light groups on an object"},
+  {n:"EveChildProceduralContainer",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["IEveProceduralSelectionMethod"],p:"Procedurally picks which child variant(s) to spawn via a selection method"},
+  {n:"EveChildSocket",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:["EveSocketParameterBindingBase","EveChildPlug"],p:"Loads a 'plug' resource and binds its exposed external parameters"},
+  {n:"EveChildPlug",k:"class",b:["EveEntity","EveChildTransform","IEveSpaceObjectChild"],h:[],p:"Reusable sub-hierarchy loaded into a socket, exposing parameters"},
+  {n:"IBehavior",k:"interface",b:[],h:[],p:"Steering-behaviour contract: applies a force to swarm/drone agents each tick"},
+  {n:"BehaviorGroup",k:"class",b:["EveEntity"],h:["IBehavior"],p:"Runs a prioritised stack of steering behaviours over a set of drone agents"},
+  {n:"IEveSmartLightGroup",k:"interface",b:[],h:[],p:"Smart-light group contract (place & drive many lights from data)"},
+  {n:"EveSmartLightBaseGroup",k:"class",b:["IEveSmartLightGroup"],h:["IEveSmartLightGroupAttributeModifier"],p:"Base smart-light group: distributes lights and applies attribute modifiers"},
+  {n:"IEveChildTransformModifier",k:"interface",b:[],h:[],p:"Per-frame transform modifier applied to a child (billboard, halo, bone-attach…)"},
+ ],edges:[
+  ["EveChildContainer","EveChildTransform","comp"],
+  ["EveChildMesh","Tr2MeshBase","comp"],["EveChildMesh","Tr2GrannyAnimation","comp"],
+  ["EveChildParticleSystem","Tr2ParticleSystem","comp"],
+  ["EveChildBehaviorSystem","BehaviorGroup","comp"],["BehaviorGroup","IBehavior","use"],
+  ["EveChildSmartLightSet","IEveSmartLightGroup","use"],["EveSmartLightBaseGroup","IEveSmartLightGroupAttributeModifier","use"],
+  ["EveChildProceduralContainer","IEveProceduralSelectionMethod","use"],
+  ["EveChildSocket","EveChildPlug","use"],["EveChildSocket","EveSocketParameterBindingBase","comp"],
+ ],deps:[
+  ["Eve-Objects","children attach to EveSpaceObject2 / EveEntity"],
+  ["Core-Geometry","Tr2MeshBase, Tr2InstancedMesh"],
+  ["Core-Animation","Tr2GrannyAnimation on child meshes"],
+  ["Particle","Tr2ParticleSystem on particle children"],
+  ["Lights","Tr2Light / smart-light output"],
+  ["Curves","TriCurveSet, value bindings"],
+  ["Controllers","ITr2ControllerOwner variables"],
+  ["Shader","IShaderConfigurer, effect parameters"],
+  ["PostProcess","EveChildPostProcessVolume attributes"],
+  ["Audio","EveChildAudio emitters"],
+  ["Utilities","Vector3d, volumes, math"],
   ["Blue","IRoot/IInitialize/INotify"],
  ]},
 
@@ -1001,40 +1044,10 @@ const MORE = {
  ["EvePlaneSet","class","IEveSpaceObjectAttachment,EveEntity"],["EveSpotlightLight","struct",""],["EveSpotlightSet","class","IEveSpaceObjectAttachment,EveEntity"],
  ["EveSpriteLineSet","class","IEveSpaceObjectAttachment,EveEntity"],["EveHazeSetItem","class",""],["EvePlaneSetItem","class",""],
  ["EveSpotlightSetItem","class",""],["EveSpriteLineSetItem","class",""],["EveMeshOverlayEffect","class",""],
- ["IEveSpaceObjectChild","interface",""],["EveChildUpdateParams","struct",""],["IBehavior","interface",""],["EveCustomMask","class",""],
+ ["EveCustomMask","class",""],
  ["EveStretch","class","IEveFiringEffectElement,EveEntity"],["EveStretch3","class","IEveFiringEffectElement,IEveSpaceObject2,EveEntity"],
  ["EveFiringEffectElementContainer","class","IEveSpaceObject2,EveEntity"],["EveSceneStaticParticles","class","ITr2Renderable"],
  ["EveSceneStaticParticlesPerObjectData","class","Tr2PerObjectData"],["IEveFiringEffectElement","interface",""],
- // --- SpaceObject/Children: the EveChild* effect-hierarchy family ---
- ["EveChildTransform","class","","Base transform for space-object children (SRT + matrix, static/parent modes, LOD culling)"],
- ["IEveSpaceObjectChild","interface","","Contract for anything attached to a space object: update, visibility, render, transform, LOD"],
- ["IEveEffectChildrenOwner","interface","","Owns a list of effect children (lookup by name, list mutation)"],
- ["IEveInheritPropertiesOwner","interface","","Objects that inherit colour-set properties from a parent"],
- ["EveChildInheritProperties","class","","Holder for inheritable colour-set properties propagated down a hierarchy"],
- ["EveChildContainer","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveEffectChildrenOwner","General container aggregating children, curves, lights, controllers, attachments"],
- ["EveChildParticleSystem","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,ITr2Renderable","Owns particle systems/emitters with dynamic LOD; standard particle child"],
- ["EveChildParticleSphere","class","IEveSpaceObjectChild,ITr2Renderable","Particle child constrained to a sphere, shifting/scaling by object motion"],
- ["EveChildLineSet","class","EveChildTransform,IEveSpaceObjectChild,ITr2Renderable","Renders curve-based line paths with per-segment animation and scrolling"],
- ["EveChildQuad","class","EveChildTransform,IEveSpaceObjectChild,ITr2Renderable","Camera-aligned quad child (position, colour, brightness, screen-size cull)"],
- ["EveChildCloud","class","IEveSpaceObjectChild,ITr2Renderable","Volumetric cloud as a camera-aligned quad at the back of a bounding sphere"],
- ["EveChildCloud2","class","EveEntity,IEveSpaceObjectChild,ITr2VolumetricRenderable,ITr2Renderable,ITr2LightOwner","Advanced volumetric cloud: depth slices, lightmap, shadows, quality tiers"],
- ["EveChildExplosion","class","EveChildContainer","Multi-stage explosion: staggered local explosions plus a global one"],
- ["EveChildEffectPropagator","class","EveChildContainer","Triggers instanced effects across locators via radius/interval/curve sequencing"],
- ["EveChildInstanceContainer","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveEffectChildrenOwner","Copies a source child across instance transforms (locator sets / explicit)"],
- ["EveChildInstancedMeshes","class","EveEntity,IEveSpaceObjectChild,IEveShadowCaster","Aggregates instanced meshes with per-area effects, shadows and raytracing"],
- ["EveChildInstanceMeshRenderer","class","EveChildMesh","Instanced-mesh child with distribution-based placement"],
- ["EveChildLink","class","EveChildMesh","Child mesh whose transform is driven by a value binding/curve"],
- ["EveChildSpherePin","class","EveChildMesh","Child mesh variant for sphere-pinned decoration"],
- ["EveChildAudio","class","EveChildTransform,IEveSpaceObjectChild","Places an audio emitter on a space object with mute + child lifecycle"],
- ["EveChildBehaviorSystem","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,ITr2Renderable","GPU-driven behavior groups & spline tunnels, instanced"],
- ["EveChildBulletStorm","class","IEveSpaceObjectChild,ITr2Renderable","Renders dense bullet swarms between source and target objects"],
- ["EveChildFogVolume","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,ITr2FroxelFogSettings","Froxel-fog settings within one or more volumes"],
- ["EveChildLightingOverride","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveLightingOverride","Overrides sun/background/reflection lighting within volumes by priority"],
- ["EveChildPostProcessVolume","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,ITr2PostProcessOwner","Applies post-process attributes within include/exclude volumes"],
- ["EveChildPlug","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveEffectChildrenOwner","'Plug' of the plug/socket system: children + external parameters"],
- ["EveChildSocket","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveEffectChildrenOwner","'Socket' that loads a plug and binds its external parameters"],
- ["EveChildRef","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveEffectChildrenOwner","Lazily loads a child from a .red resource and forwards operations to it"],
- ["EveCloudEditableVolume","class","","Offline editor that rasterises cloud 'balls' into a 3D volume texture"],
  // --- SpaceObject/Utils/EveDistributionMethods: procedural child distribution ---
  ["IEveDistributionMethod","interface","","Contract to generate placements and spawn/modify distributed children"],
  ["EveBaseDistributionMethod","class","IEveDistributionMethod","Orchestrates placement generators, spawners and modifiers over a placement pool"],
@@ -1065,6 +1078,106 @@ const MORE = {
  ["EveLocatorSets","class","","Named collection of locators with bulk-set/offset helpers"],
  ["EveLocalPositionCurve","class","ITriVectorFunction","Vector3 curve giving positions relative to ship/turret (bounding/damage/firing/turret locators)"],
  ["EveRemotePositionCurve","class","ITriVectorFunction","Vector3 curve sweeping between offset directions from a start-position curve"]
+],
+"Eve-Children":[
+ // --- Children core: containers, refs, inheritance ---
+ ["IEveEffectChildrenOwner","interface","","Owns a list of effect children (lookup by name, list mutation)"],
+ ["IEveInheritPropertiesOwner","interface","","Objects that inherit colour-set properties from a parent"],
+ ["EveChildInheritProperties","class","","Holder for inheritable colour-set properties propagated down a hierarchy"],
+ ["EveChildUpdateParams","struct","","Per-frame update parameters threaded down the child hierarchy"],
+ ["EveChildExplosion","class","EveChildContainer","Multi-stage explosion: staggered local explosions plus a global one"],
+ ["EveChildEffectPropagator","class","EveChildContainer","Triggers instanced effects across locators via radius/interval/curve sequencing"],
+ ["EveChildRef","class","EveEntity,EveChildTransform,IEveSpaceObjectChild","Lazily loads a child from a .red resource and forwards operations to it"],
+ ["EveChildQuad","class","EveChildTransform,IEveSpaceObjectChild","Camera-aligned quad child (position, colour, brightness, screen-size cull)"],
+ ["EveChildAudio","class","EveChildTransform,IEveSpaceObjectChild","Places an audio emitter on a space object with mute + child lifecycle"],
+ // --- Meshes & instancing ---
+ ["EveChildInstanceMeshRenderer","class","EveChildMesh","Instanced-mesh child with distribution-based placement"],
+ ["EveChildLink","class","EveChildMesh","Child mesh whose transform is driven by a value binding/curve"],
+ ["EveChildSpherePin","class","EveChildMesh","Child mesh variant for sphere-pinned decoration"],
+ ["EveChildInstanceContainer","class","EveEntity,EveChildTransform,IEveSpaceObjectChild","Copies a source child across instance transforms (locator sets / explicit)"],
+ // --- Particles ---
+ ["EveChildParticleSphere","class","IEveSpaceObjectChild","Particle child constrained to a sphere, shifting/scaling by object motion"],
+ // --- Volumes & clouds ---
+ ["EveChildCloud","class","IEveSpaceObjectChild","Volumetric cloud as a camera-aligned quad at the back of a bounding sphere"],
+ ["EveCloudEditableVolume","class","","Offline editor that rasterises cloud 'balls' into a 3D volume texture"],
+ ["EveCloudVolumeBall","class","","A single soft 'ball' primitive rasterised into a cloud volume"],
+ ["EveCloudVolumeTextureParameter","class","ITriEffectResourceParameter","Effect resource parameter exposing a baked cloud volume texture"],
+ ["EveChildFogVolume","class","EveEntity,EveChildTransform,IEveSpaceObjectChild","Applies froxel-fog settings within one or more volumes"],
+ ["IEveLightingOverride","interface","","Contract to override scene lighting within a volume"],
+ ["EveChildLightingOverride","class","EveEntity,EveChildTransform,IEveSpaceObjectChild,IEveLightingOverride","Overrides sun/background/reflection lighting within volumes by priority"],
+ ["EveChildPostProcessVolume","class","EveEntity,EveChildTransform,IEveSpaceObjectChild","Applies post-process attributes within include/exclude volumes"],
+ // --- Line-set paths (Children/LineSetPaths) ---
+ ["EveChildLineSet","class","EveChildTransform,IEveSpaceObjectChild","Renders curve-based line paths with per-segment animation and scrolling"],
+ ["IEveLineSetPath","interface","","Contract for a parametric path a line set follows"],
+ ["EveBezierCurve","class","IEveLineSetPath,EveChildTransform","Bézier-curve line-set path"],
+ ["EveCircle","class","IEveLineSetPath,EveChildTransform","Circular line-set path"],
+ ["EveLineChildContainer","class","IEveLineSetPath,EveChildTransform","Container aggregating line-set path children"],
+ // --- Swarm behaviours (Children/Behaviors) ---
+ ["BehaviorGroupBooster","class","","Booster-quad rendering driven by a behaviour group"],
+ ["EveKDdroneManagementTree","class","","KD-tree spatial index for drone neighbour queries"],
+ ["SplineTunnelGroup","class","","Group of spline tunnels routing swarms (entrance/exit/other)"],
+ ["EveChildBulletStorm","class","IEveSpaceObjectChild","Renders dense bullet swarms between a source and target object"],
+ ["Allign","class","IBehavior","Alignment steering (match neighbour heading)"],
+ ["ApproachGroup","class","IBehavior","Steers an agent toward its group centre"],
+ ["BackAndForth","class","IBehavior","Oscillating back-and-forth motion"],
+ ["CollisionAvoidance","class","IBehavior","Steers agents away from imminent collisions"],
+ ["DroneAvoidance","class","IBehavior","Drone-vs-drone separation force"],
+ ["FollowASpline","class","IBehavior","Steers agents to follow a spline path"],
+ ["Formation","class","IBehavior","Holds agents in a fixed formation"],
+ ["InclusionVolume","class","IBehavior","Keeps agents inside a bounding volume"],
+ ["Inertia","class","IBehavior","Applies inertia / velocity damping"],
+ ["PlayFX","class","IBehavior,EveEntity","Spawns/plays effects triggered by a behaviour"],
+ ["ProcessLifetime","class","IBehavior","Manages agent lifetime and despawn"],
+ ["SeekTarget","class","IBehavior","Steers agents toward a target object / locator set"],
+ ["SpawnDrones","class","IBehavior","Spawns drone agents into the group"],
+ ["Wander","class","IBehavior","Random wandering steering"],
+ // --- Smart lights (Children/SmartLightSets) ---
+ ["EveSmartLightColorShareGroup","class","EveSmartLightBaseGroup","Smart-light group sharing one colour across all its lights"],
+ ["EveSmartLightPointLight","class","EveSmartLightBaseGroup","Smart-light group emitting point lights"],
+ ["EveSmartLightSpotLight","class","EveSmartLightPointLight","Smart-light group emitting spot lights"],
+ ["EveSmartLightQuad","class","EveSmartLightBaseGroup,EveChildTransform","Smart-light group drawing camera-facing quads"],
+ ["EveSmartLightMesh","class","EveChildInstanceMeshRenderer,EveSmartLightBaseGroup","Smart-light group rendered as instanced meshes"],
+ ["IEveSmartLightGroupAttributeModifier","interface","","Contract to modulate a smart-light group's attributes"],
+ ["EveSmartLightBaseAttributeModifier","class","","Base attribute modifier for smart-light groups"],
+ ["EveSmartLightAttributeModifierBucket","class","EveSmartLightBaseAttributeModifier,IEveSmartLightGroupAttributeModifier","Bucketed attribute-modifier base"],
+ ["EveSmartLightAttributeModifierColor","class","EveSmartLightBaseAttributeModifier,IEveSmartLightGroupAttributeModifier","Modulates smart-light colour"],
+ ["EveSmartLightAttributeModifierNoise","class","EveSmartLightBaseAttributeModifier,IEveSmartLightGroupAttributeModifier","Adds noise to smart-light attributes"],
+ ["EveSmartLightAttributeModifierCameraDependency","class","EveSmartLightAttributeModifierBucket","Modulates attributes by camera relationship"],
+ ["EveSmartLightAttributeModifierControllerVariableListener","class","EveSmartLightAttributeModifierBucket","Drives attributes from a controller variable"],
+ ["EveSmartLightAttributeModifierExpressionBucket","class","EveSmartLightAttributeModifierBucket","Drives attributes from an evaluated expression"],
+ // --- Sockets & plugs (Children/SocketParameters) ---
+ ["IEveSocketParameter","interface","","Socket-parameter contract: expose & bind an external parameter"],
+ ["EveSocketParameterBindingBase","class","IEveSocketParameter","Base for value socket parameters bound to effect externals"],
+ ["EveSocketParameterBool","class","EveSocketParameterBindingBase","Bool socket parameter"],
+ ["EveSocketParameterInt","class","EveSocketParameterBindingBase","Int socket parameter"],
+ ["EveSocketParameterFloat","class","EveSocketParameterBindingBase","Float socket parameter"],
+ ["EveSocketParameterVector2","class","EveSocketParameterBindingBase","Vector2 socket parameter"],
+ ["EveSocketParameterVector3","class","EveSocketParameterBindingBase","Vector3 socket parameter"],
+ ["EveSocketParameterVector4","class","EveSocketParameterBindingBase","Vector4 socket parameter"],
+ ["EveSocketParameterColor","class","EveSocketParameterBindingBase","Colour socket parameter"],
+ ["EveSocketParameterString","class","IEveSocketParameter","String socket parameter"],
+ ["EveSocketParameterFilePath","class","EveSocketParameterString","File-path socket parameter"],
+ // --- Transform modifiers (Children/TransformModifiers) ---
+ ["EveChildModifierAttachToBone","class","IEveChildTransformModifier","Attaches a child to a skeleton bone"],
+ ["EveChildModifierBillboard2D","class","IEveChildTransformModifier","2D screen-facing billboard orientation"],
+ ["EveChildModifierBillboard3D","class","IEveChildTransformModifier","3D camera-facing billboard orientation"],
+ ["EveChildModifierBooster","class","IEveChildTransformModifier","Booster-driven transform modifier"],
+ ["EveChildModifierCameraOrientedRotationConstrained","class","IEveChildTransformModifier","Camera-oriented rotation with axis constraints"],
+ ["EveChildModifierHalo","class","IEveChildTransformModifier","Halo orientation modifier"],
+ ["EveChildModifierHaloInverted","class","IEveChildTransformModifier","Inverted-halo orientation modifier"],
+ ["EveChildModifierSRT","class","IEveChildTransformModifier","Scale/rotate/translate transform modifier"],
+ ["EveChildModifierStretch","class","IEveChildTransformModifier","Stretches a child between two points"],
+ ["EveChildModifierTranslateWithCamera","class","IEveChildTransformModifier","Translates a child along with the camera"],
+ // --- Procedural selection (Children/ProceduralContainer) ---
+ ["IEveProceduralSelectionMethod","interface","","Contract to choose which child variant a procedural container spawns"],
+ ["EveProceduralMethodAttributeMap","class","IEveProceduralSelectionMethod","Selects a variant by mapping object attributes"],
+ ["EveProceduralMethodCycling","class","IEveProceduralSelectionMethod","Selects variants by cycling through them"],
+ ["EveProceduralMethodRandom","class","IEveProceduralSelectionMethod","Selects a variant at random"],
+ ["EveProceduralMethodThresholds","class","IEveProceduralSelectionMethod","Selects a variant by attribute thresholds"],
+ ["EveProceduralMethodAttributeMapParameter","class","","Parameter object for the attribute-map selection method"],
+ ["EveProceduralMethodCyclingParameter","class","","Parameter object for the cycling selection method"],
+ ["EveProceduralMethodRandomParameter","class","","Parameter object for the random selection method"],
+ ["EveProceduralMethodThresholdParameter","class","","Parameter object for the threshold selection method"]
 ],
 "Eve-Support":[
  ["EveVirtualCameraBehaviourFloatBase","class",""],["EveVirtualCameraBehaviourFloatSet","class","EveVirtualCameraBehaviourFloatBase"],
@@ -1419,6 +1532,22 @@ const DETAIL = {
 "EveChildPostProcessVolume":"Applies post-process attributes within inclusion/exclusion volumes as a child, exposing them through the post-process owner interface so effects turn on near the object.",
 "EveChildAudio":"Places a Wwise audio emitter on a space object as a child, with mute state and the full child update/visibility lifecycle.",
 "EveChildBulletStorm":"Renders dense swarms of bullets between source and target objects using per-instance data and custom constant buffers, for high-density weapon effects.",
+// --- Eve · Object Children: swarm behaviours ---
+"EveChildBehaviorSystem":"The renderable child that hosts the swarm-AI system: it owns behaviour groups and spline tunnels, updates their agents each frame (accelerated by a KD-tree), and submits the results as instanced geometry — the child you attach to drive drone/bullet flocks.",
+"BehaviorGroup":"A set of agents (added/removed dynamically) driven by a prioritised stack of IBehavior steering rules. Each frame it runs the behaviours over its agents — using a KD-tree for neighbour queries — accumulates the resulting forces, and produces renderables, quads and lights (optionally with a booster).",
+"IBehavior":"The contract for a single steering rule. CalculateBehavior receives the agent list plus neighbours-in-radius and returns a per-agent force; behaviours declare a process priority (from pilot-level decisions up to direct movement control) and an optional neighbour search radius.",
+"SeekTarget":"A steering behaviour that moves agents toward a target object or a named locator set, with arrival/slow-down radii, optional ship-repair sequencing and a first-drone-arrived callback — used to make drones converge on and work a target.",
+// --- Eve · Object Children: smart lights ---
+"EveChildSmartLightSet":"A child that hosts one or more smart-light groups and places their lights through a distribution method, propagating inherited colour-set properties. It is the entry point for the data-driven 'smart light' feature attached to a space object.",
+"IEveSmartLightGroup":"The contract for a smart-light group: a data-driven collection of lights that are positioned (often via a distribution method) and driven by attribute modifiers, then realised as concrete point lights, spot lights, quads or instanced meshes.",
+"EveSmartLightBaseGroup":"The base smart-light group: it holds the light instances and the chain of attribute modifiers (colour, noise, camera- and controller-driven) that modulate them, and is specialised by the point/spot/quad/mesh variants.",
+"EveSmartLightMesh":"A smart-light group whose lights are realised as instanced meshes — it multiply-inherits the instanced-mesh child renderer and the smart-light base group, so a distributed set of positions is drawn as mesh instances rather than as point/spot lights or quads.",
+// --- Eve · Object Children: sockets, modifiers, procedural, paths ---
+"IEveSocketParameter":"The contract for a socket parameter: it exposes a named value (bool, int, float, vector, colour, string or file path) that a socket binds to a plug's external effect parameters, so a reusable sub-effect can be configured from outside.",
+"EveSocketParameterBindingBase":"The base for value-typed socket parameters: it holds a value plus defaults and a set of value bindings, and extracts its default from a matching external effect parameter — the concrete Bool/Int/Float/Vector/Colour parameters are generated from it.",
+"IEveChildTransformModifier":"The contract for a per-frame modifier that post-processes a child's transform — billboard orientation, halo, bone attachment, stretch, camera-relative translation — applied after the child's own SRT is computed.",
+"EveChildProceduralContainer":"A child container that, instead of always spawning the same content, uses a pluggable selection method (attribute-map, cycling, random or thresholds) to procedurally choose which child variant(s) to instantiate.",
+"IEveLineSetPath":"The contract for a parametric path (Bézier curve, circle or a container of sub-paths) that a line-set child samples to lay out and animate its line geometry.",
 "EveBaseDistributionMethod":"The core of the procedural child-distribution system: it runs placement generators, spawners and attribute/spawn modifiers in sequence over a pool of placements (each with a unique id and timeout), instantiating and despawning children and delegating their lifecycle to its parent.",
 "EveDistributionPlacementGeneratorVolume":"Generates random placements inside or on the surface of a volume, with hollow-volume and falloff options, regenerating when the volume changes.",
 "EveDistributionSpawnerTriggerSphere":"A distribution spawner that reveals placements in sequence as an animated sphere expands through the field (with optional reverse and per-placement trigger chance).",
@@ -1493,7 +1622,6 @@ const GROUPERS = {
   "Eve-Objects": function(n){
     if(/Distribution/.test(n)) return "Distribution system";
     if(/FxAttribute/.test(n)) return "FX attributes";
-    if(/^EveChild|^IEveSpaceObjectChild$|^IEveEffectChildrenOwner$|^IEveInheritPropertiesOwner$|^EveCloudEditableVolume$/.test(n)) return "Object children";
     if(/^EveTurret/.test(n)) return "Turrets";
     if(/^EveBooster|^EveTrailsSet$/.test(n)) return "Boosters & trails";
     if(/^EveStretch|FiringEffect|^IEveFiringEffectElement$|PositionCurve$/.test(n)) return "Firing effects";
@@ -1501,6 +1629,19 @@ const GROUPERS = {
     if(/^EveSOF/.test(n)) return "Ship Object Factory";
     if(/^EveEntity$|^EveSpaceObject2$|^EveMobile$|^EveShip2$|^EveStation2$|^EveMissile|^EveSwarm|^EveUiObject$|EveSpaceObjectVSData|EveSpaceObjectPSData|EveSpacePerObjectData/.test(n)) return "Space objects";
     return "Other";
+  },
+  // Eve · Object Children collapses under IEveSpaceObjectChild / EveChildTransform; split by feature family.
+  "Eve-Children": function(n){
+    if(/SmartLight/.test(n)) return "Smart lights";
+    if(/Behavior|^IBehavior$|^Allign$|^ApproachGroup$|^BackAndForth$|^CollisionAvoidance$|^DroneAvoidance$|^FollowASpline$|^Formation$|^InclusionVolume$|^Inertia$|^PlayFX$|^ProcessLifetime$|^SeekTarget$|^SpawnDrones$|^Wander$|^EveKDdroneManagementTree$|^SplineTunnelGroup$|BulletStorm/.test(n)) return "Swarm behaviours";
+    if(/Socket|^EveChildPlug$/.test(n)) return "Sockets & plugs";
+    if(/ChildModifier|^IEveChildTransformModifier$/.test(n)) return "Transform modifiers";
+    if(/Procedural/.test(n)) return "Procedural selection";
+    if(/LineSetPath|^EveBezierCurve$|^EveCircle$|^EveLineChildContainer$|^EveChildLineSet$/.test(n)) return "Line-set paths";
+    if(/Cloud|Fog|LightingOverride|PostProcessVolume/.test(n)) return "Volumes & clouds";
+    if(/Particle/.test(n)) return "Particles";
+    if(/Mesh|^EveChildLink$|^EveChildSpherePin$|Instanc/.test(n)) return "Meshes & instancing";
+    return "Containers & core";
   }
 };
 
