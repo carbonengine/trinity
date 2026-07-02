@@ -784,6 +784,7 @@ const SUBSYS = [
   {n:"EveStation2",k:"class",b:["EveSpaceObject2"],h:["EveSpriteSet"],p:"Station"},
   {n:"EveMissile",k:"class",b:["EveSpaceObject2"],h:["EveMissileWarhead"],p:"Missile / MIRV"},
   {n:"EveSwarm",k:"class",b:["IEveSpaceObject2"],h:["EveSwarmRenderable"],p:"Collective swarm behavior"},
+  {n:"EveChildMesh",k:"class",b:["EveEntity","IEveSpaceObjectChild","ITr2Renderable","ITr2MeshMorph","ITr2GrannyAnimationOwner","IEveShadowCaster"],h:["Tr2MeshBase","Tr2GrannyAnimation","Tr2Light","EveSpaceObjectDecal"],p:"Renderable child mesh of a space object (mesh + animation + morphs + lights)"},
   {n:"EveTurretSet",k:"class",b:["EveEntity","ITr2Renderable","IEveShadowCaster"],h:["EveTurretTarget","EveTurretFiringFX","Tr2Effect","Tr2Light"],p:"Instanced turrets: tracking, firing, anim"},
   {n:"EveTurretTarget",k:"class",b:["IRoot"],h:["ITriTargetable"],p:"Turret targeting state"},
   {n:"EveTurretFiringFX",k:"class",b:["EveEntity","ITr2ControllerOwner"],h:["IEveFiringEffectElement","TriCurveSet"],p:"Firing FX: muzzles & stretch"},
@@ -1341,6 +1342,7 @@ const DETAIL = {
 // --- Eve · Space Objects ---
 "EveEntity":"The component-registry base for EVE object types: it owns a registry of component collections, giving objects an entity-component structure.",
 "EveSpaceObject2":"The base class for everything that exists in space (ships, stations, missiles, drones). As a renderable, world-positioned, shadow-casting entity it composes a mesh, skeletal animation, lights and named locators, and is the object the SOF pipeline builds.",
+"EveChildMesh":"The main renderable building block attached to a space object. It wraps a mesh (or instanced mesh), drives it with a Granny animation controller, and supports morph targets — either runtime-evaluated or baked into a GPU buffer — plus decals, attachments and lights. As a renderable, shadow-caster and pickable it submits its own render, shadow and ray-tracing batches; ships, effect roots and planets are largely composed of these children.",
 "EveMobile":"An EveSpaceObject2 that carries turrets — the base for objects that can mount weapons.",
 "EveShip2":"A ship: an EveMobile that additionally carries booster/engine effects.",
 "EveStation2":"A station object, an EveSpaceObject2 that carries sprite sets for its many small lights and details.",
