@@ -1249,7 +1249,16 @@ const MORE = {
  ["Tr2CurveRasterizeDestination","struct",""],["Tr2CurveQuaternionKey","struct",""],["Tr2CurveVector3Expression","class","ITriVectorFunction,ITriColorFunction"],
  ["Tr2CurveVector3Lerp","class","ITriVectorFunction"],["Tr2QuaternionLerpCurve","class","ITriQuaternionFunction"],["Tr2CameraFollowCurveKey","class","ITr2FollowCurveKey"],
  ["Tr2ScalarExprKey","class","Tr2Key"],["Tr2ScalarExprKeyCurve","class","ITriFunction"],["Tr2DistanceTracker","class","ITriFunction"],
- ["Tr2CurveEulerRotationExpression","class","ITriQuaternionFunction"]
+ ["Tr2CurveEulerRotationExpression","class","ITriQuaternionFunction"],
+ // curve-evaluation contracts (implemented by the curve classes above)
+ ["ITriFunction","interface","","Function contract implemented by curves — value at a parameter (e.g. Tr2Curve)"],
+ ["ITriScalarFunction","interface","","Scalar-valued function/curve contract"],
+ ["ITriVectorFunction","interface","","Evaluates to a Vector3 over a parameter (Vector3 curves implement it)"],
+ ["ITriColorFunction","interface","","Evaluates to a Color over a parameter (colour curves implement it)"],
+ ["ITriQuaternionFunction","interface","","Evaluates to a Quaternion over a parameter (rotation curves implement it)"],
+ ["ITriCurveLength","interface","","Exposes a curve's length / duration"],
+ ["Tr2Curve","class","ITriFunction","Base keyframed curve (implements ITriFunction)"],
+ ["Tr2Key","struct","","Base keyframe for curve key structs"]
 ],
 "Controllers":[
  ["Tr2ControllerEventHandler","class",""],["Tr2ControllerExpression","class",""],["Tr2ControllerFloatVariable","class",""],["Tr2BindingPoint","struct",""],
@@ -1357,7 +1366,17 @@ const MORE = {
  ["Tr2TransientTextureReference","class","ITr2TextureProvider"],["Tr2TranslationTool","class","Tr2ManipulationTool"],["Tr2Variable","class",""],
  ["Tr2VisibilityEvent","struct",""],["ITr2FroxelFogSettings","interface",""],["TriDebugResourceHelper","class","Tr2DeviceResource"],["TriDebugTextRenderer","class","Tr2DeviceResource"],
  ["TriDevice","class","ITriDevice"],["TriRect","class",""],["TriSettings","class",""],["EveSprite2dBracketRenderer","class","Tr2SpriteObject"],["IRenderCallback","interface",""],
- ["ITr2TextureProvider","interface",""],["ITr2VisualizationModeRenderer","interface",""]
+ ["ITr2TextureProvider","interface",""],["ITr2VisualizationModeRenderer","interface",""],
+ // core rendering / scene / device contracts (referenced as bases across the engine)
+ ["ITr2Scene","interface","","Renderable scene contract: update + Render(renderContext) + debug render"],
+ ["ITr2RenderNode","interface","","Render-graph node: Validate + Execute passes producing output textures in a render context"],
+ ["ITr2GpuBuffer","interface","","Interface for Blue-exposed GPU buffers wrapping a Tr2GpuBufferAL"],
+ ["ITr2PickableScene","interface","","Pick / hit-test contract for a scene"],
+ ["ITriDevice","interface","","Graphics device abstraction"],
+ ["ITr2DebugRenderer","interface","","Debug-primitive renderer contract"],
+ ["ITr2DebugRenderer2","interface","","Debug-primitive renderer contract (extended)"],
+ ["Tr2ConstantBuffer","class","","GPU constant-buffer wrapper"],
+ ["Tr2TextureReference","class","","Handle/reference to a texture resource"]
 ],
 "Core-Geometry":[
  ["Tr2BoundingLineSet","class","Tr2LineSet"],["Tr2CurveLineSet","class","ITr2Renderable,ITr2Pickable"],["TriangleVertex","struct",""],["Tr2MeshItem","struct",""],
@@ -1371,7 +1390,12 @@ const MORE = {
  ["TriRigidOrientation","class","ITriQuaternionFunction"],["TriFrustum","class",""],["TriFrustumOrtho","class",""],["TriProjection","class",""],
  ["TriView","class",""],["TriViewport","class",""],["TriFloat","class",""],["TriPoolAllocator","class",""],["IWorldPosition","interface",""],
  ["ITr2WorldTransformUpdater","interface",""],["Tr2GpuLight","struct",""],["Tr2KelvinColor","class",""],["Tr2ProjectBoundingBoxBracket","class","ITriFunction"],
- ["Tr2ScreenVertex","struct",""],["TextureSize2D","struct",""],["NeverEndingSingleton","class",""]
+ ["Tr2ScreenVertex","struct",""],["TextureSize2D","struct",""],["NeverEndingSingleton","class",""],
+ // Blue-exposed value interfaces (get/set + math on the underlying Tri* value)
+ ["ITriVector","interface","","Blue-exposed interface to a Vector3 value (get/set + vector math)"],
+ ["ITriColor","interface","","Blue-exposed interface to a Color value"],
+ ["ITriMatrix","interface","","Blue-exposed interface to a Matrix value"],
+ ["ITriQuaternion","interface","","Blue-exposed interface to a Quaternion value"]
 ],
 "Core-Animation":[
  ["Tr2BindingVector3","class",""],["Tr2DynamicBinding","class",""],["Tr2Event","struct",""],["Tr2ExpressionTermInfo","class",""],["Tr2ExternalParameter","class",""],
