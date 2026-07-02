@@ -50,7 +50,7 @@
   .clslabel{font-size:10.5px;font-weight:600}
   .clskind{font-size:8.5px;fill:var(--muted)}
   .grp{fill:rgba(255,255,255,.028);stroke:var(--line);stroke-width:1;rx:10;pointer-events:none}
-  .grplabel{fill:var(--muted);font-size:10.5px;font-weight:600;pointer-events:none}
+  .grplabel{fill:#c8d2de;font-size:10.5px;font-weight:600;pointer-events:none;paint-order:stroke;stroke:var(--bg);stroke-width:3.5px;stroke-linejoin:round}
   #panel{position:absolute;top:10px;right:10px;width:310px;max-height:calc(100% - 20px);
     overflow:auto;background:rgba(22,28,36,.96);border:1px solid var(--line);border-radius:10px;
     padding:14px;backdrop-filter:blur(4px);box-shadow:0 8px 30px rgba(0,0,0,.45)}
@@ -1611,7 +1611,7 @@ function wake(){ if(ticker){ ticker.reheat(); if(ticker.kick) ticker.kick(); } }
 
 /* ---- hierarchical (layered / Sugiyama-style) layout ---- */
 let layoutMode='tree';                    // 'tree' (hierarchical) | 'force'
-let currentDraw=()=>{}, currentRelayout=null, currentNodes=null, currentGroupLayer=null, currentFocus=()=>{};
+let currentDraw=()=>{}, currentRelayout=null, currentNodes=null, currentGroupLayer=null, currentLabelLayer=null, currentFocus=()=>{};
 
 // rank each node by inheritance depth; bases at rank 0, derived below. Returns tree vs isolated split.
 function _rankByInheritance(nodes,links){
@@ -1723,17 +1723,18 @@ function layoutDetail(nodes,links,spread){
   TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.label})), singles:singlesBox};
 }
 // draw the family / "others" background boxes + labels into a layer
-function renderGroups(layer){
-  while(layer.firstChild)layer.removeChild(layer.firstChild);
+// boxLayer holds the background rects (behind edges); labelLayer holds the labels (on top of edges/nodes)
+function renderGroups(boxLayer, labelLayer){
+  while(boxLayer.firstChild)boxLayer.removeChild(boxLayer.firstChild);
+  if(labelLayer) while(labelLayer.firstChild)labelLayer.removeChild(labelLayer.firstChild);
   if(!TREE_GROUPS)return;
-  (TREE_GROUPS.boxes||[]).forEach(bx=>{
-    layer.appendChild(el('rect',{class:'grp',x:bx.x,y:bx.y,width:bx.w,height:bx.h,rx:10}));
-    if(bx.label){ const t=el('text',{class:'grplabel',x:bx.x+9,y:bx.y+14}); t.textContent=bx.label; layer.appendChild(t); }
-  });
-  if(TREE_GROUPS.singles){ const s=TREE_GROUPS.singles;
-    layer.appendChild(el('rect',{class:'grp',x:s.x,y:s.y,width:s.w,height:s.h,rx:10,'stroke-dasharray':'5 4'}));
-    const t=el('text',{class:'grplabel',x:s.x+9,y:s.y+14}); t.textContent=s.label; layer.appendChild(t);
-  }
+  const lab=labelLayer||boxLayer;
+  const add=(bx,dashed)=>{
+    const r=el('rect',{class:'grp',x:bx.x,y:bx.y,width:bx.w,height:bx.h,rx:10}); if(dashed)r.setAttribute('stroke-dasharray','5 4'); boxLayer.appendChild(r);
+    if(bx.label){ const t=el('text',{class:'grplabel',x:bx.x+6,y:bx.y-5}); t.textContent=bx.label; lab.appendChild(t); }  // label sits just above the box
+  };
+  (TREE_GROUPS.boxes||[]).forEach(bx=>add(bx,false));
+  if(TREE_GROUPS.singles) add(TREE_GROUPS.singles,true);
 }
 // bounding box of a set of nodes (+ padding, with room for the label on top)
 function _fitBox(members){
@@ -1766,7 +1767,7 @@ function recomputeGroups(anchor){
     let pb=bot(ar); keys.forEach(r=>{ if(r<=ar)return; const dy=(pb+M)-top(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); pb=bot(r); });
     let nt=top(ar); for(let k=keys.length-1;k>=0;k--){ const r=keys[k]; if(r>=ar)continue; const dy=(nt-M)-bot(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); nt=top(r); }
   }
-  if(currentGroupLayer) renderGroups(currentGroupLayer);
+  if(currentGroupLayer) renderGroups(currentGroupLayer, currentLabelLayer);
 }
 function layoutOverview(nodes,links,spread){
   const order=['scene','anim','render','asset','found'];   // top → bottom
@@ -1798,7 +1799,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 
 /* ============ OVERVIEW (subsystem interplay) ============ */
 function showOverview(){
-  view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; TREE_GROUPS=null;
+  view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
   backBtn.style.display='none';
   hidePanel();
@@ -1917,9 +1918,10 @@ function drillIn(id){
                  '<marker id="caro" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#e0a93b"/></marker>'+
                  '<marker id="uaro" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#8a94a3"/></marker>';
   vp.appendChild(defs);
-  const groupG=el('g',{}); vp.appendChild(groupG); currentGroupLayer=groupG;   // family background boxes (tree mode)
+  const groupG=el('g',{}); vp.appendChild(groupG); currentGroupLayer=groupG;   // family background boxes (behind edges)
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG);vp.appendChild(nodeG);
+  const groupLabelG=el('g',{}); vp.appendChild(groupLabelG); currentLabelLayer=groupLabelG;   // group labels (drawn on top of edges/nodes)
   const linkEls=links.map(l=>{
     const cl = l.type==='inh'?'edge inh':l.type==='comp'?'edge comp':'edge use';
     const p=el('path',{class:cl});
@@ -1975,13 +1977,13 @@ function drillIn(id){
   currentDraw=draw; currentNodes=nodes;
   if(layoutMode==='tree'){
     if(raf){cancelAnimationFrame(raf);raf=null;}
-    currentRelayout=()=>{ layoutDetail(nodes,links,spread); renderGroups(groupG); draw(); };   // no camera change
+    currentRelayout=()=>{ layoutDetail(nodes,links,spread); renderGroups(groupG, groupLabelG); draw(); };   // no camera change
     currentRelayout(); fitView(nodes,{widthFit:true});
   } else {
     // Seed force from the grouped layout so families start spread apart (not piled at the center),
     // then relax with weak gravity toward the seed centroid + strong repulsion so edges stay uncluttered.
     layoutDetail(nodes,links,spread);
-    TREE_GROUPS=null; renderGroups(groupG);                 // no family boxes in force mode
+    TREE_GROUPS=null; renderGroups(groupG, groupLabelG);                 // no family boxes in force mode
     let sx=0,sy=0; nodes.forEach(n=>{sx+=n.x;sy+=n.y;}); sx/=(nodes.length||1); sy/=(nodes.length||1);
     fitView(nodes,{widthFit:true});
     currentRelayout=null; let fitted=false;
