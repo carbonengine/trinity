@@ -57,7 +57,8 @@
   #panel.hidden{display:none}
   #panel h2{margin:0 0 2px;font-size:15px}
   #panel .tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:10px;margin:2px 4px 6px 0}
-  #panel .pp{color:var(--muted);font-size:12px;margin:6px 0 10px;line-height:1.45}
+  #panel .pp{color:var(--muted);font-size:12px;margin:6px 0 8px;line-height:1.45}
+  #panel .ppd{color:#aeb9c6;font-size:11.5px;margin:0 0 11px;line-height:1.55;padding-top:6px;border-top:1px solid var(--line)}
   #panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);
     margin:12px 0 4px;border-bottom:1px solid var(--line);padding-bottom:3px}
   #panel ul{margin:4px 0;padding-left:16px}
@@ -1180,6 +1181,209 @@ const MORE = {
 ]
 };
 
+/* ====== Longer descriptions (shown under the short summary). Only classes whose behaviour is well
+   established from their headers/bases/composition are included — the rest intentionally have none. ====== */
+const DETAIL = {
+// --- Blue framework ---
+"IRoot":"The reference-counted, reflectable base interface that virtually every Trinity object derives from. It provides object identity, lifetime management (ref-counting) and the runtime reflection the engine and its Python/Blue bindings depend on.",
+"IInitialize":"Contract for two-phase construction: an object is created and its properties set, then a separate initialization step finishes wiring it up. Anything needing setup after deserialization implements this.",
+"INotify":"Contract for objects that react to property-change notifications, so dependent state stays in sync when a bound value changes.",
+"Tr2DeviceResource":"Base for objects that own GPU resources. It participates in graphics-device lifecycle callbacks so its resources can be released and recreated when the device is lost or reset.",
+"BlueAsyncRes":"Base for assets loaded asynchronously and cached, letting the engine request a resource and keep running while it streams in from disk.",
+// --- Core · Math & Transform ---
+"Tr2Transform":"A hierarchical scene-graph node holding position, rotation and scale, optionally driven by a curve set for animation. As an ITr2Renderable it can carry a mesh and submit it for drawing, and it parents child transforms so moving it moves the whole subtree.",
+"TriFrustum":"A view frustum built from the camera's view and projection, storing its bounding planes. Used to cull objects with bounding-box/sphere tests before they reach the GPU.",
+"TriFrustumOrtho":"An orthographic frustum, used chiefly for shadow-map rendering where the light projects in parallel rather than perspective.",
+"TriProjection":"Wraps a perspective or orthographic projection matrix for a view/camera.",
+"TriView":"Wraps the camera view (eye) matrix that positions and orients the viewpoint for rendering.",
+"TriMatrix":"A Blue/Python-exposed wrapper around the 4x4 matrix value type so scripts can read and manipulate transforms.",
+"TriVector":"A Blue/Python-exposed wrapper around the Vector3 value type.",
+"TriQuaternion":"A Blue/Python-exposed wrapper around the quaternion rotation value type.",
+"TriColor":"A Blue/Python-exposed RGBA colour, with HSV helpers, for scripting material and effect colours.",
+"TriRigidOrientation":"Integrates angular motion under torque to produce a smoothly-changing orientation; exposed as a quaternion function so it can drive animated rotations.",
+"TriPoolAllocator":"A linear (bump) allocator for fast, short-lived per-frame allocations that are all released together at frame end.",
+"Tr2VirtualAllocator":"Manages sub-allocations inside a large reserved block of virtual memory — the backing strategy for pooling GPU buffer/texture memory.",
+"Tr2PlatformInfo":"Reports platform capabilities and performance tier so the engine can scale features to the hardware.",
+// --- trinityal (HAL) ---
+"Tr2RenderContextAL":"The platform-abstracted command context: it records draw/dispatch commands and binds resources (shaders, buffers, textures, samplers) to the pipeline. Backends (DX11/DX12/Metal/Stub) implement it behind this interface.",
+"Tr2PrimaryRenderContextAL":"The primary context, extending the render context with device creation, capability queries and swap-chain presentation.",
+"Tr2BufferAL":"A GPU buffer (vertex, index, constant or structured), owned as a device resource so it survives device reset.",
+"Tr2TextureAL":"A GPU texture (1D/2D/3D/cube, MSAA, mip-mapped), the backend-agnostic texture resource other systems wrap.",
+"Tr2ShaderAL":"A single compiled shader stage plus its bytecode and reflected signature.",
+"Tr2ShaderProgramAL":"A linked, multi-stage shader program with its register map, ready to bind to the pipeline.",
+"Tr2ResourceSetAL":"A descriptor set grouping the SRVs/UAVs/samplers a draw needs, bound to the context as a unit.",
+"Tr2SwapChainAL":"The window presentation swap chain, owning its back-buffer render target(s).",
+"Tr2FenceAL":"A CPU/GPU synchronisation fence used to know when the GPU has finished with a resource.",
+"Tr2RtTopLevelAccelerationStructureAL":"The ray-tracing top-level acceleration structure — the scene of instances the GPU traverses when tracing rays.",
+"Tr2RtBottomLevelAccelerationStructureAL":"A ray-tracing bottom-level acceleration structure built from a mesh's geometry, referenced by TLAS instances.",
+"Tr2VertexDefinition":"Describes a vertex format — the usage, type and stream of each attribute — used to build vertex layouts.",
+"ALResult":"An HRESULT-style result wrapper conveying success or a specific failure (device lost, out-of-memory, etc.) across the HAL.",
+"Tr2ObjectFactory":"A generic caching factory that creates and reuses platform objects so equivalent states/objects aren't rebuilt.",
+// --- Resources ---
+"TriTextureRes":"An asynchronously-loaded, cached GPU texture resource. It wraps the platform texture, supports level-of-detail streaming and can act as a render target, and exposes itself to shaders as a texture provider.",
+"TriGeometryRes":"An async, cached mesh resource loaded from Granny/CMF data. It provides vertex/index data, LODs, skeleton and (from low LODs) audio-occlusion geometry, and feeds instanced rendering.",
+"Tr2ImageRes":"A CPU-side image (PNG/DDS) held without creating a GPU resource — useful for processing or readback.",
+"TriGrannyRes":"Holds raw Granny skeletal and animation data loaded from a .gr2/CMF file, the source for skeletons, animations and Granny-driven curves.",
+"Tr2EffectRes":"A compiled effect file with its shader permutations, loaded asynchronously and shared by the Tr2Effect instances that use it.",
+"Tr2GrannyStateRes":"A GState animation state-machine resource that drives parameter-based animation blending.",
+"Tr2LightProfileRes":"Loads an IES photometric profile and turns it into a texture so lights can reproduce real-world falloff.",
+"Tr2TexturePipeline":"Runs an ordered chain of texture-processing steps (load, compress, mip-generate, channel-pack) to produce a final texture resource.",
+"Tr2TextureLodManager":"A singleton that budgets GPU/CPU texture-LOD memory, deciding which mip levels to keep resident.",
+"Tr2CmfContents":"Reads a CMF file, decompressing it and exposing typed views onto its sections (geometry, skeleton, animation, etc.).",
+// --- Shader & Materials ---
+"Tr2Material":"Holds the per-pass shader state and material parameters for drawing — the base that binds a shader and its inputs.",
+"Tr2Effect":"A runtime effect instance built from a Tr2EffectRes. It owns a variable store and a set of typed parameters and drives the actual shader state for each render pass; it is the object materials and post-effects configure.",
+"Tr2Shader":"Immutable compiled shader state plus reflection describing its techniques, passes and inputs.",
+"Tr2EffectStateManager":"Applies render state, shader program and vertex declaration to the context for a given pass, and manages the constant buffers involved.",
+"ITriEffectParameter":"Base contract for a shader parameter — a named value bound into the pipeline. Concrete types cover floats, vectors, matrices, textures and buffers.",
+"TriTextureParameter":"A texture-valued shader parameter that is LOD-aware, sourcing its texture from a texture provider such as TriTextureRes.",
+"Tr2VariableStore":"A hierarchical repository of named shader/effect values (floats, vectors, matrices, textures, GPU buffers). Child stores resolve names against their parent, so shared values can be overridden locally.",
+"IShaderConfigurer":"Contract for objects that set shader options dynamically, toggling permutation flags at runtime.",
+// --- Font ---
+"Tr2FontManager":"A singleton FreeType wrapper that loads fonts and caches rasterised glyphs for the 2D UI.",
+"Tr2FontMeasurer":"Measures and lays out text (using the font manager) so the sprite system can render strings.",
+// --- Core · Renderer & Device ---
+"Tr2Renderer":"The static rendering facade: it owns global render state such as the active effects, shader model and frame timing that the rest of the pipeline queries.",
+"Tr2RenderContext":"The engine-side, thread-aware render context built on the HAL context. It accumulates and submits draw batches and manages effect state for a frame.",
+"TriDevice":"Owns graphics-device creation, the application window/viewport and the per-frame update that drives the render jobs.",
+"TriRenderBatch":"A minimal draw-batch descriptor pairing a material/shader with per-object data — the unit the renderer sorts and submits.",
+"Tr2GpuBuffer":"A typed GPU buffer wrapper over the HAL buffer, used for vertex/index/constant/structured data.",
+"Tr2GpuStructuredBuffer":"A structured GPU buffer (array of records) for compute and data-driven rendering.",
+"Tr2SuballocatedBuffer":"Carves many small allocations out of one large GPU buffer via a virtual allocator, reducing allocation overhead.",
+"Tr2GpuResourcePool":"Pools transient and persistent GPU textures/buffers across frames so passes can borrow and return them instead of allocating.",
+"Tr2RenderTarget":"A colour render target (optionally MSAA or an array) that a pass renders into and later reads as a texture.",
+"Tr2DepthStencil":"A depth/stencil surface used for depth testing and stencil effects.",
+"Tr2SwapChain":"The presentation chain, owning the back-buffer render target and depth surface shown on screen.",
+"Tr2DynamicRingBuffer":"A GPU buffer written fresh each frame, using fence tracking so the CPU never overwrites data the GPU is still reading.",
+"Tr2LightManager":"Gathers the scene's lights into GPU structures and does tiled light accumulation plus shadow-atlas management for the lighting passes.",
+"Tr2ShadowMap":"Renders and stores a (cascaded) shadow map and can denoise it, providing the depth comparison used to shadow the scene.",
+"Tr2ShLightingManager":"Builds spherical-harmonics lighting from light sources to give objects cheap, smooth ambient/indirect lighting.",
+"Tr2ReflectionProbe":"Renders the surroundings into a cubemap so nearby surfaces can show local reflections.",
+"Tr2SSAO":"Computes screen-space ambient occlusion (via FFX CACAO/CORTAO) to darken creases and contact areas.",
+"Tr2VolumetricsRenderer":"Renders volumetric fog through a froxel grid, sampling the light manager and shadow maps to light the participating media.",
+"Tr2Blitter":"Draws a full-screen textured quad to copy or composite one render target into another.",
+"Tr2QuadRenderer":"Batches and draws many textured quads efficiently through a per-frame dynamic vertex ring.",
+"Tr2TextureAtlas":"Packs many small textures into a single atlas texture to cut down on binds and draw calls.",
+"Tr2MaterialParameterStore":"A hierarchical store of shader constants that objects layer, so parameters can be set globally and overridden per object.",
+// --- Core · Mesh & Skinning ---
+"Tr2MeshBase":"The core mesh representation: it groups geometry into areas by render-batch type, binds to a skeleton, manages LODs and can expose ray-tracing geometry. Renderable objects hold one to describe their drawable surface.",
+"Tr2Mesh":"A static mesh built on Tr2MeshBase that additionally supports morph-target animation.",
+"Tr2MeshArea":"A sub-region of a mesh with its own material/effect; it references its owner mesh and can carry a ray-tracing counterpart.",
+"Tr2Model":"A composite of several meshes treated as one drawable object.",
+"Tr2SkinnedModel":"A skeletal model bound to a skeleton so its meshes deform with the bones.",
+"Tr2SkinnedObject":"A runtime rigged instance: it holds a skinned model, takes bone transforms from an animation updater, computes the skinning matrices, and selects a LOD proxy for drawing.",
+"Tr2PrimitiveSet":"The base for authoring/debug primitives (lines, points, solids) that are renderable and pickable.",
+"Tr2InstancedMesh":"Renders many instances of a single mesh in one draw using per-instance data.",
+"Tr2RuntimeInstanceData":"CPU-backed instance data (e.g. the star map) that can also act as a generic particle emitter feeding a particle system.",
+"ITr2Renderable":"The contract by which an object contributes to a frame: it submits its render batches, grouped by batch type, to the accumulator.",
+"ITr2AnimationUpdater":"The contract for an animation source: it supplies bone transforms and names (before/after the physics update) to whatever it drives.",
+// --- RenderJob (render graph) ---
+"TriRenderJob":"An ordered list of render steps that together produce a result (a frame, a shadow map, a probe face). It is the reusable, composable unit of the render graph.",
+"TriRenderStep":"The abstract base for a single render-graph operation; concrete steps clear targets, set state/view, render scenes or objects, run compute, copy/resolve, or run nested jobs.",
+"Tr2RenderJobs":"Schedules render jobs across modes (recurring, once, chained), driving what the device renders each frame.",
+"TriStepRenderScene":"A step that renders an entire scene through its normal pass.",
+"TriStepRenderObject":"A step that gathers and submits the render batches of a single renderable.",
+"TriStepRunComputeShader":"A step that dispatches a compute shader.",
+"TriStepRunJob":"A step that runs a nested render job, allowing jobs to be composed recursively.",
+// --- Lights ---
+"Tr2Light":"The base light, carrying colour, position, brightness, shadow settings and an optional IES profile. Point, spot, faction and textured variants specialise it, and the light manager consumes them.",
+"Tr2PointLight":"An omnidirectional point light.",
+"Tr2SpotLight":"A cone light with inner and outer angles.",
+"Tr2FactionLight":"A light that inherits its colour from a ship's faction/SOF data so team colours propagate automatically.",
+"ITr2LightOwner":"The component contract for objects that own and expose lights to the scene.",
+// --- PostProcess ---
+"Tr2PostProcess2":"The post-processing container: it owns the chain of individual effects (bloom, DOF, TAA, tonemap, colour-correct, …) and hands them to the renderer to run in order.",
+"Tr2PostProcessRenderer":"Executes the post-process chain on the GPU, using pooled resources and the render context to run each effect's shaders.",
+"Tr2PPEffect":"The base for a single post-process stage; each subclass implements one screen-space effect.",
+"Tr2PPTaaEffect":"Temporal anti-aliasing, accumulating jittered frames to smooth edges over time.",
+"Tr2PPTonemappingEffect":"Maps HDR colour to displayable LDR (ACES/AgX style).",
+"Tr2PPDepthOfFieldEffect":"Simulates camera focus with bokeh blur based on depth.",
+"Tr2PPBloomEffect":"Adds glow by blurring and adding back bright regions.",
+// --- Raytracing ---
+"Tr2RaytracingManager":"Orchestrates hardware ray-traced shadows: it maintains the ray-tracing geometry and acceleration structures, dispatches the trace and denoises the result.",
+"Tr2RaytracingGeometry":"Holds the meshes, acceleration structures and material data the ray tracer traverses.",
+// --- Core · Animation & Binding ---
+"Tr2GrannyAnimation":"The primary skeletal-animation controller. It manages blended animation layers and per-bone offset corrections, evaluates the pose from Granny/CMF data, and (as an animation updater) supplies bone transforms to the skinned meshes it is bound to.",
+"Tr2GrannyAnimationLayer":"One blended animation layer: it runs a CMF animation sequencer, supports additive blending and control parameters, and carries morph-target and text-event tracks.",
+"Tr2GStateAnimation":"A state-machine-driven animation controller: a GState character instance transitions between states based on parameters (exposed via Tr2GStateParameter) to blend animations.",
+"GrannyBoneOffset":"Stores per-bone translation/rotation corrections that patch a rig without authoring a new animation.",
+"Tr2DynamicBinding":"Connects a source attribute on one object to a destination attribute on another, copying the value each update with optional delay, scaling and time-rebasing.",
+"TriValueBinding":"Copies a typed value from one object attribute to another, with scaling/offset and support for component-level targets (e.g. only vector.x) and weak references.",
+"Tr2VariableStore":"A hierarchical store of named engine/shader values that child stores resolve against their parent — the mechanism for sharing and overriding effect values.",
+"TriVariable":"A polymorphic value holder (float, vector, matrix, texture, GPU buffer) that can bind itself into constant buffers, resource sets and UAVs for effects.",
+"TriSequencer":"Blends several vector/colour/scalar functions together with operators (multiply, add, average) to produce one time-varying value.",
+"TriObserverLocal":"Localises an observer's position and facing (for audio and debug rendering) relative to a placement observer, keeping the listener in sync with the camera/player.",
+"PriorityBlend":"A framework for blending an attribute from multiple contributors by priority and intensity, accumulating weighted values (sum / max-weight) — used where several systems fight over one value.",
+// --- Curves & Faders ---
+"Tr2CurveScalar":"A keyframed scalar curve interpolated with Hermite cubics; the building block for higher-dimensional curves.",
+"Tr2CurveVector3":"A 3D curve assembled from three scalar curves (one per axis).",
+"Tr2CurveQuaternion":"A rotation curve interpolated with quaternion slerp.",
+"Tr2CurveScalarExpression":"A scalar value computed from a parsed expression, letting authored formulas drive animation.",
+"Tr2GrannyTrack":"The abstract base for playing back a track baked in Granny data; transform, vector and event variants specialise it.",
+"TriCurveSet":"A container that plays a group of named curves in sync and binds their outputs to target attributes, with named looping time ranges — the unit an animation 'clip' is built from.",
+"Tr2ScalarFader":"A simple controller that fades a value in and out over time.",
+// --- Controllers ---
+"Tr2Controller":"The main behaviour controller: it owns typed variables, one or more state machines and named event handlers, and drives an object by evaluating transitions and running the actions attached to states and events. It is exposed to Blue/Python.",
+"Tr2TimelineController":"A controller that schedules actions at specific times along tracks, rather than via a state machine.",
+"Tr2StateMachine":"A variable-driven state machine: it holds states and evaluates transition conditions to decide the current state.",
+"Tr2StateMachineState":"A single state with entry actions, outgoing conditional transitions and optional finalizers that gate leaving it.",
+"Tr2ControllerExpression":"Evaluates an authored expression (via the CcpParser) to produce the value/condition used by transitions and actions.",
+"ITr2ControllerAction":"The base contract for an action a controller runs — the family covers animating values, playing curves/sounds/particles, setting shader options, binding audio RTPC, running Python, and more.",
+"Tr2ActionAnimateValue":"An action that animates a bound target attribute along a curve over time.",
+"Tr2ActionPlaySound":"An action that plays an audio event through a named emitter.",
+"Tr2SyncToAnimation":"A state finalizer that only lets a transition complete once an animation mask has finished, keeping behaviour in step with animation.",
+// --- Particle ---
+"Tr2ParticleSystem":"A CPU particle system: it stores particle element data and steps it each frame under a set of forces and collision constraints, with emitters spawning new particles. It exposes itself as instance data so the particles can be drawn.",
+"Tr2GpuParticleSystem":"A GPU particle system that simulates particles in compute shaders, using structured buffers and an effect, for high particle counts.",
+"ITr2GenericEmitter":"The contract for a particle emitter — static (one-shot from geometry), dynamic (continuous via attribute generators) or GPU-backed.",
+"ITr2ParticleForce":"The contract for a force acting on particles; implementations include direct, drag, vortex, turbulence and attractor forces.",
+"ITr2AttributeGenerator":"Fills in a new particle's element values (position, velocity, colour, …) from the parent state and random seeds when it is spawned.",
+// --- Eve · Space Objects ---
+"EveEntity":"The component-registry base for EVE object types: it owns a registry of component collections, giving objects an entity-component structure.",
+"EveSpaceObject2":"The base class for everything that exists in space (ships, stations, missiles, drones). As a renderable, world-positioned, shadow-casting entity it composes a mesh, skeletal animation, lights and named locators, and is the object the SOF pipeline builds.",
+"EveMobile":"An EveSpaceObject2 that carries turrets — the base for objects that can mount weapons.",
+"EveShip2":"A ship: an EveMobile that additionally carries booster/engine effects.",
+"EveStation2":"A station object, an EveSpaceObject2 that carries sprite sets for its many small lights and details.",
+"EveMissile":"A missile (or MIRV) space object with a warhead.",
+"EveTurretSet":"Manages a set of instanced turrets on a ship: it handles their targeting, firing effects and animation, and draws them efficiently as instances while casting shadows.",
+"EveTurretFiringFX":"Drives a turret's firing visuals — muzzle flashes and beam/projectile stretch elements — via a controller and curve sets.",
+"EveBoosterSet2":"Manages a ship's engine boosters: the glow effects, trails and lights that respond to throttle.",
+"EveStretch2":"A stretched beam element used for lasers and missile trails, drawn with an effect and lit by a point light.",
+"EveSOF":"The Ship Object Factory: it builds a fully-assembled space object from a DNA string, resolving hull, faction and race data via the SOF data manager.",
+"EveSOFDNA":"Parses and represents a SOF DNA descriptor (hull/faction/race selections) used to build an object.",
+"EveLocator2":"A named static transform on an object used to attach children (turrets, effects, sprites) at the right place.",
+// --- Eve · Scene, Camera, UI ---
+"EveSpaceScene":"The central EVE scene container. It holds the space objects, static particles, instanced meshes, post-processing and the virtual-camera system, and drives the passes for shadows, main rendering and picking.",
+"EveTransform":"A hierarchical scene node (a Tr2Transform that is also an EVE space object) supporting LOD, curve-set animation and attached particle emitters, with children forming the effect hierarchy.",
+"EveEffectRoot2":"The root of an effect/emitter hierarchy: it owns child effects, lights, controllers and curve sets, and is what an authored visual effect (explosion, warp, etc.) is built around.",
+"EvePlanet":"Renders a planet — an effect root extended with impact locators, atmosphere and terrain child meshes.",
+"EveComponentRegistry":"Holds an object's component collections, implementing the entity-component structure EveEntity exposes.",
+"EveVirtualCameraSystem":"Manages multiple virtual cameras and blends/transitions between them.",
+"EveCamera":"The classic orbit/dolly target camera with a look-at target and distance control.",
+"IEveVolume":"The contract for a spatial volume (sphere, box, ellipsoid) used for containment/falloff queries such as fog or effect regions.",
+"EveLensflare":"Renders a sun lens-flare, using occlusion queries so the flare fades when the light source is hidden.",
+"EveSpaceSceneRenderDriver":"The render-graph node that drives an EveSpaceScene end to end: shadows, then the main pass, then post-processing, then upscaling.",
+"EveUpdateContext":"Carries the per-frame update state — time, world origin, view frustum and LOD thresholds — passed through the scene's update.",
+// --- Sprite2d (2D / UI) ---
+"Tr2Sprite2dScene":"The 2D renderer: it walks a hierarchy of sprite objects, builds a display list and draws them (textured quads, lines, polygons, text) over the 3D scene for the UI/HUD.",
+"Tr2SpriteObjectBase":"The base 2D object with display state, position and hierarchy membership.",
+"Tr2TexturedSpriteObject":"A sprite object that owns primary/secondary textures — the base for the visible sprite types.",
+"Tr2Sprite2dContainer":"A container that groups child sprites, gathering them recursively with clipping and caching.",
+"Tr2Sprite2dTextObject":"A text sprite that measures its string with the font system and renders the glyphs.",
+"Tr2Sprite2dRenderJob":"Embeds a 3D render job inside the 2D hierarchy, so a rendered scene can appear as an element of the UI.",
+// --- Interior ---
+"Tr2InteriorScene":"The interior (walking-in-station) scene: it handles visibility culling, per-object dynamic lighting, shadows and multi-pass rendering of placeables and characters.",
+"Tr2InteriorPlaceable":"An instanced interior object (furniture, props) rendered with per-object spherical-harmonics lighting from nearby light sources.",
+"Tr2IntSkinnedObject":"An interior skinned character, a Tr2SkinnedObject specialised with per-bone interior lighting and picking.",
+"Tr2InteriorLightSource":"An interior point/spot light with colour temperature and shadows that contributes to nearby objects' light sets.",
+// --- Wod ---
+"WodPlaceableRes":"A world-object-definition resource holding the geometry and data for an instanced interior placeable.",
+// --- UI / Window ---
+"Tr2MainWindow":"The application main window: it manages window state, fullscreen/resolution changes, the mouse cursor and input events.",
+// --- Audio ---
+"Tr2AudioStretchBase":"A spatial 'stretch' sound built from three Wwise emitters (source, destination and the stretch between) so a beam or trail can be heard along its length."
+};
+
 /* ============================ APP ============================ */
 const svg=document.getElementById('svg'), vp=document.getElementById('vp');
 const panel=document.getElementById('panel'), crumb=document.getElementById('crumb');
@@ -1743,6 +1947,7 @@ function selectClass(s,c){
   h+=`<span class="tag" style="background:${col}33;color:${col}">${c.k}</span>`;
   h+=`<span class="tag" style="background:#2a323d;color:#cbd5e1">${s.label}</span>`;
   h+=`<div class="pp">${c.p||''}</div>`;
+  if(DETAIL[c.n]) h+=`<div class="ppd">${DETAIL[c.n]}</div>`;
   if(c.b&&c.b.length){ h+=`<h3>Inherits</h3><ul>`; c.b.forEach(b=>h+=`<li>${pill(b)}</li>`); h+=`</ul>`; }
   if(c.h&&c.h.length){ h+=`<h3>Holds / composes</h3><ul>`; c.h.forEach(x=>h+=`<li>${pill(x)}</li>`); h+=`</ul>`; }
   // derived
