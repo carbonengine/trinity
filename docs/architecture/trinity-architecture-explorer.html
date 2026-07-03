@@ -19,6 +19,9 @@
     border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:5}
   header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.2px;white-space:nowrap}
   header h1 small{color:var(--muted);font-weight:400;font-size:11px}
+  header h1 .ver{display:inline-block;font-size:10.5px;font-weight:600;color:var(--accent);text-decoration:none;
+    background:var(--accent-dim,#12324a);border:1px solid var(--accent);border-radius:10px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+  header h1 .ver:hover{background:var(--accent);color:#06121f}
   .crumb{color:var(--muted);font-size:12px}
   .crumb b{color:var(--fg)}
   button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);
@@ -129,7 +132,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>Trinity Engine <small>· Architecture Explorer</small></h1>
+    <h1>Trinity Engine <small>· Architecture Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.1" target="_blank" rel="noopener" title="Trinity source version this map is built from">v4.0.1</a></h1>
     <span class="crumb" id="crumb">Subsystem overview</span>
     <button id="back" style="display:none">&larr; Overview</button>
     <input id="search" placeholder="Search classes / subsystems…" list="allnames" autocomplete="off"/>
@@ -2011,6 +2014,7 @@ function el(tag,attrs){ const e=document.createElementNS(SVGNS,tag); for(const k
 
 /* ============ OVERVIEW (subsystem interplay) ============ */
 function showOverview(){
+  syncHash('overview');   // reflect into browser history (back/forward)
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
   hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set(); currentExtChip=null;
@@ -2092,6 +2096,7 @@ function showOverview(){
 /* ============ DETAIL (class diagram for one subsystem) ============ */
 function drillIn(id, keepGroup){
   const s=subById[id]; if(!s)return;
+  syncHash(id);   // reflect into browser history (back/forward); no-op when re-rendering the same subsystem (e.g. group focus)
   if(!keepGroup) curGroup=null;
   view=id; curSub=s; currentExtChip=null;   // rebuild clears the old chip element
   // A grouped subsystem shown with All-classes on can be focused on one role-group (an extra hierarchy level).
@@ -2559,8 +2564,24 @@ function cvShowFile(i){
   [...document.getElementById('cvtabs').children].forEach((t,k)=>t.classList.toggle('active',k===i));
 }
 
-// go
-showOverview();
+/* ---- browser history: back/forward via hash routing (works on file:// and http) ----
+   Each view (overview or a subsystem id) is a URL hash → its own history entry, so the browser
+   back/forward buttons move between overview↔subsystem and subsystem↔subsystem. Also deep-linkable. */
+let curRoute=null, hashLock=false;
+function routeId(){ const h=location.hash?decodeURIComponent(location.hash.slice(1)):''; return (h && subById[h])?h:'overview'; }
+function syncHash(v){                 // called by showOverview/drillIn to reflect the current view into the URL
+  if(v===curRoute) return;            // same route (e.g. group-focus re-render) → no new history entry
+  curRoute=v;
+  const target=(v==='overview'?'':v), cur=location.hash.replace(/^#/,'');
+  if(cur===target) return;            // hash already correct → don't lock (no hashchange would fire)
+  hashLock=true;                      // ignore the hashchange our own write triggers
+  try{ location.hash=target; }catch(e){}
+}
+function go(v){ curRoute=v; if(v==='overview'||!subById[v]) showOverview(); else drillIn(v); }   // render a route WITHOUT adding history
+window.addEventListener('hashchange',()=>{ if(hashLock){ hashLock=false; return; } go(routeId()); });
+
+// go — initial route (supports deep-link via #<SubsystemId>)
+go(routeId());
 </script>
 </body>
 </html>
