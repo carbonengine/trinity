@@ -2127,7 +2127,9 @@ function drillIn(id, keepGroup){
   }
   const links=[]; const eseen=new Set();
   function addLink(from,to,type){
-    if(type==='inh'&&!filt.inh)return; if(type==='comp'&&!filt.comp)return; if(type==='use'&&!filt.use)return;
+    // inheritance links are ALWAYS built — they drive the grouping/ranking; they're just not DRAWN when filt.inh is off
+    // (so toggling Inheritance off hides the arrows but keeps the family/role boxes instead of collapsing to "others").
+    if(type==='comp'&&!filt.comp)return; if(type==='use'&&!filt.use)return;
     // When focused on one role-group, drop edges to same-subsystem classes that are filtered out —
     // otherwise cross-group refs spawn a swarm of ghost nodes. Genuinely external bases still ghost.
     if(curGroup){
@@ -2181,7 +2183,7 @@ function drillIn(id, keepGroup){
   const linkG=el('g',{}), nodeG=el('g',{});
   vp.appendChild(linkG);vp.appendChild(nodeG);
   const groupLabelG=el('g',{}); vp.appendChild(groupLabelG); currentLabelLayer=groupLabelG;   // group labels (drawn on top of edges/nodes)
-  const linkEls=links.filter(l=>!suppressed.has(l)).map(l=>{
+  const linkEls=links.filter(l=>!suppressed.has(l) && !(l.type==='inh' && !filt.inh)).map(l=>{   // inh links stay in `links` for layout/focus but aren't drawn when the filter is off
     const cl = l.type==='inh'?'edge inh':l.type==='comp'?'edge comp':'edge use';
     const p=el('path',{class:cl});
     if(l.type==='inh')p.setAttribute('marker-end','url(#tri)');
