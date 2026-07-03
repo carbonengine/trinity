@@ -1880,7 +1880,9 @@ function _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW){
 // detail layout: split into inheritance families, tile them; non-inheriting types go to an "others" grid
 function layoutDetail(nodes,links,spread){
   let maxH=34; nodes.forEach(n=>{ if(n.ch) maxH=Math.max(maxH,n.ch*2); });   // rows must clear the tallest box (hub-relationship nodes grow)
-  const gapX=22*Math.max(0.6,spread), gapY=Math.max(94,maxH+28)*Math.max(0.8,spread*0.85);
+  // Fixed, generous margins — the hierarchical layout intentionally ignores the spacing slider. gapX is wide enough
+  // that a composition edge between horizontally-adjacent nodes isn't so short its diamond & arrowhead overlap.
+  const gapX=46, gapY=Math.max(96,maxH+30);
   const has={}; nodes.forEach(n=>has[n.id]=n);
   const bases={}, kids={}, adj={}; nodes.forEach(n=>{bases[n.id]=[];kids[n.id]=[];adj[n.id]=[];});
   links.forEach(l=>{ if(l.type!=='inh')return; if(!has[l.s.id]||!has[l.t.id])return;
@@ -1900,17 +1902,22 @@ function layoutDetail(nodes,links,spread){
   // width-fit target: pack to ~viewport width so it zooms to a readable level and scrolls vertically
   const rp=(view!=='overview')?330:0;
   const targetW=Math.max(560, W()-rp-70)/0.82;
-  const fams=Object.keys(groupMap).map(k=>{ const g=groupMap[k]; const sz=_layoutFamily(g.members,bases,kids,gapX,gapY,targetW*0.96); return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root}; });
+  const M=30;   // margin between group boxes — MUST match recomputeGroups so nothing snaps on first drag
+  // lay out each family locally, then record its box FOOTPRINT (padding matches _fitBox: +24 w, +34 h)
+  const fams=Object.keys(groupMap).map(k=>{ const g=groupMap[k]; const sz=_layoutFamily(g.members,bases,kids,gapX,gapY,targetW*0.96);
+    let la=1e9,lc=-1e9,lb=1e9,ld=-1e9;
+    g.members.forEach(m=>{ const hw=(m.cw||60),hh=(m.ch||17); la=Math.min(la,m._lx-hw); lc=Math.max(lc,m._lx+hw); lb=Math.min(lb,m._ly-hh); ld=Math.max(ld,m._ly+hh); });
+    return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root, la:la, lb:lb, bw:(lc-la)+24, bh:(ld-lb)+34}; });
   fams.sort((a,b)=>b.members.length-a.members.length);
-  const colGap=54*Math.max(0.7,spread), rowGap=54*Math.max(0.7,spread);
+  // tile the BOX footprints left→right (wrap at targetW) with a uniform M-gap between box edges — same spacing as drag reflow
   let cx=0, cy=0, rowH=0, rowIdx=0, ord=0;
-  fams.forEach(f=>{ if(cx>0 && cx+f.w>targetW){ cx=0; cy+=rowH+rowGap; rowH=0; rowIdx++; ord=0; }
-    f.ox=cx+f.w/2; f.oy=cy; f.row=rowIdx; f.ord=ord++; cx+=f.w+colGap; if(f.h>rowH)rowH=f.h;
-    f.members.forEach(m=>{ m.x=f.ox+m._lx; m.y=f.oy+m._ly; }); });
+  fams.forEach(f=>{ if(cx>0 && cx+f.bw>targetW){ cx=0; cy+=rowH+M; rowH=0; rowIdx++; ord=0; }
+    const ox=cx-(f.la-12), oy=cy-(f.lb-18);          // member origin so the fitted box lands exactly at (cx,cy)
+    f.row=rowIdx; f.ord=ord++;
+    f.members.forEach(m=>{ m.x=ox+m._lx; m.y=oy+m._ly; });
+    cx+=f.bw+M; if(f.bh>rowH)rowH=f.bh; });
   const singlesRow=rowIdx+1;
-  fams.forEach(f=>{ let a=1e9,b=1e9,c=-1e9,d=-1e9;
-    f.members.forEach(m=>{const hw=(m.cw||60);a=Math.min(a,m.x-hw);c=Math.max(c,m.x+hw);b=Math.min(b,m.y-17);d=Math.max(d,m.y+17);});
-    f.box={x:a-12,y:b-18,w:(c-a)+24,h:(d-b)+34}; });
+  fams.forEach(f=>{ f.box=_fitBox(f.members); });   // exact box from placed members (equals the tiled footprint)
   let minx=1e9,maxx=-1e9,maxy=-1e9;
   fams.forEach(f=>{ minx=Math.min(minx,f.box.x); maxx=Math.max(maxx,f.box.x+f.box.w); maxy=Math.max(maxy,f.box.y+f.box.h); });
   if(!fams.length){ minx=0; maxx=targetW; maxy=0; }
@@ -1919,10 +1926,11 @@ function layoutDetail(nodes,links,spread){
   if(singles.length){
     let w=0; singles.forEach(n=>{n._w=(n.cw||60)*2; if(n._w>w)w=n._w;});
     const cell=w+gapX, perRow=Math.max(3, Math.floor(targetW/cell)||3);
-    const rowsN=Math.ceil(singles.length/perRow), rowW=Math.min(singles.length,perRow)*cell-gapX;
-    const gy=maxy + (fams.length? rowGap*1.3 : 0) + 26;
+    const rowW=Math.min(singles.length,perRow)*cell-gapX;
+    const gy=maxy + (fams.length? M+35 : 20);          // ~M below the last family row (box fitted from members below)
     singles.forEach((n,i)=>{ n.x=midx-rowW/2 + (i%perRow)*cell + n._w/2; n.y=gy + Math.floor(i/perRow)*(gapY*0.7); });
-    singlesBox={members:singles, row:singlesRow, ord:0, x:midx-rowW/2-12, y:gy-30, w:rowW+24, h:(rowsN-1)*(gapY*0.7)+34+18, label:'others · '+singles.length+' (no shown inheritance)'};
+    singlesBox=_fitBox(singles); singlesBox.members=singles; singlesBox.row=singlesRow; singlesBox.ord=0;
+    singlesBox.label='others · '+singles.length+' (no shown inheritance)';
   }
   TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.label})), singles:singlesBox};
 }
@@ -1982,7 +1990,7 @@ function layoutOverview(nodes,links,spread){
   const maxR=order.length-1, rows={}; for(let r=0;r<=maxR;r++)rows[r]=[];
   nodes.forEach(n=>rows[n._r].push(n));
   _sweep(rows,maxR,idx,adj,adj);
-  _placeRows(rows,maxR,26*Math.max(0.7,spread),135*Math.max(0.9,spread*0.85));
+  _placeRows(rows,maxR,30,135);   // fixed margins — overview is always hierarchical, ignores the spacing slider
 }
 // frame the whole graph within the visible area (leaving room for the side panel)
 function fitView(nodes,opts){
@@ -2412,24 +2420,27 @@ document.getElementById('filters').addEventListener('change',ev=>{
   if(t.dataset.mode==='all'){showAll=t.checked;}
   if(view==='overview')showOverview(); else drillIn(view);
 });
-// Spacing slider — relax edges (force: reheat; hierarchical: re-space rows) without re-seeding
+// Spacing slider — ONLY affects the force layout (hierarchical uses fixed margins). Disabled otherwise.
 // hard isolation: the slider lives inside #filters — never let its events bubble to the rebuild handler
-document.getElementById('spread').addEventListener('change',e=>{ e.stopPropagation(); });
-document.getElementById('spread').addEventListener('input',e=>{
+const spreadEl=document.getElementById('spread');
+function updateSpreadEnabled(){ const on = layoutMode==='force'; spreadEl.disabled=!on;
+  spreadEl.closest('label').style.opacity = on ? '' : '.4'; }
+spreadEl.addEventListener('change',e=>{ e.stopPropagation(); });
+spreadEl.addEventListener('input',e=>{
   e.stopPropagation();
+  if(layoutMode!=='force') return;                              // hierarchical layout ignores the slider
   const old=spread||1; spread=parseFloat(e.target.value)||1;
   const r=spread/old; if(!isFinite(r)||r<=0||!currentNodes||!currentNodes.length) return;
-  // Re-space by UNIFORMLY scaling existing positions about the centroid — in BOTH layouts.
-  // No re-layout (so nothing re-wraps/re-orders) and no physics reheat, so the arrangement is preserved.
+  // Re-space by UNIFORMLY scaling existing positions about the centroid — preserves the arrangement (no reheat).
   if(raf){cancelAnimationFrame(raf);raf=null;}
   let sx=0,sy=0; currentNodes.forEach(n=>{sx+=n.x;sy+=n.y;}); sx/=currentNodes.length; sy/=currentNodes.length;
   currentNodes.forEach(n=>{ n.x=sx+(n.x-sx)*r; n.y=sy+(n.y-sy)*r; if(n.vx!=null){n.vx=0;n.vy=0;} });
   currentDraw();
-  recomputeGroups();          // re-fit family boxes to the re-spaced nodes
 });
 // Layout mode selector
-document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.target.value;
+document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.target.value; updateSpreadEnabled();
   if(view==='overview')showOverview(); else drillIn(view); });
+updateSpreadEnabled();   // hierarchical is the default → slider starts disabled
 
 /* ---- legend ---- */
 (function(){
