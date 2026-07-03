@@ -75,8 +75,9 @@
   #legend .row{display:flex;align-items:center;gap:7px}
   #legend .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto}
   #legend .ln{width:18px;height:0;border-top:2px solid;flex:0 0 auto}
-  #hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(22,28,36,.92);
-    border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:11px;color:var(--muted);pointer-events:none}
+  #hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(22,28,36,.92);
+    border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:11px;color:var(--muted);pointer-events:none;
+    max-width:60%;text-align:center}
   #groupbar{position:absolute;left:10px;top:10px;display:none;flex-wrap:wrap;gap:5px;max-width:calc(100% - 340px);
     background:rgba(22,28,36,.92);border:1px solid var(--line);border-radius:9px;padding:7px 9px;z-index:6;align-items:center}
   #groupbar.show{display:flex}
@@ -90,7 +91,7 @@
   .extchip-bg{fill:#1d2732;stroke:var(--accent);stroke-opacity:.6;stroke-width:1}
   .extchip:hover .extchip-bg{fill:#26333f;stroke-opacity:1}
   .extchip-t{fill:var(--accent);font-size:9px;font-weight:600}
-  #hublegend{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:none;flex-wrap:wrap;
+  #hublegend{position:absolute;left:50%;bottom:46px;transform:translateX(-50%);display:none;flex-wrap:wrap;
     gap:4px 10px;max-width:56%;align-items:center;background:rgba(22,28,36,.94);border:1px solid var(--line);
     border-radius:9px;padding:7px 11px;z-index:6;font-size:11px}
   #hublegend.show{display:flex}
@@ -1353,7 +1354,34 @@ const MORE = {
  ["Tr2UpscalingTechniqueAL","class",""],["Tr2UpscalingContextAL","class",""],["Tr2Fsr1UpscalingContext","class","Tr2UpscalingContextAL"],
  ["Tr2DlssUpscalingContext","class","Tr2UpscalingContextAL"],["Tr2Fsr3UpscalingContext","class","Tr2UpscalingContextAL"],["Tr2XessUpscalingContext","class","Tr2UpscalingContextAL"],
  ["Tr2MetalFxUpscalingContext","class","Tr2UpscalingContextAL"],["Tr2MetalFxUpscalingTechnique","class","Tr2UpscalingTechniqueAL"],
- ["Tr2UpscalingTechniqueDx11","class","Tr2UpscalingTechniqueAL"],["Tr2UpscalingTechniqueDx12","class","Tr2UpscalingTechniqueAL"]
+ ["Tr2UpscalingTechniqueDx11","class","Tr2UpscalingTechniqueAL"],["Tr2UpscalingTechniqueDx12","class","Tr2UpscalingTechniqueAL"],
+ // --- DX12 backend (trinityal/dx12) — descriptor-heap views, descriptor allocators, resource & debug helpers ---
+ ["DescriptorHeapViewDx12","class","","Base CPU view into a DX12 descriptor heap"],
+ ["RenderTargetViewDx12","class","DescriptorHeapViewDx12","DX12 render-target view (RTV)"],
+ ["DepthStencilViewDx12","class","DescriptorHeapViewDx12","DX12 depth-stencil view (DSV)"],
+ ["ShaderResourceViewDx12","class","","DX12 shader-resource view (SRV)"],
+ ["UnorderedAccessViewDx12","class","ShaderResourceViewDx12","DX12 unordered-access view (UAV)"],
+ ["SamplerStateDx12","class","ShaderResourceViewDx12","DX12 sampler descriptor"],
+ ["GlobalDescriptorHeapAllocator","class","","Allocates from the persistent GPU-visible descriptor heap (DX12)"],
+ ["FrameLocalDescriptorHeapAllocator","class","","Per-frame ring sub-allocator for shader-visible descriptors (DX12)"],
+ ["GpuVisibleDescriptorAllocator","class","","Allocates GPU-visible descriptors for binding (DX12)"],
+ ["DescriptorStateCache","class","","Caches root-parameter → descriptor bindings between draws (DX12)"],
+ ["Tr2ResourceHelper","class","","DX12 resource creation, state-barrier and upload helper"],
+ ["GpuCrashTracker","class","","DX12 GPU crash-dump (NVIDIA Aftermath) tracker"],
+ ["GpuMarkerBuffer","class","","DX12 GPU debug-marker / breadcrumb buffer"],
+ ["PSODescription","class","","DX12 pipeline-state-object (PSO) description/builder"],
+ // --- Metal backend (trinityal/metal) ---
+ ["MetalContext","class","","Metal device + command-queue context — the Metal backend root"],
+ ["MetalWorkQueue","class","","Records & submits Metal render/compute/blit command encoders"],
+ ["MetalUtils","class","","Metal helper utilities (format conversion, constant-buffer allocation)"],
+ ["ResourceArrayArgumentBuffer","class","","Metal argument buffer backing bindless resource arrays"],
+ // --- DX11 backend (trinityal/dx11) ---
+ ["Tr2RenderStateEmulation","class","","Emulates PSO-style pipeline state on DX11 by caching blend/depth/rasterizer states"],
+ // --- Upscaling / super-resolution techniques (per-backend) ---
+ ["Tr2Fsr1UpscalingTechnique","class","","AMD FSR1 spatial upscaling technique"],
+ ["Tr2Fsr3UpscalingTechnique","class","","AMD FSR3 temporal upscaling technique (DX12)"],
+ ["Tr2XessUpscalingTechnique","class","","Intel XeSS upscaling technique (DX12)"],
+ ["Tr2DlssUpscalingTechnique","class","","NVIDIA DLSS upscaling technique"]
 ],
 "Core-Render":[
  ["Tr2AddSafeGrowableBuffer","class",""],["ITr2AtlasTextureNotifyTarget","interface",""],["Tr2DebugRenderer","class","ITr2DebugRenderer2"],
@@ -1704,8 +1732,34 @@ const GROUPERS = {
     if(/Particle/.test(n)) return "Particles";
     if(/Mesh|^EveChildLink$|^EveChildSpherePin$|Instanc/.test(n)) return "Meshes & instancing";
     return "Containers & core";
+  },
+  // trinityal (HAL): the shared Tr2*AL types are one interface set implemented per backend; split by backend.
+  "trinityal": function(n){
+    if(/Upscaling|Dlss|Fsr|Xess|Streamline|MetalFx/i.test(n)) return "Upscaling & super-res";
+    if(/Metal/.test(n) || n==='ResourceArrayArgumentBuffer') return "Metal backend";
+    if(/Dx12$/.test(n) || /^(GlobalDescriptorHeapAllocator|FrameLocalDescriptorHeapAllocator|GpuVisibleDescriptorAllocator|DescriptorStateCache|Tr2ResourceHelper|GpuCrashTracker|GpuMarkerBuffer|PSODescription)$/.test(n)) return "DX12 backend";
+    if(/Dx11$/.test(n) || n==='Tr2RenderStateEmulation') return "DX11 backend";
+    if(/Stub$/.test(n)) return "Stub backend";
+    return "Interfaces & resources";
   }
 };
+let currentGrouper=null;   // effective grouper for the current detail view — an explicit GROUPERS[id] or a synthesised
+                           // inheritance-family grouper; drives BOTH the layout grouping and the focus pills.
+// Synthesise a grouper from inheritance families so the focus pills work for EVERY subsystem (in All-classes mode),
+// not just the ones with an explicit GROUPERS entry. Labels match the hierarchical family boxes: a multi-member
+// family → its root class (most transitive descendants, ties broken toward the shallower rank); lone classes → "Other".
+function buildComponentGrouper(cls){
+  const uni=new Set(); cls.forEach(c=>{ uni.add(c.n); (c.b||[]).forEach(b=>{ if(!HIDE_BASES.has(b)) uni.add(b); }); });
+  const bases={},kids={},adj={}; uni.forEach(n=>{bases[n]=[];kids[n]=[];adj[n]=[];});
+  cls.forEach(c=>{ (c.b||[]).forEach(b=>{ if(HIDE_BASES.has(b)||!uni.has(b))return; bases[c.n].push(b);kids[b].push(c.n);adj[c.n].push(b);adj[b].push(c.n); }); });
+  const rank={},rv={}; function rk(id){ if(rank[id]!=null)return rank[id]; if(rv[id])return 0; rv[id]=true; let m=-1; bases[id].forEach(b=>m=Math.max(m,rk(b))); rv[id]=false; return rank[id]=m+1; } uni.forEach(rk);
+  const comp={}; let nc=0; uni.forEach(n=>{ if(comp[n]!=null)return; const q=[n];comp[n]=nc; while(q.length){const id=q.pop();(adj[id]||[]).forEach(m=>{if(comp[m]==null){comp[m]=nc;q.push(m);}});} nc++; });
+  const size={}; uni.forEach(n=>size[comp[n]]=(size[comp[n]]||0)+1);
+  const dc={},dv={}; function dcount(id){ if(dc[id]!=null)return dc[id]; if(dv[id])return 0; dv[id]=true; let s=0; (kids[id]||[]).forEach(k=>s+=1+dcount(k)); dv[id]=false; return dc[id]=s; } uni.forEach(dcount);
+  const root={}; uni.forEach(n=>{ const k=comp[n], r=root[k]; if(r==null || dc[n]>dc[r] || (dc[n]===dc[r] && rank[n]<rank[r])) root[k]=n; });
+  const label={}; uni.forEach(n=>{ label[n]= size[comp[n]]>1 ? root[comp[n]] : 'Other'; });
+  return function(n){ return label[n]||'Other'; };
+}
 
 // combined (curated key + full-enumeration extra) class list per subsystem, memoized
 const _combined={};
@@ -1895,8 +1949,8 @@ function layoutDetail(nodes,links,spread){
   nodes.forEach(n=>{ if(compId[n.id]!=null)return; const q=[n.id]; compId[n.id]=ncomp;
     while(q.length){ const id=q.pop(); (adj[id]||[]).forEach(m=>{ if(has[m]&&compId[m]==null){compId[m]=ncomp;q.push(m);} }); } ncomp++; });
   const compSize={}; nodes.forEach(n=>compSize[compId[n.id]]=(compSize[compId[n.id]]||0)+1);
-  // group each node: by an explicit role grouper for this subsystem if one exists, else by inheritance component
-  const grouper=(curSub&&GROUPERS[curSub.id])||null;
+  // group each node by the effective grouper (explicit or synthesised inheritance-family grouper); else raw components
+  const grouper=currentGrouper;
   const groupMap={}, singles=[];
   nodes.forEach(n=>{ const tag=grouper?grouper(n.id):null;
     if(tag){ (groupMap['t:'+tag]=groupMap['t:'+tag]||{label:tag,members:[]}).members.push(n); }
@@ -2099,16 +2153,20 @@ function drillIn(id, keepGroup){
   syncHash(id);   // reflect into browser history (back/forward); no-op when re-rendering the same subsystem (e.g. group focus)
   if(!keepGroup) curGroup=null;
   view=id; curSub=s; currentExtChip=null;   // rebuild clears the old chip element
-  // A grouped subsystem shown with All-classes on can be focused on one role-group (an extra hierarchy level).
-  const grouper = (showAll && GROUPERS[s.id]) ? GROUPERS[s.id] : null;
+  // Effective grouper: an explicit GROUPERS entry, else (in All-classes mode) a synthesised inheritance-family grouper.
+  // It drives the layout grouping AND the focus pills — so the pill filter now works for EVERY subsystem, not just Eve.
   const full = displayClasses(s);
+  currentGrouper = GROUPERS[s.id] || (showAll ? buildComponentGrouper(full) : null);
+  const grouper = currentGrouper;
+  const pills = showAll ? grouper : null;   // focus pills only appear in All-classes mode
+  if(!pills) curGroup=null;
   if(grouper && curGroup && !full.some(c=>grouper(c.n)===curGroup)) curGroup=null;   // stale focus → reset
   const cls = (grouper && curGroup) ? full.filter(c=>grouper(c.n)===curGroup) : full;
   const esc = t=>String(t).replace(/&/g,'&amp;');
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(s.label)+'</b>'
     +((grouper&&curGroup)?(' &nbsp;›&nbsp; <b>'+esc(curGroup)+'</b>'):'')
     +' <span style="color:var(--muted)">· '+cls.length+((grouper&&curGroup)?(' of '+full.length):'')+' classes'+(showAll?' (all)':'')+'</span>';
-  renderGroupBar(s, grouper, full);
+  renderGroupBar(s, pills, full);
   backBtn.style.display='';
   clearVp();
   T={x:40,y:40,k:1}; applyT();
@@ -2305,10 +2363,12 @@ backBtn.addEventListener('click',showOverview);
 
 // Group-focus bar: for grouped subsystems in All-classes mode, offer per-role-group focus pills.
 function renderGroupBar(s, grouper, full){
-  if(!grouper){ groupbar.classList.remove('show'); groupbar.innerHTML=''; curGroupKeys=[]; return; }
+  const hide=()=>{ groupbar.classList.remove('show'); groupbar.innerHTML=''; curGroupKeys=[]; };
+  if(!grouper){ hide(); return; }
   const esc = t=>String(t).replace(/&/g,'&amp;');
   const gc={}; full.forEach(c=>{ const k=grouper(c.n); gc[k]=(gc[k]||0)+1; });
   curGroupKeys = Object.keys(gc).sort((a,b)=>gc[b]-gc[a]);
+  if(curGroupKeys.length<2){ hide(); return; }   // only one group → nothing to focus
   let h='<span class="gblabel">Focus</span>';
   h+='<span class="gpill'+(!curGroup?' on':'')+'" onclick="window.__group(-1)">All · '+full.length+'</span>';
   curGroupKeys.forEach((k,i)=>{ h+='<span class="gpill'+(curGroup===k?' on':'')+'" onclick="window.__group('+i+')">'+esc(k)+' · '+gc[k]+'</span>'; });
