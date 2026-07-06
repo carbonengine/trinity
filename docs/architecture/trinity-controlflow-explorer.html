@@ -36,7 +36,7 @@
   svg.panning{cursor:grabbing}
   .edge{fill:none}
   .node{cursor:pointer}
-  .node text{fill:var(--fg);pointer-events:none;dominant-baseline:middle}
+  .node text{fill:var(--fg);pointer-events:none;dominant-baseline:middle;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
   .dim{opacity:.16;transition:opacity .13s}
   #panel{position:absolute;top:10px;right:10px;width:320px;max-height:calc(100% - 20px);overflow:auto;
     background:rgba(22,28,36,.97);border:1px solid var(--line);border-radius:10px;padding:14px;
@@ -576,7 +576,7 @@ function renderSequence(f){
   parts.forEach(p=>{ const w=colW-30, x=px[p.id]-w/2;
     const pg=el('g',{class:'seq-part'});
     pg.appendChild(el('rect',{x:x,y:headY,width:w,height:headH,rx:6,stroke:'var(--line)'}));
-    const t=el('text',{x:px[p.id],y:headY+17,'text-anchor':'middle'}); t.textContent=p.label; pg.appendChild(t);
+    const t=el('text',{x:px[p.id],y:headY+17,'text-anchor':'middle',fill:'var(--fg)'}); t.textContent=p.label; pg.appendChild(t);
     const s=el('text',{x:px[p.id],y:headY+33,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'}); s.textContent=SUBS[p.sub]||p.sub||''; pg.appendChild(s);
     pg.addEventListener('mouseenter',()=>focusParticipant(p.id)); pg.addEventListener('mouseleave',()=>focusParticipant(null));
     g.appendChild(pg);
@@ -634,7 +634,9 @@ function renderActivity(f){
   const rowH=96, cx0=520, gapWithin=46;
   for(let r=0;r<=maxR;r++){ const row=byRank[r]||[]; const tot=row.reduce((a,n)=>a+n._w,0)+gapWithin*Math.max(0,row.length-1); let cur=cx0-tot/2;
     row.forEach(n=>{ n.x=cur+n._w/2; n.y=50+r*rowH; cur+=n._w+gapWithin; }); }
-  const g=el('g',{}); vp.appendChild(g); const eLayer=el('g',{}); g.appendChild(eLayer); const nLayer=el('g',{}); g.appendChild(nLayer);
+  const g=el('g',{}); vp.appendChild(g);
+  const eLayer=el('g',{}); const nLayer=el('g',{}); const lLayer=el('g',{});   // edges → nodes → labels (labels always on top, never hidden by a line)
+  g.appendChild(eLayer); g.appendChild(nLayer); g.appendChild(lLayer);
   const nodeEls={};
   // edges — classify back edges once, then fan sibling labels into the empty band just below their source
   edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to]; e._back=!!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to)); });
@@ -647,12 +649,13 @@ function renderActivity(f){
     else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-22}`;
     p.setAttribute('d',d); p.setAttribute('marker-end','url(#cf-aarrow)'); eLayer.appendChild(p);
     if(e.label){
-      if(e._back){ const lx=bowX+8, ly=(a.y+b.y)/2;
-        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); t.textContent=e.label; eLayer.appendChild(t);
+      if(e._back){ // sit the label right at the loop's visible apex (rightmost point of the cubic), not out at the control point
+        const aR=a.x+a._w/2, bR=b.x+b._w/2, apexX=0.125*(aR+bR)+0.75*bowX, lx=apexX+7, ly=(a.y+b.y)/2;
+        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); t.textContent=e.label; lLayer.appendChild(t);
         contentRight=Math.max(contentRight, lx + e.label.length*5.3); }
       else { const sib=outLbl[e.from]||[e], i=Math.max(0,sib.indexOf(e)), n=sib.length, spread=78;
         const lx=a.x+(i-(n-1)/2)*spread, ly=a.y+46;            // in the node-free gap below the source
-        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); t.textContent=e.label; eLayer.appendChild(t); } }
+        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); t.textContent=e.label; lLayer.appendChild(t); } }
   });
   // nodes
   nodes.forEach(n=>{ const ng=el('g',{class:'node'}); const label=n.label||'';
@@ -689,7 +692,7 @@ function addDefs(){ if(defsAdded && vp.querySelector('defs')) return; const defs
    '<marker id="cf-arrow-ret" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--ret)"/></marker>'+
    '<marker id="cf-arrow-async" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--async)"/></marker>'+
    '<marker id="cf-arrow-self" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--self)"/></marker>'+
-   '<marker id="cf-aarrow" markerWidth="11" markerHeight="11" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7f8b99"/></marker>';
+   '<marker id="cf-aarrow" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L12,6 L0.5,11.5 Z" fill="#7f8b99"/></marker>';
   vp.insertBefore(defs,vp.firstChild); defsAdded=true;
 }
 function fitContent(a,b,c,d){ const gw=Math.max(1,c-a), gh=Math.max(1,d-b);
