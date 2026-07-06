@@ -76,6 +76,42 @@
   .act-sub{stroke-dasharray:none}
   .aedge{stroke:#7f8b99;fill:none;stroke-width:1.4} .aedgelabel{font-size:10px;fill:var(--decision);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
   .drillmark{fill:var(--accent);font-size:9px;font-weight:700}
+  /* source code viewer (double-click a node) */
+  #codeview{position:absolute;inset:0;background:rgba(8,12,16,.94);backdrop-filter:blur(3px);display:none;flex-direction:column;z-index:20}
+  #codeview.show{display:flex}
+  #cvhead{display:flex;align-items:center;gap:12px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .cvtitle{font-weight:600;font-size:13px;color:var(--fg)}
+  .cvpath{color:var(--muted);font-size:11px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  #cvtabs{display:flex;flex-wrap:wrap;gap:5px}
+  .cvtab{padding:3px 11px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:12px;background:var(--panel2);color:var(--fg);white-space:nowrap}
+  .cvtab.active{border-color:var(--accent);color:var(--accent)}
+  a.cvgh{color:var(--accent);font-size:12px;text-decoration:none} a.cvgh:hover{text-decoration:underline}
+  #cvsearch{background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--fg);padding:3px 8px;width:190px;font-size:12px}
+  #cvsearch:focus{outline:none;border-color:var(--accent)}
+  #cvsearchn{color:var(--muted);font-size:11px;min-width:44px}
+  #cvclose{margin-left:auto;border:none;background:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;padding:0 4px}
+  #cvmain{flex:1;display:flex;min-height:0}
+  #cvside{flex:0 0 250px;overflow:auto;border-right:1px solid var(--line);background:var(--panel);font-size:11.5px}
+  #cvside.empty{display:none}
+  .cvs-h{padding:9px 12px;color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}
+  .cvs-h b{color:var(--fg);text-transform:none;letter-spacing:0}
+  .cvs-item{display:flex;gap:7px;align-items:baseline;padding:5px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.04)}
+  .cvs-item:hover{background:var(--panel2)} .cvs-item.active{background:rgba(224,169,59,.14)}
+  .cvs-badge{flex:0 0 auto;font-size:9px;padding:0 5px;border-radius:8px;text-transform:uppercase}
+  .cvs-badge.def{background:#1f3a2a;color:#5fce8f} .cvs-badge.use{background:#28313d;color:#89a}
+  .cvs-ln{flex:0 0 auto;color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .cvs-code{flex:1 1 auto;color:#aeb9c7;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cvbody{flex:1 1 auto;overflow:auto;margin:0;padding:8px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:18px;color:#c9d4e0;tab-size:4;min-width:0}
+  #cvbody .cvmsg{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--muted);padding:14px 16px;line-height:1.5}
+  .cvln{display:flex}
+  .cvln>.g{flex:0 0 54px;text-align:right;padding:0 12px 0 0;color:#586372;user-select:none;border-left:3px solid transparent}
+  .cvln>.c{flex:1 1 auto;white-space:pre;padding-right:18px}
+  .cvln.cvmark>.g{border-left-color:#5f6b3a}          /* relevant occurrence marker in the gutter */
+  .cvln.cvmark{background:rgba(224,169,59,.055)}
+  .cvln.cvhi{background:rgba(224,169,59,.17)}          /* the currently-focused line */
+  .cvln.cvhi>.g{color:var(--decision);font-weight:700;border-left-color:var(--decision)}
+  #cvbody .cv-cmt{color:#6a9955;font-style:italic} #cvbody .cv-str{color:#ce9178} #cvbody .cv-pp{color:#c586c0}
+  #cvbody .cv-kw{color:#569cd6} #cvbody .cv-num{color:#b5cea8} #cvbody .cv-typ{color:#4ec9b0} #cvbody .cv-mac{color:#dcdcaa}
 </style>
 <div id="app">
   <header>
@@ -93,10 +129,25 @@
   </header>
   <main>
     <svg id="svg"><g id="vp"></g></svg>
-    <div id="hint">Click a flow to open it · scroll to zoom · drag to pan · click a ⤵ step to drill into its sub-flow</div>
+    <div id="hint">Click a flow to open it · scroll to zoom · drag to pan · click a ⤵ step to drill · double-click a node for its source</div>
     <div id="panel" class="hidden"></div>
     <div id="legend"></div>
     <div id="tip"></div>
+    <div id="codeview">
+      <div id="cvhead">
+        <span class="cvtitle" id="cvtitle"></span>
+        <span class="cvpath" id="cvpath"></span>
+        <span id="cvtabs"></span>
+        <input id="cvsearch" placeholder="find in file — Enter / Shift+Enter" autocomplete="off"/>
+        <span id="cvsearchn"></span>
+        <a class="cvgh" id="cvgh" target="_blank" rel="noopener">Open on GitHub ↗</a>
+        <button id="cvclose" title="Close (Esc)">×</button>
+      </div>
+      <div id="cvmain">
+        <div id="cvside"></div>
+        <div id="cvbody"></div>
+      </div>
+    </div>
   </main>
 </div>
 <script>
@@ -221,11 +272,11 @@ const FLOWS = [
     {id:'d1',kind:'decision',label:'shadow mode?'},
     {id:'c1',kind:'action',label:'Setup cascaded shadows (loop ×4 cascades)',fn:'SetupCascadedShadows'},
     {id:'c2',kind:'action',label:'collect IEveShadowCaster components'},
-    {id:'c3',kind:'action',label:'per caster · GetShadowBatches (loop)'},
+    {id:'c3',kind:'action',label:'per caster · GetShadowBatches (loop)',fn:'GetShadowBatches'},
     {id:'c4',kind:'action',label:'render batches with "Shadow" technique'},
     {id:'r1',kind:'action',label:'rtManager.RenderShadows (raytraced)'},
-    {id:'r2',kind:'action',label:'render volumetric shadow map'},
-    {id:'pl',kind:'action',label:'per point/spot light · render shadow map (loop)'},
+    {id:'r2',kind:'action',label:'render volumetric shadow map',fn:'RenderVolumetricShadowMap'},
+    {id:'pl',kind:'action',label:'per point/spot light · render shadow map (loop)',fn:'RenderShadowMapForLight'},
     {id:'e',kind:'end',label:'shadows ready'},
   ],
   edges:[
@@ -354,7 +405,7 @@ const FLOWS = [
     {from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'n10'},{from:'n10',to:'e'},
   ],
   related:['object-update','draw-submission'],
-  sources:[{label:'Tr2SkinnedObject.cpp',path:'trinity/Tr2SkinnedObject.cpp'},{label:'Tr2GrannyAnimation.cpp',path:'trinity/Tr2GrannyAnimation.cpp'},{label:'Tr2GrannyAnimationLayer.cpp',path:'trinity/Tr2GrannyAnimationLayer.cpp'},{label:'Tr2IntSkinnedObject.cpp',path:'trinity/Interior/Tr2IntSkinnedObject.cpp'}] },
+  sources:[{label:'Tr2SkinnedObject.cpp',path:'trinity/Tr2SkinnedObject.cpp'},{label:'Tr2GrannyAnimation.cpp',path:'trinity/Tr2GrannyAnimation.cpp'},{label:'Tr2GrannyAnimationLayer.cpp',path:'trinity/Tr2GrannyAnimationLayer.cpp'},{label:'Tr2IntSkinnedObject.cpp',path:'trinity/Interior/Tr2IntSkinnedObject.cpp'},{label:'Tr2PerObjectData.cpp',path:'trinity/Tr2PerObjectData.cpp'}] },
 
 /* ============ PARTICLE SIMULATION (CPU vs GPU paths) ============ */
 { id:'particle-sim', title:'Particle simulation (CPU / GPU)', kind:'activity', phase:'update', subs:['particle','render','hal'],
@@ -597,7 +648,13 @@ function renderSequence(f){
       mg.appendChild(t);
       if(s.note){ const nt=el('text',{class:'msgnote',x:(a+b)/2,y:y+11,'text-anchor':'middle'}); nt.textContent=s.note; mg.appendChild(nt); }
     }
-    if(s.sub){ mg.style.cursor='pointer'; mg.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(s.sub);}); }
+    const partLbl=(parts.find(p=>p.id===s.to)||{}).label||'';   // use the target participant as a class hint if it looks like one
+    const symFor=(/^[A-Z][A-Za-z0-9_]*$/.test(partLbl)?partLbl+'::':'')+(s.label||'');
+    mg.style.cursor='pointer';
+    if(s.sub){ mg.addEventListener('click',ev=>{ ev.stopPropagation();      // single-click drills; a double-click cancels it and shows code
+      if(cfClickTimer) clearTimeout(cfClickTimer); cfClickTimer=setTimeout(()=>{ cfClickTimer=null; openFlow(s.sub); },230); }); }
+    mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
+      if(cfClickTimer){ clearTimeout(cfClickTimer); cfClickTimer=null; } showCode(f, symFor, s.label); });
     mg.addEventListener('mouseenter',()=>{ if(s.detail) showTipAt(mg,s.detail); });
     mg.addEventListener('mouseleave',hideTip);
     g.appendChild(mg); msgEls.push({s,g:mg});
@@ -670,7 +727,12 @@ function renderActivity(f){
       const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':''),n.x,n.y,w-12); ng.appendChild(t);
       if(n.fn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
     }
-    if(n.sub){ ng.style.cursor='pointer'; ng.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(n.sub);}); }
+    const codeable = n.kind!=='start' && n.kind!=='end';
+    if(n.sub||codeable) ng.style.cursor='pointer';
+    if(n.sub){ ng.addEventListener('click',ev=>{ ev.stopPropagation();     // single-click drills, but wait in case it's a double-click (→ code)
+      if(cfClickTimer) clearTimeout(cfClickTimer); cfClickTimer=setTimeout(()=>{ cfClickTimer=null; openFlow(n.sub); },230); }); }
+    if(codeable){ ng.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
+      if(cfClickTimer){ clearTimeout(cfClickTimer); cfClickTimer=null; } showCode(f, n.fn, n.fn||n.label, n.label); }); }
     if(n.detail){ ng.addEventListener('mouseenter',()=>showTipAt(ng,n.detail)); ng.addEventListener('mouseleave',hideTip); }
     nLayer.appendChild(ng); nodeEls[n.id]=ng;
   });
@@ -701,6 +763,208 @@ function fitContent(a,b,c,d){ const gw=Math.max(1,c-a), gh=Math.max(1,d-b);
   const k=Math.max(.25,Math.min(1.1,Math.min(availW/gw, availH/gh)));
   T.k=k; T.x=(W()-rp)/2-((a+c)/2)*k; T.y=60-b*k; applyT();
 }
+
+/* ============================ SOURCE-CODE VIEWER ============================
+   Double-click a node (or a sequence message) → fetch the flow's source file(s) from GitHub raw
+   (carbonengine/trinity @ v4.0.1), show them as tabs, and — grounded in the ACTUAL fetched file —
+   locate the node's function (from its `fn` symbol) by searching the text, then scroll to & highlight
+   that line. No hardcoded line numbers: the target line is found in the real source at open time. */
+const cv=document.getElementById('codeview'), cvbody=document.getElementById('cvbody');
+let cvFiles=[], cvActive=null, cfClickTimer=null;   // cfClickTimer: distinguishes single-click (drill) from double-click (code)
+let cvMarks=[], cvMarkLines={};                     // cvMarks: all occurrences of the node's symbol [{fi,line,q}]; cvMarkLines[fi]=Set(line indices)
+let cvSearchQ='', cvSearchHits=[], cvSearchIdx=-1;  // in-file find state
+function cvClose(){ cv.classList.remove('show'); }
+document.getElementById('cvclose').addEventListener('click',cvClose);
+cv.addEventListener('click',ev=>{ if(ev.target===cv||ev.target.id==='cvhead') cvClose(); });
+window.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&cv.classList.contains('show')) cvClose(); });
+const cvCache={};   // path → text, cached for the session so re-opening flows doesn't refetch (avoids GitHub rate limits)
+function cvRaw(path){ if(cvCache[path]!=null) return Promise.resolve(cvCache[path]);
+  return fetch('https://raw.githubusercontent.com/'+REPO+'/'+REF+'/'+path).then(r=>{ if(!r.ok) throw new Error('raw HTTP '+r.status); return r.text(); }).then(t=>{ cvCache[path]=t; return t; }); }
+function cvBase(p){ return p.split('/').pop().replace(/\.(h|hpp|inl|cpp|cc|mm)$/i,''); }
+// repo-wide basename→path index (lazy, cached) — used only as a fallback to locate a class's own file when the node's
+// fn refers to a class outside the flow's curated sources.
+let cvTree=null, cvTreeP=null;
+function cvLoadTree(){ if(cvTree) return Promise.resolve(cvTree); if(cvTreeP) return cvTreeP;
+  cvTreeP=fetch('https://api.github.com/repos/'+REPO+'/git/trees/'+REF+'?recursive=1').then(r=>{ if(!r.ok) throw new Error('tree HTTP '+r.status); return r.json(); })
+    .then(j=>{ const byName={}; (j.tree||[]).forEach(t=>{ if(t.type!=='blob')return; const b=t.path.split('/').pop().toLowerCase(); (byName[b]=byName[b]||[]).push(t.path); }); cvTree={byName}; return cvTree; });
+  return cvTreeP;
+}
+function cvBestPath(name,ext){ const arr=cvTree&&cvTree.byName[(name+ext).toLowerCase()]; if(!arr||!arr.length) return null;
+  const score=p=>(/(^|\/)tests?\//i.test(p)?100:0)+(/_blue\./i.test(p)?50:0)+p.split('/').length; return arr.slice().sort((a,b)=>score(a)-score(b))[0]; }
+function cvEsc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function cvSp(c,t){ return '<span class="cv-'+c+'">'+cvEsc(t)+'</span>'; }
+const CV_KW=new Set(('alignas alignof asm auto bool break case catch char char8_t char16_t char32_t class compl concept const consteval '+
+ 'constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do double dynamic_cast else enum explicit '+
+ 'export extern false final float for friend goto if inline int long mutable namespace new noexcept nullptr operator override private '+
+ 'protected public register reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template '+
+ 'this thread_local throw true try typedef typeid typename union unsigned using virtual void volatile wchar_t while').split(' '));
+/* single-line C++ highlighter with carry-over block-comment state, so it is safe to split by line */
+function cvHLine(line, state){
+  let s=line, out='';
+  if(state.blk){ const end=s.indexOf('*/'); if(end<0){ return {html:cvSp('cmt',s), state}; } out+=cvSp('cmt',s.slice(0,end+2)); s=s.slice(end+2); state.blk=false; }
+  const re=/(\/\*)|(\/\/[^\n]*)|("(?:\\.|[^"\\])*"?)|('(?:\\.|[^'\\])*'?)|(^[ \t]*#[^\n]*)|(\b0[xX][0-9a-fA-F']+|\b\d[\d'.eEfFuUlL]*)|([A-Za-z_]\w*)|([\s\S])/g;
+  let m;
+  while((m=re.exec(s))!==null){
+    if(m[1]!=null){ const rest=s.slice(m.index); const end=rest.indexOf('*/'); if(end<0){ out+=cvSp('cmt',rest); state.blk=true; break; } out+=cvSp('cmt',rest.slice(0,end+2)); re.lastIndex=m.index+end+2; }
+    else if(m[2]!=null) out+=cvSp('cmt',m[2]);
+    else if(m[3]!=null) out+=cvSp('str',m[3]);
+    else if(m[4]!=null) out+=cvSp('str',m[4]);
+    else if(m[5]!=null) out+=cvSp('pp',m[5]);
+    else if(m[6]!=null) out+=cvSp('num',m[6]);
+    else if(m[7]!=null){ const w=m[7];
+      out += CV_KW.has(w) ? cvSp('kw',w) : /^[A-Z][A-Z0-9_]+$/.test(w) ? cvSp('mac',w) : /^[A-Z]/.test(w) ? cvSp('typ',w) : cvEsc(w); }
+    else out+=cvEsc(m[8]);
+  }
+  return {html:out, state};
+}
+/* render file i into cvbody — highlighted + line-numbered, with relevant occurrences (cvMarkLines) marked. Cached per open so tab switches are instant. */
+function cvRenderFile(i){ const f=cvFiles[i]; if(!f) return;
+  if(f._html==null){ const lines=f.txt.split('\n'); const st={blk:false}; const marks=cvMarkLines[i]||null; let html='';
+    for(let j=0;j<lines.length;j++){ const r=cvHLine(lines[j],st);
+      html+='<div class="cvln'+(marks&&marks.has(j)?' cvmark':'')+'" data-ln="'+j+'"><span class="g">'+(j+1)+'</span><span class="c">'+(r.html||' ')+'</span></div>'; }
+    f._html=html; }
+  cvbody.innerHTML=f._html;
+}
+/* parse an `fn` symbol (or a message label) into a class hint + the identifier to search for */
+function cvParseSym(sym){
+  let s=String(sym||'').replace(/[→⤵]/g,'->').trim(); if(!s) return {};
+  let classHint=null; const cm=s.match(/([A-Za-z_]\w*)\s*::/); if(cm) classHint=cm[1];
+  let token=null; const pm=s.match(/([A-Za-z_]\w*)\s*\(/); if(pm) token=pm[1];       // name right before "("
+  if(!token){ const ids=s.replace(/\b(if|for|while|per|loop|each)\b/gi,'').match(/[A-Za-z_]\w{2,}/g)||[]; token=ids[ids.length-1]||null; }
+  return {classHint, token};
+}
+/* derive a CamelCase function-name candidate from a prose node label, e.g. "render volumetric shadow map" → "RenderVolumetricShadowMap".
+   Used only as a last resort and only accepted if it matches a real definition — so a prose label never jumps to a coincidental word. */
+function cvCamel(label){ if(!label) return null;
+  const stop=new Set(['the','a','an','to','of','in','on','for','and','or','with','per','loop','each','into','from','by','as','at','its','if']);
+  const words=String(label).replace(/\([^)]*\)/g,' ').replace(/[^A-Za-z ]+/g,' ').split(/\s+/).filter(w=>w.length>1 && !stop.has(w.toLowerCase()));
+  if(words.length<2) return null;   // need ≥2 significant words to form a plausible method name
+  return words.map(w=>w[0].toUpperCase()+w.slice(1)).join('');
+}
+/* locate `token` in `text`, returning {line,q}; q ranks match quality: 3 Class::token · 2 ::token( · 1 token( (def) · 0 any mention · -1 none */
+function cvFindLine(text, token, classHint){
+  if(!token) return {line:-1,q:-1}; const lines=text.split('\n');
+  const esc=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const rDef=new RegExp('::'+esc+'\\s*\\('), rCall=new RegExp('\\b'+esc+'\\s*\\('), rAny=new RegExp('\\b'+esc+'\\b');
+  let best={line:-1,q:-1};
+  for(let i=0;i<lines.length;i++){ const l=lines[i]; let q=-1,mm;
+    if(classHint && l.indexOf(classHint+'::'+token)>=0) q=3;
+    else if(rDef.test(l)) q=2;
+    else if((mm=rCall.exec(l))){ const pre=l.slice(Math.max(0,mm.index-2),mm.index); q=/[.>:]/.test(pre)?0:1; }   // demote member calls (obj.f / obj->f / a::f handled above)
+    else if(rAny.test(l)) q=0;
+    if(q>best.q){ best={line:i,q:q}; if(q===3) break; } }
+  return best;
+}
+function cvPickBest(files, token, classHint){ let best={idx:0,line:-1,q:-1};
+  for(let i=0;i<files.length;i++){ const r=cvFindLine(files[i].txt,token,classHint); if(r.q>best.q) best={idx:i,line:r.line,q:r.q}; }
+  return best; }
+/* EVERY occurrence of `token` in `text` (not just the best) → [{line,q}] */
+function cvFindAll(text, token, classHint){ if(!token) return []; const lines=text.split('\n');
+  const esc=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const rDef=new RegExp('::'+esc+'\\s*\\('), rCall=new RegExp('\\b'+esc+'\\s*\\('), rAny=new RegExp('\\b'+esc+'\\b');
+  const out=[];
+  for(let i=0;i<lines.length;i++){ const l=lines[i]; let q=-1,mm;
+    if(classHint && l.indexOf(classHint+'::'+token)>=0) q=3;
+    else if(rDef.test(l)) q=2;
+    else if((mm=rCall.exec(l))){ const pre=l.slice(Math.max(0,mm.index-2),mm.index); q=/[.>:]/.test(pre)?0:1; }
+    else if(rAny.test(l)) q=0;
+    if(q>=0) out.push({line:i,q:q}); }
+  return out;
+}
+/* collect all occurrences of `token` across every loaded file → cvMarks + cvMarkLines (per-file line sets) */
+function cvComputeMarks(token, classHint){ cvMarks=[]; cvMarkLines={}; if(!token) return; const CAP=300;
+  for(let fi=0; fi<cvFiles.length && cvMarks.length<CAP; fi++){ const set=new Set();
+    for(const m of cvFindAll(cvFiles[fi].txt, token, classHint)){ if(cvMarks.length>=CAP) break; cvMarks.push({fi:fi,line:m.line,q:m.q}); set.add(m.line); }
+    if(set.size) cvMarkLines[fi]=set; }
+}
+/* left sidebar: one clickable entry per occurrence (def/use badge · line · snippet) so spread-out locations are reachable */
+function cvBuildSidebar(token){ const side=document.getElementById('cvside');
+  if(!token || !cvMarks.length){ side.className='empty'; side.innerHTML=''; return; }
+  side.className=''; const multi=new Set(cvMarks.map(m=>m.fi)).size>1;
+  let h='<div class="cvs-h"><b>'+cvMarks.length+'</b> occurrence'+(cvMarks.length>1?'s':'')+' of <b>'+esc(token)+'</b></div>';
+  cvMarks.forEach((m,k)=>{ const f=cvFiles[m.fi]; const snip=esc((f.txt.split('\n')[m.line]||'').trim().slice(0,64));
+    h+='<div class="cvs-item" data-k="'+k+'"><span class="cvs-badge '+(m.q>=1?'def':'use')+'">'+(m.q>=1?'def':'use')+'</span>'
+      +'<span class="cvs-ln">'+(multi?esc(cvBase(f.path))+':':'')+(m.line+1)+'</span><span class="cvs-code">'+snip+'</span></div>'; });
+  side.innerHTML=h;
+  [...side.querySelectorAll('.cvs-item')].forEach(it=>it.addEventListener('click',()=>{ const m=cvMarks[+it.getAttribute('data-k')]; cvOpenFile(m.fi, m.line); }));
+}
+async function showCode(flow, sym, displayLabel, proseLabel){
+  cv.classList.add('show');
+  cvActive=null; cvMarks=[]; cvMarkLines={}; cvSearchQ=''; cvSearchHits=[]; cvSearchIdx=-1;
+  document.getElementById('cvtitle').textContent = displayLabel || sym || flow.title;
+  document.getElementById('cvpath').textContent=''; document.getElementById('cvtabs').innerHTML='';
+  document.getElementById('cvsearch').value=''; document.getElementById('cvsearchn').textContent='';
+  const side=document.getElementById('cvside'); side.className='empty'; side.innerHTML='';
+  const gh=document.getElementById('cvgh'); gh.style.display='none';
+  cvbody.innerHTML='<span class="cvmsg">Loading source from GitHub · '+REF+' …</span>';
+  const sources=(flow.sources||[]);
+  if(!sources.length){ cvbody.innerHTML='<span class="cvmsg">No source files are linked for this flow.</span>'; return; }
+  try{
+    const txts=await Promise.all(sources.map(s=>cvRaw(s.path)));   // fetch all the flow's files in parallel
+    cvFiles=sources.map((s,i)=>({path:s.path, label:s.label, txt:txts[i]}));
+    const tabsEl=document.getElementById('cvtabs');
+    cvFiles.forEach((f,i)=>{ const b=document.createElement('span'); b.className='cvtab'; b.textContent=f.label||cvBase(f.path)+'…';
+      b.addEventListener('click',()=>cvOpenFile(i,-1)); tabsEl.appendChild(b); });
+    // resolve the target file + line from the symbol, grounded in the fetched source
+    const {classHint, token}=cvParseSym(sym);
+    let best={idx:0,line:-1,q:-1}, markTok=token, markCh=classHint;
+    if(token){
+      best=cvPickBest(cvFiles, token, classHint);                     // best match across the flow's own files
+      if(best.q<2 && classHint && /^[A-Z]/.test(classHint)){          // no clear definition here → fetch the class's own file
+        try{ await cvLoadTree(); const p=cvBestPath(classHint,'.cpp')||cvBestPath(classHint,'.h');
+          if(p && !cvFiles.some(f=>f.path===p)){ const txt=await cvRaw(p); const ni=cvFiles.length;
+            cvFiles.push({path:p,label:cvBase(p)+' ·def',txt});
+            const b=document.createElement('span'); b.className='cvtab'; b.textContent=cvBase(p)+' ·def'; b.addEventListener('click',()=>cvOpenFile(ni,-1)); tabsEl.appendChild(b);
+            const r=cvFindLine(txt,token,classHint); if(r.q>best.q) best={idx:ni,line:r.line,q:r.q}; }
+        }catch(e){ /* tree/raw unavailable — keep the best flow-source match */ }
+      }
+    }
+    if(best.q<2 && proseLabel){                                       // last resort: CamelCase the prose label, but only accept a real definition (q≥2)
+      const cand=cvCamel(proseLabel);
+      if(cand){ const r=cvPickBest(cvFiles, cand, null); if(r.q>=2 && r.q>best.q){ best={idx:r.idx,line:r.line,q:r.q}; markTok=cand; markCh=null; } }
+    }
+    cvComputeMarks(markTok, markCh);          // all occurrences of the resolved symbol, for the sidebar + gutter marks
+    cvBuildSidebar(markTok);
+    cvOpenFile(best.idx, best.line);
+  }catch(e){
+    const rate=/HTTP (403|429)/.test(String(e&&e.message))?' — GitHub rate limit hit, try again shortly':'';
+    cvbody.innerHTML='<span class="cvmsg">Couldn’t load source'+rate+'. <a class="cvgh" target="_blank" rel="noopener" href="https://github.com/'+REPO+'/tree/'+REF+'">Browse the repo ↗</a></span>';
+  }
+}
+/* focus (highlight) a line in the current file, optionally scroll it ~1/3 down; also record it per-file and sync the sidebar */
+function cvGotoLine(line, scroll){
+  const prev=cvbody.querySelector('.cvln.cvhi'); if(prev) prev.classList.remove('cvhi');
+  const el=cvbody.querySelector('.cvln[data-ln="'+line+'"]'); if(!el) return;
+  el.classList.add('cvhi'); if(cvFiles[cvActive]) cvFiles[cvActive]._focus=line;
+  if(scroll!==false) cvbody.scrollTop=Math.max(0, cvbody.scrollTop + el.getBoundingClientRect().top - cvbody.getBoundingClientRect().top - cvbody.clientHeight*0.32);
+  const side=document.getElementById('cvside'); const k=cvMarks.findIndex(m=>m.fi===cvActive&&m.line===line);
+  [...side.querySelectorAll('.cvs-item')].forEach(it=>it.classList.toggle('active',+it.getAttribute('data-k')===k));
+}
+/* switch to file i (preserving each file's own scroll + focus across tab switches) and, if line≥0, jump to it */
+function cvOpenFile(i, line){ const f=cvFiles[i]; if(!f) return;
+  if(cvActive!=null && cvFiles[cvActive]) cvFiles[cvActive]._scroll=cvbody.scrollTop;   // remember where we were in the outgoing file
+  const switching = i!==cvActive; cvActive=i;
+  document.getElementById('cvpath').textContent=f.path+(line>=0?'  ·  line '+(line+1):'');
+  const gh=document.getElementById('cvgh'); gh.style.display=''; gh.href='https://github.com/'+REPO+'/blob/'+REF+'/'+f.path+(line>=0?'#L'+(line+1):'');
+  [...document.getElementById('cvtabs').children].forEach((t,k)=>t.classList.toggle('active',k===i));
+  if(switching){ cvRenderFile(i); cvSearchQ=''; cvSearchHits=[]; cvSearchIdx=-1; document.getElementById('cvsearchn').textContent='';
+    if(line<0){ cvbody.scrollTop=f._scroll||0; if(f._focus>=0){ const el=cvbody.querySelector('.cvln[data-ln="'+f._focus+'"]'); if(el) el.classList.add('cvhi'); } }   // restore prior position + highlight
+  }
+  if(line>=0) cvGotoLine(line, true);
+}
+/* in-file find: Enter → next match, Shift+Enter → previous; jumps to & highlights the matching line */
+function cvSearch(q, dir){ const nEl=document.getElementById('cvsearchn'); const f=cvFiles[cvActive]; if(!f){ return; }
+  q=(q||'').trim();
+  if(q!==cvSearchQ){ cvSearchQ=q; cvSearchIdx=-1; cvSearchHits=[];
+    if(q){ const ql=q.toLowerCase(), lines=f.txt.split('\n'); for(let i=0;i<lines.length;i++) if(lines[i].toLowerCase().indexOf(ql)>=0) cvSearchHits.push(i); } }
+  if(!q){ nEl.textContent=''; return; }
+  if(!cvSearchHits.length){ nEl.textContent='0/0'; return; }
+  cvSearchIdx=(cvSearchIdx+(dir||1)+cvSearchHits.length)%cvSearchHits.length;
+  cvGotoLine(cvSearchHits[cvSearchIdx], true); nEl.textContent=(cvSearchIdx+1)+'/'+cvSearchHits.length;
+}
+document.getElementById('cvsearch').addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'){ ev.preventDefault(); cvSearch(ev.target.value, ev.shiftKey?-1:1); }
+  else if(ev.key==='Escape'){ ev.stopPropagation(); ev.target.blur(); } });
 
 /* ---------------- side panel ---------------- */
 function selectFlowPanel(f){ panel.classList.remove('hidden');
