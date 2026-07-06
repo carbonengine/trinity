@@ -2253,10 +2253,11 @@ function drillIn(id, keepGroup){
     const deg={}, nbr={};
     links.forEach(l=>{ deg[l.s.id]=(deg[l.s.id]||0)+1; deg[l.t.id]=(deg[l.t.id]||0)+1;
       (nbr[l.s.id]=nbr[l.s.id]||new Set()).add(l.t.id); (nbr[l.t.id]=nbr[l.t.id]||new Set()).add(l.s.id); });
-    // Hub if: cross-cutting (degree>=6 spanning >=3 role-groups) OR simply over-connected (degree>=10, even within one group).
+    // Hub if: cross-cutting (degree>=4 spanning >=2 role-groups) OR simply over-connected (degree>=7, even within one group).
+    // (Thresholds lowered ~30% from 6/3/10 so more cross-cutting bases get bundled.)
     const cand=Object.keys(deg).map(id=>{ const g2=new Set([...(nbr[id]||[])].map(groupOf)); g2.add(groupOf(id));
       return {id,deg:deg[id],span:g2.size}; })
-      .filter(c=>(c.deg>=6 && c.span>=3) || c.deg>=10).sort((a,b)=>b.deg-a.deg).slice(0,8);
+      .filter(c=>(c.deg>=4 && c.span>=2) || c.deg>=7).sort((a,b)=>b.deg-a.deg).slice(0,8);
     cand.forEach(c=>{ hubOf[c.id]={id:c.id,deg:c.deg}; });
     hubList=cand.map(c=>hubOf[c.id]);
     // verb per relationship type & direction: X is-a base, X has/uses a held/used thing
