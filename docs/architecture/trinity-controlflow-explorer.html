@@ -225,13 +225,13 @@ const FLOWS = [
     {n:1,from:'driver',to:'scene',label:'Update()',sub:'object-update',note:'UpdateSyncronous, then UpdateAsyncronous (parallel over objects)'},
     {n:2,from:'driver',to:'scene',label:'BeginRender()',note:'apply TAA/upscale jitter; per-frame constants'},
     {n:3,from:'scene',to:'scene',label:'GatherBatches()',sub:'draw-submission',note:'UpdateVisibility (parallel) + collect opaque/decal/additive/transparent batches'},
-    {n:4,from:'driver',to:'scene',label:'RenderReflectionPass()',note:'if reflection probe — per cube face'},
+    {n:4,from:'driver',to:'scene',label:'RenderReflectionPass()',sub:'reflection',note:'if reflection probe — per cube face'},
     {n:5,from:'driver',to:'scene',label:'RenderBackgroundPass()',note:'nebula, starfield, planets, background objects, distortion'},
     {n:6,from:'driver',to:'scene',label:'RenderDepthPass()',note:'opaque/decal/depth-only → depth + normal prepass'},
     {n:7,from:'driver',to:'scene',label:'RenderShadows()',sub:'shadow-render',note:'cascaded / raytraced / per-light'},
     {n:8,from:'driver',to:'driver',label:'RenderSSAO()',note:'SSAO from depth + normal maps'},
     {n:9,from:'driver',to:'light',label:'UpdateLists()',sub:'light-cull',note:'build light-culling lists from depth'},
-    {n:10,from:'driver',to:'scene',label:'RenderMainPass()',sub:'draw-submission',note:'opaque + SSSSS, volumetrics (fog/clouds), transparent + additive, distortion, GPU particles'},
+    {n:10,from:'driver',to:'scene',label:'RenderMainPass()',sub:'main-pass',note:'opaque + SSSSS, volumetrics (fog/clouds), transparent + additive, distortion, GPU particles'},
     {n:11,from:'driver',to:'scene',label:'RunLensflareOcclusionQueries()',detail:'Per lensflare, issues GPU occlusion queries against the depth buffer; Tr2OcclusionBuffer::ProcessBuffer then processes the query results.'},
     {n:12,from:'driver',to:'scene',label:'EndRender()',note:'draw lensflares, clear batches, store reprojection matrix'},
     {n:13,from:'driver',to:'post',label:'Execute()',sub:'post-process',note:'TAA, upscaling (DLSS/FSR/XeSS), tonemapping, bloom, colour grading'},
@@ -239,7 +239,7 @@ const FLOWS = [
     {n:15,from:'driver',to:'driver',label:'render tool scenes + FPS overlay'},
   ],
   frames:[{type:'opt',label:'if reflection probe',from:3,to:3}],
-  related:['render-graph','object-update','shadow-render','draw-submission','particle-sim','gpu-picking','post-process','light-cull','volumetrics'],
+  related:['render-graph','object-update','shadow-render','draw-submission','particle-sim','gpu-picking','post-process','light-cull','volumetrics','reflection','main-pass'],
   sources:[{label:'EveSpaceSceneRenderDriver.cpp',path:'trinity/Eve/EveSpaceSceneRenderDriver.cpp'},{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
 
 /* ============ OBJECT + CHILDREN UPDATE ============ */
@@ -529,7 +529,7 @@ const FLOWS = [
     {from:'d1',to:'dx11',label:'DX11'},{from:'dx11',to:'e'},
     {from:'d1',to:'n3',label:'DX12 / Metal'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'e'},
   ],
-  related:['draw-submission','frame-pipeline'],
+  related:['draw-submission','frame-pipeline','device-startup'],
   sources:[{label:'Tr2RenderContext.cpp',path:'trinity/Tr2RenderContext.cpp'},{label:'Tr2IndirectDrawBuffer.cpp',path:'trinity/Tr2IndirectDrawBuffer.cpp'},{label:'TriRenderBatch.h',path:'trinity/TriRenderBatch.h'},{label:'Tr2Material.cpp',path:'trinity/Shader/Tr2Material.cpp'},{label:'Tr2ShaderProgramALDx12.cpp',path:'trinityal/dx12/Tr2ShaderProgramALDx12.cpp'}] },
 
 /* ============ POST-PROCESSING (fullscreen effect chain) ============ */
@@ -638,8 +638,76 @@ const FLOWS = [
   edges:[
     {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'e'},
   ],
-  related:['shadow-render','volumetrics','animation-skinning'],
+  related:['shadow-render','volumetrics','animation-skinning','device-startup'],
   sources:[{label:'Tr2RaytracingGeometry.cpp',path:'trinity/Raytracing/Tr2RaytracingGeometry.cpp'},{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
+
+/* ============ REFLECTION PROBE CAPTURE (cubemap) ============ */
+{ id:'reflection', title:'Reflection probe capture', kind:'activity', phase:'render', subs:['scene','render'],
+  purpose:'EveSpaceScene::RenderReflectionPass captures the environment into a reflection cubemap: it renders the background / reflection objects into each cube face (staggered across frames), copies the faces into the cubemap, then prefilters a roughness mip chain (pre-filter → generate mips → convolution → copy) so the main pass can sample glossy reflections at any roughness.',
+  nodes:[
+    {id:'s',kind:'start',label:'reflections enabled'},
+    {id:'n1',kind:'action',label:'RenderReflectionPass (per frame)',fn:'EveSpaceScene::RenderReflectionPass',detail:'Gated on HasReflectionProbe && m_display; lowers reflection intensity for reflections-in-reflections and overrides projection/jitter for the cube capture.'},
+    {id:'n2',kind:'action',label:'InitRenderPass (push state; square proj; invert cull)',fn:'Tr2ReflectionProbe::InitRenderPass',detail:'Pushes viewport / view / projection / render-target / depth stacks, sets a square cube projection, and inverts cull mode for the left-handed cube targets.'},
+    {id:'n3',kind:'action',label:'per cube face (staggered) · StartRenderFace → LookAt',fn:'Tr2ReflectionProbe::StartRenderFace',detail:'Binds the face render target + depth and sets a per-face LookAt view; unless ALL_SIDES_PER_FRAME, only one face is rendered per frame (GetStartFace..GetEndFace).'},
+    {id:'n4',kind:'action',label:'render background / reflection objects into face',fn:'RenderBackgroundPassObjects',detail:'BACKGROUND_RENDER_REFLECTION: nebula / starfield / planets / background objects (plus optional lensflares and dynamic-object reflections) drawn into the face.'},
+    {id:'n5',kind:'action',label:'EndRenderPass: copy faces → cubemap',fn:'Tr2ReflectionProbe::EndRenderPass',detail:'Copies each rendered face render-target into the cubemap subresource, pops the state stacks, runs Filter, then advances to the next face.'},
+    {id:'n6',kind:'action',label:'PreFilter (compute, 6 faces)',at:'RunComputeShader( m_preFilterEffect',detail:'Compute pre-filter of the captured cubemap across all 6 faces (Hollywood-mode backlight optional).'},
+    {id:'n7',kind:'action',label:'GenerateMipMaps',at:'m_preFilterTarget->GenerateMipMaps',detail:'Builds the mip chain of the pre-filtered target — the source levels for roughness convolution.'},
+    {id:'n8',kind:'action',label:'MainFilter: roughness convolution (compute)',at:'RunComputeShader( m_filterEffect',detail:'Convolves each mip level for increasing roughness so glossy reflections can sample the matching mip.'},
+    {id:'n9',kind:'action',label:'CopyMip (compute)',at:'RunComputeShader( m_copyMipEffect',detail:'Copies the convolved levels into the final reflection cubemap sampled by the main pass.'},
+    {id:'e',kind:'end',label:'prefiltered reflection cubemap'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'e'},
+  ],
+  related:['frame-pipeline','draw-submission'],
+  sources:[{label:'Tr2ReflectionProbe.cpp',path:'trinity/Tr2ReflectionProbe.cpp'},{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
+
+/* ============ MAIN PASS COMPOSITION (colour pass ordering) ============ */
+{ id:'main-pass', title:'Main pass composition', kind:'activity', phase:'render', subs:['scene','render'],
+  purpose:'EveSpaceScene::RenderMainPass composes the lit colour image in a strict order so each stage can read what the previous ones wrote: opaque geometry (writing the velocity map), an opaque-colour snapshot for refraction / subsurface, screen-space subsurface scattering, volumetric fog/clouds, transparent + additive geometry, distortion, and finally GPU particles.',
+  nodes:[
+    {id:'s',kind:'start',label:'gathered batches + G-buffer'},
+    {id:'n1',kind:'action',label:'RenderMainPass (read-only depth; managed)',fn:'EveSpaceScene::RenderMainPass',detail:'Runs inside BeginManagedRendering with read-only depth so translucent/effect passes can sample the depth prepass.'},
+    {id:'n2',kind:'action',label:'opaque batches (+ velocity map)',fn:'EveSpaceScene::RenderOpaqueBatches',detail:'Draws opaque + decal batches; also writes the velocity map (for TAA / motion blur) when it is bound.'},
+    {id:'n3',kind:'action',label:'opaque colour snapshot',at:'DrawTexture( renderContext, colorMap )',detail:'Copies the opaque colour into EveSpaceSceneOpaqueMap so transparent refraction and subsurface scattering can read the scene behind them.'},
+    {id:'n4',kind:'action',label:'SSSSS: screen-space subsurface scattering',at:'SetupScreenSpaceSubSurfaceScattering( renderContext',detail:'Blurs opaque colour by the subsurface-scattering profile of flagged materials before transparents are drawn on top.'},
+    {id:'n5',kind:'action',label:'volumetrics: froxel fog + volume slices',fn:'EveSpaceScene::RenderVolumetrics',sub:'volumetrics',detail:'Builds the froxel fog + cloud/fog volume slices and registers them so the transparent pass can composite them.'},
+    {id:'n6',kind:'action',label:'transparent + additive batches',fn:'EveSpaceScene::RenderTransparentBatches',detail:'Sorted transparent + additive geometry, sampling the opaque snapshot / fog registered above.'},
+    {id:'n7',kind:'action',label:'distortion batches (if any)',fn:'EveSpaceScene::RenderDistortionBatches',detail:'Writes screen-space distortion offsets into the distortion map when it is bound.'},
+    {id:'n8',kind:'action',label:'GPU particles: DrawInstancedIndirect',at:'GetGpuParticleSystem()->Render',sub:'particle-sim',detail:'The GPU particle system draws last, indirectly from its visible list.'},
+    {id:'e',kind:'end',label:'composed frame colour'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'e'},
+  ],
+  related:['frame-pipeline','draw-submission','volumetrics','particle-sim'],
+  sources:[{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
+
+/* ============ GPU DEVICE / RENDER-CONTEXT STARTUP (DX12) ============ */
+{ id:'device-startup', title:'GPU device startup (DX12)', kind:'activity', phase:'startup', subs:['hal','render'],
+  purpose:'Tr2PrimaryRenderContextAL::CreateDevice (DX12 backend) brings up the graphics device and primary render context: it picks a DXGI adapter, creates a D3D12 device (Feature Level 12.1 for ray tracing, falling back to 12.0), allocates descriptor heaps, a command queue and swap chain, sets up per-frame command allocators + a present fence, creates the indirect command signatures used by GPU-driven rendering, and fires OnContextCreated so dependent systems initialise.',
+  nodes:[
+    {id:'s',kind:'start',label:'app requests a device'},
+    {id:'n1',kind:'action',label:'CreateDevice (destroy prior; store present params)',at:'m_focusWindow = focusWindow',detail:'Destroys any prior device, stores present parameters + focus window, and optionally enables the D3D12 debug layer.'},
+    {id:'n2',kind:'action',label:'GetVideoAdapter (pick DXGI adapter + output)',at:'GetVideoAdapter( adapter'},
+    {id:'d0',kind:'decision',label:'12.1 device (raytracing tier ≥ 1.1)?',at:'CreateDevice( dxgiAdapter, D3D_FEATURE_LEVEL_12_1',detail:'Creates a Feature-Level-12.1 device and checks D3D12_OPTIONS5 RaytracingTier ≥ 1.1 to decide whether ray tracing is available.'},
+    {id:'n3',kind:'action',label:'fallback: create 12.0 device (no DXR)',at:'CreateDevice( dxgiAdapter, D3D_FEATURE_LEVEL_12_0',detail:'If the 12.1 device fails, create a Feature-Level-12.0 device — ray tracing is unavailable.'},
+    {id:'n4',kind:'action',label:'descriptor heap allocators (CBV/SRV/UAV, sampler, RTV, DSV)',at:'GlobalDescriptorHeapAllocator>( device',detail:'Per-type global descriptor-heap allocators, plus GPU-visible SRV/UAV + sampler heaps with null views.'},
+    {id:'n5',kind:'action',label:'command queue (DIRECT)',at:'CreateCommandQueue( device, &desc'},
+    {id:'n6',kind:'action',label:'swap chain (unless windowless)',at:'Tr2SwapChainUtils::CreateSwapChain( swapchain',detail:'Windowed contexts create a BACK_BUFFER_COUNT swap chain against the command queue + output.'},
+    {id:'n7',kind:'action',label:'back buffers → RTVs; per-frame allocators + fence',at:'GetBackBuffers',detail:'Fetches the swap-chain back buffers as RTVs, creates a command allocator per back buffer, and a present fence + event.'},
+    {id:'n8',kind:'action',label:'indirect command signatures (draw / drawIndexed / dispatch)',at:'CreateCommandSignature( &signature',detail:'DRAW / DRAW_INDEXED / DISPATCH indirect command signatures — the ones GPU-driven rendering (GDPR) issues ExecuteIndirect against.'},
+    {id:'n9',kind:'action',label:'OnContextCreated → init dependent systems',at:'m_events->OnContextCreated',detail:'Notifies the render-context base + registered systems (managers, pools) to initialise against the new device.'},
+    {id:'e',kind:'end',label:'render context ready'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'d0'},
+    {from:'d0',to:'n4',label:'DXR (12.1)'},{from:'d0',to:'n3',label:'no'},{from:'n3',to:'n4'},
+    {from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'e'},
+  ],
+  related:['gdpr','draw-submission','rt-build'],
+  sources:[{label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'}] },
 ];
 
 /* ============================ ENGINE ============================ */
