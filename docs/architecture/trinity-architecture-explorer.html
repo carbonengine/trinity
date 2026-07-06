@@ -137,7 +137,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>Trinity Engine <small>· Architecture Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.1" target="_blank" rel="noopener" title="Trinity source version this map is built from">v4.0.1</a></h1>
+    <h1>Trinity Engine <small>· Architecture Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.2" target="_blank" rel="noopener" title="Trinity source version this map is built from">v4.0.2</a></h1>
     <span class="crumb" id="crumb">Subsystem overview</span>
     <button id="back" style="display:none">&larr; Overview</button>
     <input id="search" placeholder="Search classes / subsystems…" list="allnames" autocomplete="off"/>
@@ -2590,7 +2590,7 @@ window.addEventListener('resize',()=>{ if(layoutMode==='force') wake();
   else if(currentRelayout){ currentRelayout(); if(currentNodes) fitView(currentNodes, view!=='overview'?{widthFit:true}:{}); } });
 
 /* ---- source-code viewer: double-click a class node to fetch its file(s) from GitHub ---- */
-const REPO='carbonengine/trinity', REF='v4.0.1';
+const REPO='carbonengine/trinity', REF='v4.0.2';
 // Types that live INSIDE a differently-named file (e.g. LightData is declared in Tr2Light.h). Built by scanning
 // the git-tracked trinity source for each node's declaration; maps typeName -> declaring file basename. Names
 // absent here with no <name>.h/.cpp are genuinely not in the repo (external Blue/vcpkg, shaders, nested types).
