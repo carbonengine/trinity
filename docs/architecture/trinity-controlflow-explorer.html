@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trinity · Control-Flow Explorer</title></head><body>
+<!-- Trinity Engine · Control-Flow Explorer — self-contained, no external deps. Opens by double-click.
+     Separate from trinity-architecture-explorer.html (the class diagrams). Visualises runtime control flows
+     as sequence & activity diagrams, grouped by phase, hierarchical (drill into sub-flows), with search + filters.
+     Diagram data is grounded in the actual trinity source (carbonengine/trinity @ v4.0.1). -->
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1b2028; --line:#2b323c; --fg:#e6edf3; --muted:#8b97a7;
+    --accent:#4ea1ff; --accent-dim:#12324a;
+    --call:#6fbf5b; --ret:#8a94a3; --async:#e0a93b; --self:#c76fd6;
+    --decision:#e0a93b; --action:#3a4756; --startc:#6fbf5b; --endc:#e0607f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--panel);
+    border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:5}
+  header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
+  header h1 small{color:var(--muted);font-weight:400;font-size:11px}
+  header h1 .ver{display:inline-block;font-size:10.5px;font-weight:600;color:var(--accent);text-decoration:none;
+    background:var(--accent-dim);border:1px solid var(--accent);border-radius:10px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+  header h1 .ver:hover{background:var(--accent);color:#06121f}
+  .crumb{color:var(--muted);font-size:12px}
+  .crumb b{color:var(--fg)} .crumb .pill{cursor:pointer;color:var(--accent)} .crumb .pill:hover{text-decoration:underline}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent)}
+  #search{background:var(--panel2);border:1px solid var(--line);border-radius:6px;color:var(--fg);padding:6px 10px;width:230px;font-size:12px}
+  #search:focus{outline:none;border-color:var(--accent)}
+  .spacer{flex:1}
+  .filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+  .filters label{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
+  .filters select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:3px 4px;font-size:11px}
+  main{flex:1;position:relative;overflow:hidden}
+  svg{width:100%;height:100%;display:block;cursor:grab}
+  svg.panning{cursor:grabbing}
+  .edge{fill:none}
+  .node{cursor:pointer}
+  .node text{fill:var(--fg);pointer-events:none;dominant-baseline:middle}
+  .dim{opacity:.16;transition:opacity .13s}
+  #panel{position:absolute;top:10px;right:10px;width:320px;max-height:calc(100% - 20px);overflow:auto;
+    background:rgba(22,28,36,.97);border:1px solid var(--line);border-radius:10px;padding:14px;
+    backdrop-filter:blur(4px);box-shadow:0 8px 30px rgba(0,0,0,.45)}
+  #panel.hidden{display:none}
+  #panel h2{margin:0 0 4px;font-size:15px} #panel h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:12px 0 4px;border-bottom:1px solid var(--line);padding-bottom:3px}
+  #panel .tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:10px;margin:2px 4px 6px 0}
+  #panel .pp{color:var(--muted);font-size:12px;line-height:1.5;margin:6px 0}
+  #panel ul{margin:4px 0;padding-left:16px} #panel li{margin:3px 0;line-height:1.4}
+  #panel a{color:var(--accent);text-decoration:none} #panel a:hover{text-decoration:underline}
+  #panel .close{position:absolute;top:8px;right:10px;border:none;background:none;color:var(--muted);font-size:18px;padding:0 4px;cursor:pointer}
+  #legend{position:absolute;left:10px;bottom:10px;background:rgba(22,28,36,.92);border:1px solid var(--line);
+    border-radius:8px;padding:9px 12px;font-size:11px;line-height:1.7;max-width:240px}
+  #legend .row{display:flex;align-items:center;gap:7px}
+  #legend .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto}
+  #hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(22,28,36,.92);
+    border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:11px;color:var(--muted);pointer-events:none;max-width:60%;text-align:center}
+  #tip{position:absolute;pointer-events:none;background:#0b0f14;border:1px solid var(--line);border-radius:6px;
+    padding:5px 8px;font-size:11px;max-width:280px;display:none;z-index:9;line-height:1.4}
+  /* overview flow cards */
+  .fcard{cursor:pointer}
+  .fcard rect{transition:stroke .12s}
+  .fcard:hover rect.card{stroke:var(--accent)}
+  .lane-label{fill:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  /* sequence */
+  .seq-part rect{fill:var(--panel2)} .seq-part text{font-weight:600;font-size:12px}
+  .lifeline{stroke:var(--line);stroke-dasharray:3 4}
+  .msg{stroke-width:1.5} .msg.call{stroke:var(--call)} .msg.ret{stroke:var(--ret);stroke-dasharray:4 3} .msg.async{stroke:var(--async)} .msg.self{stroke:var(--self)}
+  .msglabel{font-size:11px;fill:var(--fg);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .msgnote{font-size:10px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .frame{fill:rgba(78,161,255,.05);stroke:var(--accent);stroke-opacity:.5;stroke-dasharray:5 4}
+  .framelabel{font-size:10px;fill:var(--accent);font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .actbar{fill:var(--panel2);stroke:var(--line)}
+  /* activity */
+  .act-action{fill:var(--action);stroke:#5b6b7d} .act-decision{fill:#2a2a1a;stroke:var(--decision)}
+  .act-start{fill:var(--startc)} .act-end{fill:none;stroke:var(--endc);stroke-width:2}
+  .act-sub{stroke-dasharray:none}
+  .aedge{stroke:#7f8b99;fill:none;stroke-width:1.4} .aedgelabel{font-size:10px;fill:var(--decision);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .drillmark{fill:var(--accent);font-size:9px;font-weight:700}
+</style>
+<div id="app">
+  <header>
+    <h1>Trinity Engine <small>· Control-Flow Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.1" target="_blank" rel="noopener">v4.0.1</a></h1>
+    <span class="crumb" id="crumb">Flow overview</span>
+    <button id="back" style="display:none">&larr; Overview</button>
+    <input id="search" placeholder="Search flows / steps / functions…" list="allnames" autocomplete="off"/>
+    <datalist id="allnames"></datalist>
+    <div class="spacer"></div>
+    <div class="filters" id="filters">
+      <label>Phase <select id="fphase"><option value="">all</option></select></label>
+      <label>Subsystem <select id="fsub"><option value="">all</option></select></label>
+      <label>Kind <select id="fkind"><option value="">all</option><option value="sequence">sequence</option><option value="activity">activity</option></select></label>
+    </div>
+  </header>
+  <main>
+    <svg id="svg"><g id="vp"></g></svg>
+    <div id="hint">Click a flow to open it · scroll to zoom · drag to pan · click a ⤵ step to drill into its sub-flow</div>
+    <div id="panel" class="hidden"></div>
+    <div id="legend"></div>
+    <div id="tip"></div>
+  </main>
+</div>
+<script>
+"use strict";
+/* ============================================================================================
+   DATA MODEL (populated from source-traced flows — see FLOWS below).
+   Flow = { id, title, kind:'sequence'|'activity', phase, subs:[subsystemIds], purpose,
+            participants:[{id,label,sub}]   (sequence only),
+            steps:[...], frames:[...]       (sequence),
+            nodes:[...], edges:[...]        (activity),
+            sources:[{label,path}], related:[flowId] }
+   ============================================================================================ */
+const REPO='carbonengine/trinity', REF='v4.0.1';
+const PHASES = [
+  {id:'startup', label:'Startup / Build', color:'#8a7de0'},
+  {id:'update',  label:'Per-frame · Update', color:'#3aa0e0'},
+  {id:'render',  label:'Per-frame · Render', color:'#6fbf5b'},
+  {id:'gpu',     label:'Draw / GPU submission', color:'#e0a93b'},
+  {id:'ondemand',label:'On-demand / Async', color:'#e0607f'},
+];
+const PHASE_BY = {}; PHASES.forEach((p,i)=>{PHASE_BY[p.id]={...p,ord:i};});
+const SUBS = {  // short subsystem labels (for the participant tags / filter)
+  scene:'Eve · Scene', object:'Eve · Objects', children:'Eve · Children', render:'Core-Render',
+  rendergraph:'RenderJob', geometry:'Core-Geometry', anim:'Animation', hal:'trinityal (HAL)',
+  resources:'Resources', shader:'Shader', particle:'Particle', post:'PostProcess', controllers:'Controllers', sof:'SOF',
+  picking:'Eve · Picking',
+};
+
+/* FLOWS — traced from the actual trinity source (paths verified against carbonengine/trinity @ v4.0.1). */
+const FLOWS = [
+/* ============ RENDER GRAPH (the outermost per-frame driver) ============ */
+{ id:'render-graph', title:'Render-graph execution', kind:'activity', phase:'render', subs:['rendergraph','render'],
+  purpose:'Each frame a TriRenderJob runs an ordered list of TriRenderStep operations. A persistent step cursor lets a job yield mid-list (RS_IN_PROGRESS) and resume next frame; steps can run nested jobs. One of the steps executes the EVE scene render node (→ Frame render pipeline).',
+  nodes:[
+    {id:'s',kind:'start',label:'frame'},
+    {id:'n1',kind:'action',label:'Tr2RenderJobs::Run',fn:'Tr2RenderJobs::Run'},
+    {id:'n2',kind:'action',label:'TriRenderJob::Run(realTime, simTime)',fn:'TriRenderJob::Run'},
+    {id:'d0',kind:'decision',label:'more steps? (m_currentStep)'},
+    {id:'n4',kind:'action',label:'step.BeginExecute (push GPU marker)',fn:'TriRenderStep::BeginExecute'},
+    {id:'n5',kind:'action',label:'step.Execute()  — e.g. render scene ⤵',fn:'TriRenderStep::Execute',sub:'frame-pipeline',
+       detail:'Pure-virtual; ~45 step types: clear, set/push/pop render-target & view & projection, render scene / object / pass / effect, run compute shader, generate mips, copy/resolve, present swap-chain, run nested job, python callback.'},
+    {id:'n6',kind:'action',label:'step.EndExecute (pop marker)',fn:'TriRenderStep::EndExecute'},
+    {id:'d1',kind:'decision',label:'step result?'},
+    {id:'n7',kind:'action',label:'yield → resume next frame',detail:'RS_IN_PROGRESS: the job keeps its cursor and continues next frame (also how a nested TriStepRunJob spans frames).'},
+    {id:'fail',kind:'end',label:'abort (RS_FAILED)'},
+    {id:'n8',kind:'action',label:'validate RT / depth-stencil stack balance'},
+    {id:'e',kind:'end',label:'frame done'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'d0'},
+    {from:'d0',to:'n4',label:'yes'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'d1'},
+    {from:'d1',to:'d0',label:'RS_OK → next'},{from:'d1',to:'n7',label:'in progress'},{from:'d1',to:'fail',label:'failed'},
+    {from:'n7',to:'e'},{from:'d0',to:'n8',label:'no'},{from:'n8',to:'e'},
+  ],
+  related:['frame-pipeline'],
+  sources:[{label:'TriRenderJob.cpp',path:'trinity/RenderJob/TriRenderJob.cpp'},{label:'TriRenderStep.cpp',path:'trinity/RenderJob/TriRenderStep.cpp'},{label:'TriStepRunJob.cpp',path:'trinity/RenderJob/TriStepRunJob.cpp'}] },
+
+/* ============ FRAME RENDER PIPELINE (EveSpaceScene passes) ============ */
+{ id:'frame-pipeline', title:'Frame render pipeline', kind:'sequence', phase:'render', subs:['scene','render','post'],
+  purpose:'EveSpaceSceneRenderDriver (an ITr2RenderNode executed by the render graph) conducts the EVE scene through its per-frame passes: update → gather batches → reflection → background → depth prepass → shadows → SSAO → light culling → main (opaque + volumetrics + transparent) → lensflares → post-process → 3D UI.',
+  participants:[
+    {id:'driver',label:'RenderDriver',sub:'scene'},
+    {id:'scene',label:'EveSpaceScene',sub:'scene'},
+    {id:'light',label:'Tr2LightManager',sub:'render'},
+    {id:'post',label:'Tr2PostProcess2',sub:'post'},
+  ],
+  steps:[
+    {n:1,from:'driver',to:'scene',label:'Update()',sub:'object-update',note:'UpdateSyncronous, then UpdateAsyncronous (parallel over objects)'},
+    {n:2,from:'driver',to:'scene',label:'BeginRender()',note:'apply TAA/upscale jitter; per-frame constants'},
+    {n:3,from:'scene',to:'scene',label:'GatherBatches()',sub:'draw-submission',note:'UpdateVisibility (parallel) + collect opaque/decal/additive/transparent batches'},
+    {n:4,from:'driver',to:'scene',label:'RenderReflectionPass()',note:'if reflection probe — per cube face'},
+    {n:5,from:'driver',to:'scene',label:'RenderBackgroundPass()',note:'nebula, starfield, planets, background objects, distortion'},
+    {n:6,from:'driver',to:'scene',label:'RenderDepthPass()',note:'opaque/decal/depth-only → depth + normal prepass'},
+    {n:7,from:'driver',to:'scene',label:'RenderShadows()',sub:'shadow-render',note:'cascaded / raytraced / per-light'},
+    {n:8,from:'driver',to:'driver',label:'RenderSSAO()',note:'SSAO from depth + normal maps'},
+    {n:9,from:'driver',to:'light',label:'UpdateLists()',note:'build light-culling lists from depth'},
+    {n:10,from:'driver',to:'scene',label:'RenderMainPass()',sub:'draw-submission',note:'opaque + SSSSS, volumetrics (fog/clouds), transparent + additive, distortion, GPU particles'},
+    {n:11,from:'driver',to:'scene',label:'RunLensflareOcclusionQueries()'},
+    {n:12,from:'driver',to:'scene',label:'EndRender()',note:'draw lensflares, clear batches, store reprojection matrix'},
+    {n:13,from:'driver',to:'post',label:'Execute()',note:'TAA, upscaling (DLSS/FSR/XeSS), tonemapping, bloom, colour grading'},
+    {n:14,from:'driver',to:'scene',label:'Render3DUI()',note:'3D HUD / tactical objects'},
+    {n:15,from:'driver',to:'driver',label:'render tool scenes + FPS overlay'},
+  ],
+  frames:[{type:'opt',label:'if reflection probe',from:3,to:3}],
+  related:['render-graph','object-update','shadow-render','draw-submission','particle-sim','gpu-picking'],
+  sources:[{label:'EveSpaceSceneRenderDriver.cpp',path:'trinity/Eve/EveSpaceSceneRenderDriver.cpp'},{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
+
+/* ============ OBJECT + CHILDREN UPDATE ============ */
+{ id:'object-update', title:'Space-object update', kind:'activity', phase:'update', subs:['object','children','anim'],
+  purpose:'How one EveSpaceObject2 and its child hierarchy are updated each frame. Split into a synchronous phase, an asynchronous phase (run in parallel across objects via a task group), and a visibility/LOD phase. Effect-children are updated recursively.',
+  nodes:[
+    {id:'s',kind:'start',label:'frame update'},
+    {id:'n1',kind:'action',label:'Sync · update world transform',fn:'EveSpaceObject2::UpdateWorldTransform',detail:'Position/rotation curves, model transforms, inverse world transform'},
+    {id:'n2',kind:'action',label:'Sync · pre-physics animation',fn:'PrePhysicsAnimation'},
+    {id:'n3',kind:'action',label:'Sync · update effect-children (loop, recurse)',fn:'child→UpdateSyncronous'},
+    {id:'n4',kind:'action',label:'Async · update controllers (LOD-scaled frequency)'},
+    {id:'n5',kind:'action',label:'Async · prepare per-object shader data',fn:'PrepareShaderData',detail:'World bounds, clip-sphere factors, transposed VS/PS matrices'},
+    {id:'n6',kind:'action',label:'Async · update children + attachment lights (loop, recurse)',fn:'child→UpdateAsyncronous'},
+    {id:'n7',kind:'action',label:'Visibility · frustum + bounds test',fn:'EveSpaceObject2::UpdateVisibility'},
+    {id:'d1',kind:'decision',label:'in view frustum?'},
+    {id:'cull',kind:'end',label:'culled (skip)'},
+    {id:'n8',kind:'action',label:'estimate pixel diameter'},
+    {id:'n9',kind:'action',label:'select LOD level (HIGH / MED / LOW / impostor)',detail:'By estimated on-screen pixel diameter vs thresholds'},
+    {id:'n10',kind:'action',label:'update children visibility (loop)'},
+    {id:'n11',kind:'action',label:'pick mesh LOD proxy; update raytracing mesh/skeleton',fn:'Tr2MeshBase::UseWithScreenSize'},
+    {id:'e',kind:'end',label:'ready to render'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'d1'},
+    {from:'d1',to:'cull',label:'no'},{from:'d1',to:'n8',label:'yes'},{from:'n8',to:'n9'},{from:'n9',to:'n10'},{from:'n10',to:'n11'},{from:'n11',to:'e'},
+  ],
+  related:['frame-pipeline','animation-skinning','controllers-state','sof-build'],
+  sources:[{label:'EveSpaceObject2.cpp',path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp'},{label:'EveChildContainer.cpp',path:'trinity/Eve/SpaceObject/Children/EveChildContainer.cpp'},{label:'EveChildMesh.cpp',path:'trinity/Eve/SpaceObject/Children/EveChildMesh.cpp'}] },
+
+/* ============ SHADOW RENDER ============ */
+{ id:'shadow-render', title:'Shadow rendering', kind:'activity', phase:'render', subs:['scene','render'],
+  purpose:'EveSpaceScene::RenderShadows selects a shadow path by quality/mode: cascaded shadow maps (4 cascades), raytraced shadows, and/or per point/spot-light shadow maps, plus volumetric shadows.',
+  nodes:[
+    {id:'s',kind:'start',label:'RenderShadows'},
+    {id:'d0',kind:'decision',label:'shadows enabled?'},
+    {id:'skip',kind:'end',label:'skip'},
+    {id:'d1',kind:'decision',label:'shadow mode?'},
+    {id:'c1',kind:'action',label:'Setup cascaded shadows (loop ×4 cascades)',fn:'SetupCascadedShadows'},
+    {id:'c2',kind:'action',label:'collect IEveShadowCaster components'},
+    {id:'c3',kind:'action',label:'per caster · GetShadowBatches (loop)'},
+    {id:'c4',kind:'action',label:'render batches with "Shadow" technique'},
+    {id:'r1',kind:'action',label:'rtManager.RenderShadows (raytraced)'},
+    {id:'r2',kind:'action',label:'render volumetric shadow map'},
+    {id:'pl',kind:'action',label:'per point/spot light · render shadow map (loop)'},
+    {id:'e',kind:'end',label:'shadows ready'},
+  ],
+  edges:[
+    {from:'s',to:'d0'},{from:'d0',to:'skip',label:'disabled'},{from:'d0',to:'d1',label:'enabled'},
+    {from:'d1',to:'c1',label:'cascaded'},{from:'c1',to:'c2'},{from:'c2',to:'c3'},{from:'c3',to:'c4'},{from:'c4',to:'pl'},
+    {from:'d1',to:'r1',label:'raytraced'},{from:'r1',to:'r2'},{from:'r2',to:'pl'},
+    {from:'pl',to:'e'},
+  ],
+  related:['frame-pipeline','draw-submission'],
+  sources:[{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'}] },
+
+/* ============ DRAW SUBMISSION (renderable → GPU) ============ */
+{ id:'draw-submission', title:'Draw submission (renderable → GPU)', kind:'sequence', phase:'gpu', subs:['render','geometry','shader','hal'],
+  purpose:'How renderables become GPU draw calls: each ITr2Renderable emits render batches into an accumulator; batches are sorted/grouped, then the render context applies shader/material/state per group and issues draws through the HAL (Tr2RenderContextAL), which dispatches to the active backend (DX11/DX12/Metal). DX12/Metal can batch via indirect draws.',
+  participants:[
+    {id:'scene',label:'Scene',sub:'scene'},
+    {id:'rend',label:'ITr2Renderable',sub:'render'},
+    {id:'acc',label:'BatchAccumulator',sub:'render'},
+    {id:'ctx',label:'Tr2RenderContext',sub:'render'},
+    {id:'mat',label:'Shader / Material',sub:'shader'},
+    {id:'hal',label:'…AL → backend',sub:'hal'},
+  ],
+  steps:[
+    {n:1,from:'scene',to:'rend',label:'GetBatches(accumulator, type, perObjectData)',note:'per renderable (parallel)'},
+    {n:2,from:'rend',to:'acc',label:'Commit(batch)',note:'append to GDPR or normal list'},
+    {n:3,from:'scene',to:'acc',label:'Finalize()',note:'sort by shader / vertex-decl; mark groups'},
+    {n:4,from:'scene',to:'ctx',label:'RenderBatches()',note:'sorted-by-effect or in-order'},
+    {n:5,from:'ctx',to:'ctx',label:'RenderBatchGroup()',note:'per group: set states, vertex layout, VB/IB once'},
+    {n:6,from:'ctx',to:'mat',label:'ApplyAllStateForPass()',note:'shader program + render states'},
+    {n:7,from:'mat',to:'hal',label:'SetShaderProgram()',note:'VSSetShader / PSSetShader … (backend)'},
+    {n:8,from:'ctx',to:'mat',label:'ApplyMaterialDataForPass()',note:'textures / constant buffers → resource set'},
+    {n:9,from:'mat',to:'hal',label:'SetResourceSet()',note:'bind SRVs / samplers / UAVs'},
+    {n:10,from:'ctx',to:'hal',label:'SetStreamSource() / SetIndices()',note:'bind vertex + index buffers'},
+    {n:11,from:'ctx',to:'hal',label:'DrawIndexedInstanced()',note:'→ ID3D11 / D3D12 cmd list / Metal encoder'},
+  ],
+  frames:[{type:'loop',label:'per batch group → per batch',from:4,to:10}],
+  related:['frame-pipeline','gdpr','animation-skinning'],
+  sources:[{label:'ITr2Renderable.h',path:'trinity/ITr2Renderable.h'},{label:'Tr2RenderContext.cpp',path:'trinity/Tr2RenderContext.cpp'},{label:'Tr2Shader.cpp',path:'trinity/Shader/Tr2Shader.cpp'},{label:'Tr2Material.cpp',path:'trinity/Shader/Tr2Material.cpp'}] },
+
+/* ============ ASYNC RESOURCE LOADING ============ */
+{ id:'resource-load', title:'Async resource loading', kind:'activity', phase:'ondemand', subs:['resources','geometry','hal'],
+  purpose:'How a texture / geometry / Granny resource is loaded: requested via the Blue resource manager, queued for a background thread (DoLoad reads & parses from disk), optionally run through the texture pipeline, then DoPrepare uploads to the GPU on the main thread and notifies owners. Textures then stream LODs up/down each frame.',
+  nodes:[
+    {id:'s',kind:'start',label:'need resource'},
+    {id:'a1',kind:'action',label:'request (BeResMan.GetResource)'},
+    {id:'d1',kind:'decision',label:'already loaded?'},
+    {id:'a2',kind:'action',label:'register notify target (AddNotifyTarget)'},
+    {id:'a3',kind:'action',label:'Initialize → queue background load (BlueAsyncRes)'},
+    {id:'a4',kind:'action',label:'DoLoad · read + parse from disk  [background thread]',fn:'DoLoad',detail:'Texture: ImageIO.ReadImage · Geometry: read CMF/Granny + decompress · Granny: GrannyReadEntireFile'},
+    {id:'d2',kind:'decision',label:'procedural (.ctr) texture?'},
+    {id:'a5',kind:'action',label:'texture pipeline: load → compress → gen-mips → pack (loop)',fn:'Tr2TexturePipeline::Execute'},
+    {id:'a6',kind:'action',label:'DoPrepare · create GPU resource  [main thread]',fn:'DoPrepare',detail:'Texture: upload mips · Geometry: allocate shared VB/IB + morph targets (loop per LOD)'},
+    {id:'d3',kind:'decision',label:'GPU create ok?'},
+    {id:'fail',kind:'end',label:'mark failed (no retry)'},
+    {id:'a7',kind:'action',label:'mark prepared / SetTexture (ready)'},
+    {id:'a8',kind:'action',label:'notify targets → RebuildCachedData',fn:'IBlueAsyncResNotifyTarget'},
+    {id:'a9',kind:'action',label:'LOD streaming: request resolution, up/down-scale mips (per frame)'},
+    {id:'e',kind:'end',label:'ready to render'},
+  ],
+  edges:[
+    {from:'s',to:'a1'},{from:'a1',to:'d1'},{from:'d1',to:'a8',label:'cached'},{from:'d1',to:'a2',label:'no'},
+    {from:'a2',to:'a3'},{from:'a3',to:'a4'},{from:'a4',to:'d2'},
+    {from:'d2',to:'a5',label:'yes'},{from:'a5',to:'a6'},{from:'d2',to:'a6',label:'no'},
+    {from:'a6',to:'d3'},{from:'d3',to:'fail',label:'fail'},{from:'d3',to:'a7',label:'ok'},
+    {from:'a7',to:'a8'},{from:'a8',to:'a9'},{from:'a9',to:'e'},
+  ],
+  related:['object-update'],
+  sources:[{label:'TriTextureRes.cpp',path:'trinity/Resources/TriTextureRes.cpp'},{label:'TriGeometryRes.cpp',path:'trinity/Resources/TriGeometryRes.cpp'},{label:'TriGrannyRes.cpp',path:'trinity/Resources/TriGrannyRes.cpp'},{label:'Tr2TexturePipeline.cpp',path:'trinity/Resources/TexturePipeline/Tr2TexturePipeline.cpp'},{label:'Tr2Mesh.cpp',path:'trinity/Tr2Mesh.cpp'}] },
+
+/* ============ SOF: DNA → space object build ============ */
+{ id:'sof-build', title:'SOF ship build (DNA → object)', kind:'activity', phase:'startup', subs:['sof','object','geometry','shader'],
+  purpose:'EveSOF::BuildFromDNA turns a DNA string (hull:faction:race[:commands]) into a live space object. It parses and resolves the DNA, routes on build-class to a container (Station / Mobile / Ship / Swarm), then runs an ordered chain of Setup* passes that attach geometry, shaders, decals, locators, attachments, effect-children, controllers, audio and (ships) boosters. Every pass is per-hull-aware, accumulating a hullOffset so multi-hull objects stack correctly.',
+  nodes:[
+    {id:'s',kind:'start',label:'DNA string'},
+    {id:'n1',kind:'action',label:'BuildFromDNA',fn:'EveSOF::BuildFromDNA'},
+    {id:'n2',kind:'action',label:'CreateDna → parse & resolve',fn:'EveSOFDNA::Setup',detail:'Split hull:faction:race + commands; resolve hull/faction/race data via EveSOFDataMgr; validate IsValid (all three non-null).'},
+    {id:'d0',kind:'decision',label:'build class?'},
+    {id:'ext',kind:'end',label:'extension → child mesh, early return'},
+    {id:'n3',kind:'action',label:'CreateSpaceObject (Station / Mobile / Ship / Swarm)',fn:'EveSOF::CreateSpaceObject'},
+    {id:'n4',kind:'action',label:'SetupConsts / SetupMesh',detail:'DNA string, bounding sphere, shape ellipsoid, cast-shadow, animated, reflection mode.'},
+    {id:'n5',kind:'action',label:'SetupShaders → FillMeshAreaVector (loop hull × area-type × area)',fn:'EveSOF::SetupShaders',detail:'Per hull, per batch type (opaque/decal/transparent/additive/distortion): build Tr2Effect, add shader params + hull/pattern/generic textures, make Tr2MeshArea; GenerateDepthFromAreaVector for transparent.'},
+    {id:'n6',kind:'action',label:'SetupCustomMask / SetupDecalSets (loop hulls)',detail:'Pattern-projection masks; per-hull decal sets with indexed placement and per-usage decal shaders.'},
+    {id:'n7',kind:'action',label:'SetupLocators / SetupLocatorSets',detail:'Turret placement points, audio anchor, named locator sets (damage, explosions, ...), distributed across offsets.'},
+    {id:'n8',kind:'action',label:'SetupAttachments',fn:'EveSOF::SetupAttachments',detail:'In order: sprite sets → spotlight sets → plane sets → sprite-line sets → haze sets → banners → lights. Each iterates hulls × offsets × items, builds pooled effect, Rebuild(), AddAttachment.'},
+    {id:'n9',kind:'action',label:'SetupImpactEffects',detail:'Ellipsoid/hull damage overlay: shield mesh + armor damage shader + damage particle emitters.'},
+    {id:'n10',kind:'action',label:'SetupEffects: children + animations (SOF5 / SOF6)',detail:'SOF5 SetupChildrenAndAnimations (curve sets bound to emitters/rotation); SOF6 SetupEffectChildren (child sets by visibility).'},
+    {id:'n11',kind:'action',label:'SetupControllers / SetupAudio / SetupModelCurves',sub:'controllers-state',detail:'Load controller resources → AddController; audio emitters (AudEmitter) → AddObserver; model rotation/translation curve resources.'},
+    {id:'n12',kind:'action',label:'SetupInstancedMeshes / SetupLayout',detail:'LOD-managed instanced geometry (runtime instance data); procedural placement with distribution ranking/perturbation (recursive CreatePlacement).'},
+    {id:'d1',kind:'decision',label:'object type?'},
+    {id:'b1',kind:'action',label:'[Ship] SetupBoosters',fn:'EveSOF::SetupBoosters',detail:'EveBoosterSet2: glow/halo/warp data, HIGH/LOW LOD volumetric effects, per-item booster locators, PrepareResources.'},
+    {id:'b2',kind:'action',label:'[Swarm] SetBehavior'},
+    {id:'n13',kind:'action',label:'newObj.Initialize() (LOD, bounds, hierarchy)',fn:'EveSpaceObject2::Initialize'},
+    {id:'e',kind:'end',label:'IEveSpaceObject2'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'d0'},
+    {from:'d0',to:'ext',label:'extension'},{from:'d0',to:'n3',label:'ship / station / …'},
+    {from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'n10'},{from:'n10',to:'n11'},{from:'n11',to:'n12'},{from:'n12',to:'d1'},
+    {from:'d1',to:'b1',label:'ship'},{from:'b1',to:'n13'},{from:'d1',to:'b2',label:'swarm'},{from:'b2',to:'n13'},{from:'d1',to:'n13',label:'other'},
+    {from:'n13',to:'e'},
+  ],
+  related:['object-update','controllers-state','animation-skinning'],
+  sources:[{label:'EveSOF.cpp',path:'trinity/Eve/SpaceObjectFactory/EveSOF.cpp'},{label:'EveSOFDNA.cpp',path:'trinity/Eve/SpaceObjectFactory/EveSOFDNA.cpp'},{label:'EveSOFDataMgr.cpp',path:'trinity/Eve/SpaceObjectFactory/EveSOFDataMgr.cpp'}] },
+
+/* ============ ANIMATION: pose sampling → skinning matrices → GPU ============ */
+{ id:'animation-skinning', title:'Animation pose → skinning', kind:'activity', phase:'update', subs:['anim','object','geometry','hal'],
+  purpose:'Per frame, a skinned object samples its animation tracks, blends layers, applies procedural bone offsets, walks the skeleton to world space, builds skinning matrices (invBind × world), pushes them through a frame-delay queue (for cloth sync), remaps bones per mesh-area at GetBatches time, and uploads the matrix palette to the vertex-shader constant buffer.',
+  nodes:[
+    {id:'s',kind:'start',label:'frame update'},
+    {id:'d0',kind:'decision',label:'dt ≥ updatePeriod & has skeleton?'},
+    {id:'skip',kind:'end',label:'skip'},
+    {id:'n1',kind:'action',label:'PrePhysicsAnimation (CMF path)',fn:'Tr2GrannyAnimation::PrePhysicsAnimation',detail:'Gate IsInitialized && m_animationEnabled. GetAnimationTime() applies pause/speed; clear morph tracks.'},
+    {id:'n2',kind:'action',label:'sample base layer → local pose',fn:'m_sequencer->Sample',detail:'Sample all active animation players into m_pose (local bone transforms); SampleMorphTracks. Blend-tree path uses UpdateControlParam + RestPose.'},
+    {id:'n3',kind:'action',label:'blend overlay layers (loop per layer)',fn:'cmf::BlendPoses / BlendAdditivePose',detail:'Linear blend into accumulated pose with per-bone mask & layer weight, or additive blend on a rest-pose baseline.'},
+    {id:'n4',kind:'action',label:'apply bone offsets (loop per bone)',fn:'ApplyBoneOffsets',detail:'Procedural bone transforms / constraints applied to the local pose (after NeedRebind check).'},
+    {id:'n5',kind:'action',label:'ComputeWorldTransforms (local → world)',fn:'cmf::ComputeWorldTransforms',detail:'Hierarchy traversal: bone_world = parent_world × bone_local, stored in skeleton bone order.'},
+    {id:'n6',kind:'action',label:'skinning matrix = invBind × world (loop per mesh bone)',detail:'Per mesh bone: map to skeleton bone, skinMatrix = skeleton.invBind × worldTransform; store 3×4 in mesh bone order → m_meshBoneMatrixList.'},
+    {id:'n7',kind:'action',label:'PostPhysics · UpdateBones (anim ↔ render remap)',fn:'Tr2SkinnedObject::UpdateBones',detail:'Rebuild anim-rig↔render-rig mapping if bone count changed; final = renderRig.invBind × animMatrix, written 3×4 (transposed).'},
+    {id:'n8',kind:'action',label:'push into circular skinning queue (frame delay)',detail:'GetSkinningMatrices applies m_skinningMatrixFrameDelay — palette runs 1-3 frames behind for cloth/physics sync; queue primed on first frame.'},
+    {id:'n9',kind:'action',label:'GetBatches · per mesh-area joint remap (loop; ≤69 bones/area)',fn:'Tr2IntSkinnedObject::GetBatches',detail:'Per area, per joint: fetch skinning matrix via GetJointMappingAnimRig into Tr2PerAreaDataSkinned; skip area if joint count > TR2_MAX_BONES_PER_MESHAREA.'},
+    {id:'n10',kind:'action',label:'upload matrix palette → VS constant buffer',fn:'Tr2PerAreaDataSkinned::SetPerObjectDataToDevice',sub:'draw-submission',detail:'memcpy each 3×4 joint matrix + world matrix into the vertex-shader constant buffer; bind at the per-object VS register.'},
+    {id:'e',kind:'end',label:'skinned draw ready'},
+  ],
+  edges:[
+    {from:'s',to:'d0'},{from:'d0',to:'skip',label:'no'},{from:'d0',to:'n1',label:'yes'},
+    {from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'n10'},{from:'n10',to:'e'},
+  ],
+  related:['object-update','draw-submission'],
+  sources:[{label:'Tr2SkinnedObject.cpp',path:'trinity/Tr2SkinnedObject.cpp'},{label:'Tr2GrannyAnimation.cpp',path:'trinity/Tr2GrannyAnimation.cpp'},{label:'Tr2GrannyAnimationLayer.cpp',path:'trinity/Tr2GrannyAnimationLayer.cpp'},{label:'Tr2IntSkinnedObject.cpp',path:'trinity/Interior/Tr2IntSkinnedObject.cpp'}] },
+
+/* ============ PARTICLE SIMULATION (CPU vs GPU paths) ============ */
+{ id:'particle-sim', title:'Particle simulation (CPU / GPU)', kind:'activity', phase:'update', subs:['particle','render','hal'],
+  purpose:'Trinity runs two parallel particle systems. The CPU system (Tr2ParticleSystem) ages/culls, applies forces and integrates per particle across worker threads, then uploads a vertex buffer. The GPU system (Tr2GpuParticleSystem) does emission, physics, frustum-cull and sort entirely in compute shaders and draws via DrawInstancedIndirect. Same lifecycle, different execution domain.',
+  nodes:[
+    {id:'s',kind:'start',label:'particle update'},
+    {id:'d0',kind:'decision',label:'CPU or GPU system?'},
+    {id:'c1',kind:'action',label:'Update → UpdateSimulation (LOD period, clamp dt)',fn:'Tr2ParticleSystem::UpdateSimulation'},
+    {id:'c2',kind:'action',label:'emitters spawn: InsertParticle + generators (loop)',fn:'Tr2DynamicEmitter::SpawnParticles',detail:'Accumulate rate → floor to count; per particle acquire InsertParticle, run attribute generators, DoneInsertingParticle.'},
+    {id:'c3',kind:'action',label:'age & cull dead (swap-back; emit-on-death)',detail:'lifetime += dt/max; if ≥1 → spawn on-death particles, swap dead slot with last alive, decrement m_aliveCount and recheck slot.'},
+    {id:'c4',kind:'action',label:'apply forces & integrate (parallel, 100-particle blocks)',fn:'Tr2ParallelFor',detail:'Per force GetForce: direct=const, drag=-vel·k, turbulence=noise(pos,time), vortex=cross(pos-center,axis), attractor=normalize(center-pos)·mag. vel += F/mass·dt; pos += vel·dt.'},
+    {id:'c5',kind:'action',label:'apply constraints; compute AABB',fn:'constraint->ApplyConstraint'},
+    {id:'c6',kind:'action',label:'BuildBuffers → upload vertex buffer',detail:'On m_bufferDirty, copy element buffers to the GPU vertex buffer for rendering.'},
+    {id:'g1',kind:'action',label:'Update (clamp dt; DoClear if requested)',fn:'Tr2GpuParticleSystem::Update'},
+    {id:'g2',kind:'action',label:'expire + update emitter params → upload to GPU',fn:'UpdateGpuEmitterParams',detail:'ExpireEmitterParams recycles slots; UpdateEmitterParams processes m_emitRequests; memcpy params buffer to GPU.'},
+    {id:'g3',kind:'action',label:'EmitParticles: dispatch emit compute shader',fn:'RunComputeShader(m_emit)',detail:'Emit shader pops free indices from m_deadList and writes new particles into m_particleData.'},
+    {id:'g4',kind:'action',label:'RunSimulation: dispatch update compute shader',fn:'Tr2GpuParticleSystem::RunSimulation',detail:'Per particle in-shader: age, forces, integrate, frustum-cull → builds m_deadList and m_visibleList.'},
+    {id:'g5',kind:'decision',label:'sort enabled?'},
+    {id:'g6',kind:'action',label:'bitonic depth sort (SortStep / SortInner)',detail:'Incremental compute-shader sort driven indirectly from m_sortParameters until fully presorted.'},
+    {id:'g7',kind:'action',label:'Render: DrawInstancedIndirect from m_visibleList',fn:'Tr2GpuParticleSystem::Render',sub:'draw-submission'},
+    {id:'e',kind:'end',label:'particles drawn'},
+  ],
+  edges:[
+    {from:'s',to:'d0'},
+    {from:'d0',to:'c1',label:'CPU'},{from:'c1',to:'c2'},{from:'c2',to:'c3'},{from:'c3',to:'c4'},{from:'c4',to:'c5'},{from:'c5',to:'c6'},{from:'c6',to:'e'},
+    {from:'d0',to:'g1',label:'GPU'},{from:'g1',to:'g2'},{from:'g2',to:'g3'},{from:'g3',to:'g4'},{from:'g4',to:'g5'},
+    {from:'g5',to:'g6',label:'yes'},{from:'g6',to:'g7'},{from:'g5',to:'g7',label:'no'},{from:'g7',to:'e'},
+  ],
+  related:['frame-pipeline','draw-submission'],
+  sources:[{label:'Tr2ParticleSystem.cpp',path:'trinity/Particle/Tr2ParticleSystem.cpp'},{label:'Tr2GpuParticleSystem.cpp',path:'trinity/Particle/Tr2GpuParticleSystem.cpp'},{label:'Tr2DynamicEmitter.cpp',path:'trinity/Particle/Tr2DynamicEmitter.cpp'},{label:'Tr2ParticleTurbulenceForce.cpp',path:'trinity/Particle/Tr2ParticleTurbulenceForce.cpp'}] },
+
+/* ============ CONTROLLER STATE MACHINES ============ */
+{ id:'controllers-state', title:'Controller state machines', kind:'activity', phase:'update', subs:['controllers','anim'],
+  purpose:'Each frame Tr2Controller evaluates its state machines. A dirty-variable bitmask skips transitions whose inputs did not change; a firing transition can be vetoed by any active action; on a state change the old state Stops and the new one Starts (actions queued on the main thread), and the new state is immediately re-checked for chained transitions. Registered updateable actions then advance every frame.',
+  nodes:[
+    {id:'s',kind:'start',label:'controller update'},
+    {id:'n1',kind:'action',label:'Tr2Controller::Update (capture dirty-var bitmask)',fn:'Tr2Controller::Update',detail:'Throttle check (EveThrottleable); snapshot m_dirtyVariables (64-bit), then reset for next frame.'},
+    {id:'n2',kind:'action',label:'per state machine · Update(dirtyMask)',fn:'Tr2StateMachine::Update'},
+    {id:'n3',kind:'action',label:'FollowTransitions (chained, ≤10 hops)',fn:'Tr2StateMachine::FollowTransitions'},
+    {id:'n4',kind:'action',label:'currentState.Update(dirtyMask)',fn:'Tr2StateMachineState::Update'},
+    {id:'d1',kind:'decision',label:'dirty vars touch a transition?'},
+    {id:'n5',kind:'action',label:'transition.CanActivate → Eval() condition',fn:'Tr2StateMachineTransition::CanActivate',detail:'Only if the transition variable mask overlaps the dirty mask; evaluate the condition expression (e.g. velocity > 10).'},
+    {id:'d2',kind:'decision',label:'condition true & dest exists?'},
+    {id:'d3',kind:'decision',label:'any action vetoes? (CanTransition)'},
+    {id:'n6',kind:'action',label:'state.Stop → queue action.Stop (main thread)',fn:'Tr2StateMachineState::Stop',detail:'If a finalizer exists and !CanTransition, state stays m_isFinalizing (active) until the finalizer allows exit.'},
+    {id:'n7',kind:'action',label:'currentState = next; state.Start → queue action.Start',fn:'Tr2StateMachineState::Start',detail:'ContinueOnMainThread queues each action Start; then Update(all-dirty) re-checks the new state for an immediate chained transition.'},
+    {id:'n8',kind:'action',label:'per-frame updateables: action.Update(realTime, simTime)',detail:'Registered AnimateValue / AnimateCurveSet / PlayCurveSet evaluate their expression and SetValue / ApplyTime each frame (queued on main thread).'},
+    {id:'e',kind:'end',label:'state applied'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'d1'},
+    {from:'d1',to:'n8',label:'no change'},{from:'d1',to:'n5',label:'maybe'},{from:'n5',to:'d2'},
+    {from:'d2',to:'n8',label:'no'},{from:'d2',to:'d3',label:'yes'},
+    {from:'d3',to:'n8',label:'vetoed'},{from:'d3',to:'n6',label:'ok'},{from:'n6',to:'n7'},
+    {from:'n7',to:'n4',label:'chained re-check'},
+    {from:'n8',to:'e'},
+  ],
+  related:['object-update','sof-build'],
+  sources:[{label:'Tr2Controller.cpp',path:'trinity/Controllers/Tr2Controller.cpp'},{label:'Tr2StateMachine.cpp',path:'trinity/Controllers/Tr2StateMachine.cpp'},{label:'Tr2StateMachineState.cpp',path:'trinity/Controllers/Tr2StateMachineState.cpp'},{label:'Tr2StateMachineTransition.cpp',path:'trinity/Controllers/Tr2StateMachineTransition.cpp'}] },
+
+/* ============ GPU PICKING (async deferred readback) ============ */
+{ id:'gpu-picking', title:'GPU picking (async readback)', kind:'sequence', phase:'ondemand', subs:['scene','picking','render','hal'],
+  purpose:'Object picking renders pickable IDs into a 1×1 render target on the submit frame, schedules a non-blocking GPU→CPU readback, and defers resolution: on a later frame the readback is polled against frame numbers, and once the submit frame has finished on the GPU the pixel is mapped, decoded to object/area IDs, resolved through the collision set, and delivered to the listener. Multiple picks queue FIFO.',
+  participants:[
+    {id:'caller',label:'Caller',sub:'scene'},
+    {id:'scene',label:'EveSpaceScene',sub:'scene'},
+    {id:'pick',label:'Tr2PickBuffer',sub:'picking'},
+    {id:'ctx',label:'Tr2RenderContext',sub:'render'},
+    {id:'rb',label:'PendingReadback',sub:'picking'},
+  ],
+  steps:[
+    {n:1,from:'caller',to:'scene',label:'PickAsyncObjectAndArea(x, y)',note:'immediate=false (async)'},
+    {n:2,from:'scene',to:'scene',label:'PerformPicking → SetupTransformsForPicking',note:'scale+translate projection onto the pick ray; 1×1 target'},
+    {n:3,from:'scene',to:'scene',label:'GetPickingObjectsToRender',note:'IsPickable → UpdateVisibility → GetRenderables; build collisionSet + SetUserData(i)'},
+    {n:4,from:'scene',to:'pick',label:'BeginRendering',note:'push 1×1 pickTarget (BGRA8) + depth'},
+    {n:5,from:'scene',to:'ctx',label:'RenderBatchesForPicking (RM_PICKING)',note:'objectID→RG, areaID→BA; depth keeps top-most',detail:'GetPickingBatches per pickable accumulates batches carrying the object index as user data.'},
+    {n:6,from:'scene',to:'pick',label:'EndRendering',note:'pickTarget now holds 1 pixel (still on GPU)'},
+    {n:7,from:'scene',to:'rb',label:'MapMain(synchronize=false)',type:'async',note:'schedule GPU→CPU readback; do NOT wait'},
+    {n:8,from:'scene',to:'rb',label:'m_frameIndex = RecordingFrameNumber',note:'timestamp submit frame; push onto listener->m_readbacks'},
+    {n:9,from:'caller',to:'scene',label:'PerformPicking() [later frame]',note:'drains listener->m_readbacks (FIFO)'},
+    {n:10,from:'scene',to:'rb',label:'m_frameIndex < RenderedFrameNumber?',note:'if not → break, defer to next frame',detail:'Async gate: the readback is only resolved once the GPU has finished the frame it was submitted on.'},
+    {n:11,from:'scene',to:'rb',label:'MapMain(synchronize=true)',note:'block until GPU→CPU transfer completes; map pixel'},
+    {n:12,from:'rb',to:'scene',label:'DecodeMainPickPixel → objectID, areaID',type:'ret',note:'RG = objectID+1, BA = areaID+1'},
+    {n:13,from:'scene',to:'rb',label:'collisionSet[objectID]->GetID(areaID)',note:'resolve ID → object (or instanced traceback)'},
+    {n:14,from:'scene',to:'caller',label:'UpdateResult → listener',type:'ret',note:'caller later reads GetObject() / GetArea()'},
+    {n:15,from:'scene',to:'rb',label:'Unmap + erase readback',note:'release GPU mapping; next pending pick resolves'},
+  ],
+  frames:[{type:'opt',label:'frame N · submit + schedule async readback',from:0,to:7},{type:'alt',label:'later frame · when submit-frame is complete on GPU',from:8,to:14}],
+  related:['frame-pipeline','draw-submission'],
+  sources:[{label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'},{label:'EvePicking.cpp',path:'trinity/Eve/EvePicking.cpp'},{label:'EvePicking.h',path:'trinity/Eve/EvePicking.h'},{label:'Tr2PickBuffer.cpp',path:'trinity/Tr2PickBuffer.cpp'}] },
+
+/* ============ GDPR: GPU-driven pipeline rendering (indirect draws) ============ */
+{ id:'gdpr', title:'GPU-driven rendering (GDPR / indirect)', kind:'activity', phase:'gpu', subs:['render','shader','hal'],
+  purpose:'GPU-Driven Pipeline Rendering batches compatible draws behind a single indirect submit. GDPR-eligible batches are sorted and binned, indirect draw arguments plus material/per-object constant-buffer GPU addresses are written by CPU worker threads into a ring buffer, (DX12) copied to GPU memory, and issued with one ExecuteIndirect per bin via a D3D12 command signature. NOTE: arguments are CPU-written — there is no compute-shader culling in this path. DX12 = true indirect; Metal = CPU-emulated loop of draws; DX11 = falls back to normal sorted draws.',
+  nodes:[
+    {id:'s',kind:'start',label:'batches to draw'},
+    {id:'n1',kind:'action',label:'Commit: classify batch',fn:'ITriRenderBatchAccumulator::Commit',detail:'GDPR-bin only if KeyGenerator ALLOW_GDPR && material CompatibleWithGdr() && topology TOP_TRIANGLES with an index buffer; else → normal batch list.'},
+    {id:'d0',kind:'decision',label:'GDPR-compatible?'},
+    {id:'ng',kind:'action',label:'non-GDPR → RenderSortedBatches',sub:'draw-submission'},
+    {id:'n2',kind:'action',label:'sort & bin (CanBeBinned)',fn:'Tr2GdprBatchFullPartition',detail:'Group consecutive batches sharing shader / vertex-decl / index-stride / streams / rendering mode into one ExecuteIndirect; set m_groupCount on the first of each bin.'},
+    {id:'d1',kind:'decision',label:'platform?'},
+    {id:'dx11',kind:'action',label:'DX11: fall back to RenderSortedBatches',sub:'draw-submission',detail:'GDPR is guarded to DX12/Metal; DX11 (and g_gdrEnabled off) drops to the CPU-driven sorted path.'},
+    {id:'n3',kind:'action',label:'prepare indirect layout (per bin, per pass)',fn:'Tr2IndirectDrawBufferLayout',detail:'DX12: CreateCommandSignatures builds CBV args + DRAW_INDEXED, chunk ≤64 (MAX_BATCHES). Metal: query shader resource masks for material/per-object stages.'},
+    {id:'n4',kind:'action',label:'parallel CPU-write args (Tr2ParallelDo, per batch)',fn:'Tr2IndirectDrawBufferWriter',detail:'Per batch: ApplyConstantBuffers writes material + per-object GPU addresses; DrawIndexed writes D3D12_DRAW_INDEXED_ARGUMENTS. Args are CPU-written — NOT GPU-culled (no cull compute shader in this path).'},
+    {id:'n5',kind:'action',label:'[DX12] CopyArguments: ring buffer → GPU memory',fn:'Tr2IndirectDrawBuffer::CopyArguments',detail:'Barrier INDIRECT_ARGUMENT → COPY_DEST → INDIRECT_ARGUMENT; Metal keeps CPU-side struct arrays (no copy).'},
+    {id:'n6',kind:'action',label:'per bin (binStart): apply vtx-decl / streams / IB / shader / material'},
+    {id:'n7',kind:'action',label:'Submit: ExecuteIndirect (command signature)',fn:'Tr2IndirectDrawBuffer::Submit',detail:'DX12: ID3D12CommandList::ExecuteIndirect(m_drawIndexedInstanced, commandCount). Metal: CPU loop emits drawIndexedPrimitives per entry (emulated, not true GPU-driven).'},
+    {id:'e',kind:'end',label:'drawn'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'d0'},
+    {from:'d0',to:'ng',label:'no'},{from:'ng',to:'e'},
+    {from:'d0',to:'n2',label:'yes'},{from:'n2',to:'d1'},
+    {from:'d1',to:'dx11',label:'DX11'},{from:'dx11',to:'e'},
+    {from:'d1',to:'n3',label:'DX12 / Metal'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'e'},
+  ],
+  related:['draw-submission','frame-pipeline'],
+  sources:[{label:'Tr2RenderContext.cpp',path:'trinity/Tr2RenderContext.cpp'},{label:'Tr2IndirectDrawBuffer.cpp',path:'trinity/Tr2IndirectDrawBuffer.cpp'},{label:'TriRenderBatch.h',path:'trinity/TriRenderBatch.h'},{label:'Tr2Material.cpp',path:'trinity/Shader/Tr2Material.cpp'},{label:'Tr2ShaderProgramALDx12.cpp',path:'trinityal/dx12/Tr2ShaderProgramALDx12.cpp'}] },
+];
+
+/* ============================ ENGINE ============================ */
+const svg=document.getElementById('svg'), vp=document.getElementById('vp');
+const panel=document.getElementById('panel'), crumb=document.getElementById('crumb'), backBtn=document.getElementById('back');
+const tip=document.getElementById('tip');
+const SVGNS='http://www.w3.org/2000/svg';
+function el(t,a){const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function clearVp(){while(vp.firstChild)vp.removeChild(vp.firstChild);}
+function W(){return svg.clientWidth||window.innerWidth;} function H(){return svg.clientHeight||window.innerHeight;}
+const flowById={}; FLOWS.forEach(f=>flowById[f.id]=f);
+
+let view='overview', T={x:40,y:40,k:1};
+function applyT(){vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);}
+applyT();
+
+// filters
+const filt={phase:'',sub:'',kind:''};
+function passesFilter(f){ return (!filt.phase||f.phase===filt.phase) && (!filt.kind||f.kind===filt.kind) && (!filt.sub||(f.subs||[]).indexOf(filt.sub)>=0); }
+
+function showTip(ev,html){ tip.innerHTML=html; tip.style.display='block'; const m=main.getBoundingClientRect();
+  tip.style.left=(ev.clientX-m.left+12)+'px'; tip.style.top=(ev.clientY-m.top+12)+'px'; }
+function hideTip(){ tip.style.display='none'; }
+const main=document.querySelector('main');
+
+/* ---------------- OVERVIEW: flow cards in phase lanes ---------------- */
+function showOverview(){
+  syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
+  crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
+  clearVp();
+  const laneX=20, colW=250, gapX=22, gapY=16, cardH=54, top=54, laneGap=30;
+  const g=el('g',{}); vp.appendChild(g);
+  let y=top;
+  PHASES.forEach(ph=>{
+    const flows=FLOWS.filter(f=>f.phase===ph.id && passesFilter(f));
+    if(!flows.length) return;
+    const lbl=el('text',{x:laneX,y:y-14,class:'lane-label',fill:ph.color}); lbl.textContent=ph.label; g.appendChild(lbl);
+    const perRow=Math.max(1,Math.floor((W()-laneX-30)/(colW+gapX)));
+    flows.forEach((f,i)=>{ const cx=laneX+(i%perRow)*(colW+gapX), cy=y+Math.floor(i/perRow)*(cardH+gapY);
+      g.appendChild(flowCard(f,cx,cy,colW,cardH,ph.color)); });
+    const rows=Math.ceil(flows.length/perRow);
+    y += rows*(cardH+gapY) + laneGap;
+  });
+  if(!FLOWS.length){ const t=el('text',{x:laneX,y:top,fill:'var(--muted)'}); t.textContent='No flows loaded yet.'; g.appendChild(t); }
+  fitOverview(y);
+}
+function flowCard(f,x,y,w,h,color){
+  const g=el('g',{class:'fcard'});
+  g.appendChild(el('rect',{class:'card',x:x,y:y,width:w,height:h,rx:8,fill:'var(--panel2)',stroke:'var(--line)'}));
+  g.appendChild(el('rect',{x:x,y:y,width:4,height:h,rx:2,fill:color}));   // phase color stripe
+  const t1=el('text',{x:x+14,y:y+19,'font-weight':600,'font-size':13,fill:'var(--fg)'}); t1.textContent=f.title; g.appendChild(t1);
+  const t2=el('text',{x:x+14,y:y+37,'font-size':10.5,fill:'var(--muted)'});
+  t2.textContent=(f.kind==='sequence'?'⇄ sequence':'▸ activity')+' · '+(f.subs||[]).map(s=>(SUBS[s]||s)).slice(0,2).join(', ');
+  g.appendChild(t2);
+  const cnt=(f.steps?f.steps.length:(f.nodes?f.nodes.length:0));
+  const t3=el('text',{x:x+w-10,y:y+19,'text-anchor':'end','font-size':10,fill:'var(--muted)'}); t3.textContent=cnt+' steps'; g.appendChild(t3);
+  g.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(f.id);});
+  g.addEventListener('mousemove',ev=>showTip(ev,'<b>'+f.title+'</b><br>'+(f.purpose||'')));
+  g.addEventListener('mouseleave',hideTip);
+  return g;
+}
+function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
+  const k=Math.max(.4,Math.min(1,availW/Math.max(600,W()-40))); T.k=1; T.x=20; T.y=20; applyT(); }
+
+/* ---------------- open a flow (dispatch by kind) ---------------- */
+function openFlow(id){
+  const f=flowById[id]; if(!f) return;
+  syncHash(id); view=id; backBtn.style.display='';
+  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
+    +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
+  clearVp(); T={x:40,y:40,k:1}; applyT();
+  if(f.kind==='sequence') renderSequence(f); else renderActivity(f);
+  selectFlowPanel(f);
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+
+/* ---------------- SEQUENCE diagram renderer ---------------- */
+function renderSequence(f){
+  const parts=f.participants||[]; const px={}; const colW=190, x0=40, headY=20, headH=44, rowH=44, topPad=headH+52;
+  parts.forEach((p,i)=>px[p.id]=x0+i*colW+colW/2);
+  const steps=f.steps||[];
+  // each frame reserves a header strip above its first row (cumulative) so its label never collides with a message label
+  const HDR=30, extra=new Array(Math.max(1,steps.length)).fill(0);
+  (f.frames||[]).forEach(fr=>{ for(let i=fr.from;i<steps.length;i++) extra[i]+=HDR; });
+  const rowY=i=>topPad + i*rowH + (extra[Math.max(0,Math.min(steps.length-1,i))]||0);
+  const bottom=(steps.length?rowY(steps.length-1):topPad) + 34;
+  const g=el('g',{}); vp.appendChild(g);
+  // frames (loop/alt/opt) behind messages
+  (f.frames||[]).forEach(fr=>{
+    const y1=rowY(fr.from)-34, y2=rowY(fr.to)+16;
+    let minx=1e9,maxx=-1e9; steps.slice(fr.from,fr.to+1).forEach(s=>{minx=Math.min(minx,px[s.from]||x0,px[s.to]||x0);maxx=Math.max(maxx,px[s.from]||x0,px[s.to]||x0);});
+    if(minx>maxx){minx=x0;maxx=x0+colW;}
+    g.appendChild(el('rect',{class:'frame',x:minx-40,y:y1,width:(maxx-minx)+80,height:y2-y1,rx:6}));
+    const fl=el('text',{class:'framelabel',x:minx-34,y:y1+13}); fl.textContent=(fr.type||'loop')+(fr.label?' ['+fr.label+']':''); g.appendChild(fl);
+  });
+  // lifelines
+  parts.forEach(p=>{ g.appendChild(el('line',{class:'lifeline',x1:px[p.id],y1:headY+headH,x2:px[p.id],y2:bottom})); });
+  // participant heads (top) + foot
+  parts.forEach(p=>{ const w=colW-30, x=px[p.id]-w/2;
+    const pg=el('g',{class:'seq-part'});
+    pg.appendChild(el('rect',{x:x,y:headY,width:w,height:headH,rx:6,stroke:'var(--line)'}));
+    const t=el('text',{x:px[p.id],y:headY+17,'text-anchor':'middle'}); t.textContent=p.label; pg.appendChild(t);
+    const s=el('text',{x:px[p.id],y:headY+33,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'}); s.textContent=SUBS[p.sub]||p.sub||''; pg.appendChild(s);
+    pg.addEventListener('mouseenter',()=>focusParticipant(p.id)); pg.addEventListener('mouseleave',()=>focusParticipant(null));
+    g.appendChild(pg);
+  });
+  // messages
+  const msgEls=[];
+  steps.forEach((s,i)=>{ const y=rowY(i); const a=px[s.from], b=px[s.to];
+    const mg=el('g',{class:'msg-g','data-from':s.from,'data-to':s.to}); const type=s.type||'call';
+    if(s.from===s.to){ // self message
+      const w=26; const p=el('path',{class:'msg self',d:`M${a},${y} h${w} v14 h-${w}`,'marker-end':'url(#cf-arrow-self)'}); mg.appendChild(p);
+      const t=el('text',{class:'msglabel',x:a+w+6,y:y+7}); t.textContent=s.label; mg.appendChild(t);
+    } else {
+      const dir=b>a?1:-1; const cls='msg '+(type==='ret'?'ret':type==='async'?'async':type==='self'?'self':'call');
+      const mk=type==='ret'?'url(#cf-arrow-ret)':type==='async'?'url(#cf-arrow-async)':'url(#cf-arrow)';
+      mg.appendChild(el('line',{class:cls,x1:a,y1:y,x2:b-dir*6,y2:y,'marker-end':mk}));
+      const t=el('text',{class:'msglabel',x:(a+b)/2,y:y-6,'text-anchor':'middle'}); t.textContent=(s.n?s.n+'. ':'')+s.label;
+      if(s.sub){ t.textContent+='  ⤵'; }
+      mg.appendChild(t);
+      if(s.note){ const nt=el('text',{class:'msgnote',x:(a+b)/2,y:y+11,'text-anchor':'middle'}); nt.textContent=s.note; mg.appendChild(nt); }
+    }
+    if(s.sub){ mg.style.cursor='pointer'; mg.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(s.sub);}); }
+    mg.addEventListener('mouseenter',()=>{ if(s.detail) showTipAt(mg,s.detail); });
+    mg.addEventListener('mouseleave',hideTip);
+    g.appendChild(mg); msgEls.push({s,g:mg});
+  });
+  addDefs();
+  fitContent(x0-60, headY-20, x0+parts.length*colW+40, bottom+20);
+  window.__focus=(pid)=>focusParticipant(pid);
+  function focusParticipant(pid){ msgEls.forEach(m=>m.g.classList.toggle('dim', pid && m.s.from!==pid && m.s.to!==pid)); }
+}
+function showTipAt(node,html){ const b=node.getBoundingClientRect(), m=main.getBoundingClientRect();
+  tip.innerHTML=html; tip.style.display='block'; tip.style.left=(b.left-m.left+10)+'px'; tip.style.top=(b.bottom-m.top+6)+'px'; }
+
+/* ---------------- ACTIVITY diagram renderer (layered top-down flowchart) ---------------- */
+function renderActivity(f){
+  const nodes=(f.nodes||[]).map(n=>({...n})); const nById={}; nodes.forEach(n=>nById[n.id]=n);
+  const edges=(f.edges||[]).map(e=>({...e}));
+  // rank by longest path from start(s) over forward edges (ignore back edges to avoid cycles)
+  const outg={}, indeg={}; nodes.forEach(n=>{outg[n.id]=[];indeg[n.id]=0;});
+  edges.forEach(e=>{ if(nById[e.from]&&nById[e.to]){ outg[e.from].push(e.to); } });
+  // detect back edges via DFS, compute ranks on the DAG
+  const rank={}, seen={}, instk={}, back=new Set();
+  (function toporank(){ // longest-path rank ignoring back edges
+    function dfs(id){ instk[id]=1; seen[id]=1; (outg[id]||[]).forEach(t=>{ if(instk[t]){back.add(id+'>'+t);} else if(!seen[t]) dfs(t); }); instk[id]=0; }
+    const starts=nodes.filter(n=>n.kind==='start'); (starts.length?starts:nodes.slice(0,1)).forEach(s=>dfs(s.id));
+    nodes.forEach(n=>{ if(!seen[n.id]) dfs(n.id); });
+    // longest path
+    const memo={}; function lp(id){ if(memo[id]!=null)return memo[id]; memo[id]=0; let m=0;
+      edges.forEach(e=>{ if(e.to===id && !back.has(e.from+'>'+e.to) && nById[e.from]) m=Math.max(m,lp(e.from)+1); }); return memo[id]=m; }
+    nodes.forEach(n=>rank[n.id]=lp(n.id));
+  })();
+  const byRank={}; let maxR=0; nodes.forEach(n=>{const r=rank[n.id]||0;(byRank[r]=byRank[r]||[]).push(n);maxR=Math.max(maxR,r);});
+  // node footprint widths (also used when drawing) — place rank members side by side with a real gap so nothing overlaps
+  nodes.forEach(n=>{ const L=(n.label||'').length; n._w=(n.kind==='start'||n.kind==='end')?90:(n.kind==='decision')?Math.max(96,L*6.2+22):Math.max(120,L*6.6+22); });
+  const rowH=96, cx0=520, gapWithin=46;
+  for(let r=0;r<=maxR;r++){ const row=byRank[r]||[]; const tot=row.reduce((a,n)=>a+n._w,0)+gapWithin*Math.max(0,row.length-1); let cur=cx0-tot/2;
+    row.forEach(n=>{ n.x=cur+n._w/2; n.y=50+r*rowH; cur+=n._w+gapWithin; }); }
+  const g=el('g',{}); vp.appendChild(g); const eLayer=el('g',{}); g.appendChild(eLayer); const nLayer=el('g',{}); g.appendChild(nLayer);
+  const nodeEls={};
+  // edges — classify back edges once, then fan sibling labels into the empty band just below their source
+  edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to]; e._back=!!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to)); });
+  const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._back&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });
+  // back edges (loops) bow into a right-side gutter clear of every node; their labels live there too
+  const maxRight=Math.max(...nodes.map(n=>n.x+n._w/2)); const bowX=maxRight+52; let contentRight=maxRight;
+  edges.forEach(e=>{ const a=nById[e.from], b=nById[e.to]; if(!a||!b) return;
+    const p=el('path',{class:'aedge'}); let d;
+    if(e._back){ d=`M${a.x+a._w/2},${a.y} C${bowX},${a.y} ${bowX},${b.y} ${b.x+b._w/2},${b.y}`; }
+    else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-22}`;
+    p.setAttribute('d',d); p.setAttribute('marker-end','url(#cf-aarrow)'); eLayer.appendChild(p);
+    if(e.label){
+      if(e._back){ const lx=bowX+8, ly=(a.y+b.y)/2;
+        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); t.textContent=e.label; eLayer.appendChild(t);
+        contentRight=Math.max(contentRight, lx + e.label.length*5.3); }
+      else { const sib=outLbl[e.from]||[e], i=Math.max(0,sib.indexOf(e)), n=sib.length, spread=78;
+        const lx=a.x+(i-(n-1)/2)*spread, ly=a.y+46;            // in the node-free gap below the source
+        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); t.textContent=e.label; eLayer.appendChild(t); } }
+  });
+  // nodes
+  nodes.forEach(n=>{ const ng=el('g',{class:'node'}); const label=n.label||'';
+    if(n.kind==='start'||n.kind==='end'){ ng.appendChild(el('circle',{class:n.kind==='start'?'act-start':'act-end',cx:n.x,cy:n.y,r:12}));
+      const t=el('text',{x:n.x,y:n.y+26,'text-anchor':'middle','font-size':10,fill:'var(--muted)'}); t.textContent=label; ng.appendChild(t);
+    } else if(n.kind==='decision'){ const w=n._w, h=40;
+      ng.appendChild(el('path',{class:'act-decision',d:`M${n.x},${n.y-h/2} L${n.x+w/2},${n.y} L${n.x},${n.y+h/2} L${n.x-w/2},${n.y} Z`}));
+      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':10.5}); wrapText(t,label,n.x,n.y,w-10); ng.appendChild(t);
+    } else { const w=n._w, h=40;
+      ng.appendChild(el('rect',{class:'act-action'+(n.sub?' act-sub':''),x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:7,stroke:n.sub?'var(--accent)':'#5b6b7d'}));
+      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':''),n.x,n.y,w-12); ng.appendChild(t);
+      if(n.fn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
+    }
+    if(n.sub){ ng.style.cursor='pointer'; ng.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(n.sub);}); }
+    if(n.detail){ ng.addEventListener('mouseenter',()=>showTipAt(ng,n.detail)); ng.addEventListener('mouseleave',hideTip); }
+    nLayer.appendChild(ng); nodeEls[n.id]=ng;
+  });
+  addDefs();
+  let a=1e9,b=1e9,c=-1e9,d=-1e9; nodes.forEach(n=>{a=Math.min(a,n.x-140);c=Math.max(c,n.x+140);b=Math.min(b,n.y-30);d=Math.max(d,n.y+40);});
+  c=Math.max(c,contentRight+24);   // keep the right-side loop-back gutter in view
+  fitContent(a,b,c,d);
+}
+function wrapText(t,str,cx,cy,maxw){ // naive 2-line wrap
+  const approx=Math.floor(maxw/6.2); if(str.length<=approx){ t.textContent=str; return; }
+  let cut=str.lastIndexOf(' ',approx); if(cut<0)cut=approx; const l1=str.slice(0,cut), l2=str.slice(cut+1);
+  t.setAttribute('y',cy-6); const s1=el('tspan',{x:cx,dy:0}); s1.textContent=l1; const s2=el('tspan',{x:cx,dy:13}); s2.textContent=l2; t.appendChild(s1); t.appendChild(s2);
+}
+
+/* markers */
+let defsAdded=false;
+function addDefs(){ if(defsAdded && vp.querySelector('defs')) return; const defs=el('defs',{});
+  defs.innerHTML=
+   '<marker id="cf-arrow" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--call)"/></marker>'+
+   '<marker id="cf-arrow-ret" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--ret)"/></marker>'+
+   '<marker id="cf-arrow-async" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--async)"/></marker>'+
+   '<marker id="cf-arrow-self" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--self)"/></marker>'+
+   '<marker id="cf-aarrow" markerWidth="11" markerHeight="11" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#7f8b99"/></marker>';
+  vp.insertBefore(defs,vp.firstChild); defsAdded=true;
+}
+function fitContent(a,b,c,d){ const gw=Math.max(1,c-a), gh=Math.max(1,d-b);
+  const rp=view==='overview'?0:330; const availW=W()-rp-60, availH=H()-90;
+  const k=Math.max(.25,Math.min(1.1,Math.min(availW/gw, availH/gh)));
+  T.k=k; T.x=(W()-rp)/2-((a+c)/2)*k; T.y=60-b*k; applyT();
+}
+
+/* ---------------- side panel ---------------- */
+function selectFlowPanel(f){ panel.classList.remove('hidden');
+  const ph=PHASE_BY[f.phase]||{};
+  let h='<button class="close" onclick="window.__closePanel()">×</button>';
+  h+='<h2>'+esc(f.title)+'</h2>';
+  h+='<span class="tag" style="background:'+(ph.color||'#333')+'33;color:'+(ph.color||'#ccc')+'">'+(ph.label||'')+'</span>';
+  h+='<span class="tag" style="background:#2a323d;color:#cbd5e1">'+(f.kind==='sequence'?'⇄ sequence':'▸ activity')+'</span>';
+  h+='<div class="pp">'+(f.purpose||'')+'</div>';
+  if((f.subs||[]).length){ h+='<h3>Subsystems</h3><div>'+f.subs.map(s=>'<span class="tag" style="background:#222b36;color:#aeb9c7">'+(SUBS[s]||s)+'</span>').join('')+'</div>'; }
+  if((f.related||[]).length){ h+='<h3>Related flows</h3><ul>'+f.related.filter(r=>flowById[r]).map(r=>'<li><a onclick="window.__open(\''+r+'\')" style="cursor:pointer">'+esc(flowById[r].title)+'</a></li>').join('')+'</ul>'; }
+  if((f.sources||[]).length){ h+='<h3>Source</h3><ul>'+f.sources.map(s=>'<li><a href="https://github.com/'+REPO+'/blob/'+REF+'/'+s.path+'" target="_blank" rel="noopener">'+esc(s.label||s.path.split('/').pop())+' ↗</a></li>').join('')+'</ul>'; }
+  panel.innerHTML=h;
+}
+window.__closePanel=function(){ panel.classList.add('hidden'); };
+window.__open=function(id){ openFlow(id); };
+window.__home=showOverview;
+backBtn.addEventListener('click',showOverview);
+
+/* ---------------- legend ---------------- */
+(function(){ const L=document.getElementById('legend');
+  L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Sequence</div>'+
+    '<div class="row"><span class="sw" style="background:var(--call)"></span>call</div>'+
+    '<div class="row"><span class="sw" style="background:var(--ret)"></span>return</div>'+
+    '<div class="row"><span class="sw" style="background:var(--async)"></span>async / deferred</div>'+
+    '<div style="font-weight:600;margin:6px 0 4px">Activity</div>'+
+    '<div class="row"><span class="sw" style="background:var(--action)"></span>action</div>'+
+    '<div class="row"><span class="sw" style="background:#2a2a1a;border:1px solid var(--decision)"></span>decision</div>'+
+    '<div class="row" style="color:var(--accent)">⤵ = drill into sub-flow</div>';
+})();
+
+/* ---------------- pan / zoom ---------------- */
+svg.addEventListener('wheel',ev=>{ ev.preventDefault(); const s=Math.exp(-ev.deltaY*0.0012);
+  const m=svg.getBoundingClientRect(), mx=ev.clientX-m.left, my=ev.clientY-m.top;
+  const nk=Math.max(.1,Math.min(4,T.k*s)); T.x=mx-(mx-T.x)*(nk/T.k); T.y=my-(my-T.y)*(nk/T.k); T.k=nk; applyT(); },{passive:false});
+let panning=false,px0,py0,sx0,sy0,panMoved=false;
+svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node,.msg-g,.fcard'))return; panning=true;panMoved=false;sx0=px0=ev.clientX;sy0=py0=ev.clientY;svg.classList.add('panning'); });
+svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-sx0)>3||Math.abs(ev.clientY-sy0)>3)panMoved=true; T.x+=ev.clientX-px0;T.y+=ev.clientY-py0;px0=ev.clientX;py0=ev.clientY;applyT(); });
+window.addEventListener('pointerup',()=>{ panning=false;svg.classList.remove('panning'); });
+
+/* ---------------- filters + search ---------------- */
+function buildFilterOptions(){ const ph=document.getElementById('fphase'), su=document.getElementById('fsub');
+  PHASES.forEach(p=>{ if(FLOWS.some(f=>f.phase===p.id)){ const o=document.createElement('option'); o.value=p.id; o.textContent=p.label; ph.appendChild(o);} });
+  const subset=new Set(); FLOWS.forEach(f=>(f.subs||[]).forEach(s=>subset.add(s)));
+  [...subset].sort().forEach(s=>{ const o=document.createElement('option'); o.value=s; o.textContent=SUBS[s]||s; su.appendChild(o); });
+}
+document.getElementById('filters').addEventListener('change',ev=>{ const t=ev.target;
+  if(t.id==='fphase')filt.phase=t.value; if(t.id==='fsub')filt.sub=t.value; if(t.id==='fkind')filt.kind=t.value;
+  if(view==='overview')showOverview(); });
+function buildSearch(){ const dl=document.getElementById('allnames'); const names=new Set();
+  FLOWS.forEach(f=>{ names.add(f.title); (f.steps||[]).forEach(s=>{s.label&&names.add(s.label);}); (f.nodes||[]).forEach(n=>{n.label&&names.add(n.label);}); });
+  [...names].sort().forEach(n=>{const o=document.createElement('option');o.value=n;dl.appendChild(o);}); }
+document.getElementById('search').addEventListener('change',e=>{ const v=e.target.value.trim().toLowerCase(); if(!v)return;
+  let f=FLOWS.find(x=>x.title.toLowerCase()===v)||FLOWS.find(x=>x.title.toLowerCase().includes(v));
+  if(!f){ f=FLOWS.find(x=>(x.steps||[]).some(s=>(s.label||'').toLowerCase().includes(v))||(x.nodes||[]).some(n=>(n.label||'').toLowerCase().includes(v))); }
+  if(f) openFlow(f.id); });
+
+/* ---------------- history (hash routing, back/forward) ---------------- */
+let curRoute=null,hashLock=false;
+function routeId(){ const h=location.hash?decodeURIComponent(location.hash.slice(1)):''; return (h&&flowById[h])?h:'overview'; }
+function syncHash(v){ if(v===curRoute)return; curRoute=v; const target=(v==='overview'?'':v),cur=location.hash.replace(/^#/,''); if(cur===target)return; hashLock=true; try{location.hash=target;}catch(e){} }
+function go(v){ curRoute=v; if(v==='overview'||!flowById[v]) showOverview(); else openFlow(v); }
+window.addEventListener('hashchange',()=>{ if(hashLock){hashLock=false;return;} go(routeId()); });
+window.addEventListener('resize',()=>{ /* keep transform; user can re-fit by reopening */ });
+
+/* ---------------- go ---------------- */
+buildFilterOptions(); buildSearch();
+go(routeId());
+</script>
+</body></html>
