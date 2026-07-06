@@ -2576,7 +2576,8 @@ updateSpreadEnabled();   // hierarchical is the default → slider starts disabl
 /* ---- legend ---- */
 (function(){
   let h='<div style="font-weight:600;margin-bottom:4px">Layers</div>';
-  for(const k in LAYERS) h+=`<div class="row"><span class="sw" style="background:${LAYERS[k].color}"></span>${LAYERS[k].label}</div>`;
+  // list layers top→bottom to match the overview's node stacking (scene at top … foundation at bottom) — i.e. reverse of the LAYERS definition order
+  for(const k of Object.keys(LAYERS).reverse()) h+=`<div class="row"><span class="sw" style="background:${LAYERS[k].color}"></span>${LAYERS[k].label}</div>`;
   h+='<div style="font-weight:600;margin:6px 0 4px">Relations</div>';
   h+='<div class="row"><span class="ln" style="border-color:#9aa7b6"></span>inheritance ▷</div>';
   h+='<div class="row"><span class="ln" style="border-color:#e0a93b"></span>composition ◆→</div>';
