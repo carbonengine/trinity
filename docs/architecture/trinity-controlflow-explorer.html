@@ -136,7 +136,7 @@
   </header>
   <main>
     <svg id="svg"><g id="vp"></g></svg>
-    <div id="hint">Click a node to select it · double-click for source · ↗ chip drills into a sub-flow · click empty space to deselect · scroll to zoom · drag to pan</div>
+    <div id="hint">Click a node to select it · double-click for source · ⓘ hover/select for details · ↗ chip drills into a sub-flow · click empty space to deselect · scroll to zoom · drag to pan</div>
     <div id="panel" class="hidden"></div>
     <div id="legend"></div>
     <div id="tip"></div>
@@ -232,10 +232,10 @@ const FLOWS = [
     {n:8,from:'driver',to:'driver',label:'RenderSSAO()',note:'SSAO from depth + normal maps'},
     {n:9,from:'driver',to:'light',label:'UpdateLists()',note:'build light-culling lists from depth'},
     {n:10,from:'driver',to:'scene',label:'RenderMainPass()',sub:'draw-submission',note:'opaque + SSSSS, volumetrics (fog/clouds), transparent + additive, distortion, GPU particles'},
-    {n:11,from:'driver',to:'scene',label:'RunLensflareOcclusionQueries()'},
+    {n:11,from:'driver',to:'scene',label:'RunLensflareOcclusionQueries()',detail:'Per lensflare, issues GPU occlusion queries against the depth buffer; Tr2OcclusionBuffer::ProcessBuffer then processes the query results.'},
     {n:12,from:'driver',to:'scene',label:'EndRender()',note:'draw lensflares, clear batches, store reprojection matrix'},
     {n:13,from:'driver',to:'post',label:'Execute()',note:'TAA, upscaling (DLSS/FSR/XeSS), tonemapping, bloom, colour grading'},
-    {n:14,from:'driver',to:'scene',label:'Render3DUI()',note:'3D HUD / tactical objects'},
+    {n:14,from:'driver',to:'scene',label:'Render3DUI()',note:'3D HUD / tactical objects',detail:'UpdateVisibility over m_uiObjects (parallel), gathers their renderables + transparent batches plus the quad renderer\'s opaque batches, and draws them over the scene.'},
     {n:15,from:'driver',to:'driver',label:'render tool scenes + FPS overlay'},
   ],
   frames:[{type:'opt',label:'if reflection probe',from:3,to:3}],
@@ -310,8 +310,8 @@ const FLOWS = [
     {n:1,from:'scene',to:'rend',label:'GetBatches(accumulator, type, perObjectData)',note:'per renderable (parallel)'},
     {n:2,from:'rend',to:'acc',label:'Commit(batch)',note:'append to GDPR or normal list'},
     {n:3,from:'scene',to:'acc',label:'Finalize()',note:'sort by shader / vertex-decl; mark groups'},
-    {n:4,from:'scene',to:'ctx',label:'RenderBatches()',note:'sorted-by-effect or in-order'},
-    {n:5,from:'ctx',to:'ctx',label:'RenderBatchGroup()',note:'per group: set states, vertex layout, VB/IB once'},
+    {n:4,from:'scene',to:'ctx',label:'RenderBatches()',note:'sorted-by-effect or in-order',detail:'Prepares the per-frame ring buffers (bone matrices + morph-target data); a chained-by-effect accumulator renders the GDPR batches then the effect-sorted batches, otherwise batches render in submission order.'},
+    {n:5,from:'ctx',to:'ctx',label:'RenderBatchGroup()',note:'per group: set states, vertex layout, VB/IB once',detail:'For batches sharing a shader + vertex declaration: bind the vertex declaration, stream sources and index buffer once, then per shader pass ApplyAllStateForPass and loop the group — material data, per-object constant buffer, topology, DrawIndexed/Instanced.'},
     {n:6,from:'ctx',to:'mat',label:'ApplyAllStateForPass()',note:'shader program + render states'},
     {n:7,from:'mat',to:'hal',label:'SetShaderProgram()',note:'VSSetShader / PSSetShader … (backend)'},
     {n:8,from:'ctx',to:'mat',label:'ApplyMaterialDataForPass()',note:'textures / constant buffers → resource set'},
@@ -626,12 +626,14 @@ function renderSequence(f){
   const bottom=(steps.length?rowY(steps.length-1):topPad) + 34;
   const g=el('g',{}); vp.appendChild(g);
   // frames (loop/alt/opt) behind messages
+  const frameEls=[];
   (f.frames||[]).forEach(fr=>{
     const y1=rowY(fr.from)-34, y2=rowY(fr.to)+16;
     let minx=1e9,maxx=-1e9; steps.slice(fr.from,fr.to+1).forEach(s=>{minx=Math.min(minx,px[s.from]||x0,px[s.to]||x0);maxx=Math.max(maxx,px[s.from]||x0,px[s.to]||x0);});
     if(minx>maxx){minx=x0;maxx=x0+colW;}
-    g.appendChild(el('rect',{class:'frame',x:minx-40,y:y1,width:(maxx-minx)+80,height:y2-y1,rx:6}));
+    const rect=el('rect',{class:'frame',x:minx-40,y:y1,width:(maxx-minx)+80,height:y2-y1,rx:6}); g.appendChild(rect);
     const fl=el('text',{class:'framelabel',x:minx-34,y:y1+13}); fl.textContent=(fr.type||'loop')+(fr.label?' ['+fr.label+']':''); g.appendChild(fl);
+    frameEls.push({fr,rect,label:fl});                                        // stored so the box + label fade with the rest of the diagram
   });
   // lifelines
   const lifeEls={}, partEls={};
@@ -647,19 +649,29 @@ function renderSequence(f){
   });
   // messages
   const msgEls=[];
-  steps.forEach((s,i)=>{ const y=rowY(i); const a=px[s.from], b=px[s.to];
+  steps.forEach((s,i)=>{ const y=rowY(i); const a=px[s.from], b=px[s.to]; const isSelf=(s.from===s.to); const mid=(a+b)/2;
     const mg=el('g',{class:'msg-g','data-from':s.from,'data-to':s.to}); const type=s.type||'call';
-    if(s.from===s.to){ // self message
+    const marks=(s.sub?'  ⤵':'')+(s.detail?'  ⓘ':'');       // ⤵ = drills into a sub-flow · ⓘ = has a hover/select description
+    if(isSelf){ // self message
       const w=26; const p=el('path',{class:'msg self',d:`M${a},${y} h${w} v14 h-${w}`,'marker-end':'url(#cf-arrow-self)'}); mg.appendChild(p);
-      const t=el('text',{class:'msglabel',x:a+w+6,y:y+7}); t.textContent=s.label; mg.appendChild(t);
+      const t=el('text',{class:'msglabel',x:a+w+6,y:y+7}); t.textContent=s.label+marks; mg.appendChild(t);
     } else {
       const dir=b>a?1:-1; const cls='msg '+(type==='ret'?'ret':type==='async'?'async':type==='self'?'self':'call');
       const mk=type==='ret'?'url(#cf-arrow-ret)':type==='async'?'url(#cf-arrow-async)':'url(#cf-arrow)';
       mg.appendChild(el('line',{class:cls,x1:a,y1:y,x2:b-dir*6,y2:y,'marker-end':mk}));
-      const t=el('text',{class:'msglabel',x:(a+b)/2,y:y-6,'text-anchor':'middle'}); t.textContent=(s.n?s.n+'. ':'')+s.label;
-      if(s.sub){ t.textContent+='  ⤵'; }
+      const t=el('text',{class:'msglabel',x:mid,y:y-6,'text-anchor':'middle'}); t.textContent=(s.n?s.n+'. ':'')+s.label+marks;
       mg.appendChild(t);
-      if(s.note){ const nt=el('text',{class:'msgnote',x:(a+b)/2,y:y+11,'text-anchor':'middle'}); nt.textContent=s.note; mg.appendChild(nt); }
+      if(s.note){ const nt=el('text',{class:'msgnote',x:mid,y:y+11,'text-anchor':'middle'}); nt.textContent=s.note; mg.appendChild(nt); }
+    }
+    // unobtrusive "open sub-flow" chip below the message, revealed only when the message is selected (mirrors the activity nodes)
+    let chip=null;
+    if(s.sub){ const stf=flowById[s.sub], txt='↗ '+((stf&&stf.title)||s.sub), cw=Math.max(72, txt.length*5.4+16);
+      const ccx=isSelf?(a+52):mid, ccy=y+((!isSelf&&s.note)?24:20);
+      chip=el('g',{class:'act-chip'}); chip.style.display='none';
+      chip.appendChild(el('rect',{x:ccx-cw/2,y:ccy-9,width:cw,height:18,rx:9}));
+      const ct=el('text',{x:ccx,y:ccy+3,'text-anchor':'middle'}); ct.textContent=txt; chip.appendChild(ct);
+      chip.addEventListener('click',ev=>{ ev.stopPropagation(); openFlow(s.sub); });
+      mg.appendChild(chip);
     }
     const partLbl=(parts.find(p=>p.id===s.to)||{}).label||'';   // use the target participant as a class hint if it looks like one
     const symFor=(/^[A-Z][A-Za-z0-9_]*$/.test(partLbl)?partLbl+'::':'')+(s.label||'');
@@ -668,18 +680,22 @@ function renderSequence(f){
     mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, symFor, s.label, undefined, s.at); });
     mg.addEventListener('mouseenter',()=>{ focusSeq(i); if(s.detail) showTipAt(mg,s.detail); });
     mg.addEventListener('mouseleave',()=>{ focusSeq(cfSelMsg); hideTip(); });
-    g.appendChild(mg); msgEls.push({s,g:mg,i:i});
+    g.appendChild(mg); msgEls.push({s,g:mg,i:i,chip:chip});
   });
   addDefs();
   fitContent(x0-60, headY-20, x0+parts.length*colW+40, bottom+20);
   // ---- selection / focus for messages (mirrors the activity-node model) ----
   function focusSeq(i){ const sel=(i!=null)?steps[i]:null, inv=sel?new Set([sel.from,sel.to]):null;
     msgEls.forEach(m=>m.g.classList.toggle('dim', i!=null && m.i!==i));
-    parts.forEach(p=>{ const on=!inv||inv.has(p.id); if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); }); }
+    parts.forEach(p=>{ const on=!inv||inv.has(p.id); if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); });
+    frameEls.forEach(fe=>{ const lit=(i==null)||(i>=fe.fr.from&&i<=fe.fr.to); fe.rect.classList.toggle('dim',!lit); fe.label.classList.toggle('dim',!lit); }); }   // a frame stays lit only while a message inside it is focused
   function focusPart(pid){ msgEls.forEach(m=>m.g.classList.toggle('dim', pid && m.s.from!==pid && m.s.to!==pid));
-    parts.forEach(p=>{ const on=!pid||p.id===pid; if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); }); }
-  function selectMsg(i){ cfSelMsg=i; msgEls.forEach(m=>m.g.classList.toggle('msgsel', m.i===i)); focusSeq(i); selectMsgPanel(f, steps[i]); }
-  function deselectSeq(){ cfSelMsg=null; msgEls.forEach(m=>m.g.classList.remove('msgsel')); focusSeq(null); selectFlowPanel(f); }
+    parts.forEach(p=>{ const on=!pid||p.id===pid; if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); });
+    frameEls.forEach(fe=>{ let lit=!pid; if(pid){ for(let kk=fe.fr.from;kk<=fe.fr.to&&kk<steps.length;kk++){ if(steps[kk]&&(steps[kk].from===pid||steps[kk].to===pid)){lit=true;break;} } } fe.rect.classList.toggle('dim',!lit); fe.label.classList.toggle('dim',!lit); }); }
+  function selectMsg(i){ cfSelMsg=i; msgEls.forEach(m=>{ m.g.classList.toggle('msgsel', m.i===i); if(m.chip) m.chip.style.display='none'; });
+    const selm=msgEls[i]; if(selm&&selm.chip){ g.appendChild(selm.g); selm.chip.style.display=''; }   // bring the selected message to front so its chip isn't clipped
+    focusSeq(i); selectMsgPanel(f, steps[i]); }
+  function deselectSeq(){ cfSelMsg=null; msgEls.forEach(m=>{ m.g.classList.remove('msgsel'); if(m.chip) m.chip.style.display='none'; }); focusSeq(null); selectFlowPanel(f); }
   cfFocus=focusSeq; cfDeselect=deselectSeq; cfSelMsg=null;
 }
 function showTipAt(node,html){ const b=node.getBoundingClientRect(), m=main.getBoundingClientRect();
@@ -748,10 +764,10 @@ function renderActivity(f){
       const t=el('text',{x:n.x,y:n.y+26,'text-anchor':'middle','font-size':10,fill:'var(--muted)'}); t.textContent=label; ng.appendChild(t);
     } else if(n.kind==='decision'){ const w=n._w, h=40;
       ng.appendChild(el('path',{class:'act-decision',d:`M${n.x},${n.y-h/2} L${n.x+w/2},${n.y} L${n.x},${n.y+h/2} L${n.x-w/2},${n.y} Z`}));
-      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':10.5}); wrapText(t,label,n.x,n.y,w-10); ng.appendChild(t);
+      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':10.5}); wrapText(t,label+(n.detail?'  ⓘ':''),n.x,n.y,w-10); ng.appendChild(t);
     } else { const w=n._w, h=40;
       ng.appendChild(el('rect',{class:'act-action'+(n.sub?' act-sub':''),x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:7,stroke:n.sub?'var(--accent)':'#5b6b7d'}));
-      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':''),n.x,n.y,w-12); ng.appendChild(t);
+      const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':'')+(n.detail?'  ⓘ':''),n.x,n.y,w-12); ng.appendChild(t);
       const showFn = n.fn && !cvFnRedundant(n.fn,label);   // hide the fn subtitle when the label already names the same symbols
       if(showFn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
       n._showFn=showFn;
