@@ -713,26 +713,33 @@ function renderActivity(f){
   const eLayer=el('g',{}); const nLayer=el('g',{}); const lLayer=el('g',{});   // edges → nodes → labels (labels always on top, never hidden by a line)
   g.appendChild(eLayer); g.appendChild(nLayer); g.appendChild(lLayer);
   const nodeEls={}, edgeEls=[];
-  // edges — classify back edges once, then fan sibling labels into the empty band just below their source
-  edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to]; e._back=!!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to)); });
-  const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._back&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });
-  // back edges (loops) bow into a right-side gutter clear of every node; their labels live there too
-  const AH=12;   // arrowhead length (matches the marker tip x); the path stops AH short of the node so the line meets the arrowhead base and the tip lands on the node edge
-  const maxRight=Math.max(...nodes.map(n=>n.x+n._w/2)); const bowX=maxRight+52; let contentRight=maxRight;
+  // classify edges: back-edges (loops) AND long vertical skips (rank gap ≥2 in the same column) route into a side gutter
+  // (left for left-of-centre sources, right otherwise), so they never run down through / overlap the centred node column (or a shorter sibling edge).
+  edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to];
+    e._back = !!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to));
+    e._routed = !!(a&&b)&&(e._back || ((rank[e.to]-rank[e.from])>=2 && Math.abs(a.x-b.x)<120)); });
+  const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._routed&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });   // fan only the straight-edge labels
+  const AH=12;   // arrowhead length (matches the marker tip x); the path stops AH short so the line meets the arrowhead base and the tip lands on the node edge
+  const maxRight=Math.max(...nodes.map(n=>n.x+n._w/2)), minLeft=Math.min(...nodes.map(n=>n.x-n._w/2));
+  let contentRight=maxRight, contentLeft=minLeft, leftIx=0, rightIx=0;   // route left-of-centre sources into a left gutter, the rest into a right gutter (so a left branch doesn't detour across the whole diagram)
   edges.forEach(e=>{ const a=nById[e.from], b=nById[e.to]; if(!a||!b) return;
-    const p=el('path',{class:'aedge'}); let d;
-    if(e._back){ d=`M${a.x+a._w/2},${a.y} C${bowX},${a.y} ${bowX},${b.y} ${b.x+b._w/2+AH},${b.y}`; }   // stops AH right of the node; tip touches its right edge
-    else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-20-AH}`;         // stops AH above the node; tip touches its top edge
+    const p=el('path',{class:'aedge'}); let d, lbl=null;
+    if(e._routed){ const left=(a.x<cx0);   // pick the nearer gutter based on which side the source sits
+      const down=(b.y>=a.y), sdx=Math.min(a._w/2-6,24), ex=a.x+(left?-sdx:sdx), ey=a.y+(down?20:-20), gy=ey+(down?13:-13);
+      const G = left ? (minLeft-24-(leftIx++)*30) : (maxRight+24+(rightIx++)*30);   // gutter lane (staggered per side so lanes never overlap)
+      const tx = left ? (b.x-b._w/2-AH) : (b.x+b._w/2+AH);                           // tip enters the target's near edge
+      d=`M${ex},${ey} L${ex},${gy} L${G},${gy} L${G},${b.y} L${tx},${b.y}`;   // step into the rank gap → out to the gutter → straight down/up (clears every node) → into the target's near edge
+      if(e.label){
+        if(e._back){ if(left){ lbl=el('text',{class:'aedgelabel',x:G-6,y:(a.y+b.y)/2,'text-anchor':'end'}); contentLeft=Math.min(contentLeft,G-6-e.label.length*5.3); }
+          else { lbl=el('text',{class:'aedgelabel',x:G+6,y:(a.y+b.y)/2,'text-anchor':'start'}); contentRight=Math.max(contentRight,G+6+e.label.length*5.3); } }   // loop label in the gutter
+        else lbl=el('text',{class:'aedgelabel',x:ex+(left?-8:8),y:gy-3,'text-anchor':left?'end':'start'});   // forward skip: label where the edge turns out of its source
+        lbl.textContent=e.label; lLayer.appendChild(lbl); }
+      if(left) contentLeft=Math.min(contentLeft, G-8); else contentRight=Math.max(contentRight, G+8);
+    } else {
+      d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-20-AH}`;         // stops AH above the node; tip touches its top edge
+      if(e.label){ const sib=outLbl[e.from]||[e], i=Math.max(0,sib.indexOf(e)), n=sib.length, spread=78;
+        lbl=el('text',{class:'aedgelabel',x:a.x+(i-(n-1)/2)*spread,y:a.y+46,'text-anchor':'middle'}); lbl.textContent=e.label; lLayer.appendChild(lbl); } }
     p.setAttribute('d',d); p.setAttribute('marker-end','url(#cf-aarrow)'); eLayer.appendChild(p);
-    let lbl=null;
-    if(e.label){
-      if(e._back){ // sit the label right at the loop's visible apex (rightmost point of the cubic), not out at the control point
-        const aR=a.x+a._w/2, bR=b.x+b._w/2, apexX=0.125*(aR+bR)+0.75*bowX, lx=apexX+7, ly=(a.y+b.y)/2;
-        lbl=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); lbl.textContent=e.label; lLayer.appendChild(lbl);
-        contentRight=Math.max(contentRight, lx + e.label.length*5.3); }
-      else { const sib=outLbl[e.from]||[e], i=Math.max(0,sib.indexOf(e)), n=sib.length, spread=78;
-        const lx=a.x+(i-(n-1)/2)*spread, ly=a.y+46;            // in the node-free gap below the source
-        lbl=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); lbl.textContent=e.label; lLayer.appendChild(lbl); } }
     edgeEls.push({p:p, from:e.from, to:e.to, label:lbl});
   });
   // nodes
@@ -782,7 +789,7 @@ function renderActivity(f){
   cfFocus=focusActivity; cfDeselect=deselectNode; cfSelNode=null;
   addDefs();
   let a=1e9,b=1e9,c=-1e9,d=-1e9; nodes.forEach(n=>{a=Math.min(a,n.x-140);c=Math.max(c,n.x+140);b=Math.min(b,n.y-30);d=Math.max(d,n.y+40);});
-  c=Math.max(c,contentRight+24);   // keep the right-side loop-back gutter in view
+  c=Math.max(c,contentRight+24); a=Math.min(a,contentLeft-24);   // keep both routed-edge gutters in view
   fitContent(a,b,c,d);
 }
 function wrapText(t,str,cx,cy,maxw){ // naive 2-line wrap
