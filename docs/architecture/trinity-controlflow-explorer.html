@@ -642,11 +642,12 @@ function renderActivity(f){
   edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to]; e._back=!!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to)); });
   const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._back&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });
   // back edges (loops) bow into a right-side gutter clear of every node; their labels live there too
+  const AH=12;   // arrowhead length (matches the marker tip x); the path stops AH short of the node so the line meets the arrowhead base and the tip lands on the node edge
   const maxRight=Math.max(...nodes.map(n=>n.x+n._w/2)); const bowX=maxRight+52; let contentRight=maxRight;
   edges.forEach(e=>{ const a=nById[e.from], b=nById[e.to]; if(!a||!b) return;
     const p=el('path',{class:'aedge'}); let d;
-    if(e._back){ d=`M${a.x+a._w/2},${a.y} C${bowX},${a.y} ${bowX},${b.y} ${b.x+b._w/2},${b.y}`; }
-    else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-22}`;
+    if(e._back){ d=`M${a.x+a._w/2},${a.y} C${bowX},${a.y} ${bowX},${b.y} ${b.x+b._w/2+AH},${b.y}`; }   // stops AH right of the node; tip touches its right edge
+    else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-20-AH}`;         // stops AH above the node; tip touches its top edge
     p.setAttribute('d',d); p.setAttribute('marker-end','url(#cf-aarrow)'); eLayer.appendChild(p);
     if(e.label){
       if(e._back){ // sit the label right at the loop's visible apex (rightmost point of the cubic), not out at the control point
@@ -692,7 +693,7 @@ function addDefs(){ if(defsAdded && vp.querySelector('defs')) return; const defs
    '<marker id="cf-arrow-ret" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--ret)"/></marker>'+
    '<marker id="cf-arrow-async" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8" fill="none" stroke="var(--async)"/></marker>'+
    '<marker id="cf-arrow-self" markerWidth="10" markerHeight="10" refX="8" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--self)"/></marker>'+
-   '<marker id="cf-aarrow" markerWidth="13" markerHeight="12" refX="11" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.5,0.5 L12,6 L0.5,11.5 Z" fill="#7f8b99"/></marker>';
+   '<marker id="cf-aarrow" markerWidth="13" markerHeight="9" refX="0" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L12,4.5 L0,9 Z" fill="#7f8b99"/></marker>';
   vp.insertBefore(defs,vp.firstChild); defsAdded=true;
 }
 function fitContent(a,b,c,d){ const gw=Math.max(1,c-a), gh=Math.max(1,d-b);
