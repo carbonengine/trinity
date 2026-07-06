@@ -2004,15 +2004,26 @@ function layoutDetail(nodes,links,spread){
     let la=1e9,lc=-1e9,lb=1e9,ld=-1e9;
     g.members.forEach(m=>{ const hw=(m.cw||60),hh=(m.ch||17); la=Math.min(la,m._lx-hw); lc=Math.max(lc,m._lx+hw); lb=Math.min(lb,m._ly-hh); ld=Math.max(ld,m._ly+hh); });
     return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root, la:la, lb:lb, bw:(lc-la)+24, bh:(ld-lb)+34}; });
-  fams.sort((a,b)=>b.members.length-a.members.length);
-  // tile the BOX footprints left→right (wrap at targetW) with a uniform M-gap between box edges — same spacing as drag reflow
-  let cx=0, cy=0, rowH=0, rowIdx=0, ord=0;
-  fams.forEach(f=>{ if(cx>0 && cx+f.bw>targetW){ cx=0; cy+=rowH+M; rowH=0; rowIdx++; ord=0; }
-    const ox=cx-(f.la-12), oy=cy-(f.lb-18);          // member origin so the fitted box lands exactly at (cx,cy)
-    f.row=rowIdx; f.ord=ord++;
-    f.members.forEach(m=>{ m.x=ox+m._lx; m.y=oy+m._ly; });
-    cx+=f.bw+M; if(f.bh>rowH)rowH=f.bh; });
-  const singlesRow=rowIdx+1;
+  fams.sort((a,b)=>b.bw-a.bw);                        // widest box first, for balanced row packing
+  // Arrange the group boxes into a roughly-SQUARE block that is INDEPENDENT of the viewport width — so the boxes
+  // neither spread across a wide monitor nor collapse into one tall column. Try each row-count, balance-pack the
+  // boxes into that many rows (each box to the currently-narrowest row), and keep the arrangement whose overall
+  // block is closest to square while still fitting the viewport width. Uniform M-gap between box edges (== drag reflow).
+  function packBoxes(R){ const rows=[]; for(let i=0;i<R;i++)rows.push({items:[],w:0,h:0});
+    fams.forEach(f=>{ let b=rows[0]; for(let i=1;i<R;i++) if(rows[i].w<b.w) b=rows[i]; b.items.push(f); b.w+=f.bw+M; b.h=Math.max(b.h,f.bh); });
+    let w=0,h=0; rows.forEach(r=>{ if(!r.items.length)return; w=Math.max(w,r.w-M); h+=r.h+M; }); return {rows,w,h:Math.max(0,h-M)}; }
+  let bestPack=null, bestScore=1e30;
+  for(let R=1;R<=fams.length;R++){ const p=packBoxes(R); const ar=p.w/Math.max(1,p.h);
+    const score=Math.abs(Math.log(ar/1.1)) + (p.w>targetW?100:0);   // aim slightly wide of square; penalise > viewport
+    if(score<bestScore){ bestScore=score; bestPack=p; } }
+  let cy=0, rowIdx=0;
+  bestPack.rows.forEach(row=>{ if(!row.items.length)return; let cx=0, ord=0;
+    row.items.forEach(f=>{ const ox=cx-(f.la-12), oy=cy-(f.lb-18);   // member origin so the fitted box lands at (cx,cy)
+      f.row=rowIdx; f.ord=ord++;
+      f.members.forEach(m=>{ m.x=ox+m._lx; m.y=oy+m._ly; });
+      cx+=f.bw+M; });
+    cy+=row.h+M; rowIdx++; });
+  const singlesRow=rowIdx;
   fams.forEach(f=>{ f.box=_fitBox(f.members); });   // exact box from placed members (equals the tiled footprint)
   let minx=1e9,maxx=-1e9,maxy=-1e9;
   fams.forEach(f=>{ minx=Math.min(minx,f.box.x); maxx=Math.max(maxx,f.box.x+f.box.w); maxy=Math.max(maxy,f.box.y+f.box.h); });
@@ -2020,11 +2031,12 @@ function layoutDetail(nodes,links,spread){
   const midx=(minx+maxx)/2;
   let singlesBox=null;
   if(singles.length){
-    let w=0; singles.forEach(n=>{n._w=(n.cw||60)*2; if(n._w>w)w=n._w;});
-    const cell=w+gapX, perRow=Math.max(3, Math.floor(targetW/cell)||3);
-    const rowW=Math.min(singles.length,perRow)*cell-gapX;
-    const gy=maxy + (fams.length? M+35 : 20);          // ~M below the last family row (box fitted from members below)
-    singles.forEach((n,i)=>{ n.x=midx-rowW/2 + (i%perRow)*cell + n._w/2; n.y=gy + Math.floor(i/perRow)*(gapY*0.7); });
+    // Lay the non-inheriting "others" out with the SAME square-tiling as the all-classes "Other" group (via
+    // _layoutGroup — each lone node is its own component, so they tile toward a square block), instead of the old
+    // viewport-wide grid. Previously this box was a wide strip in key mode but square in all-classes mode.
+    _layoutGroup(singles, bases, kids, gapX, gapY, targetW*0.96);
+    const gy=maxy + (fams.length? M+35 : 20);          // ~M below the last family row
+    singles.forEach(m=>{ m.x=(m._lx||0)+midx; m.y=(m._ly||0)+gy; });
     singlesBox=_fitBox(singles); singlesBox.members=singles; singlesBox.row=singlesRow; singlesBox.ord=0;
     singlesBox.label='others · '+singles.length+' (no shown inheritance)';
   }
