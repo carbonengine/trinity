@@ -62,7 +62,7 @@
   .fcard:hover rect.card{stroke:var(--accent)}
   .lane-label{fill:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
   /* sequence */
-  .seq-part rect{fill:var(--panel2)} .seq-part text{font-weight:600;font-size:12px}
+  .seq-part{cursor:pointer} .seq-part rect{fill:var(--panel2);transition:stroke .12s} .seq-part.sel rect{stroke:var(--accent);stroke-width:2} .seq-part text{font-weight:600;font-size:12px}
   .lifeline{stroke:var(--line);stroke-dasharray:3 4}
   .msg{stroke-width:1.5} .msg.call{stroke:var(--call)} .msg.ret{stroke:var(--ret);stroke-dasharray:4 3} .msg.async{stroke:var(--async)} .msg.self{stroke:var(--self)}
   .msg-g{cursor:pointer} .msg-g.msgsel .msg{stroke-width:2.8} .msg-g.msgsel .msglabel{fill:var(--accent)}
@@ -216,10 +216,10 @@ const FLOWS = [
 { id:'frame-pipeline', title:'Frame render pipeline', kind:'sequence', phase:'render', subs:['scene','render','post'],
   purpose:'EveSpaceSceneRenderDriver (an ITr2RenderNode executed by the render graph) conducts the EVE scene through its per-frame passes: update → gather batches → reflection → background → depth prepass → shadows → SSAO → light culling → main (opaque + volumetrics + transparent) → lensflares → post-process → 3D UI.',
   participants:[
-    {id:'driver',label:'RenderDriver',sub:'scene'},
-    {id:'scene',label:'EveSpaceScene',sub:'scene'},
-    {id:'light',label:'Tr2LightManager',sub:'render'},
-    {id:'post',label:'Tr2PostProcess2',sub:'post'},
+    {id:'driver',label:'RenderDriver',sub:'scene',desc:'EveSpaceSceneRenderDriver — an ITr2RenderNode run by the render graph that drives EveSpaceScene through its per-frame passes in order.'},
+    {id:'scene',label:'EveSpaceScene',sub:'scene',desc:'The EVE scene root (space objects, lights, passes). Each call here (BeginRender, GatherBatches, RenderDepthPass, RenderShadows, …) is one of its per-frame pass methods.'},
+    {id:'light',label:'Tr2LightManager',sub:'render',desc:'Owns the scene lights; builds the light-culling lists from the depth buffer for the main pass.'},
+    {id:'post',label:'Tr2PostProcess2',sub:'post',desc:'The post-process chain: TAA, upscaling (DLSS/FSR/XeSS), tonemapping, bloom and colour grading, run after the scene passes.'},
   ],
   steps:[
     {n:1,from:'driver',to:'scene',label:'Update()',sub:'object-update',note:'UpdateSyncronous, then UpdateAsyncronous (parallel over objects)'},
@@ -299,12 +299,12 @@ const FLOWS = [
 { id:'draw-submission', title:'Draw submission (renderable → GPU)', kind:'sequence', phase:'gpu', subs:['render','geometry','shader','hal'],
   purpose:'How renderables become GPU draw calls: each ITr2Renderable emits render batches into an accumulator; batches are sorted/grouped, then the render context applies shader/material/state per group and issues draws through the HAL (Tr2RenderContextAL), which dispatches to the active backend (DX11/DX12/Metal). DX12/Metal can batch via indirect draws.',
   participants:[
-    {id:'scene',label:'Scene',sub:'scene'},
-    {id:'rend',label:'ITr2Renderable',sub:'render'},
-    {id:'acc',label:'BatchAccumulator',sub:'render'},
-    {id:'ctx',label:'Tr2RenderContext',sub:'render'},
-    {id:'mat',label:'Shader / Material',sub:'shader'},
-    {id:'hal',label:'…AL → backend',sub:'hal'},
+    {id:'scene',label:'Scene',sub:'scene',desc:'The scene / owner that collects its renderables\' batches and submits them to the render context.'},
+    {id:'rend',label:'ITr2Renderable',sub:'render',desc:'The interface every drawable implements; GetBatches emits its render batches into the accumulator.'},
+    {id:'acc',label:'BatchAccumulator',sub:'render',desc:'Collects emitted batches and, on Finalize, sorts them by shader / vertex-declaration and marks contiguous groups.'},
+    {id:'ctx',label:'Tr2RenderContext',sub:'render',desc:'Records rendering commands: applies shader / material / state per group and issues draws, dispatching through the AL layer.'},
+    {id:'mat',label:'Shader / Material',sub:'shader',desc:'Tr2Shader + Tr2Material — the shader program & passes (ApplyAllStateForPass) plus per-material parameters (ApplyMaterialDataForPass: textures, constant buffers).'},
+    {id:'hal',label:'…AL → backend',sub:'hal',desc:'The abstraction layer (Tr2RenderContextAL) that translates render calls into DX11 / DX12 / Metal backend commands.'},
   ],
   steps:[
     {n:1,from:'scene',to:'rend',label:'GetBatches(accumulator, type, perObjectData)',note:'per renderable (parallel)'},
@@ -477,11 +477,11 @@ const FLOWS = [
 { id:'gpu-picking', title:'GPU picking (async readback)', kind:'sequence', phase:'ondemand', subs:['scene','picking','render','hal'],
   purpose:'Object picking renders pickable IDs into a 1×1 render target on the submit frame, schedules a non-blocking GPU→CPU readback, and defers resolution: on a later frame the readback is polled against frame numbers, and once the submit frame has finished on the GPU the pixel is mapped, decoded to object/area IDs, resolved through the collision set, and delivered to the listener. Multiple picks queue FIFO.',
   participants:[
-    {id:'caller',label:'Caller',sub:'scene'},
-    {id:'scene',label:'EveSpaceScene',sub:'scene'},
-    {id:'pick',label:'Tr2PickBuffer',sub:'picking'},
-    {id:'ctx',label:'Tr2RenderContext',sub:'render'},
-    {id:'rb',label:'PendingReadback',sub:'picking'},
+    {id:'caller',label:'Caller',sub:'scene',desc:'Whatever initiates a pick — requests an async object/area lookup at a screen position.'},
+    {id:'scene',label:'EveSpaceScene',sub:'scene',desc:'Renders pickable IDs into a 1×1 target, then (a later frame) resolves the read-back pixel to an object / area.'},
+    {id:'pick',label:'Tr2PickBuffer',sub:'picking',desc:'The 1×1 picking render target (object-ID + area-ID) plus its depth.'},
+    {id:'ctx',label:'Tr2RenderContext',sub:'render',desc:'Records the picking draws (RM_PICKING technique) into the pick buffer.'},
+    {id:'rb',label:'PendingReadback',sub:'picking',desc:'A queued GPU→CPU read-back of the pick pixel, polled across frames until the submit frame has finished on the GPU, then mapped and decoded.'},
   ],
   steps:[
     {n:1,from:'caller',to:'scene',label:'PickAsyncObjectAndArea(x, y)',note:'immediate=false (async)'},
@@ -544,7 +544,7 @@ function W(){return svg.clientWidth||window.innerWidth;} function H(){return svg
 const flowById={}; FLOWS.forEach(f=>flowById[f.id]=f);
 
 let view='overview', T={x:40,y:40,k:1};
-let cfSelNode=null, cfSelMsg=null, cfFocus=null, cfDeselect=null;   // selection: activity node id / sequence message index + current-render focus/deselect fns
+let cfSelNode=null, cfSelMsg=null, cfSelPart=null, cfFocus=null, cfDeselect=null;   // selection: activity node id / sequence message index / sequence participant id + current-render focus/deselect fns
 function applyT(){vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);}
 applyT();
 
@@ -560,7 +560,7 @@ const main=document.querySelector('main');
 /* ---------------- OVERVIEW: flow cards in phase lanes ---------------- */
 function showOverview(){
   hideTip();   // clear any lingering tooltip when returning to the overview
-  cfSelNode=null; cfSelMsg=null; cfFocus=null; cfDeselect=null;   // no selection at the overview
+  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null;   // no selection at the overview
   syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   clearVp();
@@ -602,7 +602,7 @@ function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
 function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
-  cfSelNode=null; cfSelMsg=null; cfFocus=null; cfDeselect=null;   // reset selection when navigating (the renderer re-arms these)
+  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null;   // reset selection when navigating (the renderer re-arms these)
   syncHash(id); view=id; backBtn.style.display='';
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -643,8 +643,10 @@ function renderSequence(f){
     const pg=el('g',{class:'seq-part'}); partEls[p.id]=pg;
     pg.appendChild(el('rect',{x:x,y:headY,width:w,height:headH,rx:6,stroke:'var(--line)'}));
     const t=el('text',{x:px[p.id],y:headY+17,'text-anchor':'middle',fill:'var(--fg)'}); t.textContent=p.label; pg.appendChild(t);
-    const s=el('text',{x:px[p.id],y:headY+33,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'}); s.textContent=SUBS[p.sub]||p.sub||''; pg.appendChild(s);
-    pg.addEventListener('mouseenter',()=>focusPart(p.id)); pg.addEventListener('mouseleave',()=>{ if(cfSelMsg!=null) focusSeq(cfSelMsg); else focusPart(null); });
+    const subTxt=SUBS[p.sub]||p.sub||'';
+    const s=el('text',{x:px[p.id],y:headY+33,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'}); s.textContent=subTxt+(p.desc?(subTxt?'  ':'')+'ⓘ':''); pg.appendChild(s);
+    pg.addEventListener('click',ev=>{ ev.stopPropagation(); selectPart(p.id); });                          // single-click selects the class → description panel
+    pg.addEventListener('mouseenter',()=>{ focusPart(p.id); if(p.desc) showTipAt(pg,p.desc); }); pg.addEventListener('mouseleave',()=>{ refocus(); hideTip(); });
     g.appendChild(pg);
   });
   // messages
@@ -679,7 +681,7 @@ function renderSequence(f){
     mg.addEventListener('click',ev=>{ ev.stopPropagation(); selectMsg(i); });                              // single-click selects (description + fades others)
     mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, symFor, s.label, undefined, s.at); });
     mg.addEventListener('mouseenter',()=>{ focusSeq(i); if(s.detail) showTipAt(mg,s.detail); });
-    mg.addEventListener('mouseleave',()=>{ focusSeq(cfSelMsg); hideTip(); });
+    mg.addEventListener('mouseleave',()=>{ refocus(); hideTip(); });
     g.appendChild(mg); msgEls.push({s,g:mg,i:i,chip:chip});
   });
   addDefs();
@@ -692,11 +694,18 @@ function renderSequence(f){
   function focusPart(pid){ msgEls.forEach(m=>m.g.classList.toggle('dim', pid && m.s.from!==pid && m.s.to!==pid));
     parts.forEach(p=>{ const on=!pid||p.id===pid; if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); });
     frameEls.forEach(fe=>{ let lit=!pid; if(pid){ for(let kk=fe.fr.from;kk<=fe.fr.to&&kk<steps.length;kk++){ if(steps[kk]&&(steps[kk].from===pid||steps[kk].to===pid)){lit=true;break;} } } fe.rect.classList.toggle('dim',!lit); fe.label.classList.toggle('dim',!lit); }); }
-  function selectMsg(i){ cfSelMsg=i; msgEls.forEach(m=>{ m.g.classList.toggle('msgsel', m.i===i); if(m.chip) m.chip.style.display='none'; });
+  function refocus(){ if(cfSelMsg!=null) focusSeq(cfSelMsg); else if(cfSelPart!=null) focusPart(cfSelPart); else focusSeq(null); }   // restore the sticky selection's focus after a hover
+  function clearPartSel(){ parts.forEach(p=>{ if(partEls[p.id]) partEls[p.id].classList.remove('sel'); }); }
+  function clearMsgSel(){ msgEls.forEach(m=>{ m.g.classList.remove('msgsel'); if(m.chip) m.chip.style.display='none'; }); }
+  function selectMsg(i){ cfSelMsg=i; cfSelPart=null; clearPartSel();
+    msgEls.forEach(m=>{ m.g.classList.toggle('msgsel', m.i===i); if(m.chip) m.chip.style.display='none'; });
     const selm=msgEls[i]; if(selm&&selm.chip){ g.appendChild(selm.g); selm.chip.style.display=''; }   // bring the selected message to front so its chip isn't clipped
     focusSeq(i); selectMsgPanel(f, steps[i]); }
-  function deselectSeq(){ cfSelMsg=null; msgEls.forEach(m=>{ m.g.classList.remove('msgsel'); if(m.chip) m.chip.style.display='none'; }); focusSeq(null); selectFlowPanel(f); }
-  cfFocus=focusSeq; cfDeselect=deselectSeq; cfSelMsg=null;
+  function selectPart(pid){ cfSelPart=pid; cfSelMsg=null; clearMsgSel();
+    parts.forEach(p=>{ if(partEls[p.id]) partEls[p.id].classList.toggle('sel', p.id===pid); });
+    focusPart(pid); selectPartPanel(f, parts.find(p=>p.id===pid)); }
+  function deselectSeq(){ cfSelMsg=null; cfSelPart=null; clearMsgSel(); clearPartSel(); focusSeq(null); selectFlowPanel(f); }
+  cfFocus=focusSeq; cfDeselect=deselectSeq; cfSelMsg=null; cfSelPart=null;
 }
 function showTipAt(node,html){ const b=node.getBoundingClientRect(), m=main.getBoundingClientRect();
   tip.innerHTML=html; tip.style.display='block'; tip.style.left=(b.left-m.left+10)+'px'; tip.style.top=(b.bottom-m.top+6)+'px'; }
@@ -1122,6 +1131,22 @@ function selectMsgPanel(f, s){ panel.classList.remove('hidden');
   if(s.sub && flowById[s.sub]) h+='<h3>Drills into</h3><ul><li><a onclick="window.__openFlow(\''+s.sub+'\')" style="cursor:pointer">'+esc(flowById[s.sub].title)+' →</a></li></ul>';
   panel.innerHTML=h;
 }
+/* panel for a selected sequence participant (a class/lifeline) — its description + its role in this flow (messages it sends / receives) */
+function selectPartPanel(f, p){ if(!p) return; panel.classList.remove('hidden');
+  const steps=f.steps||[]; const nameOf=id=>{ const q=(f.participants||[]).find(x=>x.id===id); return q?q.label:id; };
+  let h='<button class="close" onclick="window.__deselectNode()">×</button>';
+  h+='<h2>'+esc(p.label||'')+'</h2>';
+  h+='<span class="tag" style="background:#2a323d;color:#cbd5e1">class</span>';
+  const subName=SUBS[p.sub]||p.sub; if(subName) h+='<span class="tag" style="background:#222b36;color:#8b97a7">'+esc(subName)+'</span>';
+  h+='<span class="tag" style="background:#222b36;color:#8b97a7">'+esc(f.title)+'</span>';
+  if(p.desc) h+='<div class="pp">'+p.desc+'</div>';
+  const li=(list,arrow)=>list.map(o=>'<li>'+(o.s.n?('<b>'+o.s.n+'.</b> '):'')+esc(o.s.label)+' <span style="color:var(--muted)">'+arrow+' '+esc(nameOf(o.other))+'</span></li>').join('');
+  const sends=steps.filter(s=>s.from===p.id).map(s=>({s,other:s.to}));
+  const recvs=steps.filter(s=>s.to===p.id && s.from!==p.id).map(s=>({s,other:s.from}));
+  if(sends.length) h+='<h3>Sends</h3><ul>'+li(sends,'→')+'</ul>';
+  if(recvs.length) h+='<h3>Receives</h3><ul>'+li(recvs,'←')+'</ul>';
+  panel.innerHTML=h;
+}
 window.__closePanel=function(){ if(cfDeselect) cfDeselect(); else if(view!=='overview'&&flowById[view]) selectFlowPanel(flowById[view]); };   // never hide the description box — the × only deselects the current node (reverts to the flow description)
 window.__open=function(id){ openFlow(id); };
 window.__home=showOverview;
@@ -1144,10 +1169,10 @@ svg.addEventListener('wheel',ev=>{ ev.preventDefault(); const s=Math.exp(-ev.del
   const m=svg.getBoundingClientRect(), mx=ev.clientX-m.left, my=ev.clientY-m.top;
   const nk=Math.max(.1,Math.min(4,T.k*s)); T.x=mx-(mx-T.x)*(nk/T.k); T.y=my-(my-T.y)*(nk/T.k); T.k=nk; applyT(); },{passive:false});
 let panning=false,px0,py0,sx0,sy0,panMoved=false;
-svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node,.msg-g,.fcard'))return; panning=true;panMoved=false;sx0=px0=ev.clientX;sy0=py0=ev.clientY;svg.classList.add('panning'); });
+svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node,.msg-g,.seq-part,.fcard'))return; panning=true;panMoved=false;sx0=px0=ev.clientX;sy0=py0=ev.clientY;svg.classList.add('panning'); });
 svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-sx0)>3||Math.abs(ev.clientY-sy0)>3)panMoved=true; T.x+=ev.clientX-px0;T.y+=ev.clientY-py0;px0=ev.clientX;py0=ev.clientY;applyT(); });
 window.addEventListener('pointerup',()=>{
-  if(panning && !panMoved && (cfSelNode!=null||cfSelMsg!=null) && cfDeselect && !cv.classList.contains('show')) cfDeselect();   // click on blank space (not a drag) → deselect
+  if(panning && !panMoved && (cfSelNode!=null||cfSelMsg!=null||cfSelPart!=null) && cfDeselect && !cv.classList.contains('show')) cfDeselect();   // click on blank space (not a drag) → deselect
   panning=false;svg.classList.remove('panning'); });
 
 /* ---------------- filters + search ---------------- */
