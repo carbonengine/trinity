@@ -1,0 +1,2 @@
+# transient tool outputs (regenerable); the committed inputs (overrides.json, *.js) have no leading underscore
+_*

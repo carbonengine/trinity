@@ -1,0 +1,77 @@
+# Updating the Trinity Architecture Explorer
+
+`../trinity-architecture-explorer.html` is a self-contained interactive map of the Trinity engine. Its **behaviour**
+(layout, packing, interactions, code viewer) is source-agnostic and never needs touching. Its **data** — which classes
+exist, how they relate, what each does — is a **hand-curated snapshot** pinned to a source tag. When the engine changes
+(renames, refactors, moves, removals, new subsystems), the data must be updated. These tools make that a *diff you act
+on* instead of a manual re-read of the whole codebase.
+
+> The explorer fetches source **live from GitHub at a pinned tag** (`REPO`/`REF` near the bottom of the HTML — currently
+> `carbonengine/trinity` @ `v4.0.1`, also shown in the header version badge). The map and the fetched code are only
+> mutually consistent at that tag. **Bumping `REF` without updating the data will make them mismatch** — do both.
+
+## What's automatic vs. manual
+
+| Part | On a source change |
+| --- | --- |
+| Layout / packing / interaction / code-viewer JS | nothing — source-agnostic |
+| Code shown in the viewer | bump `REF` (one constant + the badge) → follows the new tag |
+| `SUBSYS` (key classes, edges, deps, one-line summaries) | **manual**, guided by `audit.js` |
+| `MORE` (full class enumeration: name/kind/bases) | **manual** curation; `regen-more.js` gives a raw candidate |
+| `DETAIL` (long descriptions), `GROUPERS`, `LAYERS`, purposes, `HIDE_BASES` | **manual** (editorial) |
+| `DECL_FILE` (declaring-file map for the code viewer) | **regenerated** by `build-declmap.js` |
+
+`MORE` is a *curated subset* with *simplified* base lists (framework mixins in `HIDE_BASES` are omitted). It cannot be
+faithfully auto-generated — the tools detect drift and produce candidates; a human still decides what to show.
+
+## Routine update after code changes
+
+1. **Bump the version.** In the HTML, set `REF` (search `const REF`) and the header badge `href`/text to the new tag.
+2. **Audit drift:** `node docs/architecture/tools/audit.js`. Work top-down through its sections (each says the action):
+   1. *Renamed / removed nodes* → rename or delete them in `SUBSYS` / `MORE`.
+   2. *Uncovered shared-zone types* → a new file under `trinity/Eve`, `trinity/Include`, or flat `trinity/*` the
+      classifier can't place; add it to `overrides.json` (or a `classOverride`) **if** you want it shown.
+   3. *Dead / moved `DECL_FILE`* → fixed by step 4.
+   4. *Renamed / removed base types* → fix the base name in the affected rows.
+   5. *Dangling edges* → the edge/dep points at a class that no longer exists; fix or remove it.
+   6. *New candidate classes* (informational) → source types not shown; add any worth surfacing (see `regen-more.js`).
+3. **Refresh the code-viewer file map:** `node docs/architecture/tools/build-declmap.js --write`.
+4. **Verify:** open the HTML, drill into a couple of changed subsystems, open a code view (check the tab + line jump).
+
+## Handling specific changes
+
+- **Class renamed** — update its name everywhere in `SUBSYS`/`MORE` (audit §1/§4/§5 point at every stale reference).
+  If it lived in a shared zone, also update its key in `overrides.json`.
+- **Class removed** — delete its `MORE` row / `SUBSYS` class entry and any edges to it (audit §1/§5).
+- **Class moved to another file** — no data change needed; just rerun `build-declmap.js --write` (audit §3).
+- **New class worth showing** — add a `MORE` row (and a `SUBSYS` entry + `DETAIL` if it's a key class). If it's in a
+  shared zone, add it to `overrides.json` first so it classifies. `regen-more.js` gives ready-made rows to adapt.
+- **New / removed subsystem** — add/remove its entry in `SUBSYS` (id, label, layer, purpose), its `MORE` key, and a
+  `dirRules` entry in `subsystem-map.js` (if it maps to a directory) or `overrides.json` entries (if it shares a zone).
+
+## Tools
+
+All are plain Node, read-only unless a `--write` flag is passed; run from the repo root. Transient outputs are written
+next to the scripts with a leading `_` (git-ignored).
+
+| Script | Purpose |
+| --- | --- |
+| `audit.js` | Report drift between the curated data and current source (the main tool). Read-only. |
+| `build-declmap.js [--write]` | Regenerate `DECL_FILE`. `--write` splices it into the HTML; otherwise writes `_declmap.txt`. |
+| `regen-more.js [Subsystem]` | Emit a **raw candidate** `MORE` from source (`_regen-more.txt`) for bootstrapping/bulk review. Not a drop-in — it over-lists bases and includes uncurated types. |
+| `gen-overrides.js [--write]` | Rebuild `overrides.json` from the curated data after you've hand-assigned new shared-zone classes. |
+| `explorer-lib.js` | Shared helpers (parse the HTML data blocks, scan source for type definitions, classify a file→subsystem). |
+| `subsystem-map.js` + `overrides.json` | The classifier config: directory rules for the clean subsystems, plus per-file / per-class overrides for the shared zones. |
+
+## How classification works
+
+Most subsystems map straight from a directory (`trinity/<X>` → `<X>`, `trinityal/` → `trinityal`). Two zones hold
+classes for several subsystems and are resolved per file/class via `overrides.json`:
+
+- `trinity/Eve/**` → **Eve-Objects / Eve-Children / Eve-Support**
+- flat `trinity/*.h|.cpp` and `trinity/Include/**` → **Core-Math / Core-Render / Core-Geometry / Core-Animation**
+  (plus a few Curves/Shader/Interior/Sprite2d interfaces that live in `Include`)
+
+`classify(name, file)` = `classOverrides[name]` → `fileOverrides[basename]` → directory rule → `null`. A `null` in a
+shared zone is what audit §2 flags: teach it by adding to `overrides.json` (or rerun `gen-overrides.js` after editing
+the curated data). The `Blue` subsystem is an external framework and is intentionally not scanned.
