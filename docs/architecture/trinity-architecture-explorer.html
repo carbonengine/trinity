@@ -1747,6 +1747,7 @@ const GROUPERS = {
 };
 let currentGrouper=null;   // effective grouper for the current detail view — an explicit GROUPERS[id] or a synthesised
                            // inheritance-family grouper; drives BOTH the layout grouping and the focus pills.
+let currentSuppressed=null;   // Set of hub-bundled links (their edges aren't drawn, so the layout must ignore them too)
 // Synthesise a grouper from inheritance families so the focus pills work for EVERY subsystem (in All-classes mode),
 // not just the ones with an explicit GROUPERS entry. Labels match the hierarchical family boxes: a multi-member
 // family → its root class (most transitive descendants, ties broken toward the shallower rank); lone classes → "Other".
@@ -1974,6 +1975,7 @@ function layoutDetail(nodes,links,spread){
   const has={}; nodes.forEach(n=>has[n.id]=n);
   const bases={}, kids={}, adj={}; nodes.forEach(n=>{bases[n.id]=[];kids[n.id]=[];adj[n.id]=[];});
   links.forEach(l=>{ if(l.type!=='inh')return; if(!has[l.s.id]||!has[l.t.id])return;
+    if(currentSuppressed && currentSuppressed.has(l))return;   // bundled hub edges aren't drawn → don't let them drive ranking/grouping/positions
     bases[l.s.id].push(l.t.id); kids[l.t.id].push(l.s.id); adj[l.s.id].push(l.t.id); adj[l.t.id].push(l.s.id); });
   // connected components of the inheritance graph — used for automatic grouping and to label untagged groups
   const compId={}; let ncomp=0;
@@ -2253,11 +2255,10 @@ function drillIn(id, keepGroup){
     const deg={}, nbr={};
     links.forEach(l=>{ deg[l.s.id]=(deg[l.s.id]||0)+1; deg[l.t.id]=(deg[l.t.id]||0)+1;
       (nbr[l.s.id]=nbr[l.s.id]||new Set()).add(l.t.id); (nbr[l.t.id]=nbr[l.t.id]||new Set()).add(l.s.id); });
-    // Hub if: cross-cutting (degree>=4 spanning >=2 role-groups) OR simply over-connected (degree>=7, even within one group).
-    // (Thresholds lowered ~30% from 6/3/10 so more cross-cutting bases get bundled.)
+    // Hub if: cross-cutting (degree>=5 spanning >=3 role-groups) OR simply over-connected (degree>=7, even within one group).
     const cand=Object.keys(deg).map(id=>{ const g2=new Set([...(nbr[id]||[])].map(groupOf)); g2.add(groupOf(id));
       return {id,deg:deg[id],span:g2.size}; })
-      .filter(c=>(c.deg>=4 && c.span>=2) || c.deg>=7).sort((a,b)=>b.deg-a.deg).slice(0,8);
+      .filter(c=>(c.deg>=5 && c.span>=3) || c.deg>=7).sort((a,b)=>b.deg-a.deg).slice(0,8);
     cand.forEach(c=>{ hubOf[c.id]={id:c.id,deg:c.deg}; });
     hubList=cand.map(c=>hubOf[c.id]);
     // verb per relationship type & direction: X is-a base, X has/uses a held/used thing
@@ -2270,6 +2271,7 @@ function drillIn(id, keepGroup){
       if(sh) put(l.t.id, sh, l.type, false); }); // hub(l.s) → l.t: target's relationship from the hub
   }
   currentHubs=new Set(Object.keys(hubOf));
+  currentSuppressed=suppressed;   // the layout ranks/splits by DRAWN edges only (bundled hub edges must not drive positioning)
   const defs=el('defs',{});
   defs.innerHTML='<marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="5" orient="auto"><path d="M0,0 L11,5 L0,10 Z" fill="none" stroke="#9aa7b6"/></marker>'+
                  '<marker id="dia" markerWidth="14" markerHeight="10" refX="0" refY="5" orient="auto"><path d="M0,5 L5,1 L11,5 L5,9 Z" fill="#e0a93b"/></marker>'+
