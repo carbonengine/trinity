@@ -65,6 +65,7 @@
   .seq-part rect{fill:var(--panel2)} .seq-part text{font-weight:600;font-size:12px}
   .lifeline{stroke:var(--line);stroke-dasharray:3 4}
   .msg{stroke-width:1.5} .msg.call{stroke:var(--call)} .msg.ret{stroke:var(--ret);stroke-dasharray:4 3} .msg.async{stroke:var(--async)} .msg.self{stroke:var(--self)}
+  .msg-g{cursor:pointer} .msg-g.msgsel .msg{stroke-width:2.8} .msg-g.msgsel .msglabel{fill:var(--accent)}
   .msglabel{font-size:11px;fill:var(--fg);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
   .msgnote{font-size:10px;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
   .frame{fill:rgba(78,161,255,.05);stroke:var(--accent);stroke-opacity:.5;stroke-dasharray:5 4}
@@ -191,12 +192,12 @@ const FLOWS = [
     {id:'s',kind:'start',label:'frame'},
     {id:'n1',kind:'action',label:'Tr2RenderJobs::Run',fn:'Tr2RenderJobs::Run'},
     {id:'n2',kind:'action',label:'TriRenderJob::Run(realTime, simTime)',fn:'TriRenderJob::Run'},
-    {id:'d0',kind:'decision',label:'more steps? (m_currentStep)'},
+    {id:'d0',kind:'decision',label:'more steps? (m_currentStep)',fn:'m_currentStep'},
     {id:'n4',kind:'action',label:'step.BeginExecute (push GPU marker)',fn:'TriRenderStep::BeginExecute'},
     {id:'n5',kind:'action',label:'step.Execute()  — e.g. render scene ⤵',fn:'TriRenderStep::Execute',sub:'frame-pipeline',
        detail:'Pure-virtual; ~45 step types: clear, set/push/pop render-target & view & projection, render scene / object / pass / effect, run compute shader, generate mips, copy/resolve, present swap-chain, run nested job, python callback.'},
     {id:'n6',kind:'action',label:'step.EndExecute (pop marker)',fn:'TriRenderStep::EndExecute'},
-    {id:'d1',kind:'decision',label:'step result?'},
+    {id:'d1',kind:'decision',label:'step result?',fn:'RS_IN_PROGRESS'},
     {id:'n7',kind:'action',label:'yield → resume next frame',detail:'RS_IN_PROGRESS: the job keeps its cursor and continues next frame (also how a nested TriStepRunJob spans frames).'},
     {id:'fail',kind:'end',label:'abort (RS_FAILED)'},
     {id:'n8',kind:'action',label:'validate RT / depth-stencil stack balance'},
@@ -253,7 +254,7 @@ const FLOWS = [
     {id:'n5',kind:'action',label:'Async · prepare per-object shader data',fn:'PrepareShaderData',detail:'World bounds, clip-sphere factors, transposed VS/PS matrices'},
     {id:'n6',kind:'action',label:'Async · update children + attachment lights (loop, recurse)',fn:'child→UpdateAsyncronous'},
     {id:'n7',kind:'action',label:'Visibility · frustum + bounds test',fn:'EveSpaceObject2::UpdateVisibility'},
-    {id:'d1',kind:'decision',label:'in view frustum?'},
+    {id:'d1',kind:'decision',label:'in view frustum?',fn:'IsSphereVisible'},
     {id:'cull',kind:'end',label:'culled (skip)'},
     {id:'n8',kind:'action',label:'estimate pixel diameter'},
     {id:'n9',kind:'action',label:'select LOD level (HIGH / MED / LOW / impostor)',detail:'By estimated on-screen pixel diameter vs thresholds'},
@@ -273,9 +274,9 @@ const FLOWS = [
   purpose:'EveSpaceScene::RenderShadows selects a shadow path by quality/mode: cascaded shadow maps (4 cascades), raytraced shadows, and/or per point/spot-light shadow maps, plus volumetric shadows.',
   nodes:[
     {id:'s',kind:'start',label:'RenderShadows'},
-    {id:'d0',kind:'decision',label:'shadows enabled?'},
+    {id:'d0',kind:'decision',label:'shadows enabled?',fn:'m_enableShadows'},
     {id:'skip',kind:'end',label:'skip'},
-    {id:'d1',kind:'decision',label:'shadow mode?'},
+    {id:'d1',kind:'decision',label:'shadow mode?',fn:'m_shadowQuality'},
     {id:'c1',kind:'action',label:'Setup cascaded shadows (loop ×4 cascades)',fn:'SetupCascadedShadows'},
     {id:'c2',kind:'action',label:'collect IEveShadowCaster components'},
     {id:'c3',kind:'action',label:'per caster · GetShadowBatches (loop)',fn:'GetShadowBatches'},
@@ -332,10 +333,10 @@ const FLOWS = [
     {id:'a2',kind:'action',label:'register notify target (AddNotifyTarget)'},
     {id:'a3',kind:'action',label:'Initialize → queue background load (BlueAsyncRes)'},
     {id:'a4',kind:'action',label:'DoLoad · read + parse from disk  [background thread]',fn:'DoLoad',detail:'Texture: ImageIO.ReadImage · Geometry: read CMF/Granny + decompress · Granny: GrannyReadEntireFile'},
-    {id:'d2',kind:'decision',label:'procedural (.ctr) texture?'},
+    {id:'d2',kind:'decision',label:'procedural (.ctr) texture?',fn:'IsCtrPath'},
     {id:'a5',kind:'action',label:'texture pipeline: load → compress → gen-mips → pack (loop)',fn:'Tr2TexturePipeline::Execute'},
     {id:'a6',kind:'action',label:'DoPrepare · create GPU resource  [main thread]',fn:'DoPrepare',detail:'Texture: upload mips · Geometry: allocate shared VB/IB + morph targets (loop per LOD)'},
-    {id:'d3',kind:'decision',label:'GPU create ok?'},
+    {id:'d3',kind:'decision',label:'GPU create ok?',fn:'DoPrepare'},
     {id:'fail',kind:'end',label:'mark failed (no retry)'},
     {id:'a7',kind:'action',label:'mark prepared / SetTexture (ready)'},
     {id:'a8',kind:'action',label:'notify targets → RebuildCachedData',fn:'IBlueAsyncResNotifyTarget'},
@@ -359,7 +360,7 @@ const FLOWS = [
     {id:'s',kind:'start',label:'DNA string'},
     {id:'n1',kind:'action',label:'BuildFromDNA',fn:'EveSOF::BuildFromDNA'},
     {id:'n2',kind:'action',label:'CreateDna → parse & resolve',fn:'EveSOFDNA::Setup',detail:'Split hull:faction:race + commands; resolve hull/faction/race data via EveSOFDataMgr; validate IsValid (all three non-null).'},
-    {id:'d0',kind:'decision',label:'build class?'},
+    {id:'d0',kind:'decision',label:'build class?',fn:'GetBuildClass'},
     {id:'ext',kind:'end',label:'extension → child mesh, early return'},
     {id:'n3',kind:'action',label:'CreateSpaceObject (Station / Mobile / Ship / Swarm)',fn:'EveSOF::CreateSpaceObject'},
     {id:'n4',kind:'action',label:'SetupConsts / SetupMesh',detail:'DNA string, bounding sphere, shape ellipsoid, cast-shadow, animated, reflection mode.'},
@@ -392,7 +393,7 @@ const FLOWS = [
   purpose:'Per frame, a skinned object samples its animation tracks, blends layers, applies procedural bone offsets, walks the skeleton to world space, builds skinning matrices (invBind × world), pushes them through a frame-delay queue (for cloth sync), remaps bones per mesh-area at GetBatches time, and uploads the matrix palette to the vertex-shader constant buffer.',
   nodes:[
     {id:'s',kind:'start',label:'frame update'},
-    {id:'d0',kind:'decision',label:'dt ≥ updatePeriod & has skeleton?'},
+    {id:'d0',kind:'decision',label:'dt ≥ updatePeriod & has skeleton?',fn:'m_updatePeriod'},
     {id:'skip',kind:'end',label:'skip'},
     {id:'n1',kind:'action',label:'PrePhysicsAnimation (CMF path)',fn:'Tr2GrannyAnimation::PrePhysicsAnimation',detail:'Gate IsInitialized && m_animationEnabled. GetAnimationTime() applies pause/speed; clear morph tracks.'},
     {id:'n2',kind:'action',label:'sample base layer → local pose',fn:'m_sequencer->Sample',detail:'Sample all active animation players into m_pose (local bone transforms); SampleMorphTracks. Blend-tree path uses UpdateControlParam + RestPose.'},
@@ -429,7 +430,7 @@ const FLOWS = [
     {id:'g2',kind:'action',label:'expire + update emitter params → upload to GPU',fn:'UpdateGpuEmitterParams',detail:'ExpireEmitterParams recycles slots; UpdateEmitterParams processes m_emitRequests; memcpy params buffer to GPU.'},
     {id:'g3',kind:'action',label:'EmitParticles: dispatch emit compute shader',fn:'RunComputeShader(m_emit)',detail:'Emit shader pops free indices from m_deadList and writes new particles into m_particleData.'},
     {id:'g4',kind:'action',label:'RunSimulation: dispatch update compute shader',fn:'Tr2GpuParticleSystem::RunSimulation',detail:'Per particle in-shader: age, forces, integrate, frustum-cull → builds m_deadList and m_visibleList.'},
-    {id:'g5',kind:'decision',label:'sort enabled?'},
+    {id:'g5',kind:'decision',label:'sort enabled?',fn:'m_enableSort'},
     {id:'g6',kind:'action',label:'bitonic depth sort (SortStep / SortInner)',detail:'Incremental compute-shader sort driven indirectly from m_sortParameters until fully presorted.'},
     {id:'g7',kind:'action',label:'Render: DrawInstancedIndirect from m_visibleList',fn:'Tr2GpuParticleSystem::Render',sub:'draw-submission'},
     {id:'e',kind:'end',label:'particles drawn'},
@@ -452,10 +453,10 @@ const FLOWS = [
     {id:'n2',kind:'action',label:'per state machine · Update(dirtyMask)',fn:'Tr2StateMachine::Update'},
     {id:'n3',kind:'action',label:'FollowTransitions (chained, ≤10 hops)',fn:'Tr2StateMachine::FollowTransitions'},
     {id:'n4',kind:'action',label:'currentState.Update(dirtyMask)',fn:'Tr2StateMachineState::Update'},
-    {id:'d1',kind:'decision',label:'dirty vars touch a transition?'},
+    {id:'d1',kind:'decision',label:'dirty vars touch a transition?',fn:'m_transitionVariableMask'},
     {id:'n5',kind:'action',label:'transition.CanActivate → Eval() condition',fn:'Tr2StateMachineTransition::CanActivate',detail:'Only if the transition variable mask overlaps the dirty mask; evaluate the condition expression (e.g. velocity > 10).'},
-    {id:'d2',kind:'decision',label:'condition true & dest exists?'},
-    {id:'d3',kind:'decision',label:'any action vetoes? (CanTransition)'},
+    {id:'d2',kind:'decision',label:'condition true & dest exists?',fn:'CanActivate'},
+    {id:'d3',kind:'decision',label:'any action vetoes? (CanTransition)',fn:'CanTransition'},
     {id:'n6',kind:'action',label:'state.Stop → queue action.Stop (main thread)',fn:'Tr2StateMachineState::Stop',detail:'If a finalizer exists and !CanTransition, state stays m_isFinalizing (active) until the finalizer allows exit.'},
     {id:'n7',kind:'action',label:'currentState = next; state.Start → queue action.Start',fn:'Tr2StateMachineState::Start',detail:'ContinueOnMainThread queues each action Start; then Update(all-dirty) re-checks the new state for an immediate chained transition.'},
     {id:'n8',kind:'action',label:'per-frame updateables: action.Update(realTime, simTime)',detail:'Registered AnimateValue / AnimateCurveSet / PlayCurveSet evaluate their expression and SetValue / ApplyTime each frame (queued on main thread).'},
@@ -509,10 +510,10 @@ const FLOWS = [
   nodes:[
     {id:'s',kind:'start',label:'batches to draw'},
     {id:'n1',kind:'action',label:'Commit: classify batch',fn:'ITriRenderBatchAccumulator::Commit',detail:'GDPR-bin only if KeyGenerator ALLOW_GDPR && material CompatibleWithGdr() && topology TOP_TRIANGLES with an index buffer; else → normal batch list.'},
-    {id:'d0',kind:'decision',label:'GDPR-compatible?'},
+    {id:'d0',kind:'decision',label:'GDPR-compatible?',fn:'CompatibleWithGdr'},
     {id:'ng',kind:'action',label:'non-GDPR → RenderSortedBatches',sub:'draw-submission'},
     {id:'n2',kind:'action',label:'sort & bin (CanBeBinned)',fn:'Tr2GdprBatchFullPartition',detail:'Group consecutive batches sharing shader / vertex-decl / index-stride / streams / rendering mode into one ExecuteIndirect; set m_groupCount on the first of each bin.'},
-    {id:'d1',kind:'decision',label:'platform?'},
+    {id:'d1',kind:'decision',label:'platform?',fn:'g_gdrEnabled'},
     {id:'dx11',kind:'action',label:'DX11: fall back to RenderSortedBatches',sub:'draw-submission',detail:'GDPR is guarded to DX12/Metal; DX11 (and g_gdrEnabled off) drops to the CPU-driven sorted path.'},
     {id:'n3',kind:'action',label:'prepare indirect layout (per bin, per pass)',fn:'Tr2IndirectDrawBufferLayout',detail:'DX12: CreateCommandSignatures builds CBV args + DRAW_INDEXED, chunk ≤64 (MAX_BATCHES). Metal: query shader resource masks for material/per-object stages.'},
     {id:'n4',kind:'action',label:'parallel CPU-write args (Tr2ParallelDo, per batch)',fn:'Tr2IndirectDrawBufferWriter',detail:'Per batch: ApplyConstantBuffers writes material + per-object GPU addresses; DrawIndexed writes D3D12_DRAW_INDEXED_ARGUMENTS. Args are CPU-written — NOT GPU-culled (no cull compute shader in this path).'},
@@ -543,7 +544,7 @@ function W(){return svg.clientWidth||window.innerWidth;} function H(){return svg
 const flowById={}; FLOWS.forEach(f=>flowById[f.id]=f);
 
 let view='overview', T={x:40,y:40,k:1};
-let cfSelNode=null, cfFocus=null, cfDeselect=null;   // node selection state (activity diagrams): id, current-render focus/deselect fns
+let cfSelNode=null, cfSelMsg=null, cfFocus=null, cfDeselect=null;   // selection: activity node id / sequence message index + current-render focus/deselect fns
 function applyT(){vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);}
 applyT();
 
@@ -559,6 +560,7 @@ const main=document.querySelector('main');
 /* ---------------- OVERVIEW: flow cards in phase lanes ---------------- */
 function showOverview(){
   hideTip();   // clear any lingering tooltip when returning to the overview
+  cfSelNode=null; cfSelMsg=null; cfFocus=null; cfDeselect=null;   // no selection at the overview
   syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   clearVp();
@@ -600,7 +602,7 @@ function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
 function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
-  cfSelNode=null; cfFocus=null; cfDeselect=null;   // reset node selection when navigating (renderActivity re-arms these)
+  cfSelNode=null; cfSelMsg=null; cfFocus=null; cfDeselect=null;   // reset selection when navigating (the renderer re-arms these)
   syncHash(id); view=id; backBtn.style.display='';
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -632,14 +634,15 @@ function renderSequence(f){
     const fl=el('text',{class:'framelabel',x:minx-34,y:y1+13}); fl.textContent=(fr.type||'loop')+(fr.label?' ['+fr.label+']':''); g.appendChild(fl);
   });
   // lifelines
-  parts.forEach(p=>{ g.appendChild(el('line',{class:'lifeline',x1:px[p.id],y1:headY+headH,x2:px[p.id],y2:bottom})); });
+  const lifeEls={}, partEls={};
+  parts.forEach(p=>{ const ll=el('line',{class:'lifeline',x1:px[p.id],y1:headY+headH,x2:px[p.id],y2:bottom}); lifeEls[p.id]=ll; g.appendChild(ll); });
   // participant heads (top) + foot
   parts.forEach(p=>{ const w=colW-30, x=px[p.id]-w/2;
-    const pg=el('g',{class:'seq-part'});
+    const pg=el('g',{class:'seq-part'}); partEls[p.id]=pg;
     pg.appendChild(el('rect',{x:x,y:headY,width:w,height:headH,rx:6,stroke:'var(--line)'}));
     const t=el('text',{x:px[p.id],y:headY+17,'text-anchor':'middle',fill:'var(--fg)'}); t.textContent=p.label; pg.appendChild(t);
     const s=el('text',{x:px[p.id],y:headY+33,'text-anchor':'middle','font-size':9.5,fill:'var(--muted)'}); s.textContent=SUBS[p.sub]||p.sub||''; pg.appendChild(s);
-    pg.addEventListener('mouseenter',()=>focusParticipant(p.id)); pg.addEventListener('mouseleave',()=>focusParticipant(null));
+    pg.addEventListener('mouseenter',()=>focusPart(p.id)); pg.addEventListener('mouseleave',()=>{ if(cfSelMsg!=null) focusSeq(cfSelMsg); else focusPart(null); });
     g.appendChild(pg);
   });
   // messages
@@ -661,18 +664,23 @@ function renderSequence(f){
     const partLbl=(parts.find(p=>p.id===s.to)||{}).label||'';   // use the target participant as a class hint if it looks like one
     const symFor=(/^[A-Z][A-Za-z0-9_]*$/.test(partLbl)?partLbl+'::':'')+(s.label||'');
     mg.style.cursor='pointer';
-    if(s.sub){ mg.addEventListener('click',ev=>{ ev.stopPropagation();      // single-click drills; a double-click cancels it and shows code
-      if(cfClickTimer) clearTimeout(cfClickTimer); cfClickTimer=setTimeout(()=>{ cfClickTimer=null; openFlow(s.sub); },230); }); }
-    mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
-      if(cfClickTimer){ clearTimeout(cfClickTimer); cfClickTimer=null; } showCode(f, symFor, s.label); });
-    mg.addEventListener('mouseenter',()=>{ if(s.detail) showTipAt(mg,s.detail); });
-    mg.addEventListener('mouseleave',hideTip);
-    g.appendChild(mg); msgEls.push({s,g:mg});
+    mg.addEventListener('click',ev=>{ ev.stopPropagation(); selectMsg(i); });                              // single-click selects (description + fades others)
+    mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, symFor, s.label); });
+    mg.addEventListener('mouseenter',()=>{ focusSeq(i); if(s.detail) showTipAt(mg,s.detail); });
+    mg.addEventListener('mouseleave',()=>{ focusSeq(cfSelMsg); hideTip(); });
+    g.appendChild(mg); msgEls.push({s,g:mg,i:i});
   });
   addDefs();
   fitContent(x0-60, headY-20, x0+parts.length*colW+40, bottom+20);
-  window.__focus=(pid)=>focusParticipant(pid);
-  function focusParticipant(pid){ msgEls.forEach(m=>m.g.classList.toggle('dim', pid && m.s.from!==pid && m.s.to!==pid)); }
+  // ---- selection / focus for messages (mirrors the activity-node model) ----
+  function focusSeq(i){ const sel=(i!=null)?steps[i]:null, inv=sel?new Set([sel.from,sel.to]):null;
+    msgEls.forEach(m=>m.g.classList.toggle('dim', i!=null && m.i!==i));
+    parts.forEach(p=>{ const on=!inv||inv.has(p.id); if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); }); }
+  function focusPart(pid){ msgEls.forEach(m=>m.g.classList.toggle('dim', pid && m.s.from!==pid && m.s.to!==pid));
+    parts.forEach(p=>{ const on=!pid||p.id===pid; if(partEls[p.id])partEls[p.id].classList.toggle('dim',!on); if(lifeEls[p.id])lifeEls[p.id].classList.toggle('dim',!on); }); }
+  function selectMsg(i){ cfSelMsg=i; msgEls.forEach(m=>m.g.classList.toggle('msgsel', m.i===i)); focusSeq(i); selectMsgPanel(f, steps[i]); }
+  function deselectSeq(){ cfSelMsg=null; msgEls.forEach(m=>m.g.classList.remove('msgsel')); focusSeq(null); selectFlowPanel(f); }
+  cfFocus=focusSeq; cfDeselect=deselectSeq; cfSelMsg=null;
 }
 function showTipAt(node,html){ const b=node.getBoundingClientRect(), m=main.getBoundingClientRect();
   tip.innerHTML=html; tip.style.display='block'; tip.style.left=(b.left-m.left+10)+'px'; tip.style.top=(b.bottom-m.top+6)+'px'; }
@@ -905,12 +913,12 @@ function cvStrip(f){ if(f._strip!=null) return f._strip; const t=f.txt; let out=
     else { if(c==='\\'){out+='  ';i+=2;continue;} if((st===3&&c==='"')||(st===4&&c==="'")){st=0;out+=' ';i++;continue;} out+=(c==='\n'?'\n':' ');i++; } }
   return (f._strip=out.split('\n'));
 }
-/* is the `token(` at (line li, before column col) a DEFINITION? — its parameter list is followed by a `{` body (not a `;`) */
-function cvIsDef(sLines, li, col){ let depth=0;
-  for(let i=li;i<sLines.length&&i<li+80;i++){ const line=sLines[i]; for(let k=(i===li?col:0);k<line.length;k++){ const ch=line[k];
-    if(ch==='(') depth++;
-    else if(ch===')'){ if(--depth===0){ for(let j=i;j<sLines.length&&j<i+80;j++){ const ln=sLines[j]; for(let x=(j===i?k+1:0);x<ln.length;x++){ const cc=ln[x]; if(cc==='{')return true; if(cc===';')return false; } } return false; } } } }
-  return false;
+/* is `token` at (line li, col) a DEFINITION/declaration? — true when a signature prefix (a return type or a `Class::`) precedes it on the line;
+   false for calls and constructor-initializer entries (`m_foo( … )`) which have nothing (or `,`/`:`) before the name. */
+function cvIsDef(sLines, li, col){ const pre=(sLines[li]||'').slice(0,col).replace(/\s+$/,'');
+  if(pre.endsWith('::')) return true;                    // qualified name → definition
+  if(/[>*&]$/.test(pre)) return true;                    // pointer / reference / template return type
+  return /[A-Za-z_]\w*$/.test(pre) && !/\b(return|if|else|while|for|switch|case|do|goto|new|delete|throw|sizeof|typeid|co_return|co_await|co_yield|decltype|noexcept|alignof|requires|assert|and|or|not)$/i.test(pre);
 }
 /* last line of the function body starting at/after (li,col): find the opening `{`, then brace-match to its `}` */
 function cvDefSpan(sLines, li, col){ let openL=-1,openK=-1,depth=0;
@@ -920,27 +928,29 @@ function cvDefSpan(sLines, li, col){ let openL=-1,openK=-1,depth=0;
   for(let i=openL;i<sLines.length&&i<openL+1200;i++){ const line=sLines[i]; for(let k=(i===openL?openK:0);k<line.length;k++){ const ch=line[k]; if(ch==='{')depth++; else if(ch==='}'){ if(--depth===0)return i; } } }
   return openL;
 }
-/* every real occurrence of `token` in a file (strings/comments excluded), classified: def (with body span) · call · ref */
+/* every real occurrence of `token` in a file (strings/comments excluded), classified: def (with body span) · call · ref.
+   `chk` marks lines that look like a CHECK of the symbol (if/while/case/comparison/negation) — used to jump to the flag test, not its declaration. */
 function cvScan(f, token){ const s=cvStrip(f);
   const esc=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); const reWord=new RegExp('\\b'+esc+'\\b'); const reParen=new RegExp('\\b'+esc+'\\s*\\(');
+  const reChk=new RegExp('\\b(if|while|case|for|switch)\\b|[=!<>]=|&&|\\|\\||\\?|!\\s*'+esc+'\\b');
   const occ=[];
-  for(let i=0;i<s.length;i++){ const sl=s[i]; if(!reWord.test(sl)) continue; const pm=reParen.exec(sl);
+  for(let i=0;i<s.length;i++){ const sl=s[i]; if(!reWord.test(sl)) continue; const pm=reParen.exec(sl); const chk=reChk.test(sl);
     if(pm){ const before=sl.slice(0,pm.index).replace(/\s+$/,''); const memberCall=/(\.|->)$/.test(before);
-      if(!memberCall && cvIsDef(s,i,pm.index)) occ.push({line:i,kind:'def',end:cvDefSpan(s,i,pm.index)});
-      else occ.push({line:i,kind:'call'});
-    } else occ.push({line:i,kind:'ref'}); }
+      if(!memberCall && cvIsDef(s,i,pm.index)) occ.push({line:i,kind:'def',end:cvDefSpan(s,i,pm.index),chk:chk});
+      else occ.push({line:i,kind:'call',chk:chk});
+    } else occ.push({line:i,kind:'ref',chk:chk}); }
   return occ;
 }
 /* collect occurrences of `token` across every loaded file → cvMarks (with kind + def body ranges) + cvMarkLines (all covered lines, so def spans are marked start-to-finish) */
 function cvComputeMarks(token){ cvMarks=[]; cvMarkLines={}; if(!token) return; const CAP=400;
   for(let fi=0; fi<cvFiles.length; fi++){ const occ=cvScan(cvFiles[fi], token); if(!occ.length) continue; const set=cvMarkLines[fi]||new Set();
-    for(const o of occ){ if(cvMarks.length>=CAP) break; const end=(o.end!=null?o.end:o.line); cvMarks.push({fi:fi,line:o.line,kind:o.kind,end:end});
+    for(const o of occ){ if(cvMarks.length>=CAP) break; const end=(o.end!=null?o.end:o.line); cvMarks.push({fi:fi,line:o.line,kind:o.kind,end:end,chk:o.chk});
       for(let L=o.line; L<=Math.min(end,o.line+1200); L++) set.add(L); }
     cvMarkLines[fi]=set; if(cvMarks.length>=CAP) break; }
 }
-/* the occurrence to open first: prefer a definition, then a call, then a ref */
-function cvBestMark(){ if(!cvMarks.length) return null; const ord={def:0,call:1,ref:2}; let b=null;
-  for(const m of cvMarks){ if(!b||ord[m.kind]<ord[b.kind]) b=m; } return b; }
+/* the occurrence to open first: a definition, else a check-context use (the flag test), else a call, else any mention */
+function cvBestMark(){ if(!cvMarks.length) return null; const rank=m=> m.kind==='def'?0 : m.chk?1 : m.kind==='call'?2 : 3; let b=null;
+  for(const m of cvMarks){ if(!b||rank(m)<rank(b)) b=m; } return b; }
 /* left sidebar: definitions (with body line-range) and call sites — the relevant SECTIONS, not raw text hits */
 function cvBuildSidebar(token){ const side=document.getElementById('cvside');
   if(!token || !cvMarks.length){ side.className='empty'; side.innerHTML=''; return; }
@@ -1056,7 +1066,19 @@ function selectNodePanel(f, n){ panel.classList.remove('hidden');
   if(n.fn) h+='<div class="pp" style="font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--accent);font-size:11.5px">'+esc(n.fn)+'</div>';
   if(n.detail) h+='<div class="pp">'+n.detail+'</div>';
   if(n.sub && flowById[n.sub]) h+='<h3>Drills into</h3><ul><li><a onclick="window.__openFlow(\''+n.sub+'\')" style="cursor:pointer">'+esc(flowById[n.sub].title)+' →</a></li></ul>';
-  if(n.kind!=='start'&&n.kind!=='end') h+='<div class="pp" style="color:var(--muted);font-size:11px;margin-top:10px">Double-click the node to view its source.</div>';
+  panel.innerHTML=h;
+}
+/* panel for a selected sequence message — label, participants, note/detail, and the sub-flow link (if any) */
+function selectMsgPanel(f, s){ panel.classList.remove('hidden');
+  const fromP=(f.participants||[]).find(p=>p.id===s.from), toP=(f.participants||[]).find(p=>p.id===s.to);
+  let h='<button class="close" onclick="window.__deselectNode()">×</button>';
+  h+='<h2>'+esc((s.n?s.n+'. ':'')+(s.label||''))+'</h2>';
+  h+='<span class="tag" style="background:#2a323d;color:#cbd5e1">message</span>';
+  h+='<span class="tag" style="background:#222b36;color:#8b97a7">'+esc(f.title)+'</span>';
+  if(fromP&&toP) h+='<div class="pp" style="color:var(--muted)">'+esc(fromP.label)+' <span style="color:var(--accent)">→</span> '+esc(toP.label)+'</div>';
+  if(s.note) h+='<div class="pp">'+s.note+'</div>';
+  if(s.detail) h+='<div class="pp">'+s.detail+'</div>';
+  if(s.sub && flowById[s.sub]) h+='<h3>Drills into</h3><ul><li><a onclick="window.__openFlow(\''+s.sub+'\')" style="cursor:pointer">'+esc(flowById[s.sub].title)+' →</a></li></ul>';
   panel.innerHTML=h;
 }
 window.__closePanel=function(){ if(cfDeselect) cfDeselect(); else if(view!=='overview'&&flowById[view]) selectFlowPanel(flowById[view]); };   // never hide the description box — the × only deselects the current node (reverts to the flow description)
@@ -1084,7 +1106,7 @@ let panning=false,px0,py0,sx0,sy0,panMoved=false;
 svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node,.msg-g,.fcard'))return; panning=true;panMoved=false;sx0=px0=ev.clientX;sy0=py0=ev.clientY;svg.classList.add('panning'); });
 svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-sx0)>3||Math.abs(ev.clientY-sy0)>3)panMoved=true; T.x+=ev.clientX-px0;T.y+=ev.clientY-py0;px0=ev.clientX;py0=ev.clientY;applyT(); });
 window.addEventListener('pointerup',()=>{
-  if(panning && !panMoved && cfSelNode && cfDeselect && !cv.classList.contains('show')) cfDeselect();   // click on blank space (not a drag) → deselect the node
+  if(panning && !panMoved && (cfSelNode!=null||cfSelMsg!=null) && cfDeselect && !cv.classList.contains('show')) cfDeselect();   // click on blank space (not a drag) → deselect
   panning=false;svg.classList.remove('panning'); });
 
 /* ---------------- filters + search ---------------- */
