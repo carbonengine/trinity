@@ -75,6 +75,12 @@
   .act-start{fill:var(--startc)} .act-end{fill:none;stroke:var(--endc);stroke-width:2}
   .act-sub{stroke-dasharray:none}
   .aedge{stroke:#7f8b99;fill:none;stroke-width:1.4} .aedgelabel{font-size:10px;fill:var(--decision);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .aedge.dim{opacity:.07} .aedgelabel.dim{opacity:.12}
+  .node.sel .act-action, .node.sel .act-decision{stroke:var(--accent);stroke-width:2.2}
+  .act-chip{cursor:pointer}
+  .act-chip rect{fill:#16222f;stroke:var(--accent);stroke-opacity:.55;stroke-width:1}
+  .act-chip:hover rect{fill:#1e2c3a;stroke-opacity:1}
+  .act-chip text{fill:var(--accent);font-size:9.5px;font-weight:600;pointer-events:none}
   .drillmark{fill:var(--accent);font-size:9px;font-weight:700}
   /* source code viewer (double-click a node) */
   #codeview{position:absolute;inset:0;background:rgba(8,12,16,.94);backdrop-filter:blur(3px);display:none;flex-direction:column;z-index:20}
@@ -98,7 +104,7 @@
   .cvs-item{display:flex;gap:7px;align-items:baseline;padding:5px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.04)}
   .cvs-item:hover{background:var(--panel2)} .cvs-item.active{background:rgba(224,169,59,.14)}
   .cvs-badge{flex:0 0 auto;font-size:9px;padding:0 5px;border-radius:8px;text-transform:uppercase}
-  .cvs-badge.def{background:#1f3a2a;color:#5fce8f} .cvs-badge.use{background:#28313d;color:#89a}
+  .cvs-badge.def{background:#1f3a2a;color:#5fce8f} .cvs-badge.call{background:#28313d;color:#8aa0b8} .cvs-badge.ref{background:#332a3a;color:#b58fce}
   .cvs-ln{flex:0 0 auto;color:var(--accent);font-family:ui-monospace,Menlo,Consolas,monospace}
   .cvs-code{flex:1 1 auto;color:#aeb9c7;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #cvbody{flex:1 1 auto;overflow:auto;margin:0;padding:8px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:18px;color:#c9d4e0;tab-size:4;min-width:0}
@@ -129,7 +135,7 @@
   </header>
   <main>
     <svg id="svg"><g id="vp"></g></svg>
-    <div id="hint">Click a flow to open it · scroll to zoom · drag to pan · click a ⤵ step to drill · double-click a node for its source</div>
+    <div id="hint">Click a node to select it · double-click for source · ↗ chip drills into a sub-flow · click empty space to deselect · scroll to zoom · drag to pan</div>
     <div id="panel" class="hidden"></div>
     <div id="legend"></div>
     <div id="tip"></div>
@@ -537,6 +543,7 @@ function W(){return svg.clientWidth||window.innerWidth;} function H(){return svg
 const flowById={}; FLOWS.forEach(f=>flowById[f.id]=f);
 
 let view='overview', T={x:40,y:40,k:1};
+let cfSelNode=null, cfFocus=null, cfDeselect=null;   // node selection state (activity diagrams): id, current-render focus/deselect fns
 function applyT(){vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);}
 applyT();
 
@@ -593,6 +600,7 @@ function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
 function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
+  cfSelNode=null; cfFocus=null; cfDeselect=null;   // reset node selection when navigating (renderActivity re-arms these)
   syncHash(id); view=id; backBtn.style.display='';
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -600,6 +608,8 @@ function openFlow(id){
   if(f.kind==='sequence') renderSequence(f); else renderActivity(f);
   selectFlowPanel(f);
 }
+window.__openFlow=openFlow;
+window.__deselectNode=function(){ if(cfDeselect) cfDeselect(); };
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
 
 /* ---------------- SEQUENCE diagram renderer ---------------- */
@@ -694,7 +704,7 @@ function renderActivity(f){
   const g=el('g',{}); vp.appendChild(g);
   const eLayer=el('g',{}); const nLayer=el('g',{}); const lLayer=el('g',{});   // edges → nodes → labels (labels always on top, never hidden by a line)
   g.appendChild(eLayer); g.appendChild(nLayer); g.appendChild(lLayer);
-  const nodeEls={};
+  const nodeEls={}, edgeEls=[];
   // edges — classify back edges once, then fan sibling labels into the empty band just below their source
   edges.forEach(e=>{ const a=nById[e.from],b=nById[e.to]; e._back=!!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to)); });
   const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._back&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });
@@ -706,14 +716,16 @@ function renderActivity(f){
     if(e._back){ d=`M${a.x+a._w/2},${a.y} C${bowX},${a.y} ${bowX},${b.y} ${b.x+b._w/2+AH},${b.y}`; }   // stops AH right of the node; tip touches its right edge
     else d=`M${a.x},${a.y+22} C${a.x},${(a.y+b.y)/2} ${b.x},${(a.y+b.y)/2} ${b.x},${b.y-20-AH}`;         // stops AH above the node; tip touches its top edge
     p.setAttribute('d',d); p.setAttribute('marker-end','url(#cf-aarrow)'); eLayer.appendChild(p);
+    let lbl=null;
     if(e.label){
       if(e._back){ // sit the label right at the loop's visible apex (rightmost point of the cubic), not out at the control point
         const aR=a.x+a._w/2, bR=b.x+b._w/2, apexX=0.125*(aR+bR)+0.75*bowX, lx=apexX+7, ly=(a.y+b.y)/2;
-        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); t.textContent=e.label; lLayer.appendChild(t);
+        lbl=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'start'}); lbl.textContent=e.label; lLayer.appendChild(lbl);
         contentRight=Math.max(contentRight, lx + e.label.length*5.3); }
       else { const sib=outLbl[e.from]||[e], i=Math.max(0,sib.indexOf(e)), n=sib.length, spread=78;
         const lx=a.x+(i-(n-1)/2)*spread, ly=a.y+46;            // in the node-free gap below the source
-        const t=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); t.textContent=e.label; lLayer.appendChild(t); } }
+        lbl=el('text',{class:'aedgelabel',x:lx,y:ly,'text-anchor':'middle'}); lbl.textContent=e.label; lLayer.appendChild(lbl); } }
+    edgeEls.push({p:p, from:e.from, to:e.to, label:lbl});
   });
   // nodes
   nodes.forEach(n=>{ const ng=el('g',{class:'node'}); const label=n.label||'';
@@ -727,15 +739,39 @@ function renderActivity(f){
       const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':''),n.x,n.y,w-12); ng.appendChild(t);
       if(n.fn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
     }
+    // unobtrusive "open sub-flow" chip below the node, revealed only when the node is selected
+    if(n.sub){ const st=flowById[n.sub], txt='↗ '+((st&&st.title)||n.sub), cw=Math.max(72, txt.length*5.4+16), cy=n.y+20+(n.fn?24:13);
+      const chip=el('g',{class:'act-chip'}); chip.style.display='none';
+      chip.appendChild(el('rect',{x:n.x-cw/2,y:cy-9,width:cw,height:18,rx:9}));
+      const ct=el('text',{x:n.x,y:cy+3,'text-anchor':'middle'}); ct.textContent=txt; chip.appendChild(ct);
+      chip.addEventListener('click',ev=>{ ev.stopPropagation(); openFlow(n.sub); });
+      ng.appendChild(chip); n._chip=chip;
+    }
     const codeable = n.kind!=='start' && n.kind!=='end';
-    if(n.sub||codeable) ng.style.cursor='pointer';
-    if(n.sub){ ng.addEventListener('click',ev=>{ ev.stopPropagation();     // single-click drills, but wait in case it's a double-click (→ code)
-      if(cfClickTimer) clearTimeout(cfClickTimer); cfClickTimer=setTimeout(()=>{ cfClickTimer=null; openFlow(n.sub); },230); }); }
-    if(codeable){ ng.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault();
-      if(cfClickTimer){ clearTimeout(cfClickTimer); cfClickTimer=null; } showCode(f, n.fn, n.fn||n.label, n.label); }); }
-    if(n.detail){ ng.addEventListener('mouseenter',()=>showTipAt(ng,n.detail)); ng.addEventListener('mouseleave',hideTip); }
+    ng.style.cursor='pointer';
+    ng.addEventListener('click',ev=>{ ev.stopPropagation(); selectNode(n); });                               // single-click selects (shows description + fades others)
+    if(codeable){ ng.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, n.fn, n.fn||n.label, n.label); }); }
+    ng.addEventListener('mouseenter',()=>{ focusActivity(n.id); if(n.detail) showTipAt(ng,n.detail); });      // hover fades everything not connected
+    ng.addEventListener('mouseleave',()=>{ focusActivity(cfSelNode); hideTip(); });                           // revert to the selected node's focus (or clear)
     nLayer.appendChild(ng); nodeEls[n.id]=ng;
   });
+  // ---- selection / focus (mirrors the class-diagram explorer) ----
+  function focusActivity(id){ const rel=id?new Set([id]):null;
+    if(id) edges.forEach(e=>{ if(e.from===id) rel.add(e.to); if(e.to===id) rel.add(e.from); });
+    nodes.forEach(n=>{ const ne=nodeEls[n.id]; if(ne) ne.classList.toggle('dim', !!id && !rel.has(n.id)); });
+    edgeEls.forEach(le=>{ const on=!id||le.from===id||le.to===id; le.p.classList.toggle('dim',!on); if(le.label) le.label.classList.toggle('dim',!on); });
+  }
+  function selectNode(n){ cfSelNode=n.id;
+    nodes.forEach(x=>{ if(nodeEls[x.id]) nodeEls[x.id].classList.remove('sel'); if(x._chip) x._chip.style.display='none'; });
+    nodeEls[n.id].classList.add('sel');
+    if(n._chip){ nLayer.appendChild(nodeEls[n.id]); n._chip.style.display=''; }   // bring to front so the chip isn't clipped by neighbours
+    focusActivity(n.id); selectNodePanel(f,n);
+  }
+  function deselectNode(){ cfSelNode=null;
+    nodes.forEach(x=>{ if(nodeEls[x.id]) nodeEls[x.id].classList.remove('sel'); if(x._chip) x._chip.style.display='none'; });
+    focusActivity(null); selectFlowPanel(f);
+  }
+  cfFocus=focusActivity; cfDeselect=deselectNode; cfSelNode=null;
   addDefs();
   let a=1e9,b=1e9,c=-1e9,d=-1e9; nodes.forEach(n=>{a=Math.min(a,n.x-140);c=Math.max(c,n.x+140);b=Math.min(b,n.y-30);d=Math.max(d,n.y+40);});
   c=Math.max(c,contentRight+24);   // keep the right-side loop-back gutter in view
@@ -858,33 +894,63 @@ function cvFindLine(text, token, classHint){
 function cvPickBest(files, token, classHint){ let best={idx:0,line:-1,q:-1};
   for(let i=0;i<files.length;i++){ const r=cvFindLine(files[i].txt,token,classHint); if(r.q>best.q) best={idx:i,line:r.line,q:r.q}; }
   return best; }
-/* EVERY occurrence of `token` in `text` (not just the best) → [{line,q}] */
-function cvFindAll(text, token, classHint){ if(!token) return []; const lines=text.split('\n');
-  const esc=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-  const rDef=new RegExp('::'+esc+'\\s*\\('), rCall=new RegExp('\\b'+esc+'\\s*\\('), rAny=new RegExp('\\b'+esc+'\\b');
-  const out=[];
-  for(let i=0;i<lines.length;i++){ const l=lines[i]; let q=-1,mm;
-    if(classHint && l.indexOf(classHint+'::'+token)>=0) q=3;
-    else if(rDef.test(l)) q=2;
-    else if((mm=rCall.exec(l))){ const pre=l.slice(Math.max(0,mm.index-2),mm.index); q=/[.>:]/.test(pre)?0:1; }
-    else if(rAny.test(l)) q=0;
-    if(q>=0) out.push({line:i,q:q}); }
-  return out;
+/* blank out string / char-literal contents and comments (keep newlines) so token matching & brace counting ignore them —
+   e.g. a symbol mentioned only inside an assert() message string is no longer treated as a real occurrence. */
+function cvStrip(f){ if(f._strip!=null) return f._strip; const t=f.txt; let out='',i=0,st=0;   // st: 0 code,1 //,2 /*,3 ",4 '
+  while(i<t.length){ const c=t[i],d=t[i+1];
+    if(st===0){ if(c==='/'&&d==='/'){st=1;out+='  ';i+=2;continue;} if(c==='/'&&d==='*'){st=2;out+='  ';i+=2;continue;}
+      if(c==='"'){st=3;out+=' ';i++;continue;} if(c==="'"){st=4;out+=' ';i++;continue;} out+=c;i++; }
+    else if(st===1){ if(c==='\n'){st=0;out+='\n';} else out+=' '; i++; }
+    else if(st===2){ if(c==='*'&&d==='/'){st=0;out+='  ';i+=2;} else {out+=(c==='\n'?'\n':' ');i++;} }
+    else { if(c==='\\'){out+='  ';i+=2;continue;} if((st===3&&c==='"')||(st===4&&c==="'")){st=0;out+=' ';i++;continue;} out+=(c==='\n'?'\n':' ');i++; } }
+  return (f._strip=out.split('\n'));
 }
-/* collect all occurrences of `token` across every loaded file → cvMarks + cvMarkLines (per-file line sets) */
-function cvComputeMarks(token, classHint){ cvMarks=[]; cvMarkLines={}; if(!token) return; const CAP=300;
-  for(let fi=0; fi<cvFiles.length && cvMarks.length<CAP; fi++){ const set=new Set();
-    for(const m of cvFindAll(cvFiles[fi].txt, token, classHint)){ if(cvMarks.length>=CAP) break; cvMarks.push({fi:fi,line:m.line,q:m.q}); set.add(m.line); }
-    if(set.size) cvMarkLines[fi]=set; }
+/* is the `token(` at (line li, before column col) a DEFINITION? — its parameter list is followed by a `{` body (not a `;`) */
+function cvIsDef(sLines, li, col){ let depth=0;
+  for(let i=li;i<sLines.length&&i<li+80;i++){ const line=sLines[i]; for(let k=(i===li?col:0);k<line.length;k++){ const ch=line[k];
+    if(ch==='(') depth++;
+    else if(ch===')'){ if(--depth===0){ for(let j=i;j<sLines.length&&j<i+80;j++){ const ln=sLines[j]; for(let x=(j===i?k+1:0);x<ln.length;x++){ const cc=ln[x]; if(cc==='{')return true; if(cc===';')return false; } } return false; } } } }
+  return false;
 }
-/* left sidebar: one clickable entry per occurrence (def/use badge · line · snippet) so spread-out locations are reachable */
+/* last line of the function body starting at/after (li,col): find the opening `{`, then brace-match to its `}` */
+function cvDefSpan(sLines, li, col){ let openL=-1,openK=-1,depth=0;
+  for(let i=li;i<sLines.length&&i<li+80&&openL<0;i++){ const line=sLines[i]; for(let k=(i===li?col:0);k<line.length;k++){ const ch=line[k];
+    if(ch==='(')depth++; else if(ch===')')depth=Math.max(0,depth-1); else if(ch==='{'&&depth===0){openL=i;openK=k;break;} else if(ch===';'&&depth===0)return li; } }
+  if(openL<0) return li; depth=0;
+  for(let i=openL;i<sLines.length&&i<openL+1200;i++){ const line=sLines[i]; for(let k=(i===openL?openK:0);k<line.length;k++){ const ch=line[k]; if(ch==='{')depth++; else if(ch==='}'){ if(--depth===0)return i; } } }
+  return openL;
+}
+/* every real occurrence of `token` in a file (strings/comments excluded), classified: def (with body span) · call · ref */
+function cvScan(f, token){ const s=cvStrip(f);
+  const esc=token.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); const reWord=new RegExp('\\b'+esc+'\\b'); const reParen=new RegExp('\\b'+esc+'\\s*\\(');
+  const occ=[];
+  for(let i=0;i<s.length;i++){ const sl=s[i]; if(!reWord.test(sl)) continue; const pm=reParen.exec(sl);
+    if(pm){ const before=sl.slice(0,pm.index).replace(/\s+$/,''); const memberCall=/(\.|->)$/.test(before);
+      if(!memberCall && cvIsDef(s,i,pm.index)) occ.push({line:i,kind:'def',end:cvDefSpan(s,i,pm.index)});
+      else occ.push({line:i,kind:'call'});
+    } else occ.push({line:i,kind:'ref'}); }
+  return occ;
+}
+/* collect occurrences of `token` across every loaded file → cvMarks (with kind + def body ranges) + cvMarkLines (all covered lines, so def spans are marked start-to-finish) */
+function cvComputeMarks(token){ cvMarks=[]; cvMarkLines={}; if(!token) return; const CAP=400;
+  for(let fi=0; fi<cvFiles.length; fi++){ const occ=cvScan(cvFiles[fi], token); if(!occ.length) continue; const set=cvMarkLines[fi]||new Set();
+    for(const o of occ){ if(cvMarks.length>=CAP) break; const end=(o.end!=null?o.end:o.line); cvMarks.push({fi:fi,line:o.line,kind:o.kind,end:end});
+      for(let L=o.line; L<=Math.min(end,o.line+1200); L++) set.add(L); }
+    cvMarkLines[fi]=set; if(cvMarks.length>=CAP) break; }
+}
+/* the occurrence to open first: prefer a definition, then a call, then a ref */
+function cvBestMark(){ if(!cvMarks.length) return null; const ord={def:0,call:1,ref:2}; let b=null;
+  for(const m of cvMarks){ if(!b||ord[m.kind]<ord[b.kind]) b=m; } return b; }
+/* left sidebar: definitions (with body line-range) and call sites — the relevant SECTIONS, not raw text hits */
 function cvBuildSidebar(token){ const side=document.getElementById('cvside');
   if(!token || !cvMarks.length){ side.className='empty'; side.innerHTML=''; return; }
   side.className=''; const multi=new Set(cvMarks.map(m=>m.fi)).size>1;
-  let h='<div class="cvs-h"><b>'+cvMarks.length+'</b> occurrence'+(cvMarks.length>1?'s':'')+' of <b>'+esc(token)+'</b></div>';
-  cvMarks.forEach((m,k)=>{ const f=cvFiles[m.fi]; const snip=esc((f.txt.split('\n')[m.line]||'').trim().slice(0,64));
-    h+='<div class="cvs-item" data-k="'+k+'"><span class="cvs-badge '+(m.q>=1?'def':'use')+'">'+(m.q>=1?'def':'use')+'</span>'
-      +'<span class="cvs-ln">'+(multi?esc(cvBase(f.path))+':':'')+(m.line+1)+'</span><span class="cvs-code">'+snip+'</span></div>'; });
+  const nDef=cvMarks.filter(m=>m.kind==='def').length, nUse=cvMarks.length-nDef;
+  let h='<div class="cvs-h"><b>'+esc(token)+'</b> · '+nDef+' def'+(nDef!==1?'s':'')+' · '+nUse+' use'+(nUse!==1?'s':'')+'</div>';
+  cvMarks.forEach((m,k)=>{ const f=cvFiles[m.fi]; const snip=esc((f.txt.split('\n')[m.line]||'').trim().slice(0,60));
+    const range=(m.kind==='def'&&m.end>m.line)?((m.line+1)+'–'+(m.end+1)):(''+(m.line+1));
+    h+='<div class="cvs-item" data-k="'+k+'"><span class="cvs-badge '+m.kind+'">'+m.kind+'</span>'
+      +'<span class="cvs-ln">'+(multi?esc(cvBase(f.path))+':':'')+range+'</span><span class="cvs-code">'+snip+'</span></div>'; });
   side.innerHTML=h;
   [...side.querySelectorAll('.cvs-item')].forEach(it=>it.addEventListener('click',()=>{ const m=cvMarks[+it.getAttribute('data-k')]; cvOpenFile(m.fi, m.line); }));
 }
@@ -923,9 +989,10 @@ async function showCode(flow, sym, displayLabel, proseLabel){
       const cand=cvCamel(proseLabel);
       if(cand){ const r=cvPickBest(cvFiles, cand, null); if(r.q>=2 && r.q>best.q){ best={idx:r.idx,line:r.line,q:r.q}; markTok=cand; markCh=null; } }
     }
-    cvComputeMarks(markTok, markCh);          // all occurrences of the resolved symbol, for the sidebar + gutter marks
+    cvComputeMarks(markTok);                   // occurrences of the resolved symbol → sidebar + def-body spans marked in the gutter
     cvBuildSidebar(markTok);
-    cvOpenFile(best.idx, best.line);
+    const bm=cvBestMark();                     // open on the definition if there is one, else the first call site
+    if(bm) cvOpenFile(bm.fi, bm.line); else cvOpenFile(best.idx, best.line);
   }catch(e){
     const rate=/HTTP (403|429)/.test(String(e&&e.message))?' — GitHub rate limit hit, try again shortly':'';
     cvbody.innerHTML='<span class="cvmsg">Couldn’t load source'+rate+'. <a class="cvgh" target="_blank" rel="noopener" href="https://github.com/'+REPO+'/tree/'+REF+'">Browse the repo ↗</a></span>';
@@ -979,7 +1046,20 @@ function selectFlowPanel(f){ panel.classList.remove('hidden');
   if((f.sources||[]).length){ h+='<h3>Source</h3><ul>'+f.sources.map(s=>'<li><a href="https://github.com/'+REPO+'/blob/'+REF+'/'+s.path+'" target="_blank" rel="noopener">'+esc(s.label||s.path.split('/').pop())+' ↗</a></li>').join('')+'</ul>'; }
   panel.innerHTML=h;
 }
-window.__closePanel=function(){ panel.classList.add('hidden'); };
+/* panel for a selected activity node — its description + the sub-flow link (if any) */
+function selectNodePanel(f, n){ panel.classList.remove('hidden');
+  const kindLabel={decision:'decision',start:'start',end:'end'}[n.kind]||'step';
+  let h='<button class="close" onclick="window.__deselectNode()">×</button>';
+  h+='<h2>'+esc(n.label||n.fn||'')+'</h2>';
+  h+='<span class="tag" style="background:#2a323d;color:#cbd5e1">'+kindLabel+'</span>';
+  h+='<span class="tag" style="background:#222b36;color:#8b97a7">'+esc(f.title)+'</span>';
+  if(n.fn) h+='<div class="pp" style="font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--accent);font-size:11.5px">'+esc(n.fn)+'</div>';
+  if(n.detail) h+='<div class="pp">'+n.detail+'</div>';
+  if(n.sub && flowById[n.sub]) h+='<h3>Drills into</h3><ul><li><a onclick="window.__openFlow(\''+n.sub+'\')" style="cursor:pointer">'+esc(flowById[n.sub].title)+' →</a></li></ul>';
+  if(n.kind!=='start'&&n.kind!=='end') h+='<div class="pp" style="color:var(--muted);font-size:11px;margin-top:10px">Double-click the node to view its source.</div>';
+  panel.innerHTML=h;
+}
+window.__closePanel=function(){ if(cfDeselect) cfDeselect(); else if(view!=='overview'&&flowById[view]) selectFlowPanel(flowById[view]); };   // never hide the description box — the × only deselects the current node (reverts to the flow description)
 window.__open=function(id){ openFlow(id); };
 window.__home=showOverview;
 backBtn.addEventListener('click',showOverview);
@@ -1003,7 +1083,9 @@ svg.addEventListener('wheel',ev=>{ ev.preventDefault(); const s=Math.exp(-ev.del
 let panning=false,px0,py0,sx0,sy0,panMoved=false;
 svg.addEventListener('pointerdown',ev=>{ if(ev.target.closest('.node,.msg-g,.fcard'))return; panning=true;panMoved=false;sx0=px0=ev.clientX;sy0=py0=ev.clientY;svg.classList.add('panning'); });
 svg.addEventListener('pointermove',ev=>{ if(!panning)return; if(Math.abs(ev.clientX-sx0)>3||Math.abs(ev.clientY-sy0)>3)panMoved=true; T.x+=ev.clientX-px0;T.y+=ev.clientY-py0;px0=ev.clientX;py0=ev.clientY;applyT(); });
-window.addEventListener('pointerup',()=>{ panning=false;svg.classList.remove('panning'); });
+window.addEventListener('pointerup',()=>{
+  if(panning && !panMoved && cfSelNode && cfDeselect && !cv.classList.contains('show')) cfDeselect();   // click on blank space (not a drag) → deselect the node
+  panning=false;svg.classList.remove('panning'); });
 
 /* ---------------- filters + search ---------------- */
 function buildFilterOptions(){ const ph=document.getElementById('fphase'), su=document.getElementById('fsub');
