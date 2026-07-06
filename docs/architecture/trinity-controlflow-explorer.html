@@ -200,7 +200,7 @@ const FLOWS = [
     {id:'d1',kind:'decision',label:'step result?',fn:'RS_IN_PROGRESS'},
     {id:'n7',kind:'action',label:'yield → resume next frame',detail:'RS_IN_PROGRESS: the job keeps its cursor and continues next frame (also how a nested TriStepRunJob spans frames).'},
     {id:'fail',kind:'end',label:'abort (RS_FAILED)'},
-    {id:'n8',kind:'action',label:'validate RT / depth-stencil stack balance'},
+    {id:'n8',kind:'action',label:'validate RT / depth-stencil stack balance',fn:'m_stackGuard'},
     {id:'e',kind:'end',label:'frame done'},
   ],
   edges:[
@@ -250,15 +250,15 @@ const FLOWS = [
     {id:'n1',kind:'action',label:'Sync · update world transform',fn:'EveSpaceObject2::UpdateWorldTransform',detail:'Position/rotation curves, model transforms, inverse world transform'},
     {id:'n2',kind:'action',label:'Sync · pre-physics animation',fn:'PrePhysicsAnimation'},
     {id:'n3',kind:'action',label:'Sync · update effect-children (loop, recurse)',fn:'child→UpdateSyncronous'},
-    {id:'n4',kind:'action',label:'Async · update controllers (LOD-scaled frequency)'},
+    {id:'n4',kind:'action',label:'Async · update controllers (LOD-scaled frequency)',fn:'controllerUpdateFrequency'},
     {id:'n5',kind:'action',label:'Async · prepare per-object shader data',fn:'PrepareShaderData',detail:'World bounds, clip-sphere factors, transposed VS/PS matrices'},
     {id:'n6',kind:'action',label:'Async · update children + attachment lights (loop, recurse)',fn:'child→UpdateAsyncronous'},
     {id:'n7',kind:'action',label:'Visibility · frustum + bounds test',fn:'EveSpaceObject2::UpdateVisibility'},
     {id:'d1',kind:'decision',label:'in view frustum?',fn:'IsSphereVisible'},
     {id:'cull',kind:'end',label:'culled (skip)'},
     {id:'n8',kind:'action',label:'estimate pixel diameter'},
-    {id:'n9',kind:'action',label:'select LOD level (HIGH / MED / LOW / impostor)',detail:'By estimated on-screen pixel diameter vs thresholds'},
-    {id:'n10',kind:'action',label:'update children visibility (loop)'},
+    {id:'n9',kind:'action',label:'select LOD level (HIGH / MED / LOW / impostor)',fn:'TR2_LOD_HIGH',detail:'By estimated on-screen pixel diameter vs thresholds'},
+    {id:'n10',kind:'action',label:'update children visibility (loop)',at:'p->UpdateVisibility'},
     {id:'n11',kind:'action',label:'pick mesh LOD proxy; update raytracing mesh/skeleton',fn:'Tr2MeshBase::UseWithScreenSize'},
     {id:'e',kind:'end',label:'ready to render'},
   ],
@@ -278,10 +278,10 @@ const FLOWS = [
     {id:'skip',kind:'end',label:'skip'},
     {id:'d1',kind:'decision',label:'shadow mode?',fn:'m_shadowQuality'},
     {id:'c1',kind:'action',label:'Setup cascaded shadows (loop ×4 cascades)',fn:'SetupCascadedShadows'},
-    {id:'c2',kind:'action',label:'collect IEveShadowCaster components'},
+    {id:'c2',kind:'action',label:'collect IEveShadowCaster components',at:'GetComponents<IEveShadowCaster>'},
     {id:'c3',kind:'action',label:'per caster · GetShadowBatches (loop)',fn:'GetShadowBatches'},
-    {id:'c4',kind:'action',label:'render batches with "Shadow" technique'},
-    {id:'r1',kind:'action',label:'rtManager.RenderShadows (raytraced)'},
+    {id:'c4',kind:'action',label:'render batches with "Shadow" technique',fn:'m_shadowBatches'},
+    {id:'r1',kind:'action',label:'rtManager.RenderShadows (raytraced)',fn:'RenderShadows'},
     {id:'r2',kind:'action',label:'render volumetric shadow map',fn:'RenderVolumetricShadowMap'},
     {id:'pl',kind:'action',label:'per point/spot light · render shadow map (loop)',fn:'RenderShadowMapForLight'},
     {id:'e',kind:'end',label:'shadows ready'},
@@ -328,19 +328,19 @@ const FLOWS = [
   purpose:'How a texture / geometry / Granny resource is loaded: requested via the Blue resource manager, queued for a background thread (DoLoad reads & parses from disk), optionally run through the texture pipeline, then DoPrepare uploads to the GPU on the main thread and notifies owners. Textures then stream LODs up/down each frame.',
   nodes:[
     {id:'s',kind:'start',label:'need resource'},
-    {id:'a1',kind:'action',label:'request (BeResMan.GetResource)'},
+    {id:'a1',kind:'action',label:'request (BeResMan.GetResource)',fn:'GetResource'},
     {id:'d1',kind:'decision',label:'already loaded?'},
-    {id:'a2',kind:'action',label:'register notify target (AddNotifyTarget)'},
-    {id:'a3',kind:'action',label:'Initialize → queue background load (BlueAsyncRes)'},
+    {id:'a2',kind:'action',label:'register notify target (AddNotifyTarget)',fn:'AddNotifyTarget'},
+    {id:'a3',kind:'action',label:'Initialize → queue background load (BlueAsyncRes)',fn:'Initialize'},
     {id:'a4',kind:'action',label:'DoLoad · read + parse from disk  [background thread]',fn:'DoLoad',detail:'Texture: ImageIO.ReadImage · Geometry: read CMF/Granny + decompress · Granny: GrannyReadEntireFile'},
     {id:'d2',kind:'decision',label:'procedural (.ctr) texture?',fn:'IsCtrPath'},
     {id:'a5',kind:'action',label:'texture pipeline: load → compress → gen-mips → pack (loop)',fn:'Tr2TexturePipeline::Execute'},
     {id:'a6',kind:'action',label:'DoPrepare · create GPU resource  [main thread]',fn:'DoPrepare',detail:'Texture: upload mips · Geometry: allocate shared VB/IB + morph targets (loop per LOD)'},
     {id:'d3',kind:'decision',label:'GPU create ok?',fn:'DoPrepare'},
     {id:'fail',kind:'end',label:'mark failed (no retry)'},
-    {id:'a7',kind:'action',label:'mark prepared / SetTexture (ready)'},
-    {id:'a8',kind:'action',label:'notify targets → RebuildCachedData',fn:'IBlueAsyncResNotifyTarget'},
-    {id:'a9',kind:'action',label:'LOD streaming: request resolution, up/down-scale mips (per frame)'},
+    {id:'a7',kind:'action',label:'mark prepared / SetTexture (ready)',fn:'SetTexture'},
+    {id:'a8',kind:'action',label:'notify targets → RebuildCachedData',fn:'RebuildCachedData'},
+    {id:'a9',kind:'action',label:'LOD streaming: request resolution, up/down-scale mips (per frame)',fn:'RequestResolution'},
     {id:'e',kind:'end',label:'ready to render'},
   ],
   edges:[
@@ -363,18 +363,18 @@ const FLOWS = [
     {id:'d0',kind:'decision',label:'build class?',fn:'GetBuildClass'},
     {id:'ext',kind:'end',label:'extension → child mesh, early return'},
     {id:'n3',kind:'action',label:'CreateSpaceObject (Station / Mobile / Ship / Swarm)',fn:'EveSOF::CreateSpaceObject'},
-    {id:'n4',kind:'action',label:'SetupConsts / SetupMesh',detail:'DNA string, bounding sphere, shape ellipsoid, cast-shadow, animated, reflection mode.'},
+    {id:'n4',kind:'action',label:'SetupConsts / SetupMesh',fn:'SetupConsts SetupMesh',detail:'DNA string, bounding sphere, shape ellipsoid, cast-shadow, animated, reflection mode.'},
     {id:'n5',kind:'action',label:'SetupShaders → FillMeshAreaVector (loop hull × area-type × area)',fn:'EveSOF::SetupShaders',detail:'Per hull, per batch type (opaque/decal/transparent/additive/distortion): build Tr2Effect, add shader params + hull/pattern/generic textures, make Tr2MeshArea; GenerateDepthFromAreaVector for transparent.'},
-    {id:'n6',kind:'action',label:'SetupCustomMask / SetupDecalSets (loop hulls)',detail:'Pattern-projection masks; per-hull decal sets with indexed placement and per-usage decal shaders.'},
-    {id:'n7',kind:'action',label:'SetupLocators / SetupLocatorSets',detail:'Turret placement points, audio anchor, named locator sets (damage, explosions, ...), distributed across offsets.'},
+    {id:'n6',kind:'action',label:'SetupCustomMask / SetupDecalSets (loop hulls)',fn:'SetupCustomMask SetupDecalSets',detail:'Pattern-projection masks; per-hull decal sets with indexed placement and per-usage decal shaders.'},
+    {id:'n7',kind:'action',label:'SetupLocators / SetupLocatorSets',fn:'SetupLocators SetupLocatorSets',detail:'Turret placement points, audio anchor, named locator sets (damage, explosions, ...), distributed across offsets.'},
     {id:'n8',kind:'action',label:'SetupAttachments',fn:'EveSOF::SetupAttachments',detail:'In order: sprite sets → spotlight sets → plane sets → sprite-line sets → haze sets → banners → lights. Each iterates hulls × offsets × items, builds pooled effect, Rebuild(), AddAttachment.'},
-    {id:'n9',kind:'action',label:'SetupImpactEffects',detail:'Ellipsoid/hull damage overlay: shield mesh + armor damage shader + damage particle emitters.'},
-    {id:'n10',kind:'action',label:'SetupEffects: children + animations (SOF5 / SOF6)',detail:'SOF5 SetupChildrenAndAnimations (curve sets bound to emitters/rotation); SOF6 SetupEffectChildren (child sets by visibility).'},
-    {id:'n11',kind:'action',label:'SetupControllers / SetupAudio / SetupModelCurves',sub:'controllers-state',detail:'Load controller resources → AddController; audio emitters (AudEmitter) → AddObserver; model rotation/translation curve resources.'},
-    {id:'n12',kind:'action',label:'SetupInstancedMeshes / SetupLayout',detail:'LOD-managed instanced geometry (runtime instance data); procedural placement with distribution ranking/perturbation (recursive CreatePlacement).'},
+    {id:'n9',kind:'action',label:'SetupImpactEffects',fn:'SetupImpactEffects',detail:'Ellipsoid/hull damage overlay: shield mesh + armor damage shader + damage particle emitters.'},
+    {id:'n10',kind:'action',label:'SetupEffects: children + animations (SOF5 / SOF6)',fn:'SetupEffects SetupChildrenAndAnimations SetupEffectChildren',detail:'SOF5 SetupChildrenAndAnimations (curve sets bound to emitters/rotation); SOF6 SetupEffectChildren (child sets by visibility).'},
+    {id:'n11',kind:'action',label:'SetupControllers / SetupAudio / SetupModelCurves',fn:'SetupControllers SetupAudio SetupModelCurves',sub:'controllers-state',detail:'Load controller resources → AddController; audio emitters (AudEmitter) → AddObserver; model rotation/translation curve resources.'},
+    {id:'n12',kind:'action',label:'SetupInstancedMeshes / SetupLayout',fn:'SetupInstancedMeshes SetupLayout',detail:'LOD-managed instanced geometry (runtime instance data); procedural placement with distribution ranking/perturbation (recursive CreatePlacement).'},
     {id:'d1',kind:'decision',label:'object type?'},
     {id:'b1',kind:'action',label:'[Ship] SetupBoosters',fn:'EveSOF::SetupBoosters',detail:'EveBoosterSet2: glow/halo/warp data, HIGH/LOW LOD volumetric effects, per-item booster locators, PrepareResources.'},
-    {id:'b2',kind:'action',label:'[Swarm] SetBehavior'},
+    {id:'b2',kind:'action',label:'[Swarm] SetBehavior',fn:'SetBehavior'},
     {id:'n13',kind:'action',label:'newObj.Initialize() (LOD, bounds, hierarchy)',fn:'EveSpaceObject2::Initialize'},
     {id:'e',kind:'end',label:'IEveSpaceObject2'},
   ],
@@ -400,9 +400,9 @@ const FLOWS = [
     {id:'n3',kind:'action',label:'blend overlay layers (loop per layer)',fn:'cmf::BlendPoses / BlendAdditivePose',detail:'Linear blend into accumulated pose with per-bone mask & layer weight, or additive blend on a rest-pose baseline.'},
     {id:'n4',kind:'action',label:'apply bone offsets (loop per bone)',fn:'ApplyBoneOffsets',detail:'Procedural bone transforms / constraints applied to the local pose (after NeedRebind check).'},
     {id:'n5',kind:'action',label:'ComputeWorldTransforms (local → world)',fn:'cmf::ComputeWorldTransforms',detail:'Hierarchy traversal: bone_world = parent_world × bone_local, stored in skeleton bone order.'},
-    {id:'n6',kind:'action',label:'skinning matrix = invBind × world (loop per mesh bone)',detail:'Per mesh bone: map to skeleton bone, skinMatrix = skeleton.invBind × worldTransform; store 3×4 in mesh bone order → m_meshBoneMatrixList.'},
+    {id:'n6',kind:'action',label:'skinning matrix = invBind × world (loop per mesh bone)',fn:'invBind',detail:'Per mesh bone: map to skeleton bone, skinMatrix = skeleton.invBind × worldTransform; store 3×4 in mesh bone order → m_meshBoneMatrixList.'},
     {id:'n7',kind:'action',label:'PostPhysics · UpdateBones (anim ↔ render remap)',fn:'Tr2SkinnedObject::UpdateBones',detail:'Rebuild anim-rig↔render-rig mapping if bone count changed; final = renderRig.invBind × animMatrix, written 3×4 (transposed).'},
-    {id:'n8',kind:'action',label:'push into circular skinning queue (frame delay)',detail:'GetSkinningMatrices applies m_skinningMatrixFrameDelay — palette runs 1-3 frames behind for cloth/physics sync; queue primed on first frame.'},
+    {id:'n8',kind:'action',label:'push into circular skinning queue (frame delay)',fn:'GetSkinningMatrices',detail:'GetSkinningMatrices applies m_skinningMatrixFrameDelay — palette runs 1-3 frames behind for cloth/physics sync; queue primed on first frame.'},
     {id:'n9',kind:'action',label:'GetBatches · per mesh-area joint remap (loop; ≤69 bones/area)',fn:'Tr2IntSkinnedObject::GetBatches',detail:'Per area, per joint: fetch skinning matrix via GetJointMappingAnimRig into Tr2PerAreaDataSkinned; skip area if joint count > TR2_MAX_BONES_PER_MESHAREA.'},
     {id:'n10',kind:'action',label:'upload matrix palette → VS constant buffer',fn:'Tr2PerAreaDataSkinned::SetPerObjectDataToDevice',sub:'draw-submission',detail:'memcpy each 3×4 joint matrix + world matrix into the vertex-shader constant buffer; bind at the per-object VS register.'},
     {id:'e',kind:'end',label:'skinned draw ready'},
@@ -422,16 +422,16 @@ const FLOWS = [
     {id:'d0',kind:'decision',label:'CPU or GPU system?'},
     {id:'c1',kind:'action',label:'Update → UpdateSimulation (LOD period, clamp dt)',fn:'Tr2ParticleSystem::UpdateSimulation'},
     {id:'c2',kind:'action',label:'emitters spawn: InsertParticle + generators (loop)',fn:'Tr2DynamicEmitter::SpawnParticles',detail:'Accumulate rate → floor to count; per particle acquire InsertParticle, run attribute generators, DoneInsertingParticle.'},
-    {id:'c3',kind:'action',label:'age & cull dead (swap-back; emit-on-death)',detail:'lifetime += dt/max; if ≥1 → spawn on-death particles, swap dead slot with last alive, decrement m_aliveCount and recheck slot.'},
+    {id:'c3',kind:'action',label:'age & cull dead (swap-back; emit-on-death)',fn:'m_applyAging',detail:'lifetime += dt/max; if ≥1 → spawn on-death particles, swap dead slot with last alive, decrement m_aliveCount and recheck slot.'},
     {id:'c4',kind:'action',label:'apply forces & integrate (parallel, 100-particle blocks)',fn:'Tr2ParallelFor',detail:'Per force GetForce: direct=const, drag=-vel·k, turbulence=noise(pos,time), vortex=cross(pos-center,axis), attractor=normalize(center-pos)·mag. vel += F/mass·dt; pos += vel·dt.'},
     {id:'c5',kind:'action',label:'apply constraints; compute AABB',fn:'constraint->ApplyConstraint'},
-    {id:'c6',kind:'action',label:'BuildBuffers → upload vertex buffer',detail:'On m_bufferDirty, copy element buffers to the GPU vertex buffer for rendering.'},
+    {id:'c6',kind:'action',label:'BuildBuffers → upload vertex buffer',fn:'BuildBuffers',detail:'On m_bufferDirty, copy element buffers to the GPU vertex buffer for rendering.'},
     {id:'g1',kind:'action',label:'Update (clamp dt; DoClear if requested)',fn:'Tr2GpuParticleSystem::Update'},
     {id:'g2',kind:'action',label:'expire + update emitter params → upload to GPU',fn:'UpdateGpuEmitterParams',detail:'ExpireEmitterParams recycles slots; UpdateEmitterParams processes m_emitRequests; memcpy params buffer to GPU.'},
     {id:'g3',kind:'action',label:'EmitParticles: dispatch emit compute shader',fn:'RunComputeShader(m_emit)',detail:'Emit shader pops free indices from m_deadList and writes new particles into m_particleData.'},
     {id:'g4',kind:'action',label:'RunSimulation: dispatch update compute shader',fn:'Tr2GpuParticleSystem::RunSimulation',detail:'Per particle in-shader: age, forces, integrate, frustum-cull → builds m_deadList and m_visibleList.'},
     {id:'g5',kind:'decision',label:'sort enabled?',fn:'m_enableSort'},
-    {id:'g6',kind:'action',label:'bitonic depth sort (SortStep / SortInner)',detail:'Incremental compute-shader sort driven indirectly from m_sortParameters until fully presorted.'},
+    {id:'g6',kind:'action',label:'bitonic depth sort (SortStep / SortInner)',fn:'Tr2GpuParticleSystem::Sort',detail:'Incremental compute-shader sort driven indirectly from m_sortParameters until fully presorted.'},
     {id:'g7',kind:'action',label:'Render: DrawInstancedIndirect from m_visibleList',fn:'Tr2GpuParticleSystem::Render',sub:'draw-submission'},
     {id:'e',kind:'end',label:'particles drawn'},
   ],
@@ -459,7 +459,7 @@ const FLOWS = [
     {id:'d3',kind:'decision',label:'any action vetoes? (CanTransition)',fn:'CanTransition'},
     {id:'n6',kind:'action',label:'state.Stop → queue action.Stop (main thread)',fn:'Tr2StateMachineState::Stop',detail:'If a finalizer exists and !CanTransition, state stays m_isFinalizing (active) until the finalizer allows exit.'},
     {id:'n7',kind:'action',label:'currentState = next; state.Start → queue action.Start',fn:'Tr2StateMachineState::Start',detail:'ContinueOnMainThread queues each action Start; then Update(all-dirty) re-checks the new state for an immediate chained transition.'},
-    {id:'n8',kind:'action',label:'per-frame updateables: action.Update(realTime, simTime)',detail:'Registered AnimateValue / AnimateCurveSet / PlayCurveSet evaluate their expression and SetValue / ApplyTime each frame (queued on main thread).'},
+    {id:'n8',kind:'action',label:'per-frame updateables: action.Update(realTime, simTime)',fn:'m_updateables',detail:'Registered AnimateValue / AnimateCurveSet / PlayCurveSet evaluate their expression and SetValue / ApplyTime each frame (queued on main thread).'},
     {id:'e',kind:'end',label:'state applied'},
   ],
   edges:[
@@ -511,14 +511,14 @@ const FLOWS = [
     {id:'s',kind:'start',label:'batches to draw'},
     {id:'n1',kind:'action',label:'Commit: classify batch',fn:'ITriRenderBatchAccumulator::Commit',detail:'GDPR-bin only if KeyGenerator ALLOW_GDPR && material CompatibleWithGdr() && topology TOP_TRIANGLES with an index buffer; else → normal batch list.'},
     {id:'d0',kind:'decision',label:'GDPR-compatible?',fn:'CompatibleWithGdr'},
-    {id:'ng',kind:'action',label:'non-GDPR → RenderSortedBatches',sub:'draw-submission'},
+    {id:'ng',kind:'action',label:'non-GDPR → RenderSortedBatches',fn:'RenderSortedBatches',sub:'draw-submission'},
     {id:'n2',kind:'action',label:'sort & bin (CanBeBinned)',fn:'Tr2GdprBatchFullPartition',detail:'Group consecutive batches sharing shader / vertex-decl / index-stride / streams / rendering mode into one ExecuteIndirect; set m_groupCount on the first of each bin.'},
     {id:'d1',kind:'decision',label:'platform?',fn:'g_gdrEnabled'},
-    {id:'dx11',kind:'action',label:'DX11: fall back to RenderSortedBatches',sub:'draw-submission',detail:'GDPR is guarded to DX12/Metal; DX11 (and g_gdrEnabled off) drops to the CPU-driven sorted path.'},
+    {id:'dx11',kind:'action',label:'DX11: fall back to RenderSortedBatches',fn:'RenderSortedBatches',sub:'draw-submission',detail:'GDPR is guarded to DX12/Metal; DX11 (and g_gdrEnabled off) drops to the CPU-driven sorted path.'},
     {id:'n3',kind:'action',label:'prepare indirect layout (per bin, per pass)',fn:'Tr2IndirectDrawBufferLayout',detail:'DX12: CreateCommandSignatures builds CBV args + DRAW_INDEXED, chunk ≤64 (MAX_BATCHES). Metal: query shader resource masks for material/per-object stages.'},
     {id:'n4',kind:'action',label:'parallel CPU-write args (Tr2ParallelDo, per batch)',fn:'Tr2IndirectDrawBufferWriter',detail:'Per batch: ApplyConstantBuffers writes material + per-object GPU addresses; DrawIndexed writes D3D12_DRAW_INDEXED_ARGUMENTS. Args are CPU-written — NOT GPU-culled (no cull compute shader in this path).'},
     {id:'n5',kind:'action',label:'[DX12] CopyArguments: ring buffer → GPU memory',fn:'Tr2IndirectDrawBuffer::CopyArguments',detail:'Barrier INDIRECT_ARGUMENT → COPY_DEST → INDIRECT_ARGUMENT; Metal keeps CPU-side struct arrays (no copy).'},
-    {id:'n6',kind:'action',label:'per bin (binStart): apply vtx-decl / streams / IB / shader / material'},
+    {id:'n6',kind:'action',label:'per bin (binStart): apply vtx-decl / streams / IB / shader / material',fn:'binStart'},
     {id:'n7',kind:'action',label:'Submit: ExecuteIndirect (command signature)',fn:'Tr2IndirectDrawBuffer::Submit',detail:'DX12: ID3D12CommandList::ExecuteIndirect(m_drawIndexedInstanced, commandCount). Metal: CPU loop emits drawIndexedPrimitives per entry (emulated, not true GPU-driven).'},
     {id:'e',kind:'end',label:'drawn'},
   ],
@@ -665,7 +665,7 @@ function renderSequence(f){
     const symFor=(/^[A-Z][A-Za-z0-9_]*$/.test(partLbl)?partLbl+'::':'')+(s.label||'');
     mg.style.cursor='pointer';
     mg.addEventListener('click',ev=>{ ev.stopPropagation(); selectMsg(i); });                              // single-click selects (description + fades others)
-    mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, symFor, s.label); });
+    mg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, symFor, s.label, undefined, s.at); });
     mg.addEventListener('mouseenter',()=>{ focusSeq(i); if(s.detail) showTipAt(mg,s.detail); });
     mg.addEventListener('mouseleave',()=>{ focusSeq(cfSelMsg); hideTip(); });
     g.appendChild(mg); msgEls.push({s,g:mg,i:i});
@@ -752,10 +752,12 @@ function renderActivity(f){
     } else { const w=n._w, h=40;
       ng.appendChild(el('rect',{class:'act-action'+(n.sub?' act-sub':''),x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:7,stroke:n.sub?'var(--accent)':'#5b6b7d'}));
       const t=el('text',{x:n.x,y:n.y,'text-anchor':'middle','font-size':11}); wrapText(t,label+(n.sub?'  ⤵':''),n.x,n.y,w-12); ng.appendChild(t);
-      if(n.fn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
+      const showFn = n.fn && !cvFnRedundant(n.fn,label);   // hide the fn subtitle when the label already names the same symbols
+      if(showFn){ const ft=el('text',{x:n.x,y:n.y+h/2+11,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn; ng.appendChild(ft); }
+      n._showFn=showFn;
     }
     // unobtrusive "open sub-flow" chip below the node, revealed only when the node is selected
-    if(n.sub){ const st=flowById[n.sub], txt='↗ '+((st&&st.title)||n.sub), cw=Math.max(72, txt.length*5.4+16), cy=n.y+20+(n.fn?24:13);
+    if(n.sub){ const st=flowById[n.sub], txt='↗ '+((st&&st.title)||n.sub), cw=Math.max(72, txt.length*5.4+16), cy=n.y+20+(n._showFn?24:13);
       const chip=el('g',{class:'act-chip'}); chip.style.display='none';
       chip.appendChild(el('rect',{x:n.x-cw/2,y:cy-9,width:cw,height:18,rx:9}));
       const ct=el('text',{x:n.x,y:cy+3,'text-anchor':'middle'}); ct.textContent=txt; chip.appendChild(ct);
@@ -765,7 +767,7 @@ function renderActivity(f){
     const codeable = n.kind!=='start' && n.kind!=='end';
     ng.style.cursor='pointer';
     ng.addEventListener('click',ev=>{ ev.stopPropagation(); selectNode(n); });                               // single-click selects (shows description + fades others)
-    if(codeable){ ng.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, n.fn, n.fn||n.label, n.label); }); }
+    if(codeable){ ng.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); showCode(f, n.fn, n.fn||n.label, n.label, n.at); }); }
     ng.addEventListener('mouseenter',()=>{ focusActivity(n.id); if(n.detail) showTipAt(ng,n.detail); });      // hover fades everything not connected
     ng.addEventListener('mouseleave',()=>{ focusActivity(cfSelNode); hideTip(); });                           // revert to the selected node's focus (or clear)
     nLayer.appendChild(ng); nodeEls[n.id]=ng;
@@ -884,6 +886,11 @@ function cvParseSym(sym){
   if(!token){ const ids=s.replace(/\b(if|for|while|per|loop|each)\b/gi,'').match(/[A-Za-z_]\w{2,}/g)||[]; token=ids[ids.length-1]||null; }
   return {classHint, token};
 }
+/* an `fn` may name SEVERAL functions (e.g. "SetupConsts SetupMesh" or "cmf::BlendPoses / BlendAdditivePose") — split into individual symbols */
+function cvSymbols(fn){ if(!fn) return []; return String(fn).replace(/[→⤵]/g,'->').split(/\s*\/\s*|\s+/).map(s=>s.trim()).filter(Boolean); }
+/* true when the node label already spells out every symbol in `fn` (e.g. label "SetupConsts / SetupMesh", fn "SetupConsts SetupMesh")
+   → the muted fn subtitle would just duplicate the label, so skip it. A class-qualified fn ("EveSOF::X") is NOT redundant with a bare label. */
+function cvFnRedundant(fn,label){ const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''); const L=norm(label); const syms=cvSymbols(fn); return syms.length>0 && syms.every(s=>L.includes(norm(s))); }
 /* derive a CamelCase function-name candidate from a prose node label, e.g. "render volumetric shadow map" → "RenderVolumetricShadowMap".
    Used only as a last resort and only accepted if it matches a real definition — so a prose label never jumps to a coincidental word. */
 function cvCamel(label){ if(!label) return null;
@@ -949,11 +956,14 @@ function cvScan(f, token){ const s=cvStrip(f);
   return occ;
 }
 /* collect occurrences of `token` across every loaded file → cvMarks (with kind + def body ranges) + cvMarkLines (all covered lines, so def spans are marked start-to-finish) */
-function cvComputeMarks(token){ cvMarks=[]; cvMarkLines={}; if(!token) return; const CAP=400;
-  for(let fi=0; fi<cvFiles.length; fi++){ const occ=cvScan(cvFiles[fi], token); if(!occ.length) continue; const set=cvMarkLines[fi]||new Set();
-    for(const o of occ){ if(cvMarks.length>=CAP) break; const end=(o.end!=null?o.end:o.line); cvMarks.push({fi:fi,line:o.line,kind:o.kind,end:end,chk:o.chk});
-      for(let L=o.line; L<=Math.min(end,o.line+1200); L++) set.add(L); }
-    cvMarkLines[fi]=set; if(cvMarks.length>=CAP) break; }
+function cvComputeMarks(tokens){ cvMarks=[]; cvMarkLines={}; if(!tokens||!tokens.length) return; const CAP=400; const seen=new Set();
+  for(let fi=0; fi<cvFiles.length; fi++){ let set=cvMarkLines[fi];
+    for(const token of tokens){ if(!token) continue;
+      for(const o of cvScan(cvFiles[fi], token)){ if(cvMarks.length>=CAP) break; const key=fi+':'+o.line; if(seen.has(key)) continue; seen.add(key);
+        const end=(o.end!=null?o.end:o.line); cvMarks.push({fi:fi,line:o.line,kind:o.kind,end:end,chk:o.chk,tok:token});
+        if(!set){ set=new Set(); cvMarkLines[fi]=set; } for(let L=o.line; L<=Math.min(end,o.line+1200); L++) set.add(L); } }
+    if(cvMarks.length>=CAP) break; }
+  cvMarks.sort((a,b)=> a.fi-b.fi || a.line-b.line);   // reading order for the sidebar
 }
 /* the occurrence to open first: a definition, else a check-context use (the flag test), else a call, else any mention */
 function cvBestMark(){ if(!cvMarks.length) return null; const rank=m=> m.kind==='def'?0 : m.chk?1 : m.kind==='call'?2 : 3; let b=null;
@@ -971,7 +981,7 @@ function cvBuildSidebar(token){ const side=document.getElementById('cvside');
   side.innerHTML=h;
   [...side.querySelectorAll('.cvs-item')].forEach(it=>it.addEventListener('click',()=>{ const m=cvMarks[+it.getAttribute('data-k')]; cvOpenFile(m.fi, m.line); }));
 }
-async function showCode(flow, sym, displayLabel, proseLabel){
+async function showCode(flow, sym, displayLabel, proseLabel, atHint){
   cv.classList.add('show');
   cvActive=null; cvMarks=[]; cvMarkLines={}; cvSearchQ=''; cvSearchHits=[]; cvSearchIdx=-1;
   document.getElementById('cvtitle').textContent = displayLabel || sym || flow.title;
@@ -989,27 +999,35 @@ async function showCode(flow, sym, displayLabel, proseLabel){
     cvFiles.forEach((f,i)=>{ const b=document.createElement('span'); b.className='cvtab'; b.textContent=f.label||cvBase(f.path)+'…';
       b.addEventListener('click',()=>cvOpenFile(i,-1)); tabsEl.appendChild(b); });
     // resolve the target file + line from the symbol, grounded in the fetched source
-    const {classHint, token}=cvParseSym(sym);
-    let best={idx:0,line:-1,q:-1}, markTok=token, markCh=classHint;
-    if(token){
-      best=cvPickBest(cvFiles, token, classHint);                     // best match across the flow's own files
-      if(best.q<2 && classHint && /^[A-Z]/.test(classHint)){          // no clear definition here → fetch the class's own file
-        try{ await cvLoadTree(); const p=cvBestPath(classHint,'.cpp')||cvBestPath(classHint,'.h');
-          if(p && !cvFiles.some(f=>f.path===p)){ const txt=await cvRaw(p); const ni=cvFiles.length;
-            cvFiles.push({path:p,label:cvBase(p)+' ·def',txt});
-            const b=document.createElement('span'); b.className='cvtab'; b.textContent=cvBase(p)+' ·def'; b.addEventListener('click',()=>cvOpenFile(ni,-1)); tabsEl.appendChild(b);
-            const r=cvFindLine(txt,token,classHint); if(r.q>best.q) best={idx:ni,line:r.line,q:r.q}; }
-        }catch(e){ /* tree/raw unavailable — keep the best flow-source match */ }
+    const syms=cvSymbols(sym); let best={idx:0,line:-1,q:-1}, markToks=[];
+    if(syms.length>1){                          // a node naming several functions → mark them all
+      markToks=syms.map(s=>cvParseSym(s).token).filter(Boolean);
+    } else if(syms.length===1){
+      const {classHint, token}=cvParseSym(syms[0]);
+      if(token){ markToks=[token]; best=cvPickBest(cvFiles, token, classHint);
+        if(best.q<2 && classHint && /^[A-Z]/.test(classHint)){          // no clear definition here → fetch the class's own file
+          try{ await cvLoadTree(); const p=cvBestPath(classHint,'.cpp')||cvBestPath(classHint,'.h');
+            if(p && !cvFiles.some(f=>f.path===p)){ const txt=await cvRaw(p); const ni=cvFiles.length;
+              cvFiles.push({path:p,label:cvBase(p)+' ·def',txt});
+              const b=document.createElement('span'); b.className='cvtab'; b.textContent=cvBase(p)+' ·def'; b.addEventListener('click',()=>cvOpenFile(ni,-1)); tabsEl.appendChild(b);
+              const r=cvFindLine(txt,token,classHint); if(r.q>best.q) best={idx:ni,line:r.line,q:r.q}; }
+          }catch(e){ /* tree/raw unavailable — keep the best flow-source match */ }
+        }
       }
     }
-    if(best.q<2 && proseLabel){                                       // last resort: CamelCase the prose label, but only accept a real definition (q≥2)
-      const cand=cvCamel(proseLabel);
-      if(cand){ const r=cvPickBest(cvFiles, cand, null); if(r.q>=2 && r.q>best.q){ best={idx:r.idx,line:r.line,q:r.q}; markTok=cand; markCh=null; } }
-    }
-    cvComputeMarks(markTok);                   // occurrences of the resolved symbol → sidebar + def-body spans marked in the gutter
-    cvBuildSidebar(markTok);
-    const bm=cvBestMark();                     // open on the definition if there is one, else the first call site
-    if(bm) cvOpenFile(bm.fi, bm.line); else cvOpenFile(best.idx, best.line);
+    if(!markToks.length && proseLabel){          // last resort: CamelCase the prose label, but only accept a real definition (q≥2)
+      const cand=cvCamel(proseLabel); if(cand){ const r=cvPickBest(cvFiles, cand, null); if(r.q>=2) markToks=[cand]; } }
+    cvComputeMarks(markToks);                    // occurrences of the resolved symbol(s) → sidebar + def-body spans marked in the gutter
+    let atFi=null, atLine=null;                  // optional exact code-anchor: for an inline sub-step that shares its function with a sibling node,
+    if(atHint){ const needle=String(atHint);     // point at the precise line (matched on cvStrip'd text so comments / string literals never count)
+      for(let i=0;i<cvFiles.length && atFi==null;i++){ const sl=cvStrip(cvFiles[i]);   // cvStrip returns an array of stripped lines
+        for(let L=0;L<sl.length;L++){ if(sl[L].indexOf(needle)>=0){ atFi=i; atLine=L;
+          if(!cvMarks.some(m=>m.fi===i&&m.line===L)){ cvMarks.push({fi:i,line:L,kind:'ref',end:L,chk:false,tok:needle}); cvMarks.sort((a,b)=>a.fi-b.fi||a.line-b.line); }
+          if(!cvMarkLines[i]) cvMarkLines[i]=new Set(); cvMarkLines[i].add(L); break; } } } }
+    cvBuildSidebar(markToks.length?markToks.join(' / '):(atHint||''));
+    const bm=cvBestMark();                       // open on a definition if there is one, else a check/call site
+    if(atFi!=null) cvOpenFile(atFi, atLine);      // an explicit code-anchor wins over the ranked best mark
+    else if(bm) cvOpenFile(bm.fi, bm.line); else cvOpenFile(best.idx, best.line);
   }catch(e){
     const rate=/HTTP (403|429)/.test(String(e&&e.message))?' — GitHub rate limit hit, try again shortly':'';
     cvbody.innerHTML='<span class="cvmsg">Couldn’t load source'+rate+'. <a class="cvgh" target="_blank" rel="noopener" href="https://github.com/'+REPO+'/tree/'+REF+'">Browse the repo ↗</a></span>';
