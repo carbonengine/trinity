@@ -1972,6 +1972,33 @@ function _layoutGroup(members, basesAll, kidsAll, gapX, gapY, wrapW){
   const sh=-(minx+maxx)/2; members.forEach(m=>m._lx+=sh);   // recentre the whole group on x=0
   return { w:(maxx-minx), h:maxy+gapY, root: subs.length?subs[0].root:(members[0]&&members[0].id) };
 }
+// MaxRects rectangle packer (Best-Short-Side-Fit): keeps a set of free rectangles and drops each rect into the one
+// where it fits tightest, tucking boxes into the gaps a row/shelf layout leaves beside tall boxes. Rects carry their
+// own +M gap. Placed in tallest-first order. Never overlaps (each box lands in empty free space). Returns {place,w,h}.
+function _maxRectsPack(rects, W){
+  const free=[{x:0,y:0,w:W,h:1e9}];
+  const place=new Array(rects.length);
+  const order=rects.map((r,i)=>i).sort((a,b)=> rects[b].h-rects[a].h || rects[b].w-rects[a].w);
+  const overlaps=(a,b)=> a.x<b.x+b.w-0.5 && b.x<a.x+a.w-0.5 && a.y<b.y+b.h-0.5 && b.y<a.y+a.h-0.5;
+  const contains=(a,b)=> a.x<=b.x+0.5 && a.y<=b.y+0.5 && a.x+a.w>=b.x+b.w-0.5 && a.y+a.h>=b.y+b.h-0.5;
+  order.forEach(idx=>{ const bw=rects[idx].w, bh=rects[idx].h;
+    let best=null, bestS1=1e18;                                  // BSSF: minimise the shorter leftover side; tie → lower, then left
+    free.forEach(f=>{ if(f.w+0.5<bw||f.h+0.5<bh) return;
+      const s1=Math.min(f.w-bw, f.h-bh);
+      let better=!best || s1<bestS1-0.5 || (s1<bestS1+0.5 && (f.y<best.y-0.5 || (f.y<best.y+0.5 && f.x<best.x-0.5)));
+      if(better){ best={x:f.x,y:f.y}; bestS1=s1; } });
+    if(!best){ let y=0; place.forEach((pl,k)=>{ if(pl) y=Math.max(y,pl.y+rects[k].h); }); best={x:0,y}; }  // too wide → new bottom shelf
+    const P={x:best.x,y:best.y,w:bw,h:bh}; place[idx]=P;
+    const next=[]; free.forEach(f=>{ if(!overlaps(f,P)){ next.push(f); return; }   // carve P out of every overlapping free rect
+      if(P.x>f.x) next.push({x:f.x,y:f.y,w:P.x-f.x,h:f.h});
+      if(P.x+P.w<f.x+f.w) next.push({x:P.x+P.w,y:f.y,w:f.x+f.w-(P.x+P.w),h:f.h});
+      if(P.y>f.y) next.push({x:f.x,y:f.y,w:f.w,h:P.y-f.y});
+      if(P.y+P.h<f.y+f.h) next.push({x:f.x,y:P.y+P.h,w:f.w,h:f.y+f.h-(P.y+P.h)}); });
+    free.length=0; next.forEach((a,i)=>{ if(!next.some((b,j)=>j!==i && contains(b,a) && (b.w*b.h>a.w*a.h+0.5 || j<i))) free.push(a); });  // drop contained
+  });
+  let w=0,h=0; rects.forEach((r,i)=>{ if(place[i]){ w=Math.max(w,place[i].x+r.w); h=Math.max(h,place[i].y+r.h); } });
+  return {place,w,h};
+}
 // detail layout: split into inheritance families, tile them; non-inheriting types go to an "others" grid
 function layoutDetail(nodes,links,spread){
   let maxH=34; nodes.forEach(n=>{ if(n.ch) maxH=Math.max(maxH,n.ch*2); });   // rows must clear the tallest box (hub-relationship nodes grow)
@@ -2004,43 +2031,38 @@ function layoutDetail(nodes,links,spread){
     let la=1e9,lc=-1e9,lb=1e9,ld=-1e9;
     g.members.forEach(m=>{ const hw=(m.cw||60),hh=(m.ch||17); la=Math.min(la,m._lx-hw); lc=Math.max(lc,m._lx+hw); lb=Math.min(lb,m._ly-hh); ld=Math.max(ld,m._ly+hh); });
     return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root, la:la, lb:lb, bw:(lc-la)+24, bh:(ld-lb)+34}; });
-  fams.sort((a,b)=>b.bw-a.bw);                        // widest box first, for balanced row packing
-  // Arrange the group boxes into a roughly-SQUARE block that is INDEPENDENT of the viewport width — so the boxes
-  // neither spread across a wide monitor nor collapse into one tall column. Try each row-count, balance-pack the
-  // boxes into that many rows (each box to the currently-narrowest row), and keep the arrangement whose overall
-  // block is closest to square while still fitting the viewport width. Uniform M-gap between box edges (== drag reflow).
-  function packBoxes(R){ const rows=[]; for(let i=0;i<R;i++)rows.push({items:[],w:0,h:0});
-    fams.forEach(f=>{ let b=rows[0]; for(let i=1;i<R;i++) if(rows[i].w<b.w) b=rows[i]; b.items.push(f); b.w+=f.bw+M; b.h=Math.max(b.h,f.bh); });
-    let w=0,h=0; rows.forEach(r=>{ if(!r.items.length)return; w=Math.max(w,r.w-M); h+=r.h+M; }); return {rows,w,h:Math.max(0,h-M)}; }
-  let bestPack=null, bestScore=1e30;
-  for(let R=1;R<=fams.length;R++){ const p=packBoxes(R); const ar=p.w/Math.max(1,p.h);
-    const score=Math.abs(Math.log(ar/1.1)) + (p.w>targetW?100:0);   // aim slightly wide of square; penalise > viewport
-    if(score<bestScore){ bestScore=score; bestPack=p; } }
-  let cy=0, rowIdx=0;
-  bestPack.rows.forEach(row=>{ if(!row.items.length)return; let cx=0, ord=0;
-    row.items.forEach(f=>{ const ox=cx-(f.la-12), oy=cy-(f.lb-18);   // member origin so the fitted box lands at (cx,cy)
-      f.row=rowIdx; f.ord=ord++;
-      f.members.forEach(m=>{ m.x=ox+m._lx; m.y=oy+m._ly; });
-      cx+=f.bw+M; });
-    cy+=row.h+M; rowIdx++; });
-  const singlesRow=rowIdx;
-  fams.forEach(f=>{ f.box=_fitBox(f.members); });   // exact box from placed members (equals the tiled footprint)
-  let minx=1e9,maxx=-1e9,maxy=-1e9;
-  fams.forEach(f=>{ minx=Math.min(minx,f.box.x); maxx=Math.max(maxx,f.box.x+f.box.w); maxy=Math.max(maxy,f.box.y+f.box.h); });
-  if(!fams.length){ minx=0; maxx=targetW; maxy=0; }
-  const midx=(minx+maxx)/2;
-  let singlesBox=null;
+  // ---- footprint (in LOCAL member coords) of every box: the inheritance families + the non-inheriting "others" ----
+  const boxDescs=fams.map(f=>({members:f.members,label:f.label,dashed:false,la:f.la,lb:f.lb,bw:f.bw,bh:f.bh}));
   if(singles.length){
-    // Lay the non-inheriting "others" out with the SAME square-tiling as the all-classes "Other" group (via
-    // _layoutGroup — each lone node is its own component, so they tile toward a square block), instead of the old
-    // viewport-wide grid. Previously this box was a wide strip in key mode but square in all-classes mode.
+    // the "others" box uses the same square tiling as an all-classes "Other" group (each lone class is its own component)
     _layoutGroup(singles, bases, kids, gapX, gapY, targetW*0.96);
-    const gy=maxy + (fams.length? M+35 : 20);          // ~M below the last family row
-    singles.forEach(m=>{ m.x=(m._lx||0)+midx; m.y=(m._ly||0)+gy; });
-    singlesBox=_fitBox(singles); singlesBox.members=singles; singlesBox.row=singlesRow; singlesBox.ord=0;
-    singlesBox.label='others · '+singles.length+' (no shown inheritance)';
+    let la=1e9,lc=-1e9,lb=1e9,ld=-1e9;
+    singles.forEach(m=>{ const hw=(m.cw||60),hh=(m.ch||17); la=Math.min(la,m._lx-hw);lc=Math.max(lc,m._lx+hw);lb=Math.min(lb,m._ly-hh);ld=Math.max(ld,m._ly+hh); });
+    boxDescs.push({members:singles,label:'others · '+singles.length+' (no shown inheritance)',dashed:true,la,lb,bw:(lc-la)+24,bh:(ld-lb)+34});
   }
-  TREE_GROUPS={boxes:fams.map(f=>({members:f.members,row:f.row,ord:f.ord,x:f.box.x,y:f.box.y,w:f.box.w,h:f.box.h,label:f.label})), singles:singlesBox};
+  // ---- pack the box footprints into a compact block with MaxRects (Best-Short-Side-Fit), which tucks every box into
+  //      the tightest free gap (so short boxes fill the space beside tall ones). Try a range of block widths and keep
+  //      the one whose packed block is closest to square while still fitting the viewport width (for a readable zoom).
+  //      Small subsystems → a narrow square block; large ones → fill the width and pack tight rather than spread. ----
+  const rects=boxDescs.map(b=>({w:b.bw+M,h:b.bh+M}));
+  let maxItemW=0; rects.forEach(r=>maxItemW=Math.max(maxItemW,r.w));
+  const hiW=Math.max(maxItemW, targetW+M), STEPS=14;
+  let best=null, bestScore=1e30;
+  for(let s=0;s<=STEPS && rects.length;s++){ const Wt=maxItemW + (hiW-maxItemW)*s/STEPS;
+    const p=_maxRectsPack(rects, Wt), aw=p.w-M, ah=p.h-M, ar=aw/Math.max(1,ah);
+    const score=Math.abs(Math.log(ar/1.1)) + (aw>targetW+1?100:0);   // square-ish, penalise wider than viewport
+    if(score<bestScore){ bestScore=score; best=p; } }
+  if(!best) best={place:[],w:0,h:0};
+  // place members so each box footprint lands at its packed top-left
+  boxDescs.forEach((b,i)=>{ const pl=best.place[i]||{x:0,y:0}; const offX=pl.x-(b.la-12), offY=pl.y-(b.lb-18);
+    b.members.forEach(m=>{ m.x=m._lx+offX; m.y=m._ly+offY; }); b.box=_fitBox(b.members); });
+  // coarse row/ord (by packed y-band, then x) — only used by the drag re-fit to keep things stable
+  const sorted=boxDescs.slice().sort((a,b)=>a.box.y-b.box.y || a.box.x-b.box.x);
+  let rr=-1, prevY=-1e9, ords={}; sorted.forEach(b=>{ if(b.box.y>prevY+2){ rr++; prevY=b.box.y; } b.row=rr; b.ord=(ords[rr]=(ords[rr]||0)+1)-1; });
+  const famBoxes=[]; let singlesBox=null;
+  boxDescs.forEach(b=>{ const o={members:b.members,row:b.row,ord:b.ord,x:b.box.x,y:b.box.y,w:b.box.w,h:b.box.h,label:b.label};
+    if(b.dashed) singlesBox=o; else famBoxes.push(o); });
+  TREE_GROUPS={boxes:famBoxes, singles:singlesBox};
 }
 // draw the family / "others" background boxes + labels into a layer
 // boxLayer holds the background rects (behind edges); labelLayer holds the labels (on top of edges/nodes)
@@ -2064,29 +2086,15 @@ function _fitBox(members){
 }
 // move a whole group (box + all its member nodes) by (dx,dy)
 function _shiftBox(bx,dx,dy){ bx.x+=dx; bx.y+=dy; bx.members.forEach(m=>{m.x+=dx;m.y+=dy;}); }
-// re-fit every group box to its members; when `anchor` (a dragged node) is given, re-flow the boxes
-// in reading order to keep a consistent margin — pushing OUT when a box grows, pulling IN when it
-// shrinks. The dragged node's box stays put; only its row-mates and the row stacking adjust.
+// re-fit every group box to its members. Boxes are placed by the skyline packer in layoutDetail; on a node drag only
+// the dragged node's own box changes size, so we simply re-fit each box in place (no row reflow — that would fight
+// the skyline positions and snap every box on the first drag). `anchor` is unused now but kept for call-site parity.
 function recomputeGroups(anchor){
   if(!TREE_GROUPS)return;
   const all=[];
   (TREE_GROUPS.boxes||[]).forEach(bx=>{ if(bx.members&&bx.members.length) all.push(bx); });
   const sg=TREE_GROUPS.singles; if(sg&&sg.members&&sg.members.length) all.push(sg);
   all.forEach(bx=>{ const nb=_fitBox(bx.members); bx.x=nb.x;bx.y=nb.y;bx.w=nb.w;bx.h=nb.h; });
-  if(anchor){
-    const M=30;                                                  // gap kept between boxes
-    const A=all.find(bx=>bx.members.indexOf(anchor)>=0)||all[0];
-    const rows={}; all.forEach(bx=>{ const r=(bx.row!=null?bx.row:0); (rows[r]=rows[r]||[]).push(bx); });
-    // horizontal: within the anchor's row, keep A fixed and re-space its neighbours at margin M
-    const ar=(A.row!=null?A.row:0), arow=(rows[ar]||[]).slice().sort((p,q)=>(p.ord||0)-(q.ord||0)), ai=arow.indexOf(A);
-    let e=A.x+A.w; for(let i=ai+1;i<arow.length;i++){ const b=arow[i]; _shiftBox(b,(e+M)-b.x,0); e=b.x+b.w; }
-    e=A.x;        for(let i=ai-1;i>=0;i--){ const b=arow[i]; _shiftBox(b,(e-M-b.w)-b.x,0); e=b.x; }
-    // vertical: keep the anchor's row where it is, stack the other rows above/below at margin M
-    const keys=Object.keys(rows).map(Number).sort((p,q)=>p-q);
-    const top=r=>Math.min.apply(null,rows[r].map(b=>b.y)), bot=r=>Math.max.apply(null,rows[r].map(b=>b.y+b.h));
-    let pb=bot(ar); keys.forEach(r=>{ if(r<=ar)return; const dy=(pb+M)-top(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); pb=bot(r); });
-    let nt=top(ar); for(let k=keys.length-1;k>=0;k--){ const r=keys[k]; if(r>=ar)continue; const dy=(nt-M)-bot(r); rows[r].forEach(b=>_shiftBox(b,0,dy)); nt=top(r); }
-  }
   if(currentGroupLayer) renderGroups(currentGroupLayer, currentLabelLayer);
 }
 function layoutOverview(nodes,links,spread){
