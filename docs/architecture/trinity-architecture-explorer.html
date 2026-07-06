@@ -1920,7 +1920,7 @@ function _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW){
   const rows={}; for(let i=0;i<=maxR;i++)rows[i]=[]; members.forEach(n=>rows[rank[n.id]].push(n));
   _sweep(rows,maxR,idx,basesAll,kidsAll);
   // place ranks top-down; wrap wide ranks (e.g. a base with 30 direct children) into balanced sub-rows
-  const maxRowW=Math.min(wrapW||1e9, Math.max(520, Math.sqrt(members.length)*260));
+  const maxRowW=Math.min(wrapW||1e9, Math.max(1400, Math.sqrt(members.length)*260));   // keep a base's children (a fan) on one row so its edges don't cross
   let famW=0, y=0;
   for(let i=0;i<=maxR;i++){ const row=rows[i]; if(!row.length)continue;
     const lines=[[]]; let lineW=0;
@@ -1935,6 +1935,35 @@ function _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW){
   let root=members[0];
   members.forEach(m=>{ dc(m.id); if(dcount[m.id]>dcount[root.id] || (dcount[m.id]===dcount[root.id] && rank[m.id]<rank[root.id])) root=m; });
   return {w:famW, h:Math.max(gapY,y), root:root?root.id:''};
+}
+// A role-group can contain several DISJOINT inheritance trees (e.g. Distribution system = 5 interfaces, each with its
+// own implementations). Laying them out in shared ranks puts an interface far from its own children → crossing edges.
+// Instead: lay out each connected component as its own tidy sub-tree (parent centred over its children → a non-crossing
+// fan) and TILE the sub-trees within the group. Sets each member's _lx/_ly; returns {w,h,root} like _layoutFamily.
+function _layoutGroup(members, basesAll, kidsAll, gapX, gapY, wrapW){
+  if(members.length<=2) return _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW);
+  const inSet={}; members.forEach(n=>inSet[n.id]=1);
+  const adj={}; members.forEach(n=>adj[n.id]=[]);
+  members.forEach(n=>{ (basesAll[n.id]||[]).forEach(b=>{ if(inSet[b]){ adj[n.id].push(b); adj[b].push(n.id); } }); });
+  const comp={}; let nc=0;
+  members.forEach(n=>{ if(comp[n.id]!=null)return; const q=[n.id]; comp[n.id]=nc;
+    while(q.length){ const id=q.pop(); (adj[id]||[]).forEach(m=>{ if(comp[m]==null){comp[m]=nc;q.push(m);} }); } nc++; });
+  if(nc<=1) return _layoutFamily(members, basesAll, kidsAll, gapX, gapY, wrapW);   // single tree → nothing to split
+  const byComp={}; members.forEach(n=>{ (byComp[comp[n.id]]=byComp[comp[n.id]]||[]).push(n); });
+  const subs=Object.keys(byComp).map(k=>{ const mem=byComp[k]; const sz=_layoutFamily(mem, basesAll, kidsAll, gapX, gapY, wrapW);
+    return {mem:mem, w:sz.w, h:sz.h, root:sz.root}; });
+  subs.sort((a,b)=>b.mem.length-a.mem.length);
+  // tile the sub-trees left→right (wrap at wrapW); shift each component's local coords into its tile
+  const colGap=Math.max(30, gapX*0.7), rowGap=Math.max(26, gapY*0.45), maxW=wrapW||1e9;
+  let cx=0, cy=0, rowH=0;
+  subs.forEach(s=>{ if(cx>0 && cx+s.w>maxW){ cx=0; cy+=rowH+rowGap; rowH=0; }
+    const ox=cx+s.w/2, oy=cy;
+    s.mem.forEach(m=>{ m._lx+=ox; m._ly+=oy; });          // _lx was centred on 0 within its component
+    cx+=s.w+colGap; if(s.h>rowH)rowH=s.h; });
+  let minx=1e9,maxx=-1e9,maxy=-1e9;
+  members.forEach(m=>{ const hw=(m.cw||60); minx=Math.min(minx,m._lx-hw); maxx=Math.max(maxx,m._lx+hw); maxy=Math.max(maxy,m._ly); });
+  const sh=-(minx+maxx)/2; members.forEach(m=>m._lx+=sh);   // recentre the whole group on x=0
+  return { w:(maxx-minx), h:maxy+gapY, root: subs.length?subs[0].root:(members[0]&&members[0].id) };
 }
 // detail layout: split into inheritance families, tile them; non-inheriting types go to an "others" grid
 function layoutDetail(nodes,links,spread){
@@ -1963,7 +1992,7 @@ function layoutDetail(nodes,links,spread){
   const targetW=Math.max(560, W()-rp-70)/0.82;
   const M=30;   // margin between group boxes — MUST match recomputeGroups so nothing snaps on first drag
   // lay out each family locally, then record its box FOOTPRINT (padding matches _fitBox: +24 w, +34 h)
-  const fams=Object.keys(groupMap).map(k=>{ const g=groupMap[k]; const sz=_layoutFamily(g.members,bases,kids,gapX,gapY,targetW*0.96);
+  const fams=Object.keys(groupMap).map(k=>{ const g=groupMap[k]; const sz=_layoutGroup(g.members,bases,kids,gapX,gapY,targetW*0.96);
     let la=1e9,lc=-1e9,lb=1e9,ld=-1e9;
     g.members.forEach(m=>{ const hw=(m.cw||60),hh=(m.ch||17); la=Math.min(la,m._lx-hw); lc=Math.max(lc,m._lx+hw); lb=Math.min(lb,m._ly-hh); ld=Math.max(ld,m._ly+hh); });
     return {members:g.members,w:sz.w,h:sz.h,label:g.label||sz.root, la:la, lb:lb, bw:(lc-la)+24, bh:(ld-lb)+34}; });
