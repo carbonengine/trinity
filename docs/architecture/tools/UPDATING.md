@@ -26,6 +26,14 @@ faithfully auto-generated — the tools detect drift and produce candidates; a h
 
 ## Routine update after code changes
 
+> **Audit the SAME source you pin.** Every tool scans your **local working tree** (`git ls-files` + reads files on
+> disk), *not* the pinned `REF` tag. So before auditing, make the working tree match the tag you're about to pin:
+> either `git checkout <tag>` (then run the tools), or confirm they're equivalent with
+> `git diff <tag> HEAD -- trinity/ trinityal/` (empty = the engine source is identical, so auditing HEAD is valid for
+> that tag — this was the case for v4.0.1→v4.0.2). If they differ and you don't reconcile, the audit can report
+> "clean" while the map actually mismatches the code the explorer fetches. Also make sure the tag is **pushed to
+> GitHub** (`carbonengine/trinity`) — the code viewer fetches raw files at `REF`, so an unpushed/branch ref 404s.
+
 1. **Bump the version.** In the HTML, set `REF` (search `const REF`) and the header badge `href`/text to the new tag.
 2. **Audit drift:** `node docs/architecture/tools/audit.js`. Work top-down through its sections (each says the action):
    1. *Renamed / removed nodes* → rename or delete them in `SUBSYS` / `MORE`.
