@@ -1954,13 +1954,19 @@ function _layoutGroup(members, basesAll, kidsAll, gapX, gapY, wrapW){
   const subs=Object.keys(byComp).map(k=>{ const mem=byComp[k]; const sz=_layoutFamily(mem, basesAll, kidsAll, gapX, gapY, wrapW);
     return {mem:mem, w:sz.w, h:sz.h, root:sz.root}; });
   subs.sort((a,b)=>b.mem.length-a.mem.length);
-  // tile the sub-trees left→right (wrap at wrapW); shift each component's local coords into its tile
-  const colGap=Math.max(30, gapX*0.7), rowGap=Math.max(26, gapY*0.45), maxW=wrapW||1e9;
-  let cx=0, cy=0, rowH=0;
-  subs.forEach(s=>{ if(cx>0 && cx+s.w>maxW){ cx=0; cy+=rowH+rowGap; rowH=0; }
-    const ox=cx+s.w/2, oy=cy;
-    s.mem.forEach(m=>{ m._lx+=ox; m._ly+=oy; });          // _lx was centred on 0 within its component
-    cx+=s.w+colGap; if(s.h>rowH)rowH=s.h; });
+  // Tile the sub-trees toward a roughly-SQUARE block instead of one long row (esp. the edgeless "Other" grid, which
+  // used to be a single very wide row). Wrap width = sqrt(totalWidth × rowHeight) ≈ square; never narrower than the
+  // widest sub-tree (a fan of children must stay on its one row → no crossings). Rows are centred and stacked.
+  const colGap=Math.max(30, gapX*0.7), rowGap=Math.max(26, gapY*0.45);
+  let sumW=0, maxSubW=0, maxSubH=0; subs.forEach(s=>{ sumW+=s.w+colGap; maxSubW=Math.max(maxSubW,s.w); maxSubH=Math.max(maxSubH,s.h); });
+  const maxW=Math.min(wrapW||1e9, Math.max(maxSubW, Math.sqrt(Math.max(1,sumW)*Math.max(1,maxSubH+rowGap))));
+  // pass 1: assign sub-trees to rows (greedy wrap at maxW); pass 2: place each row centred
+  const rows=[[]]; let rw=0;
+  subs.forEach(s=>{ if(rw>0 && rw+s.w>maxW){ rows.push([]); rw=0; } rows[rows.length-1].push(s); rw+=s.w+colGap; });
+  let cy=0;
+  rows.forEach(row=>{ if(!row.length)return; const tot=row.reduce((a,s)=>a+s.w+colGap,0)-colGap; let cx=-tot/2, rh=0;
+    row.forEach(s=>{ const ox=cx+s.w/2; s.mem.forEach(m=>{ m._lx+=ox; m._ly+=cy; }); cx+=s.w+colGap; rh=Math.max(rh,s.h); });
+    cy+=rh+rowGap; });
   let minx=1e9,maxx=-1e9,maxy=-1e9;
   members.forEach(m=>{ const hw=(m.cw||60); minx=Math.min(minx,m._lx-hw); maxx=Math.max(maxx,m._lx+hw); maxy=Math.max(maxy,m._ly); });
   const sh=-(minx+maxx)/2; members.forEach(m=>m._lx+=sh);   // recentre the whole group on x=0
