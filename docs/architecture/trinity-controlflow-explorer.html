@@ -500,6 +500,7 @@ const main=document.querySelector('main');
 
 /* ---------------- OVERVIEW: flow cards in phase lanes ---------------- */
 function showOverview(){
+  hideTip();   // clear any lingering tooltip when returning to the overview
   syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   clearVp();
@@ -540,6 +541,7 @@ function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
 /* ---------------- open a flow (dispatch by kind) ---------------- */
 function openFlow(id){
   const f=flowById[id]; if(!f) return;
+  hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
   syncHash(id); view=id; backBtn.style.display='';
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
