@@ -2664,11 +2664,11 @@ function cvDeclLine(name, txt){
     } }
   return -1;
 }
-// scroll the code body to `name`'s definition and briefly flash that line (white-space:pre ⇒ one visual line per \n,
-// so a uniform derived line-height maps line→pixel exactly)
-function cvScrollToDecl(name, txt, body){
+// scroll the code body to the definition line `L` (0-based, from cvDeclLine) and briefly flash it (white-space:pre ⇒
+// one visual line per \n, so a uniform derived line-height maps line→pixel exactly)
+function cvScrollToDecl(L, txt, body){
   body.scrollTop=0;
-  const L=cvDeclLine(name, txt); if(L<0) return;
+  if(L<0) return;
   const cs=getComputedStyle(body), padT=parseFloat(cs.paddingTop)||0, padB=parseFloat(cs.paddingBottom)||0;
   const lineH=(body.scrollHeight - padT - padB)/Math.max(1, txt.split('\n').length);
   const y=padT + L*lineH;
@@ -2716,11 +2716,12 @@ async function showCode(name){
 function cvShowFile(i){
   const f=cvFiles[i]; if(!f) return;
   document.getElementById('cvpath').textContent=f.path;
-  const gh=document.getElementById('cvgh'); gh.style.display=''; gh.href='https://github.com/'+REPO+'/blob/'+REF+'/'+f.path;
+  const L=cvDeclLine(cvTargetName, f.txt);     // definition line (0-based) in this file, or -1
+  const gh=document.getElementById('cvgh'); gh.style.display=''; gh.href='https://github.com/'+REPO+'/blob/'+REF+'/'+f.path+(L>=0?'#L'+(L+1):'');
   const body=document.getElementById('cvbody');
   body.innerHTML=cvHighlight(f.txt);
   [...document.getElementById('cvtabs').children].forEach((t,k)=>t.classList.toggle('active',k===i));
-  cvScrollToDecl(cvTargetName, f.txt, body);   // jump to the class's definition within this file (if present)
+  cvScrollToDecl(L, f.txt, body);              // jump to the class's definition within this file (if present)
 }
 
 /* ---- browser history: back/forward via hash routing (works on file:// and http) ----
