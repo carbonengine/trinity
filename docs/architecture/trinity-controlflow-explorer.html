@@ -746,7 +746,7 @@ function W(){return svg.clientWidth||window.innerWidth;} function H(){return svg
 const flowById={}; FLOWS.forEach(f=>flowById[f.id]=f);
 
 let view='overview', T={x:40,y:40,k:1};
-let cfSelNode=null, cfSelMsg=null, cfSelPart=null, cfFocus=null, cfDeselect=null;   // selection: activity node id / sequence message index / sequence participant id + current-render focus/deselect fns
+let cfSelNode=null, cfSelMsg=null, cfSelPart=null, cfFocus=null, cfDeselect=null, cfSelectByQuery=null;   // selection: activity node id / sequence message index / sequence participant id + current-render focus/deselect/select-by-query fns
 function applyT(){vp.setAttribute('transform',`translate(${T.x},${T.y}) scale(${T.k})`);}
 applyT();
 
@@ -762,7 +762,7 @@ const main=document.querySelector('main');
 /* ---------------- OVERVIEW: flow cards in phase lanes ---------------- */
 function showOverview(){
   hideTip();   // clear any lingering tooltip when returning to the overview
-  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null;   // no selection at the overview
+  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // no selection at the overview
   syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   clearVp();
@@ -804,7 +804,7 @@ function fitOverview(contentH){ const availW=W()-40, availH=H()-40;
 function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
-  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null;   // reset selection when navigating (the renderer re-arms these)
+  cfSelNode=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // reset selection when navigating (the renderer re-arms these)
   syncHash(id); view=id; backBtn.style.display='';
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -908,6 +908,10 @@ function renderSequence(f){
     focusPart(pid); selectPartPanel(f, parts.find(p=>p.id===pid)); }
   function deselectSeq(){ cfSelMsg=null; cfSelPart=null; clearMsgSel(); clearPartSel(); focusSeq(null); selectFlowPanel(f); }
   cfFocus=focusSeq; cfDeselect=deselectSeq; cfSelMsg=null; cfSelPart=null;
+  cfSelectByQuery=q=>{ if(!q) return; q=q.toLowerCase();                                     // search → select the matching message, else participant
+    let i=msgEls.findIndex(m=>(m.s.label||'').toLowerCase()===q); if(i<0) i=msgEls.findIndex(m=>(m.s.label||'').toLowerCase().includes(q));
+    if(i>=0){ selectMsg(i); return; }
+    const p=parts.find(x=>(x.label||'').toLowerCase()===q)||parts.find(x=>(x.label||'').toLowerCase().includes(q)); if(p) selectPart(p.id); };
 }
 function showTipAt(node,html){ const b=node.getBoundingClientRect(), m=main.getBoundingClientRect();
   tip.innerHTML=html; tip.style.display='block'; tip.style.left=(b.left-m.left+10)+'px'; tip.style.top=(b.bottom-m.top+6)+'px'; }
@@ -1016,6 +1020,8 @@ function renderActivity(f){
     focusActivity(null); selectFlowPanel(f);
   }
   cfFocus=focusActivity; cfDeselect=deselectNode; cfSelNode=null;
+  cfSelectByQuery=q=>{ if(!q) return; q=q.toLowerCase();                                     // search → select the matching node
+    const n=nodes.find(x=>(x.label||'').toLowerCase()===q)||nodes.find(x=>(x.label||'').toLowerCase().includes(q)); if(n) selectNode(n); };
   addDefs();
   let a=1e9,b=1e9,c=-1e9,d=-1e9; nodes.forEach(n=>{a=Math.min(a,n.x-140);c=Math.max(c,n.x+140);b=Math.min(b,n.y-30);d=Math.max(d,n.y+40);});
   c=Math.max(c,contentRight+24); a=Math.min(a,contentLeft-24);   // keep both routed-edge gutters in view
@@ -1387,12 +1393,15 @@ document.getElementById('filters').addEventListener('change',ev=>{ const t=ev.ta
   if(t.id==='fphase')filt.phase=t.value; if(t.id==='fsub')filt.sub=t.value; if(t.id==='fkind')filt.kind=t.value;
   if(view==='overview')showOverview(); });
 function buildSearch(){ const dl=document.getElementById('allnames'); const names=new Set();
-  FLOWS.forEach(f=>{ names.add(f.title); (f.steps||[]).forEach(s=>{s.label&&names.add(s.label);}); (f.nodes||[]).forEach(n=>{n.label&&names.add(n.label);}); });
+  FLOWS.forEach(f=>{ names.add(f.title); (f.steps||[]).forEach(s=>{s.label&&names.add(s.label);}); (f.nodes||[]).forEach(n=>{n.label&&names.add(n.label);}); (f.participants||[]).forEach(p=>{p.label&&names.add(p.label);}); });
   [...names].sort().forEach(n=>{const o=document.createElement('option');o.value=n;dl.appendChild(o);}); }
 document.getElementById('search').addEventListener('change',e=>{ const v=e.target.value.trim().toLowerCase(); if(!v)return;
-  let f=FLOWS.find(x=>x.title.toLowerCase()===v)||FLOWS.find(x=>x.title.toLowerCase().includes(v));
-  if(!f){ f=FLOWS.find(x=>(x.steps||[]).some(s=>(s.label||'').toLowerCase().includes(v))||(x.nodes||[]).some(n=>(n.label||'').toLowerCase().includes(v))); }
-  if(f) openFlow(f.id); });
+  const hasExact=x=>(x.nodes||[]).some(n=>(n.label||'').toLowerCase()===v)||(x.steps||[]).some(s=>(s.label||'').toLowerCase()===v)||(x.participants||[]).some(p=>(p.label||'').toLowerCase()===v);
+  const hasInc=x=>(x.nodes||[]).some(n=>(n.label||'').toLowerCase().includes(v))||(x.steps||[]).some(s=>(s.label||'').toLowerCase().includes(v))||(x.participants||[]).some(p=>(p.label||'').toLowerCase().includes(v));
+  // exact flow title → exact node/step/participant label → partial title → partial label
+  const f=FLOWS.find(x=>x.title.toLowerCase()===v)||FLOWS.find(hasExact)||FLOWS.find(x=>x.title.toLowerCase().includes(v))||FLOWS.find(hasInc);
+  if(f){ openFlow(f.id); if(cfSelectByQuery) cfSelectByQuery(v); }   // open the flow, then select the matching node / message / participant (if any)
+});
 
 /* ---------------- history (hash routing, back/forward) ---------------- */
 let curRoute=null,hashLock=false;
