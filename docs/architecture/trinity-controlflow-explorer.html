@@ -983,6 +983,7 @@ function renderActivity(f){
     e._back = !!(a&&b)&&(back.has(e.from+'>'+e.to)||(b.y<=a.y&&e.from!==e.to));
     e._routed = !!(a&&b)&&(e._back || ((rank[e.to]-rank[e.from])>=2 && Math.abs(a.x-b.x)<120)); });
   const outLbl={}; edges.forEach(e=>{ if(e.label&&!e._routed&&nById[e.from]&&nById[e.to]){ (outLbl[e.from]=outLbl[e.from]||[]).push(e); } });   // fan only the straight-edge labels
+  Object.values(outLbl).forEach(sib=>sib.sort((u,v)=>nById[u.to].x-nById[v.to].x));   // slot order follows each edge's actual direction (leftmost target → leftmost slot), so a label never sits on a sibling's curve
   const AH=12;   // arrowhead length (matches the marker tip x); the path stops AH short so the line meets the arrowhead base and the tip lands on the node edge
   const maxRight=Math.max(...nodes.map(n=>n.x+n._w/2)), minLeft=Math.min(...nodes.map(n=>n.x-n._w/2));
   let contentRight=maxRight, contentLeft=minLeft, leftIx=0, rightIx=0;   // route left-of-centre sources into a left gutter, the rest into a right gutter (so a left branch doesn't detour across the whole diagram)
