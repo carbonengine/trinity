@@ -403,7 +403,7 @@ const FLOWS = [
 
 /* ============ ANIMATION: pose sampling → skinning matrices → GPU ============ */
 { id:'animation-skinning', title:'Animation pose → skinning', kind:'activity', phase:'update', subs:['anim','object','geometry','hal'],
-  purpose:'Per frame, a skinned object samples its animation tracks, blends layers, applies procedural bone offsets, walks the skeleton to world space, builds skinning matrices (invBind × world), pushes them through a frame-delay queue (for cloth sync), remaps bones per mesh-area at GetBatches time, and uploads the matrix palette to the vertex-shader constant buffer.',
+  purpose:'Per frame, a skinned object samples its animation tracks, blends layers, applies procedural bone offsets, walks the skeleton to world space, builds skinning matrices (invBind × world), pushes them through a circular queue (supports a cloth-sync frame delay — 0 in practice), remaps bones per mesh-area at GetBatches time, and uploads the matrix palette to the vertex-shader constant buffer.',
   nodes:[
     {id:'s',kind:'start',label:'frame update'},
     {id:'d0',kind:'decision',label:'dt ≥ updatePeriod & has skeleton?',fn:'m_updatePeriod'},
@@ -430,7 +430,7 @@ const FLOWS = [
 
 /* ============ PARTICLE SIMULATION (CPU vs GPU paths) ============ */
 { id:'particle-sim', title:'Particle simulation (CPU / GPU)', kind:'activity', phase:'update', subs:['particle','render','hal'],
-  purpose:'Trinity runs two parallel particle systems. The CPU system (Tr2ParticleSystem) ages/culls, applies forces and integrates per particle across worker threads, then uploads a vertex buffer. The GPU system (Tr2GpuParticleSystem) does emission, physics, frustum-cull and sort entirely in compute shaders and draws via DrawInstancedIndirect. Same lifecycle, different execution domain.',
+  purpose:'Trinity runs two parallel particle systems. The CPU system (Tr2ParticleSystem) ages/culls, applies forces and integrates per particle across worker threads; the render path then uploads the vertex buffer. The GPU system (Tr2GpuParticleSystem) does emission, physics, frustum-cull and sort entirely in compute shaders and draws via DrawInstancedIndirect. Same lifecycle, different execution domain.',
   nodes:[
     {id:'s',kind:'start',label:'particle update'},
     {id:'d0',kind:'decision',label:'CPU or GPU system?'},
@@ -496,7 +496,7 @@ const FLOWS = [
     {id:'scene',label:'EveSpaceScene',sub:'scene',desc:'Renders pickable IDs into a 1×1 target, then (a later frame) resolves the read-back pixel to an object / area.'},
     {id:'pick',label:'Tr2PickBuffer',sub:'picking',desc:'The 1×1 picking render target (object-ID + area-ID) plus its depth.'},
     {id:'ctx',label:'Tr2RenderContext',sub:'render',desc:'Records the picking draws (RM_PICKING technique) into the pick buffer.'},
-    {id:'rb',label:'PendingReadback',sub:'picking',desc:'A queued GPU→CPU read-back of the pick pixel, polled across frames until the submit frame has finished on the GPU, then mapped and decoded.'},
+    {id:'rb',label:'PendingReadback',sub:'picking',desc:'A queued GPU→CPU read-back of the pick pixel (mapped non-blocking at submit), polled across frames until the submit frame has finished on the GPU, then decoded.'},
   ],
   steps:[
     {n:1,from:'caller',to:'scene',label:'PickAsyncObjectAndArea(x, y)',note:'immediate=false (async)'},
@@ -705,7 +705,7 @@ const FLOWS = [
 
 /* ============ GPU DEVICE / RENDER-CONTEXT STARTUP (DX12) ============ */
 { id:'device-startup', title:'GPU device startup (DX12)', kind:'activity', phase:'startup', subs:['hal','render'],
-  purpose:'Tr2PrimaryRenderContextAL::CreateDevice (DX12 backend) brings up the graphics device and primary render context: it picks a DXGI adapter, creates a D3D12 device (Feature Level 12.1 for ray tracing, falling back to 12.0), allocates descriptor heaps, a command queue and swap chain, sets up per-frame command allocators + a present fence, creates the indirect command signatures used by GPU-driven rendering, and fires OnContextCreated so dependent systems initialise.',
+  purpose:'Tr2PrimaryRenderContextAL::CreateDevice (DX12 backend) brings up the graphics device and primary render context: it picks a DXGI adapter, creates a D3D12 device (Feature Level 12.1, falling back to 12.0 only if creation fails; ray tracing additionally requires tier ≥ 1.1), allocates descriptor heaps, a command queue and swap chain, sets up per-frame command allocators + a present fence, creates the indirect command signatures used by GPU-driven rendering, and fires OnContextCreated so dependent systems initialise.',
   nodes:[
     {id:'s',kind:'start',label:'app requests a device'},
     {id:'n1',kind:'action',label:'CreateDevice (destroy prior; store present params)',at:'m_focusWindow = focusWindow',detail:'Destroys any prior device, stores present parameters + focus window, and optionally enables the D3D12 debug layer.'},
