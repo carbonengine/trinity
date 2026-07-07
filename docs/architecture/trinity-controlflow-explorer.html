@@ -567,7 +567,7 @@ const FLOWS = [
     {from:'d2',to:'n13',label:'yes'},{from:'d2',to:'n14',label:'no'},
     {from:'n13',to:'n15'},{from:'n14',to:'n15'},{from:'n15',to:'e'},
   ],
-  related:['frame-pipeline','draw-submission'],
+  related:['frame-pipeline','draw-submission','upscaler-init'],
   sources:[{label:'Tr2PostProcessRenderer.cpp',path:'trinity/PostProcess/Tr2PostProcessRenderer.cpp'}] },
 
 /* ============ TILED LIGHT CULLING ============ */
@@ -706,8 +706,33 @@ const FLOWS = [
     {from:'d0',to:'n4',label:'DXR (12.1)'},{from:'d0',to:'n3',label:'no'},{from:'n3',to:'n4'},
     {from:'n4',to:'n5'},{from:'n5',to:'n6'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'e'},
   ],
-  related:['gdpr','draw-submission','rt-build'],
+  related:['gdpr','draw-submission','rt-build','upscaler-init'],
   sources:[{label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'}] },
+
+/* ============ UPSCALER / DLSS FRAME-GENERATION SETUP ============ */
+{ id:'upscaler-init', title:'Upscaler / DLSS-G setup', kind:'activity', phase:'startup', subs:['post','hal'],
+  purpose:'How an upscaler is brought up on DX12. NVidia Streamline is initialised (slInit) and attached to the device, and the device registers swapchain create/destroy hooks. An upscaling context is created for the chosen technique (DLSS / FSR3 / XeSS). Enabling DLSS is a plain feature toggle, but enabling DLSS Frame Generation (DLSS-G) must DESTROY and RECREATE the swapchain (through the Streamline proxy) so generated frames can be injected at present.',
+  nodes:[
+    {id:'s',kind:'start',label:'upscaler requested'},
+    {id:'n1',kind:'action',label:'Streamline::Init (slInit; DLSS / DLSS-G / Reflex; manual hooking)',at:'s_slInit( pref',detail:'Loads the Streamline features with manual hooking + OTA updates; fails gracefully if the driver is out of date (→ falls back to FSR/XeSS/off).'},
+    {id:'n2',kind:'action',label:'register swapchain create / destroy hooks',at:'s_swapchainCreator = creator',detail:'The device hands Streamline s_swapchainCreator / s_swapchainDestroyer callbacks so DLSS-G can rebuild the swapchain later.'},
+    {id:'n3',kind:'action',label:'Attach (slSetD3DDevice)',at:'s_slSetD3DDevice( device )',detail:'Binds Streamline to the D3D12 device — which was itself created through the Streamline-proxied SlD3D12CreateDevice at device startup.'},
+    {id:'n4',kind:'action',label:'select technique · CreateContext (DLSS / FSR3 / XeSS)',fn:'Tr2UpscalingTechniqueAL::CreateContext',detail:'Creates the upscaling context for the chosen technique + setting; FSR3 / XeSS run as plain compute, DLSS / DLSS-G go through Streamline.'},
+    {id:'n5',kind:'action',label:'Toggle(SP_DLSS): load feature + create DLSS plugin',at:'new Tr2DlssPlugin( 0, false )',detail:'slSetFeatureLoaded(DLSS), then instantiate the DLSS plugin.'},
+    {id:'d0',kind:'decision',label:'frame generation (DLSS-G)?',at:'plugin == StreamlineUtils::SP_DLSSG'},
+    {id:'n6',kind:'action',label:'destroy swapchain',at:'s_swapchainDestroyer()',detail:'DLSS-G needs the swapchain rebuilt through the Streamline proxy, so it is torn down first (and Reflex prepared).'},
+    {id:'n7',kind:'action',label:'slSetFeatureLoaded(DLSS-G)',at:'s_slSetFeatureLoaded( pluginId, enable )',detail:'Loads the frame-generation feature in Streamline.'},
+    {id:'n8',kind:'action',label:'EnableFrameGeneration',at:'EnableFrameGeneration( enable )',detail:'Ensures DLSS is on, then enables frame generation on the DLSS plugin.'},
+    {id:'n9',kind:'action',label:'recreate swapchain (via Streamline proxy)',at:'s_swapchainCreator()',detail:'The new swapchain is created through Streamline so generated frames can be injected at present time.'},
+    {id:'e',kind:'end',label:'upscaler ready'},
+  ],
+  edges:[
+    {from:'s',to:'n1'},{from:'n1',to:'n2'},{from:'n2',to:'n3'},{from:'n3',to:'n4'},{from:'n4',to:'n5'},{from:'n5',to:'d0'},
+    {from:'d0',to:'e',label:'DLSS only'},
+    {from:'d0',to:'n6',label:'DLSS-G'},{from:'n6',to:'n7'},{from:'n7',to:'n8'},{from:'n8',to:'n9'},{from:'n9',to:'e'},
+  ],
+  related:['device-startup','post-process'],
+  sources:[{label:'Tr2StreamlineALDx12.cpp',path:'trinityal/dx12/Tr2StreamlineALDx12.cpp'},{label:'Tr2UpscalingAL.cpp',path:'trinityal/src/upscaling/Tr2UpscalingAL.cpp'}] },
 ];
 
 /* ============================ ENGINE ============================ */
