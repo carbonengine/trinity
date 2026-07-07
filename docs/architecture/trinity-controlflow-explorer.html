@@ -3,7 +3,7 @@
 <!-- Trinity Engine · Control-Flow Explorer — self-contained, no external deps. Opens by double-click.
      Separate from trinity-architecture-explorer.html (the class diagrams). Visualises runtime control flows
      as sequence & activity diagrams, grouped by phase, hierarchical (drill into sub-flows), with search + filters.
-     Diagram data is grounded in the actual trinity source (carbonengine/trinity @ v4.0.1). -->
+     Diagram data is grounded in the actual trinity source (carbonengine/trinity @ v4.0.2). -->
 <style>
   :root{
     --bg:#0d1117; --panel:#161b22; --panel2:#1b2028; --line:#2b323c; --fg:#e6edf3; --muted:#8b97a7;
@@ -122,7 +122,7 @@
 </style>
 <div id="app">
   <header>
-    <h1>Trinity Engine <small>· Control-Flow Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.1" target="_blank" rel="noopener">v4.0.1</a></h1>
+    <h1>Trinity Engine <small>· Control-Flow Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v4.0.2" target="_blank" rel="noopener">v4.0.2</a></h1>
     <span class="crumb" id="crumb">Flow overview</span>
     <button id="back" style="display:none">&larr; Overview</button>
     <input id="search" placeholder="Search flows / steps / functions…" list="allnames" autocomplete="off"/>
@@ -167,7 +167,7 @@
             nodes:[...], edges:[...]        (activity),
             sources:[{label,path}], related:[flowId] }
    ============================================================================================ */
-const REPO='carbonengine/trinity', REF='v4.0.1';
+const REPO='carbonengine/trinity', REF='v4.0.2';
 const PHASES = [
   {id:'startup', label:'Startup / Build', color:'#8a7de0'},
   {id:'update',  label:'Per-frame · Update', color:'#3aa0e0'},
@@ -183,7 +183,7 @@ const SUBS = {  // short subsystem labels (for the participant tags / filter)
   picking:'Eve · Picking',
 };
 
-/* FLOWS — traced from the actual trinity source (paths verified against carbonengine/trinity @ v4.0.1).
+/* FLOWS — traced from the actual trinity source (paths verified against carbonengine/trinity @ v4.0.2).
    Each codeable node is anchored to source by `fn` (a symbol) or `at` (an exact code substring). When the engine
    changes, re-sync this data: run `node docs/architecture/tools/controlflow/audit.js` and see that dir's UPDATING.md. */
 const FLOWS = [
@@ -1054,7 +1054,7 @@ function fitContent(a,b,c,d){ const gw=Math.max(1,c-a), gh=Math.max(1,d-b);
 
 /* ============================ SOURCE-CODE VIEWER ============================
    Double-click a node (or a sequence message) → fetch the flow's source file(s) from GitHub raw
-   (carbonengine/trinity @ v4.0.1), show them as tabs, and — grounded in the ACTUAL fetched file —
+   (carbonengine/trinity @ v4.0.2), show them as tabs, and — grounded in the ACTUAL fetched file —
    locate the node's function (from its `fn` symbol) by searching the text, then scroll to & highlight
    that line. No hardcoded line numbers: the target line is found in the real source at open time. */
 const cv=document.getElementById('codeview'), cvbody=document.getElementById('cvbody');
