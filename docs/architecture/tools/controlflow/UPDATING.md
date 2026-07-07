@@ -1,0 +1,103 @@
+# Updating the Trinity Control-Flow Explorer
+
+`../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
+20 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
+source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
+snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
+drift and must be re-checked. `audit.js` makes that a *list you act on* instead of re-reading every flow.
+
+> The explorer fetches source **live from GitHub at a pinned tag** — `const REPO='carbonengine/trinity', REF='v4.0.1'`
+> near the top of the `<script>` (also the header version badge). The diagram and the fetched code are only mutually
+> consistent at that tag. **Bumping `REF` without re-auditing will mismatch them** — do both.
+
+## What's automatic vs. manual
+
+| Part | On a source change |
+| --- | --- |
+| Renderers, focus/selection, search, code-viewer + `cv*` resolver | nothing — source-agnostic |
+| Code shown in the viewer | bump `REF` (one constant + the badge `href`/text) → follows the new tag |
+| `FLOWS[]` node/edge structure, purposes, `detail`, `note` | **manual** (editorial) |
+| Node **anchors** (`fn` symbols / `at` code-substrings) | **manual**, drift caught by `audit.js` |
+| `sources[]` file lists, `sub` / `related` cross-refs | **manual**, drift caught by `audit.js` |
+
+Nothing in `FLOWS[]` can be auto-generated — the flows are curated narratives traced from the real `.cpp`. The tool
+does not *write* data; it tells you which anchors/refs broke so you can fix them by hand.
+
+## The anchor model (what actually breaks)
+
+Every codeable node resolves to source one of three ways (see `showCode` in the HTML):
+
+- **`fn:'Symbol'`** — a function/variable name (optionally `Class::method`). The resolver scans the flow's `sources`
+  for it. Use for anything with a clean, reasonably-unique symbol. A `Class::method` whose def isn't in the flow's
+  sources triggers a repo-wide **tree fetch** at `REF` (audit lists these as *needs-live* — they can't be verified
+  offline but resolve in the running explorer).
+- **`at:'literal code substring'`** — an exact code fragment the resolver finds on a `cvStrip`'d line (comments/string
+  literals blanked). Use when `fn` is ambiguous: overloaded names (e.g. two `RenderFog`), backend files with few clean
+  symbols, or when you must land on a specific *line inside* a larger function (an inline sub-step). Robust to
+  line-number shifts; breaks only if that code text changes.
+- **neither** — the node just opens the flow's first file at the top. Fine for structural decisions (`"already
+  loaded?"`) and prose steps; `audit.js` lists these as *unanchored (informational)*, not errors.
+
+Sequence **messages** with no `at` resolve from `<targetParticipant.label>::<message.label>` — so their code-mark
+follows the message text; rename the method and you rename the label. Participants (class boxes) carry a `desc` and are
+searchable/selectable but are **not** code-anchored.
+
+## Routine update after code changes
+
+> **Audit the same source you pin.** `audit.js` scans your **local working tree** (`git ls-files` + files on disk),
+> not the `REF` tag. Before auditing, make the tree match the tag: `git checkout <tag>` and run, or confirm
+> `git diff <tag> HEAD -- trinity/ trinityal/` is empty. Also **push the tag** — the viewer fetches raw files at `REF`,
+> so an unpushed ref 404s.
+
+1. **Bump the version** — set `REPO`/`REF` (search `const REF`) and the header badge to the new tag.
+2. **Run the audit** — `node docs/architecture/tools/controlflow/audit.js` (read-only, exits non-zero on real problems).
+   Act on the three actionable sections:
+   - **BROKEN ANCHORS** — a declared `fn`/`at` no longer resolves. The function was renamed/removed, or the `at` text
+     changed. Fix the anchor (or re-point the node). This is the main drift signal.
+   - **DANGLING CROSS-REFS** — a `sub` / `related` / edge points at a missing flow or node id. Fix or remove it.
+   - **MISSING / UNTRACKED SOURCE FILES** — a flow lists a `sources` path that's gone (renamed/moved) or not
+     git-tracked. Update the path.
+   The *needs-live* and *unanchored* sections are informational — scan them to confirm nothing that *should* be
+   anchored slipped into them.
+3. **Verify in the browser** — layout is auto-computed at render time, so the tool does not check it. Open the HTML,
+   open the changed flow(s), confirm no node overlaps, double-click a couple of changed nodes (right file + line),
+   and check any `↗` drill chips. (Preview locally with any static server, e.g. `python -m http.server`, then open
+   the file; the code viewer needs the tag pushed to GitHub.)
+
+## Handling specific changes
+
+- **Function renamed** → update the node's `fn` (audit BROKEN points at it). If it was only reachable via an `at`
+  fragment that included the name, update the `at` text too.
+- **Code moved within a file / line shifted** → `fn` anchors are unaffected; `at` anchors are fine as long as the
+  matched *text* is unchanged. Only a changed code line breaks an `at`.
+- **Source file renamed/moved/removed** → update that flow's `sources[].path` (audit MISSING). If the anchored symbol
+  moved to a different file, add/point `sources` at the new file.
+- **Overloaded / duplicated symbol** (a new same-named function appears) → an `fn` may now open the wrong def; switch
+  that node to an `at` fragment unique to the intended line.
+- **Flow removed** → delete the flow object and scrub every `sub`/`related` that referenced its id (audit DANGLING
+  lists them).
+
+## Adding a new flow
+
+Same recipe used for the existing 20 (keeps everything source-true):
+
+1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
+   not invent steps.
+2. **Anchor every codeable node** — prefer `fn`; use `at` for overloads / backend files / inline sub-steps. Verify each
+   substring/symbol against source *before* committing (a quick `git grep -n` per anchor).
+3. **Wire it in** — set `phase` (startup/update/render/gpu/ondemand) + `subs` (keys in `SUBS`), `sources[]`, and
+   `related[]`; add a `sub:'new-flow-id'` on the node/message in a parent flow that drills into it, and add the new id
+   to that parent's `related`.
+4. **Audit + browser-verify** — `audit.js` must show the new nodes resolving (no BROKEN) and all refs valid; then open
+   it in the browser for 0-overlap layout, code-marking, and drills.
+
+## Tools
+
+| Script | Purpose |
+| --- | --- |
+| `audit.js` | Re-run the explorer's own `cv*` resolver over the local tree and report broken anchors, dangling `sub`/`related`/edges, and missing/untracked `sources`. Read-only; exits non-zero on real problems. `CF_EXPLORER_HTML=<path>` overrides the target HTML. |
+
+Transient outputs (if any tool ever writes them) use a leading `_` and are git-ignored by
+`docs/architecture/tools/.gitignore`. The audit extracts the resolver *from the HTML*, so it can never drift from the
+live code-viewer behaviour.
