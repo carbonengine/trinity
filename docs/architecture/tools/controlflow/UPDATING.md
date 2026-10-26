@@ -1,7 +1,7 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-40 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+43 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
@@ -94,7 +94,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 40 (keeps everything source-true):
+Same recipe used for the existing 43 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
