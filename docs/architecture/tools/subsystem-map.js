@@ -15,6 +15,7 @@ module.exports = {
   // directory → subsystem (first matching prefix wins). trinity/<X> where the dir name IS the subsystem id.
   dirRules: [
     { prefix: 'trinityal/', subsystem: 'trinityal' },
+    { prefix: 'shadercompiler/', subsystem: 'ShaderCompiler' },   // offline effect compiler (tests/ already excluded by trackedSources)
     ...['Curves','Controllers','Particle','Resources','PostProcess','Sprite2d','Shader','UI',
         'Utilities','Interior','Lights','Font','Wod','Raytracing','Audio','RenderJob']
         .map(d => ({ prefix: 'trinity/' + d + '/', subsystem: d })),
@@ -22,7 +23,7 @@ module.exports = {
   fileOverrides: overrides.fileOverrides,     // shared-zone files → subsystem
   classOverrides: overrides.classOverrides,   // individual classes that override their file's subsystem
   // generator macros that DEFINE a type as their first argument, e.g. SOCKET_PARAM_DECLARE(EveSocketParameterBool, bool)
-  defMacros: ['SOCKET_PARAM_DECLARE'],
+  defMacros: ['SOCKET_PARAM_DECLARE', 'SOF_PARAM_DECLARE'],
   // subsystems present in the explorer but NOT backed by scannable trinity source (external framework / curated-only)
   externalSubsystems: ['Blue'],
   // Known types referenced by the data that live OUTSIDE tracked trinity source (vcpkg math, Blue framework, shader-only,

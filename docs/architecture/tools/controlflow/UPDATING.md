@@ -1,7 +1,7 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-21 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+32 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
@@ -94,7 +94,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 21 (keeps everything source-true):
+Same recipe used for the existing 32 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
@@ -107,9 +107,18 @@ Same recipe used for the existing 21 (keeps everything source-true):
      between independent entry calls). A flow may have more than one `start`.
    - Edges are `{from, to, label?}` objects.
    - Sequence `frames` use **0-based step indexes** (`from:0` is step `n:1`); renumbering steps means shifting frames.
-   - `sources[]` may list any git-tracked file, including shader `.fx` sources under `shaders/` (several flows do).
+   - `sources[]` may list any git-tracked file, including shader `.fx` sources under `shaders/` (several flows do) and
+     the offline compiler under `shadercompiler/` (effect-compile; its `subs` key is `shadercompiler`).
+   - A `sub` on a `start` or `end` node is never opened; put the drill-down on an action / decision node.
+   - Anchor a step at the line it narrates, not just its function: when the same line text occurs earlier in the
+     sources (e.g. `cmf::ComputeWorldTransforms` is also called inside `UpdateAimingBone`), pick a neighbouring line
+     that is unique, and say in the detail which call the step is about.
 4. **Audit + browser-verify** — `audit.js` must show the new nodes resolving (no BROKEN) and all refs valid; then open
    it in the browser for 0-overlap layout, code-marking, and drills.
+5. **Have the content re-verified** — a second reader who traces each node against the code catches what the audit
+   cannot: call-order mistakes (e.g. GatherBatches runs before the light gathering in `EveSpaceScene::BeginRender`),
+   missing failure / early-out edges, and anchors whose first match is an unrelated earlier line. In the v8.0.0 pass
+   every new and existing flow had at least one such finding.
 
 ## Tools
 

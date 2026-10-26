@@ -60,7 +60,9 @@ function scanDecls(defMacros){
     .map(s => s.replace(/\b(public|private|protected|virtual)\b/g, '').replace(/<[^>]*>/g, '').trim()).filter(Boolean).join(',');
   const decls = [];
   files.forEach(rel => {
-    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    // blank comments and string / raw-string literal contents (same length, newlines kept) so commented-out code and
+    // code embedded in strings (e.g. the Metal prelude in shadercompiler/MSLInclude.h) are not taken as definitions
+    const text = blankCommentsAndStrings(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
     const re = new RegExp(reSrc, 'g');
     let m;
     while ((m = re.exec(text)) !== null){
@@ -69,6 +71,11 @@ function scanDecls(defMacros){
       const lineStart = text.lastIndexOf('\n', m.index) + 1;
       const lineEnd = text.indexOf('\n', m.index); const line = text.slice(lineStart, lineEnd < 0 ? text.length : lineEnd);
       if (/#\s*define/.test(line)) continue;                              // skip the macro's own #define line
+      // …and the continuation lines of a multi-line #define body (previous physical lines ending in '\')
+      let ls = lineStart, inMacro = false;
+      while (ls > 0){ const pe = ls - 1; const ps = text.lastIndexOf('\n', pe - 1) + 1; const prev = text.slice(ps, pe).replace(/\r$/, '');
+        if (!/\\\s*$/.test(prev)) break; if (/#\s*define/.test(prev)){ inMacro = true; break; } ls = ps; }
+      if (inMacro) continue;
       const kind = m[1] ? (/BLUE_(?:INTERFACE|ABSTRACT)/.test(m[0]) ? 'interface' : 'class')
                  : m[3] ? m[3]
                  : m[6] ? 'enum'
@@ -77,6 +84,29 @@ function scanDecls(defMacros){
     }
   });
   return decls;
+}
+
+// replace the contents of //, /* */ comments, "…" / '…' literals and C++ raw strings R"d(…)d" with spaces, keeping
+// length and newlines so match offsets and line numbers stay valid
+function blankCommentsAndStrings(src){
+  const out = src.split('');
+  const blank = (a, b) => { for (let k = a; k < b; k++) if (out[k] !== '\n') out[k] = ' '; };
+  let i = 0;
+  while (i < src.length){
+    const c = src[i], d = src[i + 1];
+    if (c === '/' && d === '/'){ const e = src.indexOf('\n', i); const end = e < 0 ? src.length : e; blank(i, end); i = end; continue; }
+    if (c === '/' && d === '*'){ const e = src.indexOf('*/', i + 2); const end = e < 0 ? src.length : e + 2; blank(i, end); i = end; continue; }
+    if (c === 'R' && d === '"' && !/[A-Za-z0-9_]/.test(src[i - 1] || '')){
+      const open = src.indexOf('(', i + 2);
+      if (open > 0 && open - i < 20){ const delim = ')' + src.slice(i + 2, open) + '"'; const e = src.indexOf(delim, open); const end = e < 0 ? src.length : e + delim.length; blank(i + 2, end - 1); i = end; continue; }
+    }
+    if (c === '"' || c === "'"){
+      let j = i + 1; while (j < src.length && src[j] !== c && src[j] !== '\n'){ if (src[j] === '\\') j++; j++; }
+      blank(i + 1, j); i = j + 1; continue;
+    }
+    i++;
+  }
+  return out.join('');
 }
 
 // names of every NAMED namespace defined in tracked source (`namespace X {`). Kept separate from scanDecls so the
