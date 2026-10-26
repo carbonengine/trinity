@@ -53,7 +53,7 @@ function scanDecls(defMacros){
     ? '|\\b(?:' + defMacros.map(esc).join('|') + ')\\(\\s*([A-Za-z_]\\w*)\\s*,' : '';
   //  g1=BLUE name  g2=BLUE bases (":…" up to { or ;)  g3=struct/class/union kw  g4=name  g5=bases  g6=enum name  g7=macro name
   const reSrc = '\\bBLUE_(?:CLASS|INTERFACE|ABSTRACT_CLASS|ABSTRACTCLASS|TEMPLATE_CLASS|SINGLETON|STRUCT)\\(\\s*([A-Za-z_]\\w*)\\s*\\)(\\s*:[^{;]*)?'
-    + '|\\b(struct|class|union)\\s+([A-Za-z_]\\w*)\\b(?:\\s+final)?\\s*(:[^{;]*)?\\{'
+    + '|\\b(struct|class|union)\\s+(?:alignas\\s*\\([^)]*\\)\\s*)?([A-Za-z_]\\w*)\\b(?!\\s*::)(?:\\s+final)?\\s*(:[^{;]*)?\\{'   // (?!::) skips qualified specialisations, e.g. struct std::hash<X> {
     + '|\\benum(?:\\s+class)?\\s+([A-Za-z_]\\w*)\\b\\s*(?::[^{]*)?\\{'
     + macroAlt;
   const cleanBases = raw => !raw ? '' : raw.replace(/^\s*:/, '').split(',')

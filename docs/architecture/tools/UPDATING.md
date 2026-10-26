@@ -59,6 +59,9 @@ read meaning. A clean audit can still hide:
 - **Wrong edge kinds** — `comp` (owned / held by value or strong pointer) vs `use` (parameter, raw pointer, transient).
 - **Untrue `p` / `DETAIL` / `purpose` / `deps` text** — behaviour changes (a removed feature, a moved responsibility)
   leave the names intact. Every `deps` reason should name something the subsystem actually includes or uses.
+  A quick cross-check is to map every `#include` of a subsystem's files to the subsystem owning the header and diff
+  that against `deps`. Expect a few include-only hits (a header included but none of its symbols used — not a
+  dependency) and false negatives for `trinityal` (backend headers share names across DX11 / DX12 / Metal).
 - **Names that resolve to something else** — a curated name that exists only as a file name, a forward declaration
   or a `using` alias passes the name check (the audit also accepts any file basename). Several such entries were found
   in the v8.0.0 update (`TriRenderBatch`, `TriSequencer`, `IUILib`, `Tr2ConstantBuffer`).

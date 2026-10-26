@@ -1,7 +1,7 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-32 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+40 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
@@ -94,7 +94,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 32 (keeps everything source-true):
+Same recipe used for the existing 40 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
@@ -118,7 +118,18 @@ Same recipe used for the existing 32 (keeps everything source-true):
 5. **Have the content re-verified** — a second reader who traces each node against the code catches what the audit
    cannot: call-order mistakes (e.g. GatherBatches runs before the light gathering in `EveSpaceScene::BeginRender`),
    missing failure / early-out edges, and anchors whose first match is an unrelated earlier line. In the v8.0.0 pass
-   every new and existing flow had at least one such finding.
+   every new and existing flow had at least one such finding. Recurring ones from the second pass:
+   - a step that runs *inside* another step's loop drawn as a straight chain (give it a back edge to the loop);
+   - a decision with one exit, or two edges between the same pair of nodes (yes / no to one target): split the
+     branch through an intermediate node instead;
+   - "default value" claims about a member that another path overwrites every frame (e.g. volumetric
+     `scaleFactor` / `castShadows`, set by `SetQuality` from the render driver's `PropagateSettings`): grep every
+     writer of the member, not just its initialiser;
+   - entry points claimed to be Python-reachable that are only C++ virtuals (check the `_Blue.cpp` exposure);
+   - a function described as running "per frame" that also has extra callers (picking, background / UI object
+     paths) re-running it with another frustum.
+6. **Check the structure** — every node reachable from a `start`, no dead-end actions, every decision with at least
+   two labelled exits, no duplicate edges, sequence `frames` inside the step range. The audit does not check this.
 
 ## Tools
 

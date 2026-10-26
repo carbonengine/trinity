@@ -31,7 +31,7 @@ module.exports = {
   // flagged as a rename/removal. Maintain by hand: if the audit flags a name as removed but it's genuinely external
   // (a new vcpkg/Blue type), add it here; if a listed type comes into tracked source, drop it.
   externalTypes: [
-    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','CcpParser::Program','Color',
+    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','ICurveSetDriver','CcpParser::Program','Color',
     'IBlueEvents','IBluePlacementObserver','ICacheable','IInitialize','IListNotify','INotify',
     'IRoot','IBlueResource','ISimTimeRebaseNotify','ITr2BoxVolume','ITr2AudEmitter','ITr2Audio','ITriColorFunction','ITriCurveLength','ITriFunction',
     'ITriObserverLocal','ITriQuaternionFunction','ITriScalarFunction','ITriVectorFunction','Matrix','Plane',
