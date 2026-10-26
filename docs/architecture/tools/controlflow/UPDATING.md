@@ -1,13 +1,13 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-20 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+21 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
 drift and must be re-checked. `audit.js` makes that a *list you act on* instead of re-reading every flow.
 
-> The explorer fetches source **live from GitHub at a pinned tag** — `const REPO='carbonengine/trinity', REF='v4.0.1'`
+> The explorer fetches source **live from GitHub at a pinned tag** — `const REPO='carbonengine/trinity', REF='v8.0.0'`
 > near the top of the `<script>` (also the header version badge). The diagram and the fetched code are only mutually
 > consistent at that tag. **Bumping `REF` without re-auditing will mismatch them** — do both.
 
@@ -31,11 +31,19 @@ Every codeable node resolves to source one of three ways (see `showCode` in the 
 - **`fn:'Symbol'`** — a function/variable name (optionally `Class::method`). The resolver scans the flow's `sources`
   for it. Use for anything with a clean, reasonably-unique symbol. A `Class::method` whose def isn't in the flow's
   sources triggers a repo-wide **tree fetch** at `REF` (audit lists these as *needs-live* — they can't be verified
-  offline but resolve in the running explorer).
+  offline but resolve in the running explorer). **The viewer opens the best-ranked hit: a definition first, else a
+  use in a check context (`if` / `==` / `&&` / `!`), else a call, else any reference** (`cvBestMark`). So an `fn`
+  can *resolve* (audit OK) yet open the wrong line — e.g. `fn:'m_enableShadows'` (a member) opened its first
+  check-context use (an unrelated `&& m_enableShadows` in `Update`), and `fn:'RenderShadows'` opens the flow's own `EveSpaceScene::RenderShadows`
+  definition rather than the `m_rtManager->RenderShadows(…)` call the node means. Data members, template helpers
+  and pure-virtual methods have no definition in the `.cpp`, so they hit this most often — anchor those with `at`.
 - **`at:'literal code substring'`** — an exact code fragment the resolver finds on a `cvStrip`'d line (comments/string
-  literals blanked). Use when `fn` is ambiguous: overloaded names (e.g. two `RenderFog`), backend files with few clean
-  symbols, or when you must land on a specific *line inside* a larger function (an inline sub-step). Robust to
-  line-number shifts; breaks only if that code text changes.
+  literals blanked, so the needle must be real code and must not contain a string literal). It opens the **first**
+  matching line, scanning `sources` in the listed order, and always wins over `fn`. Use it when `fn` is ambiguous:
+  overloaded names (e.g. two `RenderFog`), members, backend files with few clean symbols, or a specific *line inside*
+  a larger function (an inline sub-step). Make it unique (`git grep -n -F '<needle>' -- <sources>`), or at least make
+  sure the first hit in source order is the intended one. Robust to line-number shifts; breaks only if that code text
+  changes.
 - **neither** — the node just opens the flow's first file at the top. Fine for structural decisions (`"already
   loaded?"`) and prose steps; `audit.js` lists these as *unanchored (informational)*, not errors.
 
@@ -60,6 +68,12 @@ searchable/selectable but are **not** code-anchored.
      git-tracked. Update the path.
    The *needs-live* and *unanchored* sections are informational — scan them to confirm nothing that *should* be
    anchored slipped into them.
+   **A clean audit only proves the anchors resolve.** It does not check that a node opens the *intended* line (see the
+   ranking rule above), that steps are still in code order, or that `purpose` / `detail` / `note` / participant
+   `desc` text is still true. After a release with real engine changes, also diff each flow's sources between the old
+   and new tag (`git diff <old> <new> -- <sources>`) and re-read the narrated functions for every flow whose sources
+   changed — the v4.0.2→v8.0.0 update found most of its errors this way (e.g. the GPU-picking rewrite, the removed
+   resource sets, the moved light-manager creation), none of which the audit reported.
 3. **Verify in the browser** — layout is auto-computed at render time, so the tool does not check it. Open the HTML,
    open the changed flow(s), confirm no node overlaps, double-click a couple of changed nodes (right file + line),
    and check any `↗` drill chips. (Preview locally with any static server, e.g. `python -m http.server`, then open
@@ -80,7 +94,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 20 (keeps everything source-true):
+Same recipe used for the existing 21 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
@@ -88,7 +102,12 @@ Same recipe used for the existing 20 (keeps everything source-true):
    substring/symbol against source *before* committing (a quick `git grep -n` per anchor).
 3. **Wire it in** — set `phase` (startup/update/render/gpu/ondemand) + `subs` (keys in `SUBS`), `sources[]`, and
    `related[]`; add a `sub:'new-flow-id'` on the node/message in a parent flow that drills into it, and add the new id
-   to that parent's `related`.
+   to that parent's `related`. Data-shape notes:
+   - Activity node kinds are `start`, `action`, `decision` and `end` (there is no `fork`; use a decision for a choice
+     between independent entry calls). A flow may have more than one `start`.
+   - Edges are `{from, to, label?}` objects.
+   - Sequence `frames` use **0-based step indexes** (`from:0` is step `n:1`); renumbering steps means shifting frames.
+   - `sources[]` may list any git-tracked file, including shader `.fx` sources under `shaders/` (several flows do).
 4. **Audit + browser-verify** — `audit.js` must show the new nodes resolving (no BROKEN) and all refs valid; then open
    it in the browser for 0-overlap layout, code-marking, and drills.
 

@@ -79,6 +79,20 @@ function scanDecls(defMacros){
   return decls;
 }
 
+// names of every NAMED namespace defined in tracked source (`namespace X {`). Kept separate from scanDecls so the
+// candidate / unclassified lists stay type-only; audit.js uses it only to accept curated rows of kind "namespace"
+// (e.g. PostProcessBlur, Tr2RenderContextEnum) as defined.
+function scanNamespaces(){
+  const names = new Set();
+  trackedSources().forEach(rel => {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const re = /\bnamespace\s+([A-Za-z_]\w*)\s*\{/g;
+    let m;
+    while ((m = re.exec(text)) !== null) names.add(m[1]);
+  });
+  return names;
+}
+
 // file(+class) -> subsystem id, or null if it falls in a shared zone the map doesn't cover yet
 function makeClassifier(map){
   return function classify(name, file){
@@ -90,4 +104,4 @@ function makeClassifier(map){
   };
 }
 
-module.exports = { ROOT, HTML, extractLiteral, getData, trackedSources, scanDecls, makeClassifier, esc };
+module.exports = { ROOT, HTML, extractLiteral, getData, trackedSources, scanDecls, scanNamespaces, makeClassifier, esc };

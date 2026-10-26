@@ -20,6 +20,7 @@ const classify = lib.makeClassifier(map);
 const decls = lib.scanDecls(map.defMacros);
 
 const defined = new Set(decls.map(d => d.name));
+lib.scanNamespaces().forEach(n => defined.add(n));   // curated "namespace" rows (PostProcessBlur, Tr2RenderContextEnum…)
 const declsByName = {}; decls.forEach(d => { (declsByName[d.name] = declsByName[d.name] || []).push(d); });
 const ownFile = new Set(lib.trackedSources().map(p => path.basename(p).replace(/\.[^.]+$/, '').toLowerCase()));
 const resolvable = n => defined.has(n) || ownFile.has(n.toLowerCase());

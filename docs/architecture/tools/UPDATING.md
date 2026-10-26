@@ -7,7 +7,7 @@ exist, how they relate, what each does — is a **hand-curated snapshot** pinned
 on* instead of a manual re-read of the whole codebase.
 
 > The explorer fetches source **live from GitHub at a pinned tag** (`REPO`/`REF` near the bottom of the HTML — currently
-> `carbonengine/trinity` @ `v4.0.1`, also shown in the header version badge). The map and the fetched code are only
+> `carbonengine/trinity` @ `v8.0.0`, also shown in the header version badge). The map and the fetched code are only
 > mutually consistent at that tag. **Bumping `REF` without updating the data will make them mismatch** — do both.
 
 ## What's automatic vs. manual
@@ -30,7 +30,7 @@ faithfully auto-generated — the tools detect drift and produce candidates; a h
 > disk), *not* the pinned `REF` tag. So before auditing, make the working tree match the tag you're about to pin:
 > either `git checkout <tag>` (then run the tools), or confirm they're equivalent with
 > `git diff <tag> HEAD -- trinity/ trinityal/` (empty = the engine source is identical, so auditing HEAD is valid for
-> that tag — this was the case for v4.0.1→v4.0.2). If they differ and you don't reconcile, the audit can report
+> that tag — this was the case for v4.0.1→v4.0.2 and for the v8.0.0 update). If they differ and you don't reconcile, the audit can report
 > "clean" while the map actually mismatches the code the explorer fetches. Also make sure the tag is **pushed to
 > GitHub** (`carbonengine/trinity`) — the code viewer fetches raw files at `REF`, so an unpushed/branch ref 404s.
 
@@ -39,12 +39,35 @@ faithfully auto-generated — the tools detect drift and produce candidates; a h
    1. *Renamed / removed nodes* → rename or delete them in `SUBSYS` / `MORE`.
    2. *Uncovered shared-zone types* → a new file under `trinity/Eve`, `trinity/Include`, or flat `trinity/*` the
       classifier can't place; add it to `overrides.json` (or a `classOverride`) **if** you want it shown.
-   3. *Dead / moved `DECL_FILE`* → fixed by step 4.
+   3. *Dead / moved `DECL_FILE`* → fixed by step 5.
    4. *Renamed / removed base types* → fix the base name in the affected rows.
    5. *Dangling edges* → the edge/dep points at a class that no longer exists; fix or remove it.
    6. *New candidate classes* (informational) → source types not shown; add any worth surfacing (see `regen-more.js`).
-3. **Refresh the code-viewer file map:** `node docs/architecture/tools/build-declmap.js --write`.
-4. **Verify:** open the HTML, drill into a couple of changed subsystems, open a code view (check the tab + line jump).
+3. **Review what the audit cannot see** (next section) for every subsystem whose files changed between the tags.
+4. **Re-teach the classifier** if you added classes in a shared zone: `node docs/architecture/tools/gen-overrides.js
+   --write`, then re-run the audit (§2 should no longer list the files you curated).
+5. **Refresh the code-viewer file map:** `node docs/architecture/tools/build-declmap.js --write`.
+6. **Verify:** open the HTML, drill into a couple of changed subsystems, open a code view (check the tab + line jump).
+
+## What the audit cannot see
+
+`audit.js` checks **names**: that curated classes, MORE bases and edge endpoints still exist in source. It does not
+read meaning. A clean audit can still hide:
+
+- **Wrong `h` (holds) lists** — e.g. a class listed as holding a type it only takes as a parameter or reaches through
+  a singleton. Check the members in the header.
+- **Wrong edge kinds** — `comp` (owned / held by value or strong pointer) vs `use` (parameter, raw pointer, transient).
+- **Untrue `p` / `DETAIL` / `purpose` / `deps` text** — behaviour changes (a removed feature, a moved responsibility)
+  leave the names intact. Every `deps` reason should name something the subsystem actually includes or uses.
+- **Names that resolve to something else** — a curated name that exists only as a file name, a forward declaration
+  or a `using` alias passes the name check (the audit also accepts any file basename). Several such entries were found
+  in the v8.0.0 update (`TriRenderBatch`, `TriSequencer`, `IUILib`, `Tr2ConstantBuffer`).
+
+How inheritance is drawn matters when fixing these: the detail view draws **inheritance arrows from each class's
+`b` list** (minus `HIDE_BASES`), and **composition / use arrows from the `edges` list**. `inh` entries in `edges` are
+not drawn there, so a wrong base must be fixed in `b`. In practice the reliable method is: diff each subsystem's
+files between the old and new tag (`git diff --name-status <old> <new> -- trinity/ trinityal/`), then re-read the
+headers of every changed key class and every new type.
 
 ## Handling specific changes
 
@@ -68,8 +91,14 @@ next to the scripts with a leading `_` (git-ignored).
 | `build-declmap.js [--write]` | Regenerate `DECL_FILE`. `--write` splices it into the HTML; otherwise writes `_declmap.txt`. |
 | `regen-more.js [Subsystem]` | Emit a **raw candidate** `MORE` from source (`_regen-more.txt`) for bootstrapping/bulk review. Not a drop-in — it over-lists bases and includes uncurated types. |
 | `gen-overrides.js [--write]` | Rebuild `overrides.json` from the curated data after you've hand-assigned new shared-zone classes. |
-| `explorer-lib.js` | Shared helpers (parse the HTML data blocks, scan source for type definitions, classify a file→subsystem). |
-| `subsystem-map.js` + `overrides.json` | The classifier config: directory rules for the clean subsystems, plus per-file / per-class overrides for the shared zones. |
+| `explorer-lib.js` | Shared helpers (parse the HTML data blocks, scan source for type definitions and named namespaces, classify a file→subsystem). |
+| `subsystem-map.js` + `overrides.json` | The classifier config: directory rules for the clean subsystems, per-file / per-class overrides for the shared zones, and `externalTypes`. |
+
+`externalTypes` (in `subsystem-map.js`) lists names the data references that are **defined outside tracked trinity
+source** — carbon-math value types, Blue / BlueExposure interfaces, external audio-API interfaces, `cmf::` types. The
+audit never flags these, so keep the list honest: add a name only after confirming it is external, and never add a
+name to silence the audit — a stale entry hides a real rename. Named C++ namespaces in trinity (e.g. `PostProcessBlur`,
+`Tr2RenderContextEnum`) are recognised by the audit and do not belong on the list.
 
 ## How classification works
 
