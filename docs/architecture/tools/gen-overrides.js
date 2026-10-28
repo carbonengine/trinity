@@ -44,6 +44,8 @@ Object.keys(byBase).sort().forEach(base => { const arr = byBase[base];
   const exact = arr.find(x => x.cls === base); const counts = {}; arr.forEach(x => counts[x.sub] = (counts[x.sub] || 0) + 1);
   const primary = exact ? exact.sub : Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
   fileOverrides[base] = primary; arr.forEach(x => { if (x.sub !== primary) classOverrides[x.cls] = x.sub; }); });
+// files with no curated type: hand-pinned in subsystem-map.js (a curated assignment above wins)
+Object.entries(map.pinnedFiles || {}).forEach(([base, sub]) => { if (!fileOverrides[base]) fileOverrides[base] = sub; });
 
 const sortObj = o => { const r = {}; Object.keys(o).sort().forEach(k => r[k] = o[k]); return r; };
 const payload = JSON.stringify({ fileOverrides: sortObj(fileOverrides), classOverrides: sortObj(classOverrides) }, null, 1);

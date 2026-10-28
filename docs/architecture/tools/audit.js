@@ -91,7 +91,7 @@ if (unclassifiable.length) fs.writeFileSync(path.join(__dirname, '_audit-unclass
 
 console.log(`Trinity architecture-explorer audit  (source: ${lib.trackedSources().length} tracked files, ${decls.length} type defs)\n`);
 console.log(`1. RENAMED / REMOVED — curated nodes no longer defined in source (ACTION: rename or drop in SUBSYS/MORE):\n  ${nl(cap(removed, 40))}\n`);
-console.log(`2. UNCOVERED shared-zone types — in trinity/Eve|Include|flat but not classifiable; regen-more would omit them.\n   (Mostly intentionally-uncurated helpers. Add to overrides.json only to show one, or when a NEW file appears here):\n  ${nl(cap(unclassifiable, 40))}\n`);
+console.log(`2. UNCOVERED shared-zone types — in trinity/Eve|Include|flat but not classifiable; regen-more would omit them.\n   (Curate one of its types and rerun gen-overrides.js, or pin the file in subsystem-map.js pinnedFiles):\n  ${nl(cap(unclassifiable, 40))}\n`);
 console.log(`3a. DEAD DECL_FILE entries — declaring type not found (ACTION: rerun build-declmap.js):\n  ${nl(cap(declDead, 40))}\n`);
 console.log(`3b. MOVED DECL_FILE entries — type now declared elsewhere (ACTION: rerun build-declmap.js):\n  ${nl(cap(declMoved, 40))}\n`);
 console.log(`4. RENAMED / REMOVED base types — a base listed in the data no longer resolves (ACTION: fix the base name):\n  ${nl(cap(removedBases, 40))}\n`);

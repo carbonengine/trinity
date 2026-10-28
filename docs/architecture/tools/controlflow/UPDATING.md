@@ -1,7 +1,7 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-43 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+50 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
@@ -37,6 +37,12 @@ Every codeable node resolves to source one of three ways (see `showCode` in the 
   check-context use (an unrelated `&& m_enableShadows` in `Update`), and `fn:'RenderShadows'` opens the flow's own `EveSpaceScene::RenderShadows`
   definition rather than the `m_rtManager->RenderShadows(…)` call the node means. Data members, template helpers
   and pure-virtual methods have no definition in the `.cpp`, so they hit this most often — anchor those with `at`.
+  **`Class::name` anchors.** The marks are computed from the bare name, so before 2026-10-28 `fn:'EveImpactOverlay::CreateImpact'`
+  opened `EveSpaceObject2::CreateImpact` whenever EveSpaceObject2.cpp was listed first. `showCode` now prefers a definition
+  line containing `Class::name`, else the class-qualified line `cvPickBest` found, and only then the ranked best mark.
+  It can still open another class's definition when the named class has no definition in the flow's sources (e.g. a
+  participant label `Tr2RenderContext` for a method defined on `Tr2RenderContextBase`); `audit.js` reports those under
+  WRONG-CLASS ANCHORS — anchor them with `at` on the intended line.
 - **`at:'literal code substring'`** — an exact code fragment the resolver finds on a `cvStrip`'d line (comments/string
   literals blanked, so the needle must be real code and must not contain a string literal). It opens the **first**
   matching line, scanning `sources` in the listed order, and always wins over `fn`. Use it when `fn` is ambiguous:
@@ -94,7 +100,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 43 (keeps everything source-true):
+Same recipe used for the existing 50 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
@@ -135,7 +141,7 @@ Same recipe used for the existing 43 (keeps everything source-true):
 
 | Script | Purpose |
 | --- | --- |
-| `audit.js` | Re-run the explorer's own `cv*` resolver over the local tree and report broken anchors, dangling `sub`/`related`/edges, and missing/untracked `sources`. Read-only; exits non-zero on real problems. `CF_EXPLORER_HTML=<path>` overrides the target HTML. |
+| `audit.js` | Re-run the explorer's own `cv*` resolver over the local tree and report broken anchors, `Class::name` anchors that open another class's definition (WRONG-CLASS), dangling `sub`/`related`/edges, and missing/untracked `sources`. Read-only; exits non-zero on real problems. `CF_EXPLORER_HTML=<path>` overrides the target HTML. |
 
 Transient outputs (if any tool ever writes them) use a leading `_` and are git-ignored by
 `docs/architecture/tools/.gitignore`. The audit extracts the resolver *from the HTML*, so it can never drift from the

@@ -85,8 +85,28 @@ function resolve(files, sym, atHint, proseLabel){
   return { status: 'NONE', via: 'fn', toks };
 }
 
+// --- replicate showCode()'s line choice for a single `Class::name` symbol (no `at`): the marks only know the bare name,
+// so the viewer prefers a definition line containing `Class::name`, else the class-qualified line cvPickBest found (q3),
+// else the best-ranked mark. Returns the opened line when it is ANOTHER class's definition (i.e. the anchor opens the wrong function).
+function wrongClassDef(files, sym){
+  const syms = cvSymbols(sym); if (syms.length !== 1) return null;
+  const p = cvParseSym(syms[0]); if (!p.token || !p.classHint) return null;
+  const live = files.filter(f => !f.MISSING); const q = p.classHint + '::' + p.token;
+  const marks = []; const seen = new Set();
+  for (let fi = 0; fi < live.length && marks.length < 400; fi++) for (const o of cvScan(live[fi], p.token)){
+    if (marks.length >= 400) break; const k = fi + ':' + o.line; if (seen.has(k)) continue; seen.add(k); marks.push({ fi, line: o.line, kind: o.kind, chk: o.chk }); }
+  marks.sort((a, b) => a.fi - b.fi || a.line - b.line);
+  const text = m => (live[m.fi].txt.split('\n')[m.line] || '');
+  if (marks.some(m => m.kind === 'def' && text(m).indexOf(q) >= 0)) return null;           // its own definition wins
+  if (cvPickBest(live, p.token, p.classHint).q === 3) return null;                          // a Class::name line exists (call / declaration)
+  const rank = m => m.kind === 'def' ? 0 : m.chk ? 1 : m.kind === 'call' ? 2 : 3; let bm = null;
+  for (const m of marks) if (!bm || rank(m) < rank(bm)) bm = m;
+  if (!bm || bm.kind !== 'def') return null;                                                // a call / use of the name: not another class's body
+  return { file: live[bm.fi].path, line: bm.line + 1, text: text(bm).trim().slice(0, 90) };
+}
+
 // classify every codeable node/message across every flow
-const broken = [], tree = [], structural = [], badRef = [], missingSrc = [];
+const broken = [], tree = [], structural = [], badRef = [], missingSrc = [], wrongFn = [];
 let okCount = 0, nodeCount = 0, downstream = 0;
 for (const f of FLOWS){
   const files = loadFiles(f);
@@ -96,7 +116,7 @@ for (const f of FLOWS){
   if (f.kind === 'activity'){
     (f.nodes || []).forEach(n => { nodeIds.add(n.id); if (n.kind === 'start' || n.kind === 'end') return; nodeCount++;
       const r = resolve(files, n.fn, n.at, n.label); const anchored = !!(n.fn || n.at);
-      if (r.status === 'OK') okCount++;
+      if (r.status === 'OK'){ okCount++; const w = !n.at && n.fn ? wrongClassDef(files, n.fn) : null; if (w) wrongFn.push({ f: f.id, id: n.id, anchor: 'fn:' + n.fn, w }); }
       else if (r.status === 'TREE?') tree.push({ f: f.id, id: n.id, label: n.label, r });
       else if (anchored) (hasLive ? broken.push({ f: f.id, id: n.id, label: n.label, anchor: n.at ? ('at:' + n.at) : ('fn:' + n.fn), r }) : downstream++);
       else structural.push(f.id + '/' + n.id + '  ' + JSON.stringify(n.label).slice(0, 60)); });
@@ -107,7 +127,7 @@ for (const f of FLOWS){
       const pl = (parts.find(p => p.id === s.to) || {}).label || '';
       const symFor = (/^[A-Z][A-Za-z0-9_]*$/.test(pl) ? pl + '::' : '') + (s.label || '');
       const r = resolve(files, symFor, s.at, undefined); const anchored = !!s.at;      // messages resolve from participant::label unless an explicit `at`
-      if (r.status === 'OK') okCount++;
+      if (r.status === 'OK'){ okCount++; const w = !s.at ? wrongClassDef(files, symFor) : null; if (w) wrongFn.push({ f: f.id, id: 'n' + s.n, anchor: symFor, w }); }
       else if (r.status === 'TREE?') tree.push({ f: f.id, id: 'n' + s.n, label: s.label, r });
       else if (anchored) (hasLive ? broken.push({ f: f.id, id: 'n' + s.n, label: s.label, anchor: 'at:' + s.at, r }) : downstream++);
       else structural.push(f.id + '/n' + s.n + '  ' + JSON.stringify(s.label).slice(0, 60) + '  (msg resolves from participant::label)'); });
@@ -129,6 +149,10 @@ P('\n=== BROKEN ANCHORS (act on these) — a declared fn/at no longer resolves i
 if (!broken.length) P('  none 🎉');
 broken.forEach(b => { P('  ✗ ' + (b.f + '/' + b.id).padEnd(24) + ' ' + b.anchor); P('      label: ' + JSON.stringify(b.label) + (b.r && b.r.note ? '   — ' + b.r.note : '')); });
 
+P('\n=== WRONG-CLASS ANCHORS (act on these) — a `Class::name` anchor opens ANOTHER class\'s definition of `name` ===');
+if (!wrongFn.length) P('  none');
+wrongFn.forEach(x => { P('  ✗ ' + (x.f + '/' + x.id).padEnd(24) + ' ' + x.anchor); P('      opens ' + x.w.file.split('/').pop() + ':' + x.w.line + '  ' + x.w.text + '   → anchor with `at` on the intended definition line'); });
+
 P('\n=== DANGLING CROSS-REFS (act on these) — sub / related / edge points at something missing ===');
 if (!badRef.length) P('  none');
 badRef.forEach(x => P('  ✗ ' + x));
@@ -145,6 +169,6 @@ P('\n=== UNANCHORED (informational) — nodes/messages with no fn/at that mark n
 P('  ' + structural.length + ' node(s):');
 structural.forEach(x => P('    · ' + x));
 
-const problems = broken.length + badRef.length + missingSrc.length;
+const problems = broken.length + badRef.length + missingSrc.length + wrongFn.length;
 P('\n' + (problems ? ('!!! ' + problems + ' problem(s) to fix') : 'ALL GOOD — every declared anchor resolves, all cross-refs + source files valid'));
 process.exitCode = problems ? 1 : 0;

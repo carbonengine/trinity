@@ -22,6 +22,16 @@ module.exports = {
   ],
   fileOverrides: overrides.fileOverrides,     // shared-zone files → subsystem
   classOverrides: overrides.classOverrides,   // individual classes that override their file's subsystem
+  // Shared-zone files (by basename) that declare no curated type, so gen-overrides cannot derive their subsystem from the
+  // data; it merges these in (a curated assignment wins). Maintain by hand.
+  pinnedFiles: {
+    TriDevice11: 'Core-Render', TriDevice12: 'Core-Render', TriDeviceMetal: 'Core-Render', TriDeviceStub: 'Core-Render',
+    ALResultBlue: 'Core-Render', ContinueOnMainThread: 'Core-Render', TriConstants: 'Core-Render', Tr2FFXDenoiser: 'Core-Render',
+    Tr2ImageIOHelpers: 'Resources', Tr2VertexDefinitionUtilities: 'Core-Geometry', TbbStub: 'Utilities',
+    EveChildModifierTransformCommon: 'Eve-Children', TriPythonThunkers: 'Core-Render', Tr2LabelTextParser: 'UI',
+    // headers with no includers at v8.0.0 (dead), pinned so the audit stops listing them
+    Point: 'Core-Math', ITr2GeometryProvider: 'Core-Geometry', ITr2AudioEmitter: 'Audio',
+  },
   // generator macros that DEFINE a type as their first argument, e.g. SOCKET_PARAM_DECLARE(EveSocketParameterBool, bool)
   defMacros: ['SOCKET_PARAM_DECLARE', 'SOF_PARAM_DECLARE'],
   // subsystems present in the explorer but NOT backed by scannable trinity source (external framework / curated-only)
@@ -31,7 +41,7 @@ module.exports = {
   // flagged as a rename/removal. Maintain by hand: if the audit flags a name as removed but it's genuinely external
   // (a new vcpkg/Blue type), add it here; if a listed type comes into tracked source, drop it.
   externalTypes: [
-    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','ICurveSetDriver','CcpParser::Program','Color',
+    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','ICurveSetDriver','IStretchAudio','CcpParser::Program','Color',
     'IBlueEvents','IBluePlacementObserver','ICacheable','IInitialize','IListNotify','INotify',
     'IRoot','IBlueResource','ISimTimeRebaseNotify','ITr2BoxVolume','ITr2AudEmitter','ITr2Audio','ITriColorFunction','ITriCurveLength','ITriFunction',
     'ITriObserverLocal','ITriQuaternionFunction','ITriScalarFunction','ITriVectorFunction','Matrix','Plane',

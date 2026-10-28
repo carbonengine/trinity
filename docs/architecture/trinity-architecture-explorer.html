@@ -269,22 +269,26 @@ const SUBSYS = [
  purpose:"Math/geometry helpers used engine-wide: double-precision vectors, bounding-volume free functions, OBB, a CPU triangle BVH for raycasts, matrix/string utilities.",
  classes:[
   {n:"Vector3d",k:"struct",b:[],h:[],p:"Double-precision 3-vector (world origin)"},
-  {n:"Float4x3",k:"struct",b:[],h:[],p:"Packed 12-float (3x4) affine transform for per-instance / attachment GPU data"},
+  {n:"Float4x3",k:"struct",b:[],h:[],p:"Packed 3x4 affine transform for GPU upload: skinning bone transforms (Tr2RingBuffer BoneTransforms), instanced-mesh and child-booster instance transforms"},
   {n:"AxisAlignedBoundingBox",k:"struct",b:[],h:[],p:"Alias of CcpMath::AxisAlignedBox (carbon-math)"},
   {n:"BoundingVolumeHierarchy",k:"class",b:[],h:["Tr2CmfContents","Tree"],p:"CPU triangle BVH over CMF meshes for raycasts (namespace BVH)"},
   {n:"Obb",k:"struct",b:[],h:[],p:"Oriented bounding box"},
  ],edges:[
   ["BoundingVolumeHierarchy","Tr2CmfContents","comp"],["BoundingVolumeHierarchy","Tree","comp"],
   ["Obb","TriFrustum","use"],
+  ["Tr2ChildBoosterInstanceData","Float4x3","comp"],
+  ["Tr2ShadowMap","AxisAlignedBoundingBox","use"],
+  ["Tr2KelvinColor","Vector3d","use"],
  ],deps:[
-  ["Core-Math","Built on Vector3 / Matrix / Quaternion; Obb clips against TriFrustum, BoundingBox.cpp uses TriViewport"],
+  ["Core-Math","Built on Vector3 / Matrix / Quaternion; Obb clips against TriFrustum (Obb.cpp:51)"],
   ["Resources","BVH stores and reads a Tr2CmfContents"],
   ["Core-Render","BVH::Visualize draws via ITr2DebugRenderer2"],
   ["trinityal","GeometryUtils DescribeVertexDecl(Tr2VertexDefinition)"],
+  ["Shader","GeometryUtils DescribeVertexDecl(decl id) resolves the declaration through Tr2EffectStateManager"],
  ]},
 
 {id:"trinityal",label:"trinityal (HAL)",layer:"found",
- purpose:"Graphics hardware-abstraction layer: platform-independent device/context/resource interfaces with DX11, DX12, Metal and Stub backends (resources pimpl to TrinityALImpl; contexts selected per platform). Shader resources are bound per slot on the context through each program's register map — there is no resource-set object since #90. The Stub backend reuses the shared Tr2*AL class names with no-op implementations.",
+ purpose:"Graphics hardware-abstraction layer: platform-independent device/context/resource interfaces with DX11, DX12, Metal and Stub backends (resources pimpl to TrinityALImpl; contexts selected per platform). Shader resources are bound per slot on the context through each program's register map — there is no resource-set object since #90. The Stub backend reuses the shared Tr2*AL class names with GPU-less implementations (CPU-memory-backed buffers / textures, argument validation, draws that do nothing). Ray-tracing types (Tr2Rt*) are only functional on DX12 and Metal (TRINITY_PLATFORM_SUPPORTS_RAY_TRACING).",
  classes:[
   {n:"Tr2BaseDeviceResourceAL",k:"abstract",b:[],h:[],p:"Base for all GPU device resources"},
   {n:"Tr2DeviceResourceAL",k:"class",b:["Tr2BaseDeviceResourceAL"],h:[],p:"CRTP device-resource bridge; base of the per-backend TrinityALImpl:: class behind each public Tr2*AL handle"},
@@ -348,6 +352,15 @@ const SUBSYS = [
   ["MetalContext","MetalWorkQueue","comp"],
   ["MetalContext","ResourceArrayArgumentBuffer","comp"],
   ["MetalContext","MetalUtils","comp"],
+  ["Tr2RenderContextAL","Tr2ResourceBindings","comp"],
+  ["Tr2RenderContextAL","MetalContext","comp"],
+  ["MetalContext","ConstantBufferAllocator","comp"],
+  ["Tr2PrimaryRenderContextAL","GenerateMipsResources","comp"],
+  ["Tr2PrimaryRenderContextAL","GpuMarkerBuffer","comp"],
+  ["Tr2PrimaryRenderContextAL","GpuCrashTracker","comp"],
+  ["Tr2BufferAL","Tr2ResourceHelper","comp"],
+  ["GlobalDescriptorHeapAllocator","FreeList","comp"],
+  ["GpuVisibleDescriptorAllocator","FreeList","comp"],
  ],deps:[
   ["Blue","ALResult is a specialization of BlueExposure's Be::Result<HRESULT> (stubbed locally when built without Blue exposure)"],
  ]},
@@ -356,7 +369,7 @@ const SUBSYS = [
 {id:"Resources",label:"Resources",layer:"asset",
  purpose:"Async loading & caching of assets — textures, geometry (Granny/CMF), effects, animation state — plus the texture-processing pipeline, LOD streaming and CPU raycast BVHs for geometry, IES light profiles, material-override files and procedural dynamic:/ textures.",
  classes:[
-  {n:"TriTextureRes",k:"class",b:["BlueAsyncRes","ITr2TextureProvider","ITriTextureRes","Tr2DeviceResource","Tr2AsyncSave"],h:["Tr2TextureAL","Tr2RenderTarget","Tr2TexturePipeline"],p:"GPU texture resource w/ LOD & async save"},
+  {n:"TriTextureRes",k:"class",b:["BlueAsyncRes","ITr2TextureProvider","ITriTextureRes","Tr2DeviceResource","Tr2AsyncSave"],h:["Tr2TextureAL","Tr2RenderTarget","Tr2TexturePipeline","Tr2ImageRes"],p:"GPU texture resource w/ LOD & async save"},
   {n:"TriGeometryRes",k:"class",b:["BlueAsyncRes","Tr2DeviceResource","ITr2InstanceData"],h:["Tr2CmfContents","TriGrannyRes","Tr2RaycastGeometryRes"],p:"Mesh geometry from Granny/CMF; LODs, skeleton, audio geo, CPU raycasts"},
   {n:"Tr2RaycastGeometryRes",k:"class",b:["BlueAsyncRes"],h:["BoundingVolumeHierarchy"],p:"Session-scoped CPU BVH over CMF geometry for raycasts"},
   {n:"Tr2ImageRes",k:"class",b:["BlueAsyncRes","ICacheable"],h:[],p:"CPU-side image (PNG/DDS) without GPU resource"},
@@ -410,9 +423,9 @@ const SUBSYS = [
   {n:"Tr2Shader",k:"class",b:["IRoot"],h:["Tr2EffectDescription"],p:"Immutable compiled shader state"},
   {n:"Tr2EffectDescription",k:"struct",b:[],h:["Tr2EffectTechnique"],p:"Reflection: techniques/passes/annotations"},
   {n:"Tr2EffectTechnique",k:"struct",b:[],h:["Tr2Pass","Tr2EffectLibrary"],p:"Named collection of passes"},
-  {n:"Tr2Pass",k:"struct",b:[],h:["Tr2EffectStageInput"],p:"Single render pass + state"},
+  {n:"Tr2Pass",k:"struct",b:[],h:["Tr2EffectStageInput","Tr2StaticResourceBindings"],p:"Single render pass + state"},
   {n:"Tr2EffectStageInput",k:"struct",b:[],h:["Tr2EffectConstant","Tr2EffectResource"],p:"Per-stage resources/constants/samplers"},
-  {n:"Tr2EffectStateManager",k:"class",b:[],h:["Tr2ConstantBufferAL"],p:"Render state/program/vertex-decl setup"},
+  {n:"Tr2EffectStateManager",k:"class",b:[],h:["Tr2ShaderProgramAL","Tr2ShaderAL","Tr2VertexLayoutAL"],p:"Render state/program/vertex-decl setup"},
   {n:"Tr2StaticResourceBindings",k:"class",b:[],h:["Tr2SamplerStateAL"],p:"Per-pass static samplers + SRV/UAV/sampler heap views"},
   {n:"ITriEffectParameter",k:"interface",b:["ITr2EffectValue"],h:[],p:"Base for all parameter types"},
   {n:"ITriEffectResourceParameter",k:"interface",b:["ITriEffectParameter"],h:[],p:"Base for resource (texture/buffer) params"},
@@ -449,6 +462,7 @@ const SUBSYS = [
   ["TriTextureParameter","TriTextureRes","comp"],
   ["TriVariableParameter","TriVariable","use"],
   ["Tr2TextureAnimationParameter","Tr2TextureAnimation","comp"],
+  ["Tr2Effect","ITriEffectResourceParameter","comp"],
  ],deps:[
   ["Resources","Tr2EffectRes (shader permutations), TriTextureRes (TriTextureParameter)"],
   ["ShaderCompiler","Tr2EffectDescription::Read parses the per-permutation EffectData layout it serialises"],
@@ -521,10 +535,10 @@ const SUBSYS = [
 {id:"Core-Render",label:"Core · Renderer & Device",layer:"render",
  purpose:"The rendering hub — renderer facade, thread-aware render context, device, GPU buffers/targets/ring buffers, and the render-stage managers (lights, shadows, SSAO, reflections, volumetrics) that scene render drivers invoke, plus picking, debug-draw and texture-atlas utilities.",
  classes:[
-  {n:"Tr2Renderer",k:"class",b:[],h:[],p:"Static facade: global view/projection state, frame begin/end, effect registry, settings, draw/compute helpers"},
+  {n:"Tr2Renderer",k:"class",b:[],h:["Tr2Blitter","TriDebugTextRenderer","TriSettings","TriPoolAllocator","TriLineSet"],p:"Static facade: global view/projection state, frame begin/end, effect registry, settings, draw/compute helpers"},
   {n:"Tr2RenderContext",k:"class",b:["Tr2RenderContextBase","Tr2RenderContextAL"],h:["Tr2RenderContext"],p:"Thread-aware command buffer / batch rendering"},
   {n:"Tr2RenderContextBase",k:"struct",b:["IRoot","ITr2RenderContextEvents"],h:["Tr2EffectStateManager"],p:"Shared render-context base"},
-  {n:"TriDevice",k:"class",b:["ITriDevice"],h:["Tr2RenderJobs","TriViewport"],p:"Device creation, window, frame update"},
+  {n:"TriDevice",k:"class",b:["ITriDevice"],h:["Tr2RenderJobs","TriViewport","ITr2Scene","TriCurveSet"],p:"Device creation, window, frame update"},
   {n:"Tr2GpuBuffer",k:"class",b:["ITr2GpuBuffer","Tr2DeviceResource"],h:["Tr2BufferAL"],p:"Typed GPU buffer wrapper"},
   {n:"Tr2GpuStructuredBuffer",k:"class",b:["ITr2GpuBuffer","Tr2DeviceResource"],h:["Tr2BufferAL"],p:"Structured GPU buffer"},
   {n:"Tr2SuballocatedBuffer",k:"class",b:["Tr2DeviceResource"],h:["Tr2BufferAL","Tr2VirtualAllocator"],p:"Sub-allocations within one big buffer"},
@@ -546,7 +560,7 @@ const SUBSYS = [
   {n:"Tr2TextureAtlas",k:"class",b:["ITr2TextureProvider","Tr2DeviceResource"],h:["Tr2TextureAL","Tr2AtlasTexture"],p:"Packs small textures into one atlas"},
   {n:"Tr2AtlasTexture",k:"class",b:["BlueAsyncRes","Tr2DeviceResource"],h:["Tr2TextureAL","Tr2TextureAtlas"],p:"Texture inside/outside an atlas"},
   {n:"Tr2TextureArray",k:"class",b:["ITr2TextureProvider","Tr2DeviceResource"],h:["Tr2TextureAL"],p:"GPU texture array"},
-  {n:"Tr2VisibilityResults",k:"class",b:["IRoot"],h:["Tr2VisibilityEvent"],p:"Visibility/occlusion query events"},
+  {n:"Tr2VisibilityResults",k:"class",b:["IRoot"],h:["Tr2VisibilityEvent"],p:"Portal-visibility event list (query / portal / instance events) produced by Tr2InteriorScene and filtered by TriStepFilterVisibilityResults"},
   {n:"Tr2PickBuffer",k:"class",b:["Tr2DeviceResource"],h:["Tr2TextureAL"],p:"GPU pick render target + depth with CPU readback; owned by Tr2PrimitiveScene / Tr2InteriorScene and used through ITr2PickableScene picking"},
   {n:"Tr2DebugRenderer",k:"class",b:["ITr2DebugRenderer2"],h:["Tr2RingVertexBuffer"],p:"Owner-tagged, pickable debug-primitive renderer"},
   {n:"ITr2RenderNode",k:"interface",b:["IRoot"],h:["Tr2GpuResourcePool"],p:"Render-graph node: Validate + Execute into output textures"},
@@ -590,21 +604,26 @@ const SUBSYS = [
   ["Tr2DynamicRingBuffer","Tr2BufferAL","comp"],
   ["Tr2LightManager","Tr2TextureArray","use"],
   ["TriDevice","Tr2DeviceResource","use"],
+  ["Tr2Renderer","TriPoolAllocator","comp"],
+  ["Tr2Renderer","TriLineSet","comp"],
+  ["Tr2RenderContextBase","Tr2IndirectDrawBuffer","use"],
+  ["TriDevice","Tr2RenderContext","use"],
+  ["Tr2LightManager","TriFrustum","comp"],
  ],deps:[
   ["Shader","Tr2Material/Tr2Shader/Tr2Effect draw state"],
   ["Resources","TriTextureRes (atlas textures, SSAO LUT, reflection probe source), TriGeometryRes, Tr2AsyncSave (Tr2HostBitmap)"],
   ["Lights","Tr2ShLightingManager holds Tr2PointLights (Lights/Tr2PointLight.h)"],
   ["Raytracing","RT geometry for shadows/volumetrics"],
-  ["Core-Geometry","ITriRenderBatchAccumulator / Tr2RenderBatch (Tr2RenderContextBase batch submission, picking), TriBatchType (Tr2QuadRenderer), ITr2VolumetricRenderable, TriLineSet (Tr2Renderer debug lines), Tr2PerObjectData"],
+  ["Core-Geometry","ITriRenderBatchAccumulator / Tr2RenderBatch (Tr2RenderContextBase batch submission, picking), TriBatchType (Tr2QuadRenderer), ITr2VolumetricRenderable, TriLineSet (Tr2Renderer debug lines), Tr2PerObjectData; Tr2PrimitiveSet / Tr2LineSet / Tr2SolidSet gizmo geometry (Tr2*Tool)"],
   ["Eve-Support","EveUpdateContext / EveComponentRegistry (Tr2VolumetricsRenderer, ITr2ShLightingReceiver), EvePicking readback (Tr2DebugRenderer::Pick)"],
   ["PostProcess","PostProcessEnums::Priority for froxel-fog settings"],
   ["RenderJob","TriDevice owns Tr2RenderJobs"],
   ["Curves","TriDevice holds the global TriCurveSet list"],
   ["Core-Math","TriView/TriProjection/Matrix, Tr2VirtualAllocator, TriFrustum"],
   ["trinityal","device, resources, upscaling AL"],
-  ["Utilities","BoundingBox, MatrixUtils, Vector4d"],
+  ["Utilities","AxisAlignedBoundingBox (Tr2ShadowMap SplitSetup), Float4x3 (Tr2RingBuffer / Tr2ChildBoosterInstanceData), Vector3d / Vector4d (Tr2VolumetricsRenderer origin / noise)"],
   ["Blue","IRoot/INotify/BlueAsyncRes"],
-  ["Core-Animation","PriorityBlend::Attribute fields of ITr2FroxelFogSettings"],
+  ["Core-Animation","PriorityBlend::Attribute fields of ITr2FroxelFogSettings; Tr2Event (ITr2TextureProvider OnTextureChange); TriPythonContext (TriDevice / Tr2Renderer Python thunks)"],
  ]},
 
 {id:"Core-Geometry",label:"Core · Mesh & Skinning",layer:"render",
@@ -684,19 +703,19 @@ const SUBSYS = [
   {n:"TriStepClear",k:"class",b:["TriRenderStep"],h:[],p:"Clear color/depth/stencil"},
   {n:"TriStepRenderScene",k:"class",b:["TriRenderStep"],h:["ITr2Scene"],p:"Render an entire scene"},
   {n:"TriStepRenderPass",k:"class",b:["TriRenderStep"],h:["ITr2MultiPassScene"],p:"Render one pass of a multi-pass scene"},
-  {n:"TriStepRenderObject",k:"class",b:["TriRenderStep"],h:["ITr2Renderable","Tr2Material"],p:"Gather/submit batches from a renderable"},
+  {n:"TriStepRenderObject",k:"class",b:["TriRenderStep"],h:["ITr2Renderable","Tr2Material","ITriRenderBatchAccumulator"],p:"Gather/submit batches from a renderable"},
   {n:"TriStepSetRenderTarget",k:"class",b:["TriRenderStep"],h:["Tr2RenderTarget"],p:"Activate render target"},
   {n:"TriStepPushRenderTarget",k:"class",b:["TriRenderStep"],h:["Tr2RenderTarget"],p:"Push RT on stack"},
   {n:"TriStepSetView",k:"class",b:["TriRenderStep"],h:["TriView","EveCamera"],p:"Apply view transform (TriView or EveCamera)"},
   {n:"TriStepSetViewport",k:"class",b:["TriRenderStep"],h:["TriViewport"],p:"Set viewport"},
   {n:"TriStepSetDepthStencil",k:"class",b:["TriRenderStep"],h:["Tr2DepthStencil"],p:"Set depth/stencil"},
-  {n:"TriStepRunComputeShader",k:"class",b:["TriRenderStep"],h:["Tr2Material"],p:"Dispatch a compute shader"},
-  {n:"TriStepCopyRenderTarget",k:"class",b:["TriRenderStep"],h:["Tr2RenderTarget","TriTextureRes"],p:"Copy (sub-rect) RT into RT or TriTextureRes"},
+  {n:"TriStepRunComputeShader",k:"class",b:["TriRenderStep"],h:["Tr2Material","ITr2GpuBuffer"],p:"Dispatch a compute shader"},
+  {n:"TriStepCopyRenderTarget",k:"class",b:["TriRenderStep"],h:["Tr2RenderTarget","TriTextureRes","TriViewport"],p:"Copy (sub-rect) RT into RT or TriTextureRes"},
   {n:"TriStepResolve",k:"class",b:["TriRenderStep"],h:["Tr2RenderTarget"],p:"MSAA resolve (+mips)"},
   {n:"TriStepRunJob",k:"class",b:["TriRenderStep"],h:["TriRenderJob"],p:"Run nested job (recursive)"},
   {n:"Tr2StepExecuteRenderNode",k:"class",b:["TriRenderStep"],h:["ITr2RenderNode","Tr2RenderTarget"],p:"Validates and executes an ITr2RenderNode into a destination Tr2RenderTarget (optionally clears it on failure)"},
   {n:"TriStepFilterVisibilityResults",k:"class",b:["TriRenderStep"],h:["Tr2VisibilityResults"],p:"Filter culling results"},
-  {n:"TriStepRenderDebug",k:"class",b:["TriRenderStep","ITr2DebugRenderer","IRenderCallback"],h:["TriLineSet"],p:"Debug lines/text/shapes"},
+  {n:"TriStepRenderDebug",k:"class",b:["TriRenderStep","ITr2DebugRenderer","IRenderCallback"],h:["TriLineSet","TriDebugTextRenderer"],p:"Debug lines/text/shapes"},
  ],edges:[
   ["TriRenderJob","TriRenderStep","comp"],["Tr2RenderJobs","TriRenderJob","comp"],["TriStepRunJob","TriRenderJob","comp"],
   ["TriStepClear","TriRenderStep","inh"],["TriStepRenderScene","TriRenderStep","inh"],["TriStepRenderPass","TriRenderStep","inh"],
@@ -724,12 +743,13 @@ const SUBSYS = [
   ["TriStepRunComputeShader","Tr2Material","comp"],
   ["TriStepRenderObject","Tr2Material","comp"],
   ["Tr2StepExecuteRenderNode","Tr2RenderTarget","comp"],
+  ["TriStepRenderObject","ITriRenderBatchAccumulator","comp"],
  ],deps:[
   ["Shader","Tr2Effect/Tr2Material per step"],
   ["Resources","TriTextureRes (TriStepCopyRenderTarget destination)"],
   ["Eve-Support","TriStepRenderObject uses EveSpaceScene::BatchMap + GetBatchesFromRenderables; TriStepSetView holds an EveCamera"],
   ["Core-Render","Tr2RenderContext, Tr2RenderTarget, Tr2DepthStencil, Tr2TextureAtlas"],
-  ["Core-Geometry","ITr2Renderable (TriStepRenderObject), TriLineSet (TriStepRenderDebug)"],
+  ["Core-Geometry","ITr2Renderable + ITriRenderBatchAccumulator / TriRenderBatchAccumulator (TriStepRenderObject), TriLineSet (TriStepRenderDebug)"],
   ["Core-Math","TriView, TriProjection, TriViewport"],
   ["trinityal","Tr2RenderContextEnum, Tr2UpscalingAL, Tr2TextureAL"],
   ["Blue","IRoot"],
@@ -756,7 +776,7 @@ const SUBSYS = [
   ["LightData","EnumFilter","comp"],
  ],deps:[
   ["Core-Render","Tr2LightManager render passes"],
-  ["Resources","Tr2LightProfileRes IES"],
+  ["Resources","Tr2LightProfileRes IES; TriTextureRes average colour (Tr2TexturedPointLight)"],
   ["Eve-Support","ITr2LightOwner registered in EveComponentRegistry"],
   ["Eve-Children","Tr2FactionLight implements IEveInheritPropertiesOwner to receive the parent's faction colour set"],
   ["Blue","IInitialize/INotify"],
@@ -769,7 +789,7 @@ const SUBSYS = [
  purpose:"Priority-blended post-processing: post-process attributes from the scene and volumes are merged into one Tr2PostProcess2 holding ~15 Tr2PPEffect stages (bloom, DOF, TAA, tonemap, color-correct…) plus custom-shader generic effects run before upscaling or after tonemapping; Tr2PostProcessRenderer executes them and also drives upscaling and CAS sharpening.",
  classes:[
   {n:"Tr2PPEffect",k:"class",b:["IRoot"],h:[],p:"Base post-process effect"},
-  {n:"Tr2PostProcess2",k:"class",b:["IRoot"],h:["Tr2PPBloomEffect","Tr2PPTaaEffect","Tr2PPDepthOfFieldEffect","Tr2PPTonemappingEffect","Tr2AccumulatedGenericEffects"],p:"Post-process settings: effect stages, generic effects, CAS strength"},
+  {n:"Tr2PostProcess2",k:"class",b:["IRoot"],h:["Tr2PPBloomEffect","Tr2PPTaaEffect","Tr2PPDepthOfFieldEffect","Tr2PPTonemappingEffect","Tr2AccumulatedGenericEffects","Tr2PPGodRaysEffect","Tr2PPDynamicExposureEffect","Tr2PPColorCorrectionEffect","Tr2PPFogEffect","Tr2PPLutEffect","Tr2PPVignetteEffect","Tr2PPFilmGrainEffect"],p:"Post-process settings: effect stages, generic effects, CAS strength"},
   {n:"Tr2PostProcessRenderer",k:"class",b:["IRoot"],h:["Tr2Effect"],p:"GPU executor for all effects"},
   {n:"Tr2PostProcessAttributes",k:"class",b:["IRoot"],h:["PriorityBlend","Tr2PPGenericEffect"],p:"Priority-blended attribute container"},
   {n:"Tr2AccumulatedGenericEffects",k:"struct",b:[],h:["Tr2PPGenericEffect"],p:"Per-slot merged generic-effect instances with blended params"},
@@ -799,6 +819,13 @@ const SUBSYS = [
   ["Tr2PostProcessAttributes","PriorityBlend","comp"],
   ["Tr2PostProcess2","Tr2PPTonemappingEffect","comp"],
   ["Tr2PostProcess2","Tr2PPGenericEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPGodRaysEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPDynamicExposureEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPColorCorrectionEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPFogEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPLutEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPVignetteEffect","comp"],
+  ["Tr2PostProcess2","Tr2PPFilmGrainEffect","comp"],
  ],deps:[
   ["Shader","Tr2Effect parameter binding"],
   ["Eve-Support","Tr2PostProcessRenderer::Execute reads EveSpaceScene (GetPostProcess, GetReprojectionMatrix, ApplyUpscalingToPerFrameData); ITr2PostProcessOwner registered via EveComponentRegistry"],
@@ -908,7 +935,7 @@ const SUBSYS = [
   {n:"Tr2GrannyEventTrack",k:"class",b:["Tr2GrannyTrack"],h:[],p:"Granny text-track events"},
   {n:"Tr2ScalarFader",k:"class",b:["IRoot"],h:[],p:"Fade-in/out value controller"},
   {n:"TriCurveSet",k:"class",b:["IInitialize","ITr2Updateable"],h:["ITriFunction","ITr2ValueBinding","Tr2CurveSetRange","ICurveSetDriver"],p:"Container: synchronized curve playback + bindings"},
-  {n:"Tr2CurveSetRange",k:"class",b:["IRoot"],h:[],p:"Named looped time range"},
+  {n:"Tr2CurveSetRange",k:"class",b:["IRoot"],h:[],p:"Named time range (start / end, optionally looped) for PlayTimeRange"},
   {n:"TriVectorSequencer",k:"class",b:["ITriVectorFunction"],h:["ITriVectorFunction"],p:"Combines vector functions by multiply/add/average"},
   {n:"Tr2VectorFunctionModifier",k:"class",b:["ITriVectorFunction"],h:["ITriVectorFunction"],p:"Wraps vector fn w/ offset/scale/space"},
  ],edges:[
@@ -933,7 +960,7 @@ const SUBSYS = [
   ["Core-Geometry","Tr2BoneMatrixCurve reads Tr2SkinnedObject bones"],
   ["Utilities","GrannyCurveHelpers (Granny tracks), Vector3d"],
   ["Blue","IRoot / IInitialize / INotify, ITriFunction family, ITriCurveLength, ICurveSetDriver"],
-  ["Core-Render","TriEventCurve uses TriDevice (post-update callback); TriCurveSet implements ITr2Updateable"],
+  ["Core-Render","TriEventCurve uses TriDevice (post-update callback); TriCurveSet implements ITr2Updateable; Tr2CameraFollowCurveKey / Tr2VectorFunctionModifier read Tr2Renderer view / FOV"],
   ["Core-Math","TriUtil (Tr2CurveColor), IWorldPosition (Tr2FollowCurveKey)"],
  ]},
 
@@ -943,13 +970,13 @@ const SUBSYS = [
   {n:"ITr2Controller",k:"interface",b:["IRoot"],h:[],p:"Base controller contract"},
   {n:"ITr2ActionController",k:"interface",b:["ITr2Controller"],h:[],p:"Controller that hosts actions: owner, callbacks, updateable registration, binding roots, expression variables"},
   {n:"Tr2Controller",k:"class",b:["ITr2ActionController","IListNotify","EveThrottleable"],h:["Tr2ControllerFloatVariable","Tr2StateMachine","Tr2ControllerEventHandler"],p:"Main state-machine controller"},
-  {n:"Tr2TimelineController",k:"class",b:["ITr2ActionController","EveThrottleable"],h:["ITr2ControllerAction","Tr2TimelineEntry"],p:"Timeline-scheduled action controller"},
+  {n:"Tr2TimelineController",k:"class",b:["ITr2ActionController","EveThrottleable"],h:["ITr2ControllerAction","Tr2TimelineEntry","Tr2ControllerFloatVariable","Tr2ControllerEventHandler"],p:"Timeline-scheduled action controller"},
   {n:"Tr2ControllerReference",k:"class",b:["ITr2Controller","INotify"],h:["ITr2Controller"],p:"Loads a shared controller from a .red path and forwards Link / Start / Stop / Update / events to it"},
   {n:"Tr2StateMachine",k:"class",b:["IListNotify","INotify"],h:["Tr2StateMachineState"],p:"Variable-driven state machine"},
-  {n:"Tr2StateMachineState",k:"class",b:["IListNotify","INotify"],h:["ITr2ControllerAction","Tr2StateMachineTransition","ITr2StateMachineStateFinalizer"],p:"State w/ entry actions & transitions"},
+  {n:"Tr2StateMachineState",k:"class",b:["IListNotify","INotify"],h:["ITr2ControllerAction","Tr2StateMachineTransition","ITr2StateMachineStateFinalizer"],p:"State whose actions run while it is active, with transitions"},
   {n:"Tr2StateMachineTransition",k:"class",b:["INotify"],h:["Tr2ControllerExpression"],p:"Conditional transition (expression)"},
   {n:"Tr2ControllerFloatVariable",k:"class",b:["IInitialize","INotify"],h:[],p:"Typed controller variable w/ dirty mask"},
-  {n:"Tr2ControllerEventHandler",k:"class",b:["IListNotify"],h:["ITr2ControllerAction"],p:"Actions grouped by event"},
+  {n:"Tr2ControllerEventHandler",k:"class",b:["IListNotify"],h:["ITr2ControllerAction"],p:"Named event → actions run once (Start then Stop) on HandleEvent"},
   {n:"Tr2ControllerExpression",k:"class",b:[],h:["CcpParser::Program"],p:"Expression evaluator for conditions/values"},
   {n:"Tr2BindingPoint",k:"class",b:[],h:[],p:"Resolves binding path → object property"},
   {n:"ITr2ControllerAction",k:"interface",b:["IRoot"],h:[],p:"Base action contract"},
@@ -1002,7 +1029,7 @@ const SUBSYS = [
   ["Eve-Objects","EveSpaceObject2 owner (overlays, clip sphere, SyncToAnimation), EveShip2 speed in expressions, EveStretch3 targets, EveMeshOverlayEffect"],
   ["Curves","ITriScalarFunction, TriCurveSet"],
   ["Particle","Tr2DynamicEmitter spawn"],
-  ["Core-Animation","Tr2ExpressionTermInfo, ITr2SoundEmitterOwner, Tr2GrannyAnimation, ITr2CurveSetOwner"],
+  ["Core-Animation","Tr2ExpressionTermInfo, ITr2SoundEmitterOwner, Tr2GrannyAnimation / ITr2GrannyAnimationOwner (PlayMeshAnimation, SyncToAnimation), ITr2CurveSetOwner"],
   ["Eve-Children","EveSpaceObjectChild, IEveEffectChildrenOwner, EveChildContainer"],
   ["Eve-Support","EveMultiEffect / EveMultiEffectParameter resolve named targets (PlaySound, ChildEffect, Overlay)"],
   ["Shader","IShaderConfigurer (Tr2ActionSetShaderOption)"],
@@ -1031,7 +1058,7 @@ const SUBSYS = [
   {n:"ITr2GenericParticleConstraint",k:"interface",b:["IRoot"],h:[],p:"Constraint/collision contract"},
   {n:"Tr2PlaneConstraint",k:"class",b:["ITr2GenericParticleConstraint","IInitialize"],h:["ITr2AttributeGenerator","ITr2GenericEmitter"],p:"Plane collision + on-hit emit"},
   {n:"Tr2SphereConstraint",k:"class",b:["ITr2GenericParticleConstraint","IInitialize"],h:["ITr2AttributeGenerator","ITr2GenericEmitter"],p:"Sphere collision + on-hit emit"},
-  {n:"Tr2ElementBlendConstraint",k:"class",b:["ITr2GenericParticleConstraint"],h:[],p:"Each frame sets one element to value · originalFactor + constant"},
+  {n:"Tr2ElementBlendConstraint",k:"class",b:["ITr2GenericParticleConstraint"],h:[],p:"Each frame blends one element: element = element × originalFactor + value"},
   {n:"ITr2AttributeGenerator",k:"interface",b:["IRoot"],h:[],p:"Generates particle element values"},
   {n:"Tr2RandomUniformAttributeGenerator",k:"class",b:["ITr2AttributeGenerator"],h:[],p:"Uniform random values"},
   {n:"Tr2SphereShapeAttributeGenerator",k:"class",b:["ITr2AttributeGenerator"],h:[],p:"Positions/velocities in sphere sector"},
@@ -1058,11 +1085,11 @@ const SUBSYS = [
   ["Tr2StaticEmitter","TriGrannyRes","comp"],
  ],deps:[
   ["Core-Render","GPU buffers, IRenderCallback, Tr2RenderContext"],
-  ["Shader","Tr2Effect compute, Tr2VariableStore"],
+  ["Shader","Tr2Effect compute, Tr2VariableStore, Tr2EffectStateManager vertex-declaration handles"],
   ["Resources","TriGrannyRes: mesh vertex source for Tr2StaticEmitter (CMF, or .gr2 on WITH_GRANNY)"],
   ["Blue","IRoot/IInitialize/INotify"],
   ["Core-Geometry","Tr2ParticleSystem implements ITr2InstanceData"],
-  ["trinityal","Tr2BufferAL / Tr2ConstantBufferAL"],
+  ["trinityal","Tr2BufferAL / Tr2ConstantBufferAL; Tr2VertexDefinition for the instance vertex declaration"],
   ["Core-Math","TriFrustum (Tr2ParticleSystem::UpdateViewDependentData)"],
  ]},
 
@@ -1081,7 +1108,7 @@ const SUBSYS = [
   {n:"EveTurretTarget",k:"class",b:["IRoot"],h:["ITriTargetable"],p:"Turret targeting state"},
   {n:"EveTurretFiringFX",k:"class",b:["EveEntity","ITr2ControllerOwner"],h:["IEveFiringEffectElement","TriCurveSet"],p:"Firing FX: muzzles & stretch"},
   {n:"EveBoosterSet2",k:"class",b:["EveEntity","Tr2DeviceResource","ITr2LightOwner"],h:["Tr2Effect","EveTrailsSet","EveSpriteSet","EveBoosterSet2Renderable"],p:"Booster effects & trails (lights emitted straight into the light manager)"},
-  {n:"EveStretch2",k:"class",b:["IEveFiringEffectElement","ITr2Renderable","Tr2DeviceResource","EveEntity"],h:["Tr2Effect","Tr2PointLight"],p:"Stretched beam (lasers/missiles)"},
+  {n:"EveStretch2",k:"class",b:["IEveFiringEffectElement","ITr2Renderable","Tr2DeviceResource","EveEntity"],h:["Tr2Effect","Tr2PointLight","TriCurveSet","Tr2GpuSharedEmitter"],p:"Stretched beam (lasers/missiles)"},
   {n:"EveSOF",k:"class",b:["IRoot"],h:["EveSOFDataMgr"],p:"Builds objects from DNA strings (BuildFromDNA; BuildChild for modular parts)"},
   {n:"EveSOFDNA",k:"class",b:["IRoot"],h:["EveSOFDataMgr"],p:"DNA descriptor → hull/faction/race"},
   {n:"EveSOFDataMgr",k:"class",b:["IRoot"],h:[],p:"Flattens EveSOFData (Blue) into name-keyed hull / faction / race / material / pattern / layout maps plus generic data"},
@@ -1097,6 +1124,7 @@ const SUBSYS = [
   {n:"EveSOFDataGeneric",k:"class",b:["IRoot"],h:["EveSOFDataGenericShader","EveSOFDataGenericDecalShader","EveSOFDataGenericDamage"],p:"Global SOF settings: shader prefixes / descriptions, damage, swarm, variants"},
   {n:"EveSOFDataPattern",k:"class",b:["IRoot"],h:["EveSOFDataPatternLayer","EveSOFDataPatternPerHull","EveSOFDataPatternApplicationGroup"],p:"Two-layer pattern with per-hull projections"},
   {n:"EveSOFDataLayout",k:"class",b:["IRoot"],h:["IEveSOFDataHullExtensionPlacement","EveSOFDataDistributionDepletionCounter"],p:"Seeded layout of extension-hull placements"},
+  {n:"IEveFiringEffectElement",k:"interface",b:["IRoot"],h:[],p:"Firing element contract (StartFiring / StopFiring, SetFiringTransform, update, renderables, quads); implemented by EveStretch / EveStretch2 / EveStretch3"},
  ],edges:[
   ["EveSpaceObject2","EveEntity","inh"],["EveSpaceObject2","ITr2Renderable","inh"],["EveMobile","EveSpaceObject2","inh"],
   ["EveShip2","EveMobile","inh"],["EveStation2","EveSpaceObject2","inh"],["EveMissile","EveSpaceObject2","inh"],
@@ -1176,9 +1204,9 @@ const SUBSYS = [
   {n:"EveChildMesh",k:"class",b:["EveEntity","EveChildTransform","EveSpaceObjectChild","ITr2Renderable","Tr2DeviceResource","ITr2MeshMorph"],h:["Tr2MeshBase","Tr2GrannyAnimation","Tr2Light","EveSpaceObjectDecal","EveMeshOverlayEffect","EveDamageOverlay"],p:"Renderable child mesh (mesh + animation + morphs + lights + decals + overlays + per-part damage)"},
   {n:"EveChildTurret",k:"class",b:["EveChildMesh","ITr2PoseModifier"],h:["EveTurretTarget","EveTurretFiringFX","EveTurretAiming"],p:"Single-mesh turret: state machine, sysbone aiming via pose modifier, firing FX"},
   {n:"EveChildBoosterSet",k:"class",b:["EveSpaceObjectChild","EveEntity","ITr2Renderable","Tr2DeviceResource"],h:["EveSpriteSet","Tr2Effect"],p:"Child booster set: instanced volumetric boosters + sprite-set glows + point lights, driven by controller variables"},
-  {n:"EveChildPartData",k:"class",b:["EveSpaceObjectChild"],h:[],p:"Persisted part list of a modular object: seed faction/race and per-part transforms & bounds"},
+  {n:"EveChildPartData",k:"class",b:["EveSpaceObjectChild"],h:[],p:"In-memory part list of a modular object (seed faction / race, per-part SRT & local bounds); not persisted at v8.0.0"},
   {n:"EveModularObjectModifier",k:"class",b:[],h:["EveChildPartData","EveChildInstancedMeshes","EveSOF","EveSpaceObject2"],p:"Edit session that adds / removes / moves parts of a modular object and re-derives its bounds"},
-  {n:"EveChildParticleSystem",k:"class",b:["EveEntity","EveChildTransform","EveSpaceObjectChild","ITr2Renderable"],h:["Tr2ParticleSystem"],p:"Owns particle systems/emitters with dynamic LOD; the standard particle child"},
+  {n:"EveChildParticleSystem",k:"class",b:["EveEntity","EveChildTransform","EveSpaceObjectChild","ITr2Renderable"],h:["Tr2ParticleSystem","ITr2GenericEmitter","Tr2InstancedMesh"],p:"Owns particle systems/emitters with dynamic LOD; the standard particle child"},
   {n:"EveChildCloud2",k:"class",b:["EveEntity","EveSpaceObjectChild","ITr2VolumetricRenderable","Tr2DeviceResource","ITr2Renderable"],h:["Tr2Light"],p:"Advanced volumetric cloud: depth slices, lightmap, shadows, quality tiers"},
   {n:"EveChildInstancedMeshes",k:"class",b:["EveEntity","EveSpaceObjectChild","ITr2Renderable","IEveShadowCaster","IEveInstanceMeshProvider","Tr2DeviceResource"],h:["TriGeometryRes","EveMeshOverlayEffect","EveDamageOverlay","EveLocatorSets"],p:"Aggregates instanced meshes (areas → effects), per-part tags, overlays, damage overlays, shadows and raytracing geometry"},
   {n:"EveChildBehaviorSystem",k:"class",b:["EveEntity","EveChildTransform","EveSpaceObjectChild","Tr2DeviceResource","ITr2Renderable"],h:["BehaviorGroup","SplineTunnelGroup"],p:"GPU-driven swarm behaviour groups & spline tunnels, instanced"},
@@ -1197,7 +1225,6 @@ const SUBSYS = [
   ["EveChildMesh","Tr2MeshBase","comp"],["EveChildMesh","Tr2GrannyAnimation","comp"],["EveChildMesh","EveDamageOverlay","comp"],["EveChildMesh","EveMeshOverlayEffect","comp"],
   ["EveChildInstancedMeshes","EveDamageOverlay","comp"],
   ["EveChildTurret","EveTurretFiringFX","comp"],["EveChildTurret","EveTurretAiming","comp"],["EveChildBoosterSet","EveSpriteSet","comp"],
-  ["EveModularObjectModifier","EveSOF","use"],
   ["EveChildParticleSystem","Tr2ParticleSystem","comp"],
   ["EveChildBehaviorSystem","BehaviorGroup","comp"],["BehaviorGroup","EveKDdroneManagementTree","comp"],
   ["EveChildSocket","IEveSocketParameter","comp"],
@@ -1209,9 +1236,6 @@ const SUBSYS = [
   ["EveChildProceduralContainer","IEveProceduralSelectionMethod","comp"],
   ["EveChildSocket","EveChildPlug","comp"],
   ["BehaviorGroup","IBehavior","comp"],
-  ["EveModularObjectModifier","EveChildPartData","use"],
-  ["EveModularObjectModifier","EveChildInstancedMeshes","use"],
-  ["EveModularObjectModifier","EveSpaceObject2","use"],
   ["EveChildContainer","IEveChildTransformModifier","comp"],
   ["EveChildMesh","IEveChildTransformModifier","comp"],
   ["EveChildTurret","EveTurretTarget","comp"],
@@ -1222,11 +1246,21 @@ const SUBSYS = [
   ["EveChildInstancedMeshes","EveLocatorSets","comp"],
   ["EveChildBehaviorSystem","SplineTunnelGroup","comp"],
   ["BehaviorGroup","BehaviorGroupBooster","comp"],
+  ["EveModularObjectModifier","EveChildPartData","comp"],
+  ["EveModularObjectModifier","EveChildInstancedMeshes","comp"],
+  ["EveModularObjectModifier","EveSOF","comp"],
+  ["EveModularObjectModifier","EveSpaceObject2","comp"],
+  ["EveChildParticleSystem","ITr2GenericEmitter","comp"],
+  ["EveChildProceduralContainer","EveSpaceObjectChild","comp"],
+  ["BehaviorGroup","EveSpaceObject2","use"],
+  ["EveChildContainer","EveChildInheritProperties","comp"],
+  ["EveChildSmartLightSet","EveChildInheritProperties","comp"],
+  ["EveChildPlug","EveChildInheritProperties","comp"],
  ],deps:[
   ["Eve-Objects","children attach to EveSpaceObject2 / EveEntity; damage & mesh overlays, locator sets, turret FX, SOF hull building"],
   ["Resources","TriGeometryRes owned geometry, LOD"],
   ["Core-Geometry","Tr2MeshBase, Tr2InstancedMesh"],
-  ["Core-Animation","Tr2GrannyAnimation, ITr2PoseModifier (EveChildTurret), Tr2TextureAnimation (EveChildCloud2), TriValueBinding, ITr2CurveSetOwner"],
+  ["Core-Animation","Tr2GrannyAnimation, ITr2PoseModifier (EveChildTurret), Tr2TextureAnimation (EveChildCloud2), TriValueBinding / ITr2ValueBinding, Tr2ExternalParameter (EveChildPlug), TriObserverLocal (EveChildContainer, EveChildTurret), ITr2CurveSetOwner / ITr2SoundEmitterOwner"],
   ["Particle","Tr2ParticleSystem on particle children"],
   ["Lights","Tr2Light / smart-light output"],
   ["Curves","TriCurveSet, Tr2CurveScalar (EveChildEffectPropagator, smart-light modifiers), Tr2CurveVector3 (SplineTunnelGroup)"],
@@ -1240,6 +1274,7 @@ const SUBSYS = [
   ["Core-Render","Tr2LightManager / Tr2ShLightingManager, Tr2Renderer, Tr2QuadRenderer, Tr2DebugRenderer, Tr2RingBuffer, Tr2VolumetricsRenderer, Tr2GpuStructuredBuffer / Tr2SuballocatedBuffer, Tr2TextureReference"],
   ["Core-Math","TriFrustum / TriFrustumOrtho, TriQuaternion, TriColor, TriUtil"],
   ["trinityal","Tr2BufferAL (BehaviorGroupBooster, EveChildBehaviorSystem), Tr2ConstantBufferAL (per-object data), Tr2TextureAL (EveChildCloud2, EveCloudEditableVolume)"],
+  ["Audio","ITr2AudEmitter (EveChildAudio::m_audioEmitter) and audio-occlusion geometry (ITr2AudGeometry, EveChildMesh::m_audioGeometry)"],
  ]},
 
 {id:"Eve-Support",label:"Eve · Scene, Camera, UI",layer:"scene",
@@ -1247,12 +1282,12 @@ const SUBSYS = [
  classes:[
   {n:"EveSpaceScene",k:"class",b:["ITr2Scene","IInitialize","Tr2DeviceResource"],h:["IEveSpaceObject2","EveSceneStaticParticles","Tr2PostProcess2","EveInstancedMeshManager","EveVirtualCameraSystem"],p:"Central scene: objects, passes, shadows, picking"},
   {n:"EveTransform",k:"class",b:["Tr2Transform","IEveSpaceObject2","ITr2Pickable","ITr2CurveSetOwner"],h:["IEveTransform","Tr2ParticleSystem","ITr2GenericEmitter"],p:"Hierarchical transform node w/ LOD/curves/particles"},
-  {n:"EveRootTransform",k:"class",b:["EveTransform","ITriTargetable"],h:["ITriVectorFunction"],p:"Root transform w/ targetable damage locator"},
+  {n:"EveRootTransform",k:"class",b:["EveTransform","ITriTargetable"],h:["ITriVectorFunction"],p:"Root EveTransform placed by ball / model position + rotation curves; ITriTargetable stub (no damage locators, aims at its origin)"},
   {n:"EveEffectRoot2",k:"class",b:["IEveSpaceObject2","IInitialize","ITr2ControllerOwner","ITr2LightOwner","EveEntity"],h:["EveSpaceObjectChild","Tr2Light","ITr2Controller","TriCurveSet"],p:"Effect/emitter root w/ children/lights/controllers/curves"},
   {n:"EvePlanet",k:"class",b:["EveEffectRoot2"],h:["EveChildMesh"],p:"Planet effect root: render scale, pixel-size LOD, depth-only model, impact locators"},
   {n:"EveComponentRegistry",k:"class",b:["IRoot"],h:["IEveComponentCollection"],p:"Registry of component collections"},
   {n:"EveVirtualCameraSystem",k:"class",b:["IInitialize"],h:["EveVirtualCamera"],p:"Multiple virtual cameras w/ transitions"},
-  {n:"EveVirtualCamera",k:"class",b:["ITr2DebugRenderable"],h:["EveVirtualCameraBehaviourFloatBase"],p:"Animated camera w/ behaviors"},
+  {n:"EveVirtualCamera",k:"class",b:["ITr2DebugRenderable"],h:["EveVirtualCameraBehaviourVector3Base","EveVirtualCameraBehaviourFloatBase","IEveSpaceObject2"],p:"Animated camera w/ behaviors"},
   {n:"EveCamera",k:"class",b:["INotify"],h:["ITriVectorFunction"],p:"Classic orbit/dolly target camera"},
   {n:"IEveVolume",k:"interface",b:["IRoot"],h:[],p:"Spatial volume query contract"},
   {n:"EveSphereVolume",k:"class",b:["IEveVolume","INotify"],h:[],p:"Sphere volume w/ inner/outer shells"},
@@ -1261,7 +1296,7 @@ const SUBSYS = [
   {n:"EveLensflare",k:"class",b:["ITr2Renderable","ITr2CurveSetOwner","ITr2ControllerOwner"],h:["EveTransform","EveOccluder","TriCurveSet"],p:"Sun lensflare w/ occlusion queries"},
   {n:"EveTacticalOverlay",k:"class",b:["IEveSpaceObject2","IInitialize"],h:["Tr2Effect","Tr2VariableStore"],p:"Tactical UI: connectors/anchors/velocity"},
   {n:"EveDistanceField",k:"class",b:["IListNotify","ITr2DebugRenderable"],h:["TriCurveSet"],p:"Tracks camera distance to a set of positions (static box / dynamic volume) and drives a distance curve set"},
-  {n:"EveInstancedMeshManager",k:"class",b:[],h:[],p:"GPU-driven static/dynamic instancing"},
+  {n:"EveInstancedMeshManager",k:"class",b:[],h:["IEveInstanceMeshProvider","Tr2GpuStructuredBuffer"],p:"Scene-wide instancing: collects IEveInstanceMeshProvider mesh groups, CPU-culls instance spheres, fills shared instance buffers for main / shadow / reflection / picking batches"},
   {n:"EveSpaceSceneRenderDriver",k:"class",b:["ITr2RenderNode","Tr2DeviceResource"],h:["EveSpaceScene","Tr2GpuResourcePool","Tr2PostProcessRenderer"],p:"Render-graph node: reflections→depth→shadows→SSAO→main→post(+upscale)→UI"},
   {n:"EvePendingPickingReadback",k:"class",b:[],h:["Tr2ReadbackAL"],p:"One in-flight GPU pick: picked pixel, candidate Blue objects and the async readback"},
   {n:"EveTriggerVolume",k:"class",b:["IEveSpaceObject2"],h:["IEveVolume","ITriVectorFunction"],p:"Scene object that fires a Python callback when a tracked position enters / exits its volumes"},
@@ -1298,6 +1333,10 @@ const SUBSYS = [
   ["EveVirtualCamera","EveVirtualCameraBehaviourFloatBase","comp"],
   ["EveVirtualCameraSystem","EveVirtualCameraTransitionBase","comp"],
   ["EveSpaceSceneRenderDriver","EveCamera","comp"],
+  ["EveInstancedMeshManager","IEveInstanceMeshProvider","use"],
+  ["EveVirtualCamera","IEveSpaceObject2","use"],
+  ["EveSpaceScene","EveEffectRoot2","comp"],
+  ["AudioGameObject","ITr2AudEmitter","comp"],
  ],deps:[
   ["Eve-Objects","manages IEveSpaceObject2 collections"],
   ["Eve-Children","EveEffectRoot2 / EvePlanet own EveSpaceObjectChild / EveChildMesh children"],
@@ -1408,9 +1447,9 @@ const SUBSYS = [
   ["Tr2InteriorScene","Tr2Effect","comp"],
  ],deps:[
   ["Wod","WodPlaceableRes geometry"],
-  ["Core-Geometry","Tr2SkinnedObject (interior variant)"],
+  ["Core-Geometry","Tr2SkinnedObject base of Tr2IntSkinnedObject; Tr2Model / Tr2Mesh / Tr2MeshArea walked in GetBatches; Tr2PerObjectDataStandard / Skinned"],
   ["Shader","Tr2Effect, Tr2Material"],
-  ["Core-Render","shadow maps, depth targets"],
+  ["Core-Render","Tr2RenderTarget / Tr2DepthStencil shadow maps, Tr2VisibilityResults, ITr2PickableScene / Tr2PickBuffer picking, Tr2DebugRenderer"],
   ["Resources","TriTextureRes, TriGeometryRes"],
   ["Curves","TriCurveSet on light sources"],
   ["Blue","IRoot/INotify"],
@@ -1422,7 +1461,7 @@ const SUBSYS = [
 {id:"Wod",label:"Wod (Placeables)",layer:"scene",
  purpose:"World-object-definition placeable resources used by interior placeables, plus a standalone avatar-baking scene.",
  classes:[
-  {n:"WodPlaceableRes",k:"class",b:["IRoot"],h:["Tr2Model","TriCurveSet"],p:"Geometry + data for instanced placeables"},
+  {n:"WodPlaceableRes",k:"class",b:["IRoot"],h:["Tr2Model","TriCurveSet"],p:"Shared placeable resource: visual Tr2Model, fade distances, shadow-caster flag, light-animation curve sets, cached bounds"},
   {n:"WodBakingScene",k:"class",b:["ITr2Scene"],h:["Tr2SkinnedObject"],p:"Renders a single avatar (Tr2SkinnedObject) for baking"},
  ],edges:[
   ["WodPlaceableRes","Tr2Model","comp"],["WodBakingScene","Tr2SkinnedObject","comp"],
@@ -1435,17 +1474,19 @@ const SUBSYS = [
   ["Blue","IRoot"],
   ["Utilities","BoundingBox helpers (WodPlaceableRes bounds)"],
   ["Core-Math","TriVector (WodPlaceableRes)"],
+  ["trinityal","Tr2ConstantBufferAL per-frame VS / PS constant buffers (WodBakingScene)"],
  ]},
 
 {id:"UI",label:"UI / Window",layer:"scene",
  purpose:"Application main window (state, fullscreen / resolution, input-event callbacks), mouse cursor, keyboard scancodes, present parameters and legacy UI enums.",
  classes:[
-  {n:"Tr2MainWindow",k:"class",b:["IRoot","IBlueEvents"],h:["Tr2MainWindowState","Tr2MouseCursor"],p:"Main window: state, fullscreen, input events"},
-  {n:"Tr2MainWindowState",k:"class",b:["IRoot"],h:[],p:"Window config (mode/res/adapter/pos)"},
+  {n:"Tr2MainWindow",k:"class",b:["IRoot","IBlueEvents"],h:["Tr2MouseCursor"],p:"Main window: owns the State struct, fullscreen / resolution changes via TriDevice, cursor, input callbacks"},
+  {n:"Tr2MainWindowState",k:"class",b:["IRoot"],h:[],p:"Blue wrapper of the window State: mode, adapter, client size, present interval, position, show state"},
   {n:"Tr2MouseCursor",k:"class",b:["IRoot"],h:[],p:"Cursor graphics (HCURSOR/NSCursor)"},
   {n:"UIALIGN",k:"enum",b:[],h:[],p:"Legacy UI enums (UIALIGN, UIANCHOR, UICURSOR, UIMESSAGE…) exported to Python as constants via UIChoosers"},
  ],edges:[
-  ["Tr2MainWindow","Tr2MainWindowState","comp"],["Tr2MainWindow","Tr2MouseCursor","comp"],
+  ["Tr2MainWindow","Tr2MouseCursor","comp"],
+  ["Tr2MainWindow","Tr2MainWindowState","use"],
  ],deps:[
   ["Core-Render","TriDevice ChangeDevice / SetPresentation / throttling, Tr2HostBitmap cursor images"],
   ["Blue","IRoot, IBlueEvents, BlueScriptCallback"],
@@ -1453,7 +1494,7 @@ const SUBSYS = [
  ]},
 
 {id:"Audio",label:"Audio",layer:"scene",
- purpose:"Spatial audio effects (stretch sounds with source/dest/stretch emitters) layered over the Wwise emitter interfaces.",
+ purpose:"Spatial audio effects for stretch (beam) effects: Tr2AudioStretchBase / Auto drive source, destination and stretch Wwise emitters; EveStretch / EveStretch3 can instead hold an external IStretchAudio implementation.",
  classes:[
   {n:"Tr2AudioStretchBase",k:"class",b:["IInitialize","ITr2Audio","ITr2DebugRenderable"],h:["ITr2AudEmitter"],p:"Stretch audio: 3 emitters (src/dest/stretch)"},
   {n:"Tr2AudioStretchAuto",k:"class",b:["Tr2AudioStretchBase"],h:[],p:"Stretch audio with preset outburst / impact / stretch events, fired by EveStretch"},
@@ -1486,7 +1527,6 @@ const MORE = {
  ["EveCustomMask","class",""],
  ["EveStretch","class","IEveFiringEffectElement,IEveSpaceObject2,EveEntity"],["EveStretch3","class","IEveFiringEffectElement,IEveSpaceObject2,EveEntity"],
  ["EveFiringEffectElementContainer","class","IEveSpaceObject2,EveEntity"],
- ["IEveFiringEffectElement","interface",""],
  // --- SpaceObject/Utils/EveDistributionMethods: procedural child distribution ---
  // --- SpaceObject/Utils/fxAttributes ---
  ["EveLocatorSets","class","","One named locator list (Locator: position / direction / scale / bone / part tag) with Set / Translate / Append helpers"],
@@ -1612,7 +1652,7 @@ const MORE = {
  ["EveChildExplosion","class","EveChildContainer","Multi-stage explosion: staggered local explosions plus a global one"],
  ["EveChildEffectPropagator","class","EveChildContainer","Triggers instanced effects across locators via radius/interval/curve sequencing"],
  ["EveChildRef","class","EveEntity,EveChildTransform,EveSpaceObjectChild","Lazily loads a child from a .red resource and forwards operations to it"],
- ["EveChildQuad","class","EveChildTransform,EveSpaceObjectChild,ITr2Renderable","Camera-aligned quad child (position, colour, brightness, screen-size cull)"],
+ ["EveChildQuad","class","EveChildTransform,EveSpaceObjectChild,ITr2Renderable","Quad child drawn via the quad renderer from its SRT and parent transform (colour, brightness, screen-size cull); viewRotation is exposed but unused"],
  ["EveChildAudio","class","EveChildTransform,EveSpaceObjectChild","Places an audio emitter on a space object with mute + child lifecycle"],
  // --- Meshes & instancing ---
  ["EveChildInstanceMeshRenderer","class","EveChildMesh","Instanced-mesh child with distribution-based placement"],
@@ -1743,7 +1783,9 @@ const MORE = {
  ["EveChildBulletStormPerObjectData","class","Tr2PerObjectData"],
  ["EveChildSpherePinPerObjectData","class","Tr2PerObjectData"],
  ["MorphTargetAnimationFilter","enum","","Runtime-evaluated / baked / all morph targets"],
- ["MergeMorphsConstantBuffer","struct","","Constants for the morph-merge compute pass"]
+ ["MergeMorphsConstantBuffer","struct","","Constants for the morph-merge compute pass"],
+ ["PartData","struct","","One modular part: part tag, position / rotation / scale, local bounding sphere (EveChildPartData::m_parts)"],
+ ["DisplayQualityModifier","enum","","EveChildContainer display filter: shader-quality tiers or only-reflections"]
 ],
 "Eve-Support":[
  ["EveVirtualCameraBehaviourFloatBase","class",""],["EveVirtualCameraBehaviourFloatSet","class","EveVirtualCameraBehaviourFloatBase"],
@@ -1761,7 +1803,7 @@ const MORE = {
  ["EveSpherePin","class","ITr2Renderable,IEveSpaceObject2,Tr2DeviceResource"],["EveSpherePinPerObjectData","class","Tr2PerObjectData"],["EveSpherePinIndexTree","class",""],
  ["EveTacticalOverlayTrackObject","class",""],["EveTacticalTrails","class","IEveSpaceObject2,ITr2Renderable,Tr2DeviceResource"],["EveUiObject","class","EveSpaceObject2"],
  ["IEveComponentCollection","interface",""],["EveComponentCollection","class","IEveComponentCollection","Template list of every registered entity implementing one component type T"],
- ["EvePerObjectPSData","struct",""],["EvePerObjectVSData","struct",""],["IEveInstanceMeshProvider","interface",""],["EveLODHelper","class",""],
+ ["EvePerObjectPSData","struct",""],["EvePerObjectVSData","struct",""],["IEveInstanceMeshProvider","interface","","Component that adds instanced mesh groups to the EveInstancedMeshManager (AddMeshesToManager); implemented by EveChildInstancedMeshes"],["EveLODHelper","class",""],
  ["EveMultiEffect","class","IEveSpaceObject2,ITr2ControllerOwner,ITr2CurveSetOwner"],["EveMultiEffectParameter","class",""],["EveOccluder","class",""],
  ["Tr2OcclusionBuffer","class","Tr2DeviceResource"],["EveParticleDirectForce","class","Tr2ParticleDirectForce"],["EveParticleDragForce","class","Tr2ParticleDragForce"],
  ["EveParticleSpring","class","Tr2ParticleSpring"],["EveStarfield","class","Tr2DeviceResource"],
@@ -1808,19 +1850,23 @@ const MORE = {
  ["TriPerlinCurve","class","ITriScalarFunction"],
  ["ICurveSetDriver","interface","","Blue contract: GetCurveSetTime(time) lets another object drive a TriCurveSet"],
  ["ITriDuration","interface","","Legacy duration contract queried by TriCurveSet / TriSequencer before ITriCurveLength; no trinity implementer"],
- ["Tr2CurveInterpolation","enum","","Per-key constant / linear / Hermite interpolation"]
+ ["Tr2CurveInterpolation","enum","","Per-key constant / linear / Hermite interpolation"],
+ ["Tr2CurveExtrapolation","enum","","Before / after-range behaviour of Tr2CurveScalar / Tr2CurveQuaternion: clamp, cycle, mirror, linear"],
+ ["Tr2CurveTangentType","enum","","Per-key tangent mode of Tr2CurveScalar: auto-clamp, auto, free-joined, free-split"],
+ ["Interpolation","enum","","Tr2Key interpolation for the Tr2Curve template: constant, linear, hermite, catmull-rom, slerp, squad"]
 ],
 "Controllers":[
  ["Tr2TimelineEntry","struct",""],["Tr2ActionCallback","class","ITr2ControllerAction"],["Tr2ActionOverlay","class","ITr2ControllerAction"],
  ["Tr2ActionPlayCurveSet","class","ITr2ControllerAction,ITr2Updateable"],["Tr2ActionSetExternalControllerVariable","class","ITr2ControllerAction","Sets a controller variable on another ITr2ControllerOwner found by name among the owner's binding roots (a constant or one of this controller's variables), optionally starting its controllers"],["Tr2ActionResetClipSphereCenter","class","ITr2ControllerAction"],
  ["Tr2ActionSetAttenuationScaling","class","ITr2ControllerAction"],["Tr2ActionSetAudioEmitterPrefix","class","ITr2ControllerAction"],
  ["Tr2ActionSetAudioSwitch","class","ITr2ControllerAction"],["Tr2ActionSetShaderOption","class","ITr2ControllerAction"],
- ["EveThrottleable","class","","Update-throttle mixin of Tr2Controller / Tr2TimelineController: ShouldSkipUpdate(normalized frequency from the owner's estimated size vs. the high-detail threshold) spaces updates between min / max frequency (2–20 Hz)"]
+ ["EveThrottleable","class","","Update-throttle mixin of Tr2Controller / Tr2TimelineController: ShouldSkipUpdate(normalized frequency from the owner's estimated size vs. the high-detail threshold) spaces updates between min / max frequency (2–20 Hz)"],
+ ["UnlinkReason","enum","","Why a controller / state is unlinked: UNLINKING (Stop first) or DELETING (skip Stop)"]
 ],
 "Particle":[
- ["Tr2CapsuleShapeAttributeGenerator","class","ITr2AttributeGenerator"],["Tr2ConsecutiveIntegerAttributeGenerator","class","ITr2AttributeGenerator"],
- ["Tr2ParticleFluidDragForce","class","ITr2ParticleForce"],["Tr2ParticleStreamIterator","class",""],["Tr2RandomDirectionAttributeGenerator","class","ITr2AttributeGenerator"],
- ["Tr2RandomIntegerAttributeGenerator","class","ITr2AttributeGenerator"],["Tr2ParticleElementData","struct",""],
+ ["Tr2CapsuleShapeAttributeGenerator","class","ITr2AttributeGenerator","Positions / velocities on a sphere sector swept along a capsule between two SRTs"],["Tr2ConsecutiveIntegerAttributeGenerator","class","ITr2AttributeGenerator","Per-component counters wrapping in [min, max)"],
+ ["Tr2ParticleFluidDragForce","class","ITr2ParticleForce","Quadratic drag (−k·|v|·v), clamped so it cannot reverse velocity"],["Tr2ParticleStreamIterator","class","","Typed strided iterator over one particle element"],["Tr2RandomDirectionAttributeGenerator","class","ITr2AttributeGenerator","Random unit vector for an element"],
+ ["Tr2RandomIntegerAttributeGenerator","class","ITr2AttributeGenerator","Rounded uniform random value per component"],["Tr2ParticleElementData","struct","","Buffer (GPU / CPU), offset, dimension and usage index of one element"],
  ["Tr2ParticleSpring","class","ITr2ParticleForce","Spring force pulling particles toward a fixed origin, proportional to distance (springConstant)"],
  ["Tr2ParticleElementDeclarationName","struct","","Names a particle element: semantic type (LIFETIME / POSITION / VELOCITY / MASS) or CUSTOM + name"]
 ],
@@ -1843,7 +1889,9 @@ const MORE = {
  ["SolidColorTextureConstructor","struct","","Registers the color dynamic resource constructor: dynamic:/color/r,g,b,a yields a 1x1 RGBA16F TriTextureRes"],
  ["Tr2MaterialMesh","class","","Per-mesh dict of Tr2MaterialArea overrides"],
  ["Tr2MaterialArea","class","","Area meta-type + Tr2MaterialParameterStore overrides"],
- ["Tr2Lod","enum","","Quality LOD level: UNSPECIFIED, LOW, MEDIUM, HIGH, ULTRA"]
+ ["Tr2Lod","enum","","Quality LOD level: UNSPECIFIED, LOW, MEDIUM, HIGH, ULTRA"],
+ ["RayCastResult","struct","","CPU raycast hit: distance, position, unnormalized normal, bone index, first and interpolated vertex colour (TriGeometryRes::GetIntersectionPoints)"],
+ ["GrannyDeprecationLevel","enum","","DO_NOTHING / LOG_ERROR / LOG_ERROR_AND_ASSERT for HandleGrannyDeprecation"]
 ],
 "Shader":[
  ["Tr2SamplerOverride","struct",""],["Tr2ConstantEffectParameter","struct",""],["Tr2EffectDefine","struct","","Unused name / value define struct (declared only)"],["Tr2EffectConstant","struct",""],
@@ -1851,11 +1899,11 @@ const MORE = {
  ["Tr2EffectLibrary","struct","","Ray-tracing library: payload size, library handle, export names, global / local inputs, global static bindings"],["Tr2ShaderOption","struct","","Permutation option name / value"],
  ["Tr2EffectParam","class","","Maps one shader input (register offset / count) to its ITr2EffectValue source"],["Tr2SamplerOverrideData","struct",""],["Tr2SharedConstantBuffers","class","","Ref-counted dedup of material constant buffers keyed by content hash"],
  ["Tr2MaterialStageInput","struct","","Per-stage parameter lists (constants, textures, UAVs), constant buffer + CPU mirror, shared-CB key"],["PassParametersOwner","abstract","","AddUsedResource / AddReroutable callback interface for pass / library parameters"],["Tr2EffectPassParameters","class","PassParametersOwner","Per-pass material inputs: per-stage inputs, static bindings, reroutables, used bindless textures"],
- ["Tr2EffectLibraryParameters","struct","PassParametersOwner"],["Tr2EffectTechniqueInputs","struct",""],["Tr2ShaderBuffer","class",""],
+ ["Tr2EffectLibraryParameters","struct","PassParametersOwner"],["Tr2EffectTechniqueInputs","struct",""],["Tr2ShaderBuffer","class","","Raw constant blob copied into one stage's per-object constant buffer by ApplyBuffer (FillAndSetConstants)"],
  ["Tr2Vector2Parameter","class","ITriEffectParameter,ITriReroutable"],["TriVector4","class",""],["TriFloatArrayParameter","class","ITriEffectParameter"],
  ["TriTransformParameter","class","ITriEffectParameter"],
  ["Tr2GlobalVariableStore","class","Tr2VariableStore","Process-wide root store returned by GlobalStore(); default parent of every Tr2VariableStore"],
- ["IShaderConfigurer","interface","","SetShaderOption(name, value); implemented by EveEffectRoot2 (forwards to children), called by Tr2ActionSetShaderOption"],
+ ["IShaderConfigurer","interface","","SetShaderOption(name, value); implemented by EveEffectRoot2 (and EvePlanet) and EveChildContainer, which forward it to their children; called by Tr2ActionSetShaderOption"],
  ["Tr2Variable","class",""],
  ["Tr2MaterialParameterStore","class","","Named, parent-chained set of shader-parameter overrides; loaded via Tr2MaterialRes"],
  ["TriVariableContentType","enum","","TriVariable payload type tag (INT, FLOAT…FLOAT4X4, COLOR, TEXTURE_RES, GPUBUFFER)"]
@@ -1872,25 +1920,30 @@ const MORE = {
  ["Tr2ProjectBoundingBoxBracket","class","ITriFunction","UI bracket: projects an ITr2BoundingBox to screen space and sizes a Tr2Sprite2dContainer around it"],
  ["Tr2SpriteObjectEffect","enum","","Sprite shader effect selector (Blue-registered)"],
  ["Tr2SpriteObjectBlendMode","enum","","Sprite blend mode (Blue-registered)"],
- ["Tr2SpriteTarget","enum","","Sprite render target selector (Blue-registered)"]
+ ["Tr2SpriteTarget","enum","","Sprite render target selector (Blue-registered)"],
+ ["Tr2StretchScaleBehavior","enum","","DPI scale behaviour of Tr2Sprite2dStretch (Blue enum Tr2Sprite2dStretchDpiScaleBehaviorChooser)"],
+ ["Tr2SpriteObjectPickState","enum","","OFF / ON / CHILDREN picking state of sprite objects (pickState chooser)"],
+ ["Tr2Sprite2dRenderEffect","enum","","COPY / BLUR / MODULATE; Blue-registered but unused by C++"]
 ],
 "Lights":[
- ["LightFeatures","struct",""],
+ ["LightFeatures","struct","","Per-AddLight parent scale, parent brightness and IES profile index passed to LightData::AsPer*LightData"],
  ["EnumFilter","class","","Template bit-set filter over enum values; per-light LightingQuality / ShadowQuality filters"]
 ],
 "Interior":[
- ["Tr2InteriorPerObjectLightData","struct",""],["Tr2InteriorPerObjectPSData","struct",""],
+ ["Tr2InteriorPerObjectLightData","struct","","Per-light PS constants (6 registers): position / radius, colour / falloff, cone cosines, spot direction"],["Tr2InteriorPerObjectPSData","struct","","Per-object PS constants: light count, up to 10 light records, 4 spot-light shadow matrices"],
  ["Tr2InteriorPerObjectVSData","struct","","Unused constant-buffer layout (defined, never referenced)"],["Tr2InteriorPerLightPSData","struct","","Unused constant-buffer layout (defined, never referenced)"],["Tr2PerObjectParticleVSData","struct","","Unused constant-buffer layout (defined, never referenced)"],
- ["InternalLightInstance","struct",""],
- ["Tr2IntKeyGenerator","struct",""],
- ["VisualizeMethod","enum","","Legacy interior / baking visualization modes"]
+ ["InternalLightInstance","struct","","Light-set entry: light pointer + lazily cached light data"],
+ ["Tr2IntKeyGenerator","struct","","Batch sort: rendering mode, then depth for alpha; stable sort keeps decal order"],
+ ["VisualizeMethod","enum","","Interior visualizer modes; Tr2InteriorScene stores visualizeMethod but never applies it"],
+ ["Tr2InteriorBatchGroup","enum","","Interior batch group (begin / opaque / decal / blend / end) packed into batch user data by Tr2InteriorScene::ConstructKey; Tr2IntKeyGenerator::Less ignores it"]
 ],
 "Raytracing":[
- ["VtxOffsets","struct",""],["GeometryData","struct",""]
+ ["VtxOffsets","struct","","Cached position / blend-index / blend-weight byte offsets per vertex declaration (GPU skinning)"],["GeometryData","struct","","One AddGeometry record: RT mesh + area, material, per-object constants, world transform(s), shader-table material index"]
 ],
 "Audio":[
  ["ITr2AudEmitter","interface","","Wwise emitter contract from carbon-trinityaudioapi: SendEvent, SetPosition, SetRTPC / Switch, Mute"],
- ["ITr2Audio","interface","","Stretch-audio contract from carbon-trinityaudioapi (header marks it deprecated): Update(src, dst), FindEmitterByName"]],
+ ["ITr2Audio","interface","","Stretch-audio contract from carbon-trinityaudioapi (header marks it deprecated): Update(src, dst), FindEmitterByName"],
+ ["IStretchAudio","interface","","Successor stretch-audio contract from carbon-trinityaudioapi: Start / Stop, Update(src, dst), FindEmitterByName; held by EveStretch / EveStretch3 as m_stretchAudio (implemented outside Trinity)"]],
 "ShaderCompiler":[
  ["IWorkQueue","interface","","OnBlocked/OnUnblocked callbacks a compiler uses while waiting on another worker's identical compile"],
  ["WorkQueue","class","","Plain worker pool used by the /mtime hash check"],
@@ -1963,7 +2016,7 @@ const MORE = {
  ["Tr2FontRenderData","struct","","One AddText run: cursor / ascender / descender + linked CharacterBitmap glyph list (pooled allocator)"]
 ],
 "UI":[
- ["UIScancode","struct",""],["Tr2PresentParameters","class","Tr2PresentParametersAL"],
+ ["UIScancode","struct","","Scancode table entry (DIK code, name, description); SCANCODES are exported to Python by AddScancodesToDict"],["Tr2PresentParameters","class","Tr2PresentParametersAL","Blue-exposed Tr2PresentParametersAL (backBufferWidth / Height, windowed, software); nothing in trinity C++ uses it"],
  ["Tr2WindowMode","enum","","FULL_SCREEN / WINDOWED / FIXED_WINDOW"],
  ["Tr2WindowShowState","enum","","Normal / maximized / minimized"],
  ["KeyboardHelpers","namespace","","Platform-key ↔ app-key mapping, key names, pressed state"]
@@ -1972,14 +2025,17 @@ const MORE = {
  ["BoundingBox","struct","","Granny extended-data bounds record (WITH_GRANNY only)"],["AreaBoundsInfo","struct","","Granny extended-data bounds record (WITH_GRANNY only)"],["MeshBoundsInfo","struct","","Granny extended-data bounds record (WITH_GRANNY only)"],
  ["Range","class","","Blue-only slider range model (centre, min / max, uniform toggle, slider limits); no C++ users"],["Vector4d","struct","","Double-precision 4-vector"],["Tr2MaterialBoundsAdjustment","struct","","Max local scale / displacement / rotation a material applies; AdjustBounds() inflates an AABB"],
  ["Tree","struct","","BVH: per-area SIMD-packed triangle and node arrays"],
- ["RayHit","struct","","BVH ray hit: mesh, primitive, barycentric u / v, distance"]
+ ["RayHit","struct","","BVH ray hit: mesh, primitive, barycentric u / v, distance"],
+ ["Tr2EnumerableThreadSpecific","class","","Alias of tbb::enumerable_thread_specific (TbbStub.h maps the Tr2Parallel* names to TBB; its serial fallback is never compiled because CMake always defines TBB_ENABLED=1)"],
+ ["Tr2ParallelTaskGroup","struct","","Alias of tbb::task_group (TbbStub.h; serial fallback never compiled)"],
+ ["Tr2SpinMutex","struct","","Alias of tbb::spin_mutex (TbbStub.h; serial fallback is a no-op lock, never compiled)"]
 ],
 "Wod":[
   ],
 "trinityal":[
  ["Tr2MemoryCounterAL","class","","Per-resource memory accounting by type (buffer / texture / system)"],["AdapterGuid","struct",""],
  ["Tr2DisplayModeInfo","struct",""],["Tr2VideoDriverInfo","struct",""],["Tr2AdapterInfo","struct",""],["Tr2PresentParametersAL","struct",""],
- ["Tr2LockGuard","class","","Temporary CPU copy for lock / unlock emulation"],["Tr2SubresourceData","struct",""],["Tr2Viewport","struct",""],["Tr2TextureCoordBox","struct",""],["Tr2TextureSubresource","struct",""],
+ ["Tr2LockGuard","class","","DX11 debug overrun guard (only with TRINITY_AL_GUARD_LOCKS, never defined): Lock returns a guarded scratch copy, Unlock copies it into the mapped memory"],["Tr2SubresourceData","struct",""],["Tr2Viewport","struct",""],["Tr2TextureCoordBox","struct",""],["Tr2TextureSubresource","struct",""],
  ["Tr2SamplerDescription","struct",""],["Tr2MsaaDesc","struct",""],
  ["Tr2DrawUPHelper","class",""],["Tr2CapsAL","class",""],["ITr2RenderContextEvents","interface","","Callback: OnContextCreated(Tr2PrimaryRenderContextAL&)"],
  ["Tr2GpuTimerAL","class","Tr2DeviceResourceAL"],
@@ -2007,7 +2063,7 @@ const MORE = {
  ["FrameLocalDescriptorHeapAllocator","class","","DX12 per-frame linear shader-visible descriptor allocator — currently unused (no instantiation)"],
  ["GpuVisibleDescriptorAllocator","class","","DX12: global shader-visible SRV / UAV and sampler heap (with CPU mirror, frame-deferred free), owned by the primary context"],
  ["DescriptorStateCache","class","","Caches root-parameter → descriptor bindings between draws (DX12)"],
- ["Tr2ResourceHelper","class","","DX12 resource creation, state-barrier and upload helper"],
+ ["Tr2ResourceHelper","class","","DX12 buffer backing (STATIC / SEMI_DYNAMIC / DYNAMIC upload strategy, mapping, UpdateBuffer, GPU VA) used by Tr2BufferAL and constant buffers"],
  ["GpuCrashTracker","class","","DX12 GPU crash-dump (NVIDIA Aftermath) tracker"],
  ["GpuMarkerBuffer","class","","DX12 GPU debug-marker / breadcrumb buffer"],
  ["PSODescription","class","","DX12 pipeline-state-object (PSO) description/builder"],
@@ -2026,7 +2082,7 @@ const MORE = {
  ["Tr2XessUpscalingTechnique","class","Tr2UpscalingTechniqueDx12","Intel XeSS upscaling technique (DX12)"],
  ["Tr2DlssUpscalingTechnique","class","Tr2UpscalingTechniqueDx12,Tr2UpscalingTechniqueDx11","NVIDIA DLSS (+ DLSS-G frame generation) via Streamline; created only on DX12 — the DX11 variant is compiled but DX11 CreateUpscalingTechnique only creates FSR1"],
  ["FreeList","class","","DX12: paged intrusive free / in-use list template backing the global and GPU-visible descriptor allocators"],
- ["ConstantBufferAllocator","class","","Per-frame upload ring for constant data (DX12: 2 MB pages + spill page, owned by DescriptorStateCache; Metal has its own class of this name)"],
+ ["ConstantBufferAllocator","class","","Per-frame linear upload allocator for constant data (DX12: atomic bump in a 2 MB page, overflow into a doubling spill page promoted on Reset; one per back-buffer DescriptorStateCache. Metal has its own class of this name)"],
  ["Tr2StreamlineAL","namespace","","NVIDIA Streamline loader + wrappers (init, device / interface proxy, resource tags, DLSS / DLSS-G / NIS / Reflex options) used by the DLSS techniques"],
  ["Tr2RtInstanceAL","struct","","TLAS instance record: BLAS pointer, 3x4 transform, material index, flags (input to TLAS Create / Update)"],
  ["Tr2RtGeometryAL","struct","","BLAS build input: Tr2RtPositionStreamAL + Tr2RtIndicesStreamAL over Tr2BufferALs"],
@@ -2034,14 +2090,20 @@ const MORE = {
  ["Tr2ShaderBytecodeAL","struct","","Non-owning pointer + size of compiled shader bytecode"],
  ["Tr2IndirectBufferLayoutAL","struct","","Indirect-draw record layout (constant-buffer registers, draw-arg offset, strides) for Tr2ShaderProgramAL::CreateCommandSignatures"],
  ["GenerateMipsResources","class","","DX12 compute root signature + PSOs used by Tr2TextureAL::GenerateMipMaps; owned by the primary context"],
- ["Tr2UpscalingAL","namespace","","Upscaling enums (Technique, Setting, Result, DispatchRequirements), dispatch / info / context parameter structs, Halton jitter helpers"]
+ ["Tr2UpscalingAL","namespace","","Upscaling enums (Technique, Setting, Result, DispatchRequirements), dispatch / info / context parameter structs, Halton jitter helpers"],
+ ["Tr2RtPositionStreamAL","struct","","BLAS position input: vertex Tr2BufferAL + offset + format"],
+ ["Tr2RtIndicesStreamAL","struct","","BLAS index input over a Tr2BufferAL"],
+ ["Tr2ShaderPipelineInputAL","struct","","Shader-signature pipeline input (usage, index, register, type, mask)"],
+ ["Tr2StaticSamplerAL","struct","","Static sampler of a shader signature (Tr2SamplerDescription + register)"],
+ ["Tr2ColorAttachment","struct","","Render-pass colour attachment (load / store action)"],
+ ["Tr2DepthAttachment","struct","","Render-pass depth attachment (load / store action)"]
 ],
 "Core-Render":[
  ["Tr2AddSafeGrowableBuffer","class",""],["ITr2AtlasTextureNotifyTarget","interface",""],
  ["Tr2Denoiser","class",""],["Tr2DxtCompressControl","class",""],["Tr2RingIndexBuffer","class","Tr2DynamicRingBuffer"],
  ["Tr2GpuProfiler","class",""],["Tr2HostBitmap","class","ImageIO::HostBitmap,Tr2AsyncSave"],["Tr2ImpostorManager","class","Tr2DeviceResource"],
  ["ITr2ImpostorSource","interface",""],["Tr2IndirectDrawBufferWriter","class",""],["Tr2LineGraph","class","Tr2DeviceResource"],["Tr2ManipulationTool","class",""],
- ["Tr2ProceduralBuffer","class",""],["Tr2ProfileTimer","class","Tr2DeviceResource"],["Tr2PrimaryRenderContext","class","Tr2RenderContextBase,Tr2PrimaryRenderContextAL"],
+ ["Tr2ProceduralBuffer","class","","Named shared Tr2SuballocatedBuffer allocation built by a factory function; a file-local Tr2ProceduralResourceRegistry re-runs the factory on device prepare"],["Tr2ProfileTimer","class","Tr2DeviceResource"],["Tr2PrimaryRenderContext","class","Tr2RenderContextBase,Tr2PrimaryRenderContextAL"],
  ["Tr2RenderNodeEffect","class","ITr2RenderNode"],["Tr2RingBuffer","class","ITr2GpuBuffer,Tr2DeviceResource","Per-element-type singleton GPU ring buffer (GetInstance<T>) for per-frame uploads — skinning transforms, morph weights, child-booster instances — with frame-fenced locked regions"],["Tr2RotationTool","class","Tr2ManipulationTool"],
  ["Tr2RuntimeGpuBuffer","class","ITr2GpuBuffer"],["Tr2SSSSS","class",""],["Tr2ScalingTool","class","Tr2ManipulationTool"],["ITr2SecondaryLightSource","interface",""],
  ["ITr2ShLightingReceiver","interface",""],["Tr2StreamingBitmapSaver","class",""],["Tr2TextureArrayElement","class",""],["Tr2TextureAtlasMan","class",""],
@@ -2074,7 +2136,20 @@ const MORE = {
  ["Tr2GpuProfilerZone","class","","RAII Begin / End zone on the global Tr2GpuProfiler"],
  ["Tr2RingBufferOffsets","class","","Current / previous-frame offsets of one object's data in a Tr2RingBuffer"],
  ["Tr2DebugObjectReference","struct","","Owner (IRoot) + area tag passed to every ITr2DebugRenderer2 draw call for selection / picking"],
- ["Tr2UpscalingTechniqueInfo","struct","","Blue struct-list entry of a supported upscaling technique (technique, settings mask, frame generation)"]
+ ["Tr2UpscalingTechniqueInfo","struct","","Blue struct-list entry of a supported upscaling technique (technique, settings mask, frame generation)"],
+ ["Tr2TextureAtlasArea","struct","","Atlas rectangle record (FREE / IN_USE / IN_USE_NO_REF) with a weak Tr2AtlasTexture*; the free list of Tr2TextureAtlas"],
+ ["TriStorageFlags","enum","","Device-resource release scope (VIDEOMEMORY / MANAGEDMEMORY / ALL) passed to Tr2DeviceResource::ReleaseResources"],
+ ["ShadowQuality","enum","","Dynamic-light shadow tier: DISABLED / LOW / HIGH / RAYTRACED (Tr2LightManager atlas + RT shadows)"],
+ ["LightingQuality","enum","","Global light-quality tier lights filter themselves by (Tr2LightManager::SetLightingQuality)"],
+ ["TriDeviceLock","class","","RootRefLock<TriDevice> that sets the global gTriDev on first construction (typedef OTriDevice)"],
+ ["TextureSize2D","struct","","Scalable width / height pair used for render-target sizing in Tr2GpuResourcePool and upscaling"],
+ ["Tr2SyncToGpu","class","","Singleton deferring callbacks until the GPU has rendered the recording frame; ticked by TriDevice every frame, currently has no producers"],
+ ["Tr2PerFrameVSData","struct","","Legacy per-frame VS constant layout (view / projection, …) from Tr2ConstantBufferFormats.h; used by Interior / Wod / TriStepRunComputeShader"],
+ ["Tr2PerFramePSData","struct","","Legacy per-frame PS constant layout from Tr2ConstantBufferFormats.h (Interior / Wod)"],
+ ["Tr2PerObjectVSData","struct","","Legacy per-object VS constant layout (world matrices) from Tr2ConstantBufferFormats.h"],
+ ["Tr2PerObjectPSData","struct","","Legacy per-object PS constant layout from Tr2ConstantBufferFormats.h"],
+ ["Tr2PerFrameShadowPSData","struct","","Per-frame shadow PS constant layout from Tr2ConstantBufferFormats.h"],
+ ["Tr2PerObjectPerPixelPointLightData","struct","","Per-object per-pixel point-light constant layout from Tr2ConstantBufferFormats.h"]
 ],
 "Core-Geometry":[
  ["Tr2BoundingLineSet","class","Tr2LineSet"],["Tr2CurveLineSet","class","ITr2Renderable,Tr2DeviceResource"],["TriangleVertex","struct",""],["Tr2MeshItem","struct",""],
@@ -2088,12 +2163,18 @@ const MORE = {
  ["Tr2PrimitiveText","class","","3D text label (string, colour, position, TriDebugFont) drawn by Tr2PrimitiveScene"],
  ["TriBatchType","enum","","Render-batch categories (opaque, decal, transparent, depth, additive, picking, mirror, normal / prepass, geometry-eraser, flare, distortion); Tr2MeshBase keeps one area list per type"],
  ["Tr2PersistentPerObjectData","class","Tr2DeviceResource"],
- ["Tr2PerObjectDataWithPersistentBuffers","class","Tr2PerObjectData"]
+ ["Tr2PerObjectDataWithPersistentBuffers","class","Tr2PerObjectData"],
+ ["Tr2RenderReason","enum","","Why batches are requested: NORMAL / REFLECTION / VOLUMETRIC (ITr2Renderable::GetBatches)"],
+ ["Tr2PickType","enum","","Picking-batch filter bits: picking, opaque, transparent, attachments, locators"],
+ ["ITr2RenderableEntry","struct","","(renderable, distance) entry of Tr2RenderableSortList used for transparent sorting"],
+ ["Tr2MeshAreaItem","struct","","(Tr2MeshArea*, distance) sort item"],
+ ["RenderBatchSortType","enum","","Batch sort mode of TriRenderBatchAccumulator"],
+ ["Tr2VolumerticQuality","enum","","Volumetric quality Low … Ultra in ITr2VolumetricRenderable::SceneInformation (misspelt in source)"]
 ],
 "Core-Math":[
  ["TriFloat","class","","Blue-exposed boxed float (m_value)"],["IWorldPosition","interface","","GetWorldPosition / GetWorldRotation contract"],
  ["ITr2WorldTransformUpdater","interface","","UpdateTransform(time, Matrix*) hook that drives a world matrix"],["Tr2GpuLight","struct","","Unused GPU light record (pos + radius, dir + length, rgb); the header has no includers"],["Tr2KelvinColor","class","","Blue colour from temperature (K) + tint + white-balance illuminant"],
- ["TextureSize2D","struct","","Scalable width / height pair used for render-target sizing in Tr2GpuResourcePool and upscaling"],["NeverEndingSingleton","class","","Placement-new singleton holder whose destructor never runs"],
+ ["NeverEndingSingleton","class","","Placement-new singleton holder whose destructor never runs"],
  // Blue-exposed value interfaces (get/set + math on the underlying Tri* value)
  ["ITriVector","interface","","Blue-exposed interface to a Vector3 value (get/set + vector math)"],
  ["ITriColor","interface","","Blue-exposed interface to a Color value"],
@@ -2102,14 +2183,16 @@ const MORE = {
  ["TriTorque","class","","Keyed torque state (time, start rotation, angular velocity, torque) integrated by TriRigidOrientation"],
  ["Tr2TransformModifier","enum","","Tr2Transform modes: billboard, translate-with-camera, look-at-camera, halo, EVE booster / camera-rotation"],
  ["ITr2BoundingBox","interface","","GetOrientedBoundingBox(localMin, localMax, localToWorld) + IsBoundingBoxReady"],
- ["TriPerlinNoise","class","","Seeded 1D Perlin noise with FractalSum (TriMath.h; no callers outside TriMath.cpp)"]
+ ["TriPerlinNoise","class","","Seeded 1D Perlin noise with FractalSum (TriMath.h; no callers outside TriMath.cpp)"],
+ ["TriFrustumTestResult","enum","","Outside / Intersect / Inside result of TriFrustum::SphereTest and TriFrustumOrtho::SphereTestIgnoreFarPlane"],
+ ["Tr2StandardIlluminant","enum","","White-balance illuminant for Tr2KelvinColor / TriColorFromKelvin"]
 ],
 "Core-Animation":[
- ["Tr2BindingVector3","class","","Blue-exposed Vector3 holder used as a binding endpoint (EveSpaceObject2 positionDelta)"],["Tr2Event","struct","","Tr2Event<Args…>: multicast member-function callback list (Register / UnregisterListener, Broadcast); used for ITr2TextureProvider change events"],["Tr2ExpressionTermInfo","class",""],
- ["GrannyBoneBindingBounds","struct",""],["Tr2AnimationMeshBinding","class","","Maps a TriGeometryRes mesh's bones onto a Tr2GrannyAnimation skeleton and produces per-mesh Float4x3 bone transforms"],["TextEventTrack","struct",""],["MorphTrack","struct",""],
+ ["Tr2BindingVector3","class","","Blue-exposed Vector3 holder used as a binding endpoint (EveSpaceObject2 positionDelta)"],["Tr2Event","struct","","Tr2Event<Args…>: multicast member-function callback list (Register / UnregisterListener, Broadcast); used for ITr2TextureProvider change events"],["Tr2ExpressionTermInfo","class","","Blue-exposed description of one expression term (variable / function / string function, category, args, text) returned to tools by GetExpressionTermInfo"],
+ ["GrannyBoneBindingBounds","struct","","Per-bone OBB of a Granny mesh binding (declared in Tr2GrannyAnimation.h; duplicated in Tr2GStateAnimation.h)"],["Tr2AnimationMeshBinding","class","","Maps a TriGeometryRes mesh's bones onto a Tr2GrannyAnimation skeleton and produces per-mesh Float4x3 bone transforms"],["TextEventTrack","struct","","Granny text track sampled into IBlueEventListener events (WITH_GRANNY)"],["MorphTrack","struct","","Granny vector track or CMF channel / curve sampled into a named morph-target weight"],
  ["Tr2MorphTargetAnimationData","struct","","(index, weight) morph entry gathered by EveChildMesh::GetMorphTargets and uploaded through Tr2RingBuffer"],
  ["ITriReroutable","interface","","Lets TriValueBinding write straight into a shader parameter's storage; implemented by Tr2Float / Vector2 / 3 / 4 / Matrix4Parameter"],
- ["ITr2SoundEmitterOwner","interface",""],
+ ["ITr2SoundEmitterOwner","interface","","FindSoundEmitter(name) / AddObserver: lets controller audio actions find a named ITr2AudEmitter on an object"],
  ["TriPythonContext","class","","RAII scope: while active, errors are raised as Python errors"],
  ["ITr2GrannyAnimationOwner","interface","","Exposes an object's Tr2GrannyAnimation (GetAnimationController) so controller actions and child containers can drive it; implemented by EveSpaceObject2 and EveChildMesh"]
 ]
@@ -2141,12 +2224,12 @@ const DETAIL = {
 // --- trinityal (HAL) ---
 "Tr2RenderContextAL":"The platform-abstracted command context: it records draw / dispatch commands and binds resources (shaders, buffers, textures, samplers) to the pipeline. There is no virtual interface: each backend header defines a concrete class Tr2RenderContextAL and the platform include macro picks one at compile time.",
 "Tr2PrimaryRenderContextAL":"The primary context, extending the render context with device creation, capability queries and swap-chain presentation. On Metal and Stub there is no separate class: Tr2PrimaryRenderContextAL is a macro alias of Tr2RenderContextAL.",
-"Tr2BufferAL":"A GPU buffer (vertex, index, constant or structured). As a Tr2DeviceResourceAL it is registered for enumeration, memory accounting and bulk destruction by memory class.",
+"Tr2BufferAL":"A GPU buffer (vertex, index, constant or structured). As a Tr2DeviceResourceAL it is registered for enumeration, memory accounting and bulk destruction by memory class. The public class is a shared handle; its backend object (TrinityALImpl::Tr2BufferAL) is the Tr2DeviceResourceAL, registered for enumeration, memory accounting and bulk destruction by memory class.",
 "Tr2TextureAL":"A GPU texture (1D/2D/3D/cube, MSAA, mip-mapped), the backend-agnostic texture resource other systems wrap.",
 "Tr2ShaderAL":"A single compiled shader stage plus its bytecode and the Tr2ShaderSignatureAL supplied at creation (pipeline inputs, registers, static samplers, thread-group size).",
 "Tr2ShaderProgramAL":"A linked, multi-stage shader program with its register map, ready to bind to the pipeline.",
-"Tr2RegisterMapAL":"Maps (shader stage, register) to a dense SRV / UAV / sampler slot. It is built from shader signatures: unused entries are marked invalid and each register used by a stage gets the next slot of its kind (register indices must be < 32 per stage; slots are numbered densely across all stages). Every shader program owns one (exposed via GetRegisterMap); on DX12 it is also embedded in the root signature beside the root-parameter lists, which is what ResourceBindings indexes with it.",
-"ResourceBindings":"Replaces the removed Tr2ResourceSetAL (#90). Each real backend context (DX11, DX12, Metal) owns one (Tr2ResourceBindings on DX11 and Metal) and forwards its SetSrv / SetUav / SetSampler / Set*HeapView calls to it. A slot is found through the register map of the selected root signature or program, and the Tr2TextureAL / Tr2BufferAL / Tr2SamplerStateAL is stored by value. Selecting a new shader program or RT pipeline state drops the bindings made for the previous one. Commit (DX12) walks the root signature's SRV / UAV / sampler registers, resolves each slot to a descriptor view (or a bindless heap view, or a null view), writes them into the per-frame DescriptorStateCache and issues the resource-state transitions; it runs before each draw or dispatch.",
+"Tr2RegisterMapAL":"Maps (shader stage, register) to a dense SRV / UAV / sampler slot. It is built from shader signatures: unused entries are marked invalid and each register used by a stage gets the next slot of its kind (register indices must be < 32 per stage; slots are numbered densely across all stages). Every shader program owns one (exposed via GetRegisterMap); on DX12 it is also embedded in the root signature beside the root-parameter lists, which is what ResourceBindings indexes with it. Every program exposes one via GetRegisterMap: DX11 / Metal store it on the program, DX12 only inside the program's Tr2RootSignatureAL (the program's own m_registerMap member is unused), which is what ResourceBindings indexes with it.",
+"ResourceBindings":"Replaces the removed Tr2ResourceSetAL (#90). Each real backend context (DX11, DX12, Metal) owns one (Tr2ResourceBindings on DX11 and Metal) and forwards its SetSrv / SetUav / SetSampler / Set*HeapView calls to it. A slot is found through the register map of the selected root signature or program, and the Tr2TextureAL / Tr2BufferAL / Tr2SamplerStateAL is stored by value. Selecting a new shader program or RT pipeline state drops the bindings made for the previous one. Commit (DX12) walks the root signature's SRV / UAV / sampler registers, resolves each slot to a descriptor view (or a bindless heap view, or a null view), writes them into the per-frame DescriptorStateCache and issues the resource-state transitions; it runs before each draw or dispatch. Set*HeapView exists only on DX12 and Metal; DX11 returns E_INVALIDCALL.",
 "Tr2SwapChainAL":"The window presentation swap chain, owning its back-buffer render target(s).",
 "Tr2FenceAL":"A CPU/GPU synchronisation fence used to know when the GPU has finished with a resource.",
 "Tr2RtTopLevelAccelerationStructureAL":"The ray-tracing top-level acceleration structure — the scene of instances the GPU traverses when tracing rays.",
@@ -2155,12 +2238,12 @@ const DETAIL = {
 "ALResult":"An HRESULT-style result wrapper conveying success or a specific failure (device lost, out-of-memory, etc.) across the HAL.",
 "Tr2ObjectFactory":"A generic caching factory that creates and reuses platform objects so equivalent states / objects aren't rebuilt. Its only instantiation caches sampler states (Tr2SamplerStateALFactory, owned by the primary context).",
 // --- Resources ---
-"TriTextureRes":"An asynchronously-loaded, cached GPU texture resource. It wraps the platform texture, supports level-of-detail streaming and can wrap or copy a Tr2RenderTarget's texture, and exposes itself to shaders as a texture provider.",
+"TriTextureRes":"An asynchronously-loaded, cached GPU texture resource. It wraps the platform texture, supports level-of-detail streaming and can wrap or copy a Tr2RenderTarget's texture, and exposes itself to shaders as a texture provider. dynamic:/color and dynamic:/gradient_1d paths are rasterized in place; .ctr paths run a Tr2TexturePipeline.",
 "TriGeometryRes":"An async, cached mesh resource loaded from Granny/CMF data. It provides vertex/index data, LODs, skeleton and (from low LODs) audio-occlusion geometry, and feeds instanced rendering.",
 "Tr2ImageRes":"A CPU-side image (PNG/DDS) held without creating a GPU resource — useful for processing or readback.",
 "TriGrannyRes":"Holds raw Granny skeletal and animation data loaded from a .gr2/CMF file, the source for skeletons, animations and Granny-driven curves. It also exposes the raw meshes for blendshape baking, raycasts and building geometry resources.",
 "Tr2EffectRes":"A compiled effect file with its shader permutations, loaded asynchronously and shared by the Tr2Effect instances that use it.",
-"Tr2GrannyStateRes":"A GState animation state-machine resource that drives parameter-based animation blending.",
+"Tr2GrannyStateRes":"A GState animation state-machine resource that drives parameter-based animation blending. Compiled only in WITH_GRANNY (EVE) builds.",
 "Tr2LightProfileRes":"Loads an IES photometric profile (or a pre-baked Nx1 R16F image) into a 1-D falloff bitmap and registers it as an element of Tr2LightManager's shared light-profile Tr2TextureArray; lights reference it by GetTextureIndex().",
 "Tr2TexturePipeline":"Runs an ordered list of ITr2TexturePipelineStep (load, pack, compress, generate-mips, limit-size) over a CPU HostBitmap, given input bitmaps keyed by path. TriTextureRes loads the pipeline object, loads its inputs as Tr2ImageRes, executes it and uploads the result.",
 "Tr2TextureLodManager":"A singleton that budgets GPU/CPU texture-LOD memory, deciding which mip levels to keep resident.",
@@ -2168,9 +2251,9 @@ const DETAIL = {
 // --- Shader & Materials ---
 "Tr2Material":"Holds the per-pass shader state and material parameters for drawing — the base that binds a shader and its inputs. Per pass it applies the static sampler / heap-view bindings, then per shader stage the material constant buffer, then each parameter's SRVs / UAVs.",
 "Tr2StaticResourceBindings":"A compact per-pass list of static bindings — sampler states and SRV / UAV / sampler descriptor-heap views keyed by shader stage and register. Built from shader reflection (Tr2Pass::staticBindings, Tr2EffectLibrary::globalStaticBindings), copied into each material's pass parameters with the effect's sampler overrides applied, and replayed onto the render context by Apply() before constants and per-parameter SRVs / UAVs are set. It replaced the removed descriptor resource sets (#90).",
-"Tr2Effect":"A runtime effect instance built from a Tr2EffectRes; its option list picks the permutation (GetShader). It owns its typed parameter and resource lists. Shader inputs those lists don't cover are resolved against a variable store: one injected by the owner through SetVariableStore, otherwise GlobalStore(). It drives the shader state for each render pass and is the object materials and post-effects configure.",
+"Tr2Effect":"A runtime effect instance built from a Tr2EffectRes; its option list picks the permutation (GetShader). It owns its typed parameter and resource lists. Shader inputs those lists don't cover are resolved against a variable store: one injected by the owner through SetVariableStore, otherwise GlobalStore() (constants marked autoregister are always registered in GlobalStore()). It drives the shader state for each render pass and is the object materials and post-effects configure.",
 "Tr2Shader":"Immutable compiled shader state plus reflection describing its techniques, passes and inputs.",
-"Tr2EffectStateManager":"Per-render-context state applier (Tr2RenderContext::m_esm) plus process-wide registries that map shaders, shader programs, render-state setups, RT libraries and vertex declarations to integer handles. Tr2EffectDescription stores those handles in each Tr2Pass and Tr2Shader applies them per pass; it also tracks render-target / depth / viewport stacks and the per-object constant buffers.",
+"Tr2EffectStateManager":"Per-render-context state applier (Tr2RenderContext::m_esm) plus process-wide registries that map shaders, shader programs, render-state setups, RT libraries and vertex declarations to integer handles. Tr2EffectDescription stores those handles in each Tr2Pass and Tr2Shader applies them per pass. It also keeps the viewport stack and clips viewports to the render-target size; render-target / depth-stencil push / pop are forwarded to Tr2RenderContext, which owns the per-object constant buffers (the manager's own m_perObjectConstantBuffers array is only ever reset).",
 "ITriEffectParameter":"Base contract for a shader parameter — a named value bound into the pipeline. Concrete types cover floats, vectors, matrices, textures and buffers.",
 "TriTextureParameter":"A texture-valued shader parameter that is LOD-aware, sourcing its texture from a texture provider such as TriTextureRes.",
 "Tr2VariableStore":"A hierarchical store of named engine / shader values that child stores resolve against their parent — the mechanism for sharing and overriding effect values. Every store's parent defaults to the process-wide GlobalStore(); lookups walk the parent chain.",
@@ -2218,7 +2301,7 @@ const DETAIL = {
 // --- Core · Mesh & Skinning ---
 "Tr2MeshBase":"The core mesh representation: it groups geometry into areas by render-batch type, binds to a skeleton, manages LODs and can expose ray-tracing geometry. Renderable objects hold one to describe their drawable surface.",
 "Tr2Mesh":"The concrete mesh built on Tr2MeshBase: it loads its TriGeometryRes (plus an optional low-res variant) and drives morph-target weights. It is used both standalone and inside (skinned) models.",
-"Tr2MeshArea":"A sub-region of a mesh with its own material/effect; it references its owner mesh and can carry a ray-tracing counterpart.",
+"Tr2MeshArea":"A sub-region of a mesh with its own material / effect; it tracks the meshes that list it (back-pointers, currently unused) and can carry a ray-tracing counterpart.",
 "Tr2Model":"A composite of several meshes treated as one drawable object.",
 "Tr2SkinnedModel":"A skeletal model bound to a skeleton so its meshes deform with the bones.",
 "Tr2SkinnedObject":"A runtime rigged instance: it holds a skinned model, takes bone transforms from an animation updater, computes the skinning matrices, and selects a LOD proxy for drawing.",
@@ -2230,7 +2313,7 @@ const DETAIL = {
 // --- RenderJob (render graph) ---
 "TriRenderJob":"An ordered list of render steps that together produce a result (a frame, a shadow map, a probe face). It is the reusable, composable unit of the render graph.",
 "TriRenderStep":"The abstract base for a single render-graph operation; concrete steps clear targets, set state/view, render scenes or objects, run compute, copy/resolve, or run nested jobs.",
-"Tr2RenderJobs":"Holds the device's render jobs in four lists — recurring, once (re-queued while in progress), chained (stops at the first in-progress job) and update-recurring (RunUpdate) — and is run by TriDevice every frame inside RT/DS push-pop guards.",
+"Tr2RenderJobs":"Holds the device's render jobs in four lists: recurring, once (re-queued while in progress) and chained (stops at the first in-progress job), which TriDevice runs every frame inside RT/DS push-pop guards; plus update-recurring, which the backend device update runs through RunUpdate without guards.",
 "TriStepRenderScene":"A step that renders an entire scene through its normal pass.",
 "TriStepRenderObject":"A step that gathers and submits the render batches of a single renderable.",
 "TriStepRunComputeShader":"A step that dispatches a compute shader, either with fixed group counts or indirectly from an ITr2GpuBuffer argument buffer.",
@@ -2239,7 +2322,7 @@ const DETAIL = {
 "Tr2Light":"The base light, carrying colour, position, brightness, an optional IES profile, and per-light filters for which LightingQuality tiers it appears in and which ShadowQuality levels it casts shadows at. Point, spot, faction and textured variants specialise it; Tr2LightManager consumes them each frame.",
 "Tr2PointLight":"An omnidirectional point light.",
 "Tr2SpotLight":"A cone light with inner and outer angles.",
-"Tr2FactionLight":"A light that inherits its colour from a ship's faction/SOF data so team colours propagate automatically.",
+"Tr2FactionLight":"A point or spot light (isSpotlight) whose colour is the parent's faction colour-set entry selected by factionColor, saturated by saturation; the colour set arrives through IEveInheritPropertiesOwner::SetInheritProperties from EveChildContainer.",
 "ITr2LightOwner":"The component contract for objects that own and expose lights to the scene.",
 // --- PostProcess ---
 "Tr2PostProcess2":"The post-processing settings object: it holds one instance per stage (bloom, DOF, TAA, tonemap, colour-correct, LUT stack, …), the accumulated generic effects and the CAS sharpening strength. The scene builds a combined one each frame by merging Tr2PostProcessAttributes, and Tr2PostProcessRenderer reads it.",
@@ -2253,32 +2336,32 @@ const DETAIL = {
 "Tr2PPBloomEffect":"Adds glow by blurring and adding back bright regions.",
 // --- Raytracing ---
 "Tr2RaytracingManager":"Orchestrates hardware ray-traced shadows: it maintains the ray-tracing geometry and acceleration structures, dispatches the trace and denoises the result.",
-"Tr2RaytracingGeometry":"Shared per-scene ray-tracing geometry: shadow casters push mesh / area / material references each frame; it skins vertices on the GPU, builds BLAS / TLAS and the hit-group shader tables for every raycaster (sun shadows, point-light shadows, volumetrics). The RT mesh and area objects themselves are owned by Tr2MeshBase / Tr2MeshArea.",
+"Tr2RaytracingGeometry":"Shared per-scene ray-tracing geometry: shadow casters push mesh / area / material references each frame; it skins vertices on the GPU, builds BLAS / TLAS and the hit-group shader tables for every raycaster (sun shadows, point-light shadows, volumetrics). The RT mesh / area objects are owned by Tr2MeshBase / Tr2MeshArea (EveSpaceObject2, EveChildMesh), per mesh LOD by EveChildInstancedMeshes, and per turret by EveTurretSet.",
 // --- Core · Animation & Binding ---
 "Tr2GrannyAnimation":"The primary skeletal-animation controller. It manages blended animation layers and per-bone offset corrections, evaluates the pose from Granny/CMF data, and (as an animation updater) supplies bone transforms to the skinned meshes it is bound to.",
 "Tr2GrannyAnimationLayer":"One blended animation layer: plays queued animations through a CMF AnimationSequencer, or a granny_model_instance for .gr2 resources on WITH_GRANNY builds, with bone / track masks, layer weight, additive blending and a control parameter; samples morph-target tracks (plus Granny text-event tracks on Granny builds).",
 "Tr2GStateAnimation":"A state-machine-driven animation controller: a GState character instance transitions between states based on parameters (exposed via Tr2GStateParameter) to blend animations.",
 "GrannyBoneOffset":"Stores per-bone translation/rotation corrections that patch a rig without authoring a new animation.",
-"Tr2DynamicBinding":"Connects a source attribute on one object to a destination attribute on another, copying the value each update with optional delay, scaling and time-rebasing.",
+"Tr2DynamicBinding":"Connects a source attribute on one object to a destination attribute on another, copying the value every update once an optional start delay (ms) has passed, with scaling, and shifting that start time on sim-clock rebase.",
 "TriValueBinding":"Copies a typed value from one object attribute to another, with scaling/offset and support for component-level targets (e.g. only vector.x) and weak references.",
 "Tr2VariableStore":"A hierarchical store of named engine/shader values that child stores resolve against their parent — the mechanism for sharing and overriding effect values.",
 "TriVariable":"A polymorphic value holder (int, float, vector, color, matrix, texture provider, GPU buffer), created only by Tr2VariableStore. It copies itself into constant buffers (CopyValueToEffect) or binds as an SRV / UAV.",
 "TriVectorSequencer":"Combines a list of vector functions with one operator (multiply, add or average) into a single time-varying Vector3.",
 "TriObserverLocal":"Places a Blue placement observer (typically an audio emitter) at a local position / facing on its owning object: each Update transforms the local offset by the owner's world matrix and pushes it via IBluePlacementObserver::UpdatePlacement; also forwards debug rendering to the observer.",
-"PriorityBlend":"A framework for blending an attribute from multiple contributors by priority and intensity, accumulating weighted values (sum / max-weight) — used where several systems fight over one value.",
+"PriorityBlend":"A framework for blending an attribute from multiple contributors by priority and intensity, accumulating weighted values (sum / max-weight / top-N weighted values) — used where several systems fight over one value.",
 // --- Curves & Faders ---
 "Tr2CurveScalar":"A keyframed scalar curve with per-key constant, linear or Hermite (default) interpolation, tangents and extrapolation modes; the building block for higher-dimensional curves.",
 "Tr2CurveVector3":"A 3D curve assembled from three scalar curves (one per axis).",
 "Tr2CurveQuaternion":"A keyframed rotation curve with per-key constant or slerp interpolation.",
 "Tr2CurveScalarExpression":"A scalar value computed from a parsed expression, letting authored formulas drive animation.",
 "Tr2GrannyTrack":"The abstract base for playing back a track baked in Granny data; transform, vector and event variants specialise it (WITH_GRANNY / EVE builds only).",
-"TriCurveSet":"A container that plays a group of named curves in sync and binds their outputs to target attributes, with named looping time ranges — the unit an animation 'clip' is built from.",
+"TriCurveSet":"A container that plays a group of named curves in sync and binds their outputs to target attributes, with named, optionally looping, time ranges — the unit an animation 'clip' is built from.",
 "Tr2ScalarFader":"A simple controller that fades a value in and out over time.",
 // --- Controllers ---
 "Tr2Controller":"The main behaviour controller: it owns typed variables, one or more state machines and named event handlers, and drives an object by evaluating transitions and running the actions attached to states and events. It is exposed to Blue/Python.",
 "Tr2TimelineController":"A controller that schedules actions at specific times along tracks, rather than via a state machine.",
 "Tr2StateMachine":"A variable-driven state machine: it holds states and evaluates transition conditions to decide the current state.",
-"Tr2StateMachineState":"A single state with entry actions, outgoing conditional transitions and an optional finalizer that gates leaving it.",
+"Tr2StateMachineState":"A single state whose actions start when it is entered and stop when it is left, with outgoing conditional transitions and an optional finalizer that delays leaving it.",
 "Tr2ControllerExpression":"Evaluates an authored expression (via the CcpParser) to produce the value/condition used by transitions and actions.",
 "ITr2ControllerAction":"The base contract for an action a controller runs — the family covers animating values, playing curves/sounds/particles, setting shader options, binding audio RTPC, running Python, and more.",
 "Tr2ActionAnimateValue":"An action that animates a bound target attribute along a curve over time.",
@@ -2294,13 +2377,13 @@ const DETAIL = {
 "EveEntity":"The component-registry base for EVE object types: an entity registers its components (shadow caster, light owner, …) into the scene-owned EveComponentRegistry and keeps only a pointer to that registry and its slot in it, giving objects an entity-component structure.",
 "EveDamageOverlay":"Armor and hull surface damage extracted from EveImpactOverlay so damage can live per part. It keeps the armor-impact map, the hull damage factor and repair / hardening faders, owns the data-texture block whose shield rows the owning EveImpactOverlay fills, exposes the armor-damage shader per batch type, and can take impact indices from a parent overlay so a ship and its parts share one index namespace. A ship's EveImpactOverlay holds one; modular parts (EveChildMesh, or one per part tag in EveChildInstancedMeshes) get their own lazily on the first damage call.",
 "EveSpaceObject2":"The base class for everything that exists in space (ships, stations, missiles, drones). As a renderable, world-positioned, shadow-casting entity it composes a mesh, skeletal animation, lights and named locators, and is the object the SOF pipeline builds. Since v8 it also merges the locator sets owned by its children (LocatorSourceRange per part; rebuilt after InvalidateMergedLocators), can filter damage locators by raycasting child geometry (DamageFilterOccluder, staged by DamageFilterState) and routes damage to per-part EveDamageOverlays created on demand.",
-"EveChildMesh":"The main renderable building block attached to a space object. It wraps a mesh (or instanced mesh), drives it with a Granny animation controller, and supports morph targets — either runtime-evaluated or baked into a GPU buffer — plus decals, attachments and lights. As a renderable, shadow-caster and pickable it submits its own render, shadow and ray-tracing batches; ships, effect roots and planets are largely composed of these children. Since v8 it can own overlay effects (optionally inheriting the parent's), owns its own locator sets and a per-part EveDamageOverlay so a modular part keeps its damage state, reports owned geometry and locators to the owner for merging, and supports mirrored (negative-scale) placement via reversed winding.",
+"EveChildMesh":"The main renderable building block attached to a space object. It wraps a mesh (or instanced mesh), drives it with a Granny animation controller, and supports runtime-evaluated morph targets (a GPU morph-baking path exists but nothing triggers it at v8.0.0) plus decals, attachments and lights. As a renderable, shadow-caster and pickable it submits its own render, shadow and ray-tracing batches; ships, effect roots and planets are largely composed of these children. Since v8 it can own overlay effects (optionally inheriting the parent's), owns its own locator sets and a per-part EveDamageOverlay so a modular part keeps its damage state, reports owned geometry and locators to the owner for merging, and supports mirrored (negative-scale) placement via reversed winding.",
 "EveChildTransform":"The base transform for every space-object child: it stores scale/rotation/translation (and the composed local and world matrices) and supports static or parent-relative rotation / scale modes. LOD visibility is kept by the derived classes. Most EveChild* types build on it.",
 "IEveSpaceObjectChild":"Now a deprecated, empty Blue interface. Children still list it in MAP_INTERFACE for Python backward compatibility, but the real contract is the EveSpaceObjectChild base class (#29).",
 "EveSpaceObjectChild":"The concrete base every child derives from (replacing the IEveSpaceObjectChild interface, #29). It provides default no-op virtuals for synchronous and asynchronous update, visibility, renderables, bounding sphere, quad-renderer registration, setup / LOD change, controller / shader / procedural variable propagation, transform modifiers and mute. It tracks its owner space object, its parent child and a PartTag for modular objects; collects owned locator sets and geometry for the owner to merge (damage locators and their raycast filter); and exposes per-part damage-overlay accessors. Protected RegisterChild / UnregisterChild helpers wire parent, owner and part tag into sub-children.",
 "EveChildTurret":"A turret implemented as a single EveChildMesh instead of an EveTurretSet (#47). It runs the turret state machine (deactive / idle / targeting / firing / reloading), tracks an EveTurretTarget, aims the system bones through an embedded EveTurretAiming applied as an ITr2PoseModifier hooked into the mesh's animation updater, and forwards controller variables to its EveTurretFiringFX.",
-"EveChildBoosterSet":"The child-object replacement for EveBoosterSet2 on modular ships (#70). Each exhaust point is rendered as an instanced volumetric booster through a ring buffer, with lens-flare glows delegated to an EveSpriteSet and flickering point lights emitted via ITr2LightOwner; thrust and warp intensity come from the ThrustMain / WarpIntensity controller variables, and mirrored parents are honoured. Shared flare / light math lives in EveBoosterUtilities. Thrust comes from the drive-name controller variable (SOF driveName, default ThrustMain) and warp intensity from WarpIntensity.",
-"EveChildPartData":"The persisted half of modular-ship assembly (#62): itself an effect child, so the part list travels with the object. It stores the seed faction / race used when AddHull is given none, and one PartData (tag, SRT, local bounding sphere) per part; all edits go through EveModularObjectModifier.",
+"EveChildBoosterSet":"The child-object replacement for EveBoosterSet2 on modular ships (#70). Each exhaust point is rendered as an instanced volumetric booster through a ring buffer, with lens-flare glows delegated to an EveSpriteSet and flickering point lights emitted via ITr2LightOwner. Thrust comes from the controller variable named by driveName (SOF driveName, default ThrustMain) and warp intensity from WarpIntensity; mirrored parents are honoured (reversed quad index buffer). Shared flare / light math lives in EveBoosterUtilities.",
+"EveChildPartData":"The state half of modular-ship assembly (#62): an effect child on the object, so the part list travels with the object in memory (it has no persisted attributes, so it does not survive save / reload). It stores the seed faction / race used when AddHull is given none, and one PartData (tag, SRT, local bounding sphere) per part; all edits go through EveModularObjectModifier.",
 "EveModularObjectModifier":"The transient half of modular-ship assembly: CreateModularObject creates an EveStation2 seeded with an EveChildPartData and opens a session on it; ModifyModularObject opens one on any existing EveSpaceObject2. AddHull runs EveSOF::BuildChild to spawn the hull's children directly on the object with a part tag (a placement container, a child mesh, or instances in the shared EveChildInstancedMeshes); AddChild loads any EveSpaceObjectChild resource as a part; Remove / SetTransform edit by tag; ApplyBounds (also run by the destructor) re-derives the object's bounding sphere and shape ellipsoid from the part list. Every structural change invalidates the owner's merged locator sets; Remove also clears impact damage.",
 "EveChildContainer":"A general-purpose child that aggregates other children, curve sets, lights, controllers, sound emitters and attachments into one node, with quality-mode filtering and colour-property inheritance. It is the main building block of authored effect hierarchies, and several specialised effects extend it.",
 "EveChildParticleSystem":"A child that owns particle systems and their emitters, with dynamic LOD (factor/clamp), a mesh, world transforms and screen-size culling — the standard way particle effects are attached to a space object or effect root.",
@@ -2342,7 +2425,7 @@ const DETAIL = {
 "EveTurretSet":"Manages a set of instanced turrets on a ship: it handles their targeting, firing effects and animation, and draws them efficiently as instances while casting shadows.",
 "EveTurretFiringFX":"Drives a turret's firing visuals — muzzle flashes and beam/projectile stretch elements — via a controller and curve sets.",
 "EveBoosterSet2":"Manages a ship's engine boosters: the glow effects, trails and lights that respond to throttle. The lights are not held objects — GetLights emits them straight into the light manager. Modular ships use EveChildBoosterSet instead.",
-"EveStretch2":"A stretched beam element used for lasers and missile trails, drawn with an effect and lit by a point light.",
+"EveStretch2":"A stretched beam drawn with one Tr2Effect between source and destination observers, sequenced by start / loop / end curve sets, optionally emitting source / destination point lights (ITr2LightOwner) and GPU shared particle emitters.",
 "EveSOF":"The Ship Object Factory: it builds a fully-assembled space object from a DNA string, resolving hull, faction and race data via the SOF data manager. BuildChild instead builds one hull as a tagged part onto an existing modular object (used by EveModularObjectModifier::AddHull).",
 "EveSOFDNA":"Parses and represents a SOF DNA descriptor (hull/faction/race selections) used to build an object.",
 "EveLocator2":"A named static transform held in EveSpaceObject2::m_locators, created by SOF from hull data. Its name prefix selects its role: turret locators (resolved as ELT_TRANSFORM, the alternative to skeleton joints / ELT_JOINT), locator_booster_* positions from which EveShip2 rebuilds its EveBoosterSet2, and locator_audio_booster.",
@@ -2372,9 +2455,9 @@ const DETAIL = {
 "Tr2InteriorScene":"The interior (walking-in-station) scene: it handles visibility culling, per-object dynamic lighting, shadows and multi-pass rendering of placeables and characters.",
 "Tr2InteriorPlaceable":"An instanced interior prop drawn from a WodPlaceableRes; in the scene pass it is lit by the scene's active light set (the first 10 interior lights, no distance selection).",
 "Tr2IntSkinnedObject":"An interior skinned character (a Tr2SkinnedObject) with GPU skinning, frustum culling and picking, lit by the scene's active interior light set.",
-"Tr2InteriorLightSource":"An interior point or spot light (spot when its outer cone angle is narrow, IsSpotLight) with optional Kelvin colour temperature and curve-set animation; the scene adds every light to its active light set and renders shadow maps for lights with an outer cone below 90° among the first shadowCount lights.",
+"Tr2InteriorLightSource":"An interior point or spot light (spot when its outer cone angle is narrow, IsSpotLight) with optional Kelvin colour temperature and curve-set animation; the scene adds every light to its active light set and renders shadow maps for lights whose outer cone is below 90° among the first shadowCount lights (only the first four maps are bound to shaders; IsSpotLight uses < 89°).",
 // --- Wod ---
-"WodPlaceableRes":"A world-object-definition resource holding the geometry and data for an instanced interior placeable.",
+"WodPlaceableRes":"Resource loaded through BeResMan by each Tr2InteriorPlaceable (cloned when the placeable is a unique instance): its visual Tr2Model, squared near / far fade distances, shadow-caster flag, curve sets that animate light attributes, and model bounds cached on the first successful IsReady.",
 // --- UI / Window ---
 "Tr2MainWindow":"The application main window: it manages window state, fullscreen/resolution changes, the mouse cursor and input events.",
 // --- Audio ---
@@ -2425,6 +2508,7 @@ const HIDE_BASES=new Set(["IRoot","IInitialize","INotify","IListNotify","ISimTim
 // no grouper fall back to automatic inheritance-family grouping.
 const GROUPERS = {
   "Eve-Objects": function(n){
+    if(n==='SOFDataFactionColorChooser') return "SOF data · Faction";
     if(n!=='EveSOFDataMgr' && /^I?EveSOFData|^EveSofDataMeshInstance$|^EveSOFDNADescriptor$/.test(n)){   // persisted SOF database (EveSOFData.h)
       if(/^I?EveSOFDataHullExtension|^EveSOFDataLayout$|^EveSOFDataDistributionDepletionCounter$|^EveSOFDNADescriptor$/.test(n)) return "SOF data · Layout";
       if(/^EveSOFDataHull(Spotlight|Plane|Sprite|Haze|Banner|Decal|Light)|LightAttachment$|DecalIndexBuffer/.test(n)) return "SOF data · Hull attachment sets";
@@ -2439,9 +2523,9 @@ const GROUPERS = {
     if(/^EveTurret/.test(n)) return "Turrets";
     if(/^EveBooster|^EveTrailsSet$/.test(n)) return "Boosters & trails";
     if(/^EveStretch|FiringEffect|^IEveFiringEffectElement$|PositionCurve$/.test(n)) return "Firing effects";
-    if(/^EveSprite|^EveHaze|^EvePlane|^EveSpotlight|^EveBanner|Decal|^EveImpactOverlay$|^EveDamageOverlay$|^EveMeshOverlayEffect$|^IEveSpaceObjectAttachment/.test(n)) return "Attachments";
+    if(/^EveSprite|^EveHaze|^EvePlane|^EveSpotlight|^EveBanner|Decal|^EveImpactOverlay$|^EveDamageOverlay$|^EveMeshOverlayEffect$|^IEveSpaceObjectAttachment|^EveSpaceObjectAttachmentUtils$/.test(n)) return "Attachments";
     if(/^EveSOF/.test(n)) return "Ship Object Factory";
-    if(/^EveEntity$|^EveSpaceObject2$|^EveMobile$|^EveShip2$|^EveStation2$|^EveMissile|^EveSwarm|^EveUiObject$|EveSpaceObjectVSData|EveSpaceObjectPSData|EveSpacePerObjectData|^IEveSpaceObject2$|^IEveShadowCaster$|^SwarmVehicle|^EveCustomMask$|^ITriTargetable$/.test(n)) return "Space objects";
+    if(/^EveEntity$|^EveSpaceObject2$|^EveMobile$|^EveShip2$|^EveStation2$|^EveMissile|^EveSwarm|^EveUiObject$|EveSpaceObjectVSData|EveSpaceObjectPSData|EveSpacePerObjectData|^IEveSpaceObject2$|^IEveShadowCaster$|^SwarmVehicle|^EveCustomMask$|^ITriTargetable$|^EntityComponents$/.test(n)) return "Space objects";
     return "Other";
   },
   // Eve · Object Children collapses under EveSpaceObjectChild / EveChildTransform; split by feature family.
@@ -2458,6 +2542,7 @@ const GROUPERS = {
     if(/LineSetPath|^EveBezierCurve$|^EveCircle$|^EveLineChildContainer$|^EveChildLineSet$/.test(n)) return "Line-set paths";
     if(/Cloud|Fog|LightingOverride|PostProcessVolume/.test(n)) return "Volumes & clouds";
     if(/Particle|BulletStorm/.test(n)) return "Particles";
+    if(/^EveChildInstanceContainer$|^EveChildInstanceTransform$/.test(n)) return "Containers & core";
     if(/Mesh|Morph|^EveChildLink$|^EveChildSpherePin|Instanc/.test(n)) return "Meshes & instancing";
     return "Containers & core";
   },
@@ -3326,7 +3411,7 @@ const REPO='carbonengine/trinity', REF='v8.0.0';
 // Types that live INSIDE a differently-named file (e.g. LightData is declared in Tr2Light.h). Built by scanning
 // the git-tracked trinity source for each node's declaration; maps typeName -> declaring file basename. Names
 // absent here with no <name>.h/.cpp are genuinely not in the repo (external Blue/vcpkg, shaders, nested types).
-const DECL_FILE = {"ASTNodeType":"ASTNode","AdapterGuid":"Tr2AdapterStructures","AddressSpace":"SymbolTable","Annotation":"EffectData","AnnotationType":"EffectData","AreaBoundsInfo":"GeometryUtils","AudioGeometryResData":"TriGeometryRes","BoundingVolumeHierarchy":"BVH","CmfVertexReader":"TriGrannyRes","CodeStream":"OutputHLSL","CompileOptions":"EffectCompilerDX11","CompileShaderArguments":"ShaderCompiler","CompiledData":"ShaderCompiler","CompilerInputStream":"OutputHLSL","Constant":"EffectData","ConstantBufferAllocator":"MetalUtils","ConstantType":"EffectData","DamageFilterOccluder":"EveSpaceObject2","DecalMeshCache":"EveSpaceObjectDecal","DecalPSPerObjectData":"EveSpaceObjectDecal","DecalVSPerObjectData":"EveSpaceObjectDecal","DefaultKeyGenerator":"TriRenderBatch","DepthStencilViewDx12":"DescriptorHeapViewDx12","DescriptorStateCache":"DescriptorStateCacheDx12","DistributionEntityLifeTimeEvent":"IEveDistributionModifier","DrawCallEntry":"Tr2FontMeasurer","EffectKeyGenerator":"TriRenderBatch","ErrorCode":"ParserState","EveBannerItem":"EveBannerSet","EveBannerLight":"EveBannerSet","EveBasicPerObjectData":"EveTransform","EveBoosterFlareParams":"EveBoosterUtilities","EveBoosterLightParams":"EveBoosterUtilities","EveBoosterSet2Renderable":"EveBoosterSet2","EveBoosterSetPerObjectData":"EveBoosterSet2","EveChildBoosterSetPerObjectData":"EveChildBoosterSet","EveChildBulletStormPerObjectData":"EveChildBulletStorm","EveChildGeometry":"EveSpaceObjectChild","EveChildGeometryArea":"EveSpaceObjectChild","EveChildInstanceTransform":"EveChildInstanceContainer","EveChildLocatorSetsSource":"EveSpaceObjectChild","EveChildSpherePinPerObjectData":"EveChildSpherePin","EveChildUpdateParams":"IEveSpaceObjectChild","EveCloudVolumeBall":"EveCloudEditableVolume","EveCloudVolumeTextureParameter":"EveCloudEditableVolume","EveComponentCollection":"EveComponentRegistry","EveDecalPerObjectData":"EveSpaceObjectDecal","EveHazeSetLight":"EveHazeSet","EveLineData":"EveLineSet","EveMissileWarheadPerObjectData":"EveMissileWarhead","EveParticleSpring":"EveParticleSpringAttractor","EvePendingPickingReadback":"EvePicking","EvePerObjectPSData":"EveConstantBufferFormats","EvePerObjectVSData":"EveConstantBufferFormats","EvePickingContext":"EvePicking","EvePlaneLight":"EvePlaneSet","EveSOFDNADescriptor":"EveSOFData","EveSOFDataArea":"EveSOFData","EveSOFDataAreaMaterial":"EveSOFData","EveSOFDataBlink":"EveSOFData","EveSOFDataBlinkType":"EveSOFData","EveSOFDataBooster":"EveSOFData","EveSOFDataBoosterShape":"EveSOFData","EveSOFDataDecalIndexBuffer":"EveSOFData","EveSOFDataDistributionDepletionCounter":"EveSOFData","EveSOFDataFaction":"EveSOFData","EveSOFDataFactionChild":"EveSOFData","EveSOFDataFactionColorSet":"EveSOFData","EveSOFDataFactionHullArea":"EveSOFData","EveSOFDataFactionPlaneSet":"EveSOFData","EveSOFDataFactionSpotlightSet":"EveSOFData","EveSOFDataFactionVisibilityGroupSet":"EveSOFData","EveSOFDataGeneric":"EveSOFData","EveSOFDataGenericDamage":"EveSOFData","EveSOFDataGenericDecalShader":"EveSOFData","EveSOFDataGenericHullCategory":"EveSOFData","EveSOFDataGenericHullDamage":"EveSOFData","EveSOFDataGenericShader":"EveSOFData","EveSOFDataGenericString":"EveSOFData","EveSOFDataGenericSwarm":"EveSOFData","EveSOFDataGenericVariant":"EveSOFData","EveSOFDataHull":"EveSOFData","EveSOFDataHullAnimation":"EveSOFData","EveSOFDataHullArea":"EveSOFData","EveSOFDataHullBanner":"EveSOFData","EveSOFDataHullBannerLight":"EveSOFData","EveSOFDataHullBannerSet":"EveSOFData","EveSOFDataHullBannerSetItem":"EveSOFData","EveSOFDataHullBooster":"EveSOFData","EveSOFDataHullBoosterItem":"EveSOFData","EveSOFDataHullChild":"EveSOFData","EveSOFDataHullChildSet":"EveSOFData","EveSOFDataHullChildSetItem":"EveSOFData","EveSOFDataHullController":"EveSOFData","EveSOFDataHullDecalSet":"EveSOFData","EveSOFDataHullDecalSetItem":"EveSOFData","EveSOFDataHullExtensionBucket":"EveSOFData","EveSOFDataHullExtensionPlacement":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionDepletionCounter":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionMapGraphicSettings":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionParentMatch":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionPlacement":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionRandomChance":"EveSOFData","EveSOFDataHullExtensionPlacementGroup":"EveSOFData","EveSOFDataHullHazeSet":"EveSOFData","EveSOFDataHullHazeSetItem":"EveSOFData","EveSOFDataHullLightSet":"EveSOFData","EveSOFDataHullLightSetItem":"EveSOFData","EveSOFDataHullLightSetSpotLight":"EveSOFData","EveSOFDataHullLightSetTexturedPointLight":"EveSOFData","EveSOFDataHullLocator":"EveSOFData","EveSOFDataHullLocatorSet":"EveSOFData","EveSOFDataHullLocatorSetGroup":"EveSOFData","EveSOFDataHullPlaneSet":"EveSOFData","EveSOFDataHullPlaneSetItem":"EveSOFData","EveSOFDataHullSoundEmitter":"EveSOFData","EveSOFDataHullSpotlightSet":"EveSOFData","EveSOFDataHullSpotlightSetItem":"EveSOFData","EveSOFDataHullSpriteLineSet":"EveSOFData","EveSOFDataHullSpriteLineSetItem":"EveSOFData","EveSOFDataHullSpriteSet":"EveSOFData","EveSOFDataHullSpriteSetItem":"EveSOFData","EveSOFDataInstancedMesh":"EveSOFData","EveSOFDataLayout":"EveSOFData","EveSOFDataLogo":"EveSOFData","EveSOFDataLogoSet":"EveSOFData","EveSOFDataMaterial":"EveSOFData","EveSOFDataMultiHullDecalIndexBuffers":"EveSOFData","EveSOFDataParameter":"EveSOFData","EveSOFDataParameterBool":"EveSOFData","EveSOFDataParameterColor":"EveSOFData","EveSOFDataParameterFloat":"EveSOFData","EveSOFDataParameterInt":"EveSOFData","EveSOFDataParameterVector2":"EveSOFData","EveSOFDataParameterVector3":"EveSOFData","EveSOFDataPattern":"EveSOFData","EveSOFDataPatternApplicationGroup":"EveSOFData","EveSOFDataPatternLayer":"EveSOFData","EveSOFDataPatternLayerProperties":"EveSOFData","EveSOFDataPatternMaterialOverride":"EveSOFData","EveSOFDataPatternPerHull":"EveSOFData","EveSOFDataPatternTransform":"EveSOFData","EveSOFDataPointLightAttachment":"EveSOFData","EveSOFDataRace":"EveSOFData","EveSOFDataRaceDamage":"EveSOFData","EveSOFDataSpotLightAttachment":"EveSOFData","EveSOFDataTexture":"EveSOFData","EveSOFDataTransform":"EveSOFData","EveSOFDataVisibilityGroup":"EveSOFData","EveSOFUtilsParameterName":"EveSOFUtils","EveSceneStaticParticlesPerObjectData":"EveSceneStaticParticles","EveSocketParameterBindingBase":"EveSocketParameter","EveSocketParameterBool":"EveSocketParameter","EveSocketParameterColor":"EveSocketParameter","EveSocketParameterFilePath":"EveSocketParameter","EveSocketParameterFloat":"EveSocketParameter","EveSocketParameterInt":"EveSocketParameter","EveSocketParameterString":"EveSocketParameter","EveSocketParameterVector2":"EveSocketParameter","EveSocketParameterVector3":"EveSocketParameter","EveSocketParameterVector4":"EveSocketParameter","EveSofDataMeshInstance":"EveSOFData","EveSpaceObjectPSData":"EveSpaceObject2","EveSpaceObjectVSData":"EveSpaceObject2","EveSpacePerObjectData":"EveSpaceObject2","EveSpherePinPerObjectData":"EveSpherePin","EveSpotlightLight":"EveSpotlightSet","EveSpriteLight":"EveSpriteSet","EveSwarmRenderable":"EveSwarm","EveTacticalOverlayTrackObject":"EveTacticalOverlay","EveTurretSetPSData":"EveTurretSet","EveTurretSetPerObjectData":"EveTurretSet","EveTurretSetVSData":"EveTurretSet","EveVirtualCameraBehaviourFloatAdd":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatBase":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatDamping":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatNoise":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatSet":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Base":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Damping":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Inertia":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveBetween":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveForward":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveRight":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveUp":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Offset":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Orbit":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Shake":"EveVirtualCameraBehaviour","EveVirtualCameraTransitionBase":"EveVirtualCameraTransition","EveVirtualCameraTransitionCut":"EveVirtualCameraTransition","EveVirtualCameraTransitionLerp":"EveVirtualCameraTransition","ExpressionValueElement":"FXAnalyzer","FileLocation":"ParserState","Float4x3":"MatrixUtils","FrameLocalDescriptorHeapAllocator":"FrameLocalDescriptorHeapAllocatorDx12","FunctionDx12":"DxReflection","GStateBindingCallbackData":"Tr2GrannyStateRes","GenerateMipsResources":"Utilities","GeometryData":"Tr2RaytracingGeometry","GlobalDescriptorHeapAllocator":"GlobalDescriptorHeapAllocatorDx12","GlobalInputElement":"ParserUtils","GlyphCacheEntry":"Tr2FontManager","GpuVisibleDescriptorAllocator":"GlobalDescriptorHeapAllocatorDx12","GradientTextureConstructor":"GradientTexture","GrannyBoneBindingBounds":"Tr2GStateAnimation","HLSL":"OutputHLSL","HashCheckArguments":"ModifiedTime","IEveComponentCollection":"EveComponentRegistry","IEveDistributionRulesParent":"IEveDistributionSpawner","IEveInstanceMeshProvider":"EveInstancedMeshManager","IEveLightingOverride":"EveChildLightingOverride","IEveSOFDataHullExtensionPlacement":"EveSOFData","IEveSOFDataHullExtensionPlacementDistribution":"EveSOFData","IEveSOFDataHullLocatorSet":"EveSOFData","IEveShadowFrustum":"IEveShadowCaster","ITr2ActionController":"ITr2Controller","ITr2AtlasTextureNotifyTarget":"Tr2AtlasTexture","ITr2DebugRenderable":"ITr2DebugRenderer2","ITr2FollowCurveKey":"Tr2FollowCurveKey","ITr2FontMeasurerNotifyTarget":"Tr2FontMeasurer","ITr2FroxelFogSettings":"Tr2VolumetricsRenderer","ITr2GrannyAnimationOwner":"Tr2GrannyAnimation","ITr2ImpostorSource":"Tr2ImpostorManager","ITr2InteriorCullable":"ITr2Interior","ITr2InteriorDynamic":"ITr2Interior","ITr2InteriorLight":"ITr2Interior","ITr2Pickable":"ITr2Renderable","ITr2SecondaryLightSource":"Tr2ShLightingManager","ITr2ShLightingReceiver":"Tr2ShLightingManager","ITr2Sprite2dTextureNotifyTarget":"ITr2Sprite2dTexture","ITriEffectResourceParameter":"ITriEffectParameter","ITriEffectTextureParameter":"ITriEffectParameter","ITriRenderBatchAccumulator":"TriRenderBatch","IWorkQueue":"WorkQueue","InitialPlacement":"IEveDistributionModifier","InputStageType":"EffectData","InternalLightInstance":"Tr2InteriorLightSet","Library":"EffectData","LightData":"Tr2Light","LightFeatures":"Tr2Light","LineData":"Tr2LineSet","Locator":"EveLocatorSets","LocatorInvalidationReason":"IEveSpaceObject2","LocatorSourceRange":"EveSpaceObject2","MSL":"OutputHLSL","MergeMorphsConstantBuffer":"EveChildMesh","MeshBoundsInfo":"GeometryUtils","MeshDecalData":"TriGeometryRes","MeshDecalLodData":"TriGeometryRes","MetalRegister":"EffectCompilerMetal","MetalSystemSemanticsType":"EffectCompilerMetal","MorphTargetAnimationFilter":"EveChildMesh","MorphTrack":"Tr2GrannyAnimationLayer","NeverEndingSingleton":"TriUtil","PDB":"EffectData","PackAs":"EffectData","PackOffset":"SymbolTable","PackedStream":"EffectData","ParameterAnnotation":"EffectData","Pass":"EffectData","PassParametersOwner":"Tr2Material","PatchAction":"ParserUtils","PatchShaderType":"EffectCompilerMetal","Permutation":"ParserState","PermutationOption":"ParserState","PipelineInputDescription":"EffectData","PlacementDataWithIdentifier":"IEveDistributionModifier","Platform":"Platforms","PreprocessorCondition":"ParserState","PreprocessorDefine":"ParserState","PreprocessorToken":"ParserState","ProgramArguments":"ShaderCompiler","RayHit":"BVH","ReflectionDx11":"DxReflection","ReflectionTarget":"DxReflection","RegisterInputDescription":"EffectData","RegisterInputType":"EffectData","RegisterSpecifier":"SymbolTable","RenderTargetViewDx12":"DescriptorHeapViewDx12","ResourceArrayArgumentBuffer":"MetalResourceArray","ResourceBindings":"ResourceBindingsDx12","RtShaderType":"EffectData","Sampler":"EffectData","SamplerStateDx12":"DescriptorHeapViewDx12","ScannerToken":"ParserState","ScopeSymbolTable":"SymbolTable","ShaderExport":"EffectData","ShaderResourceViewDx12":"DescriptorHeapViewDx12","ShadingLanguage":"OutputHLSL","SizeCountStream":"EffectData","SolidColorTextureConstructor":"SolidColorTexture","SplineTunnel":"SplineTunnelGroup","SplineTunnelPoint":"SplineTunnelGroup","StageData":"EffectData","StageInput":"EffectData","StateDescription":"FXAnalyzer","StateValue":"FXAnalyzer","StaticSampler":"EffectData","StringReference":"StringTable","SwarmVehicle":"EveSwarm","SwarmVehicleDebug":"EveSwarm","Symbol":"SymbolTable","SymbolAnnotation":"SymbolTable","Technique":"EffectData","TextEventTrack":"Tr2GrannyAnimationLayer","Texture":"EffectData","TextureSize2D":"Tr2GpuResourcePool","TextureType":"EffectData","Tr2AccumulatedGenericEffects":"Tr2PPGenericEffect","Tr2AdapterInfo":"Tr2AdapterStructures","Tr2AnimationMeshBinding":"Tr2GrannyAnimation","Tr2BaseDeviceResourceAL":"Tr2DeviceResourceAL","Tr2BindlessResourcesAL":"Tr2RenderContextDx11","Tr2BufferDescriptionAL":"Tr2BufferAL","Tr2CameraFollowCurveKey":"Tr2FollowCurveKey","Tr2ChildBoosterInstanceData":"Tr2RingBuffer","Tr2CmfContents":"Tr2CmfContent","Tr2ConstantEffectParameter":"Tr2Effect","Tr2CurveBase":"Tr2Curve","Tr2CurveQuaternionKey":"Tr2CurveQuaternion","Tr2CurveRasterizeDestination":"Tr2CurveScalar","Tr2CurveScalarDefinition":"Tr2CurveScalar","Tr2CurveScalarKey":"Tr2CurveScalar","Tr2CurveSetRange":"TriCurveSet","Tr2DebugObjectReference":"ITr2DebugRenderer2","Tr2DisplayMode":"Tr2VideoAdapters","Tr2DisplayModeInfo":"Tr2AdapterStructures","Tr2DlssUpscalingContext":"Tr2DlssUpscaling","Tr2DlssUpscalingTechnique":"Tr2DlssUpscaling","Tr2DxtCompressControl":"Tr2DxtCompressor","Tr2EffectConstant":"Tr2EffectDescription","Tr2EffectDefine":"Tr2EffectDescription","Tr2EffectLibrary":"Tr2EffectDescription","Tr2EffectLibraryParameters":"Tr2Material","Tr2EffectParam":"Tr2Material","Tr2EffectParameterAnnotation":"Tr2EffectDescription","Tr2EffectPassParameters":"Tr2Material","Tr2EffectResource":"Tr2EffectDescription","Tr2EffectStageInput":"Tr2EffectDescription","Tr2EffectTechnique":"Tr2EffectDescription","Tr2EffectTechniqueInputs":"Tr2Material","Tr2FontRenderData":"Tr2FontMeasurer","Tr2Fsr1UpscalingContext":"Tr2Fsr1Upscaling","Tr2Fsr1UpscalingTechnique":"Tr2Fsr1Upscaling","Tr2Fsr3UpscalingContext":"Tr2Fsr3Upscaling","Tr2Fsr3UpscalingTechnique":"Tr2Fsr3Upscaling","Tr2GlobalVariableStore":"Tr2VariableStore","Tr2GpuProfilerZone":"Tr2GpuProfiler","Tr2GpuRegion":"Tr2RenderContextAL","Tr2GrannyIntersectionResult":"TriGrannyRes","Tr2IndirectBufferLayoutAL":"Tr2ShaderProgramAL","Tr2IndirectDrawBufferLayout":"Tr2IndirectDrawBuffer","Tr2IndirectDrawBufferWriter":"Tr2IndirectDrawBuffer","Tr2IntKeyGenerator":"Tr2InteriorRenderBatch","Tr2InteriorPerLightPSData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectLightData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectPSData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectVSData":"Tr2InteriorConstantBufferFormats","Tr2Key":"Tr2Curve","Tr2Lod":"Tr2LodResource","Tr2MainWindowState":"Tr2MainWindow","Tr2MaterialArea":"Tr2MaterialRes","Tr2MaterialMesh":"Tr2MaterialRes","Tr2MaterialStageInput":"Tr2Material","Tr2MatrixKey":"Tr2BoneMatrixCurve","Tr2MeshItem":"Tr2Mesh","Tr2MetalFxUpscalingContext":"Tr2MetalFxUpscaling","Tr2MetalFxUpscalingTechnique":"Tr2MetalFxUpscaling","Tr2MorphTargetAnimationData":"Tr2RingBuffer","Tr2MsaaDesc":"Tr2HalHelperStructures","Tr2ObjectFollowCurveKey":"Tr2FollowCurveKey","Tr2OcclusionBuffer":"EveOccluder","Tr2ParticleElementData":"Tr2ParticleElementDeclaration","Tr2ParticleElementDeclarationName":"Tr2ParticleElementDeclaration","Tr2ParticleStreamIterator":"Tr2ParticleElementDeclaration","Tr2Pass":"Tr2EffectDescription","Tr2PerAreaDataSkinned":"Tr2PerObjectData","Tr2PerObjectDataPSBuffer":"Tr2PerObjectData","Tr2PerObjectDataSkinned":"Tr2PerObjectData","Tr2PerObjectDataStandard":"Tr2PerObjectData","Tr2PerObjectDataWithPersistentBuffers":"Tr2PersistentPerObjectData","Tr2PerObjectParticleVSData":"Tr2InteriorConstantBufferFormats","Tr2PipelineStatsDataAL":"Tr2PipelineStatsQueryALDx11","Tr2PresentParametersAL":"Tr2AdapterStructures","Tr2PrimaryRenderContext":"Tr2RenderContext","Tr2ProceduralBuffer":"Tr2ProceduralResources","Tr2RaycastGeometryRes":"TriGeometryRes","Tr2RaytracingMesh":"Tr2RaytracingGeometry","Tr2RaytracingMeshArea":"Tr2RaytracingGeometry","Tr2RaytracingPipelineStateManager":"Tr2RaytracingGeometry","Tr2ReadbackAL":"Tr2TextureAL","Tr2Rect":"Rect","Tr2RenderBatch":"TriRenderBatch","Tr2RenderContextBase":"Tr2RenderContext","Tr2RenderStateEmulation":"Tr2RenderStateEmulationDx11","Tr2ResourceBindings":"Tr2ResourceBindingsDx11","Tr2RingBufferOffsets":"Tr2RingBuffer","Tr2RingIndexBuffer":"Tr2DynamicRingBuffer","Tr2RingVertexBuffer":"Tr2DynamicRingBuffer","Tr2RootSignatureAL":"Tr2ShaderProgramALDx12","Tr2RtGeometryAL":"Tr2RtBottomLevelAccelerationStructureAL","Tr2RtInstanceAL":"Tr2RtTopLevelAccelerationStructureAL","Tr2RtLocalMaterialDescriptionAL":"Tr2RtShaderTableAL","Tr2RtPipelineStateDescriptionAL":"Tr2RtPipelineStateAL","Tr2RtShaderTableDescriptionAL":"Tr2RtShaderTableAL","Tr2SBitWrapper":"Tr2SBit","Tr2SamplerDescription":"Tr2HalHelperStructures","Tr2SamplerOverride":"Tr2Effect","Tr2SamplerOverrideData":"Tr2Material","Tr2SamplerSetup":"Tr2EffectDescription","Tr2ScalarExprKey":"Tr2ScalarExprKeyCurve","Tr2ScreenVertex":"Tr2RenderUtils","Tr2SerializedMorphAnimation":"Tr2Mesh","Tr2ShaderBytecodeAL":"Tr2ShaderAL","Tr2ShaderOption":"Tr2EffectDescription","Tr2ShaderPermutation":"Tr2EffectRes","Tr2ShaderRegisterAL":"Tr2ShaderAL","Tr2ShaderSignatureAL":"Tr2ShaderAL","Tr2SharedConstantBuffers":"Tr2Material","Tr2Sprite2dClipRect":"ITr2Sprite2dRenderer","Tr2Sprite2dContainerBase":"Tr2Sprite2dContainer","Tr2Sprite2dD3DVertex":"ITr2Sprite2dRenderer","Tr2Sprite2dLineTraceVertex":"Tr2Sprite2dLineTrace","Tr2Sprite2dTriangle":"Tr2Sprite2dPolygon","Tr2Sprite2dVertex":"Tr2Sprite2dPolygon","Tr2Sprite2dVertexBase":"ITr2Sprite2dRenderer","Tr2SpriteObjectBase":"Tr2SpriteObject","Tr2SpriteObjectBlendMode":"ITr2Sprite2dRenderer","Tr2SpriteObjectEffect":"ITr2Sprite2dRenderer","Tr2SpriteTarget":"ITr2Sprite2dRenderer","Tr2SubresourceData":"Tr2HalHelperStructures","Tr2TextureArrayElement":"Tr2TextureArray","Tr2TextureCoordBox":"Tr2HalHelperStructures","Tr2TextureLodUpdateRequest":"Tr2TextureLodManager","Tr2TexturePackChannel":"Tr2TexturePipelineStepPack","Tr2TexturePipelineParams":"ITr2TexturePipelineStep","Tr2TextureSubresource":"Tr2HalHelperStructures","Tr2TexturedSpriteObject":"Tr2SpriteObject","Tr2TimelineEntry":"Tr2TimelineController","Tr2TransformModifier":"Tr2Transform","Tr2TransientTextureReference":"Tr2TextureReference","Tr2UpscalingContextAL":"Tr2UpscalingAL","Tr2UpscalingTechniqueAL":"Tr2UpscalingAL","Tr2UpscalingTechniqueDx11":"Tr2UpscalingALDx11","Tr2UpscalingTechniqueDx12":"Tr2UpscalingALDx12","Tr2UpscalingTechniqueInfo":"TriDevice","Tr2VideoAdapter":"Tr2VideoAdapters","Tr2VideoAdapterInfo":"Tr2VideoAdapterInfoALDx11","Tr2VideoDriver":"Tr2VideoAdapters","Tr2VideoDriverInfo":"Tr2AdapterStructures","Tr2Viewport":"Tr2HalHelperStructures","Tr2VisibilityEvent":"Tr2VisibilityResults","Tr2XessUpscalingContext":"Tr2XessUpscaling","Tr2XessUpscalingTechnique":"Tr2XessUpscaling","Tree":"BVH","TriBatchType":"ITr2Renderable","TriColorSequencer":"TriSequencer","TriGeometryResAreaData":"TriGeometryRes","TriGeometryResJointData":"TriGeometryRes","TriGeometryResLodData":"TriGeometryRes","TriGeometryResMeshData":"TriGeometryRes","TriGeometryResSkeletonData":"TriGeometryRes","TriJointBinding":"TriGeometryRes","TriMorphTargetGeometryConstants":"TriGeometryRes","TriPerlinCurve":"TriSequencer","TriPerlinNoise":"TriMath","TriRenderBatchAccumulator":"TriRenderBatch","TriRenderBatchAreaBlock":"TriRenderBatch","TriRenderBatchAreaBlocksWithSharedMaterial":"TriRenderBatch","TriRenderJobStatus":"TriRenderJob","TriRtGeometryConstants":"TriGeometryRes","TriShadowFrustum":"IEveShadowCaster","TriShadowOrthoFrustum":"IEveShadowCaster","TriStepResult":"TriRenderStep","TriStepSetStdRndStates":"TriStepSetStandardRenderStates","TriTorque":"TriRigidOrientation","TriVariableContentType":"TriVariable","TriVector4":"TriFloatArrayParameter","TriVectorSequencer":"TriSequencer","TriangleData":"Tr2SolidSet","TriangleVertex":"Tr2SolidSet","UIALIGN":"IUILib","UIScancode":"Scancodes","Uav":"EffectData","UnorderedAccessViewDx12":"DescriptorHeapViewDx12","UsageCode":"EffectData","VisualizeMethod":"Tr2InteriorVisualization","VtxOffsets":"Tr2RaytracingGeometry","WorkQueue2":"WorkQueue","YamlListing":"YamlOutput"};
+const DECL_FILE = {"ASTNodeType":"ASTNode","AdapterGuid":"Tr2AdapterStructures","AddressSpace":"SymbolTable","Annotation":"EffectData","AnnotationType":"EffectData","AreaBoundsInfo":"GeometryUtils","AudioGeometryResData":"TriGeometryRes","BoundingVolumeHierarchy":"BVH","CmfVertexReader":"TriGrannyRes","CodeStream":"OutputHLSL","CompileOptions":"EffectCompilerDX11","CompileShaderArguments":"ShaderCompiler","CompiledData":"ShaderCompiler","CompilerInputStream":"OutputHLSL","Constant":"EffectData","ConstantBufferAllocator":"MetalUtils","ConstantType":"EffectData","DamageFilterOccluder":"EveSpaceObject2","DecalMeshCache":"EveSpaceObjectDecal","DecalPSPerObjectData":"EveSpaceObjectDecal","DecalVSPerObjectData":"EveSpaceObjectDecal","DefaultKeyGenerator":"TriRenderBatch","DepthStencilViewDx12":"DescriptorHeapViewDx12","DescriptorStateCache":"DescriptorStateCacheDx12","DisplayQualityModifier":"EveSOFData","DistributionEntityLifeTimeEvent":"IEveDistributionModifier","DrawCallEntry":"Tr2FontMeasurer","EffectKeyGenerator":"TriRenderBatch","ErrorCode":"ParserState","EveBannerItem":"EveBannerSet","EveBannerLight":"EveBannerSet","EveBasicPerObjectData":"EveTransform","EveBoosterFlareParams":"EveBoosterUtilities","EveBoosterLightParams":"EveBoosterUtilities","EveBoosterSet2Renderable":"EveBoosterSet2","EveBoosterSetPerObjectData":"EveBoosterSet2","EveChildBoosterSetPerObjectData":"EveChildBoosterSet","EveChildBulletStormPerObjectData":"EveChildBulletStorm","EveChildGeometry":"EveSpaceObjectChild","EveChildGeometryArea":"EveSpaceObjectChild","EveChildInstanceTransform":"EveChildInstanceContainer","EveChildLocatorSetsSource":"EveSpaceObjectChild","EveChildSpherePinPerObjectData":"EveChildSpherePin","EveChildUpdateParams":"IEveSpaceObjectChild","EveCloudVolumeBall":"EveCloudEditableVolume","EveCloudVolumeTextureParameter":"EveCloudEditableVolume","EveComponentCollection":"EveComponentRegistry","EveDecalPerObjectData":"EveSpaceObjectDecal","EveHazeSetLight":"EveHazeSet","EveLineData":"EveLineSet","EveMissileWarheadPerObjectData":"EveMissileWarhead","EveParticleSpring":"EveParticleSpringAttractor","EvePendingPickingReadback":"EvePicking","EvePerObjectPSData":"EveConstantBufferFormats","EvePerObjectVSData":"EveConstantBufferFormats","EvePickingContext":"EvePicking","EvePlaneLight":"EvePlaneSet","EveSOFDNADescriptor":"EveSOFData","EveSOFDataArea":"EveSOFData","EveSOFDataAreaMaterial":"EveSOFData","EveSOFDataBlink":"EveSOFData","EveSOFDataBlinkType":"EveSOFData","EveSOFDataBooster":"EveSOFData","EveSOFDataBoosterShape":"EveSOFData","EveSOFDataDecalIndexBuffer":"EveSOFData","EveSOFDataDistributionDepletionCounter":"EveSOFData","EveSOFDataFaction":"EveSOFData","EveSOFDataFactionChild":"EveSOFData","EveSOFDataFactionColorSet":"EveSOFData","EveSOFDataFactionHullArea":"EveSOFData","EveSOFDataFactionPlaneSet":"EveSOFData","EveSOFDataFactionSpotlightSet":"EveSOFData","EveSOFDataFactionVisibilityGroupSet":"EveSOFData","EveSOFDataGeneric":"EveSOFData","EveSOFDataGenericDamage":"EveSOFData","EveSOFDataGenericDecalShader":"EveSOFData","EveSOFDataGenericHullCategory":"EveSOFData","EveSOFDataGenericHullDamage":"EveSOFData","EveSOFDataGenericShader":"EveSOFData","EveSOFDataGenericString":"EveSOFData","EveSOFDataGenericSwarm":"EveSOFData","EveSOFDataGenericVariant":"EveSOFData","EveSOFDataHull":"EveSOFData","EveSOFDataHullAnimation":"EveSOFData","EveSOFDataHullArea":"EveSOFData","EveSOFDataHullBanner":"EveSOFData","EveSOFDataHullBannerLight":"EveSOFData","EveSOFDataHullBannerSet":"EveSOFData","EveSOFDataHullBannerSetItem":"EveSOFData","EveSOFDataHullBooster":"EveSOFData","EveSOFDataHullBoosterItem":"EveSOFData","EveSOFDataHullChild":"EveSOFData","EveSOFDataHullChildSet":"EveSOFData","EveSOFDataHullChildSetItem":"EveSOFData","EveSOFDataHullController":"EveSOFData","EveSOFDataHullDecalSet":"EveSOFData","EveSOFDataHullDecalSetItem":"EveSOFData","EveSOFDataHullExtensionBucket":"EveSOFData","EveSOFDataHullExtensionPlacement":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionDepletionCounter":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionMapGraphicSettings":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionParentMatch":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionPlacement":"EveSOFData","EveSOFDataHullExtensionPlacementDistributionRandomChance":"EveSOFData","EveSOFDataHullExtensionPlacementGroup":"EveSOFData","EveSOFDataHullHazeSet":"EveSOFData","EveSOFDataHullHazeSetItem":"EveSOFData","EveSOFDataHullLightSet":"EveSOFData","EveSOFDataHullLightSetItem":"EveSOFData","EveSOFDataHullLightSetSpotLight":"EveSOFData","EveSOFDataHullLightSetTexturedPointLight":"EveSOFData","EveSOFDataHullLocator":"EveSOFData","EveSOFDataHullLocatorSet":"EveSOFData","EveSOFDataHullLocatorSetGroup":"EveSOFData","EveSOFDataHullPlaneSet":"EveSOFData","EveSOFDataHullPlaneSetItem":"EveSOFData","EveSOFDataHullSoundEmitter":"EveSOFData","EveSOFDataHullSpotlightSet":"EveSOFData","EveSOFDataHullSpotlightSetItem":"EveSOFData","EveSOFDataHullSpriteLineSet":"EveSOFData","EveSOFDataHullSpriteLineSetItem":"EveSOFData","EveSOFDataHullSpriteSet":"EveSOFData","EveSOFDataHullSpriteSetItem":"EveSOFData","EveSOFDataInstancedMesh":"EveSOFData","EveSOFDataLayout":"EveSOFData","EveSOFDataLogo":"EveSOFData","EveSOFDataLogoSet":"EveSOFData","EveSOFDataMaterial":"EveSOFData","EveSOFDataMultiHullDecalIndexBuffers":"EveSOFData","EveSOFDataParameter":"EveSOFData","EveSOFDataParameterBool":"EveSOFData","EveSOFDataParameterColor":"EveSOFData","EveSOFDataParameterFloat":"EveSOFData","EveSOFDataParameterInt":"EveSOFData","EveSOFDataParameterVector2":"EveSOFData","EveSOFDataParameterVector3":"EveSOFData","EveSOFDataPattern":"EveSOFData","EveSOFDataPatternApplicationGroup":"EveSOFData","EveSOFDataPatternLayer":"EveSOFData","EveSOFDataPatternLayerProperties":"EveSOFData","EveSOFDataPatternMaterialOverride":"EveSOFData","EveSOFDataPatternPerHull":"EveSOFData","EveSOFDataPatternTransform":"EveSOFData","EveSOFDataPointLightAttachment":"EveSOFData","EveSOFDataRace":"EveSOFData","EveSOFDataRaceDamage":"EveSOFData","EveSOFDataSpotLightAttachment":"EveSOFData","EveSOFDataTexture":"EveSOFData","EveSOFDataTransform":"EveSOFData","EveSOFDataVisibilityGroup":"EveSOFData","EveSOFUtilsParameterName":"EveSOFUtils","EveSceneStaticParticlesPerObjectData":"EveSceneStaticParticles","EveSocketParameterBindingBase":"EveSocketParameter","EveSocketParameterBool":"EveSocketParameter","EveSocketParameterColor":"EveSocketParameter","EveSocketParameterFilePath":"EveSocketParameter","EveSocketParameterFloat":"EveSocketParameter","EveSocketParameterInt":"EveSocketParameter","EveSocketParameterString":"EveSocketParameter","EveSocketParameterVector2":"EveSocketParameter","EveSocketParameterVector3":"EveSocketParameter","EveSocketParameterVector4":"EveSocketParameter","EveSofDataMeshInstance":"EveSOFData","EveSpaceObjectPSData":"EveSpaceObject2","EveSpaceObjectVSData":"EveSpaceObject2","EveSpacePerObjectData":"EveSpaceObject2","EveSpherePinPerObjectData":"EveSpherePin","EveSpotlightLight":"EveSpotlightSet","EveSpriteLight":"EveSpriteSet","EveSwarmRenderable":"EveSwarm","EveTacticalOverlayTrackObject":"EveTacticalOverlay","EveTurretSetPSData":"EveTurretSet","EveTurretSetPerObjectData":"EveTurretSet","EveTurretSetVSData":"EveTurretSet","EveVirtualCameraBehaviourFloatAdd":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatBase":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatDamping":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatNoise":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourFloatSet":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Base":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Damping":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Inertia":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveBetween":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveForward":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveRight":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3MoveUp":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Offset":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Orbit":"EveVirtualCameraBehaviour","EveVirtualCameraBehaviourVector3Shake":"EveVirtualCameraBehaviour","EveVirtualCameraTransitionBase":"EveVirtualCameraTransition","EveVirtualCameraTransitionCut":"EveVirtualCameraTransition","EveVirtualCameraTransitionLerp":"EveVirtualCameraTransition","ExpressionValueElement":"FXAnalyzer","FileLocation":"ParserState","Float4x3":"MatrixUtils","FrameLocalDescriptorHeapAllocator":"FrameLocalDescriptorHeapAllocatorDx12","FunctionDx12":"DxReflection","GStateBindingCallbackData":"Tr2GrannyStateRes","GenerateMipsResources":"Utilities","GeometryData":"Tr2RaytracingGeometry","GlobalDescriptorHeapAllocator":"GlobalDescriptorHeapAllocatorDx12","GlobalInputElement":"ParserUtils","GlyphCacheEntry":"Tr2FontManager","GpuVisibleDescriptorAllocator":"GlobalDescriptorHeapAllocatorDx12","GradientTextureConstructor":"GradientTexture","GrannyBoneBindingBounds":"Tr2GStateAnimation","GrannyDeprecationLevel":"TriGeometryRes","HLSL":"OutputHLSL","HashCheckArguments":"ModifiedTime","IEveComponentCollection":"EveComponentRegistry","IEveDistributionRulesParent":"IEveDistributionSpawner","IEveInstanceMeshProvider":"EveInstancedMeshManager","IEveLightingOverride":"EveChildLightingOverride","IEveSOFDataHullExtensionPlacement":"EveSOFData","IEveSOFDataHullExtensionPlacementDistribution":"EveSOFData","IEveSOFDataHullLocatorSet":"EveSOFData","IEveShadowFrustum":"IEveShadowCaster","ITr2ActionController":"ITr2Controller","ITr2AtlasTextureNotifyTarget":"Tr2AtlasTexture","ITr2DebugRenderable":"ITr2DebugRenderer2","ITr2FollowCurveKey":"Tr2FollowCurveKey","ITr2FontMeasurerNotifyTarget":"Tr2FontMeasurer","ITr2FroxelFogSettings":"Tr2VolumetricsRenderer","ITr2GrannyAnimationOwner":"Tr2GrannyAnimation","ITr2ImpostorSource":"Tr2ImpostorManager","ITr2InteriorCullable":"ITr2Interior","ITr2InteriorDynamic":"ITr2Interior","ITr2InteriorLight":"ITr2Interior","ITr2Pickable":"ITr2Renderable","ITr2RenderableEntry":"ITr2Renderable","ITr2SecondaryLightSource":"Tr2ShLightingManager","ITr2ShLightingReceiver":"Tr2ShLightingManager","ITr2Sprite2dTextureNotifyTarget":"ITr2Sprite2dTexture","ITriEffectResourceParameter":"ITriEffectParameter","ITriEffectTextureParameter":"ITriEffectParameter","ITriRenderBatchAccumulator":"TriRenderBatch","IWorkQueue":"WorkQueue","InitialPlacement":"IEveDistributionModifier","InputStageType":"EffectData","InternalLightInstance":"Tr2InteriorLightSet","Interpolation":"Tr2Curve","Library":"EffectData","LightData":"Tr2Light","LightFeatures":"Tr2Light","LightingQuality":"Tr2LightManager","LineData":"Tr2LineSet","Locator":"EveLocatorSets","LocatorInvalidationReason":"IEveSpaceObject2","LocatorSourceRange":"EveSpaceObject2","MSL":"OutputHLSL","MergeMorphsConstantBuffer":"EveChildMesh","MeshBoundsInfo":"GeometryUtils","MeshDecalData":"TriGeometryRes","MeshDecalLodData":"TriGeometryRes","MetalRegister":"EffectCompilerMetal","MetalSystemSemanticsType":"EffectCompilerMetal","MorphTargetAnimationFilter":"EveChildMesh","MorphTrack":"Tr2GrannyAnimationLayer","NeverEndingSingleton":"TriUtil","PDB":"EffectData","PackAs":"EffectData","PackOffset":"SymbolTable","PackedStream":"EffectData","ParameterAnnotation":"EffectData","PartData":"EveChildPartData","Pass":"EffectData","PassParametersOwner":"Tr2Material","PatchAction":"ParserUtils","PatchShaderType":"EffectCompilerMetal","Permutation":"ParserState","PermutationOption":"ParserState","PipelineInputDescription":"EffectData","PlacementDataWithIdentifier":"IEveDistributionModifier","Platform":"Platforms","PreprocessorCondition":"ParserState","PreprocessorDefine":"ParserState","PreprocessorToken":"ParserState","ProgramArguments":"ShaderCompiler","RayCastResult":"TriGeometryRes","RayHit":"BVH","ReflectionDx11":"DxReflection","ReflectionTarget":"DxReflection","RegisterInputDescription":"EffectData","RegisterInputType":"EffectData","RegisterSpecifier":"SymbolTable","RenderBatchSortType":"TriRenderBatch","RenderTargetViewDx12":"DescriptorHeapViewDx12","ResourceArrayArgumentBuffer":"MetalResourceArray","ResourceBindings":"ResourceBindingsDx12","RtShaderType":"EffectData","Sampler":"EffectData","SamplerStateDx12":"DescriptorHeapViewDx12","ScannerToken":"ParserState","ScopeSymbolTable":"SymbolTable","ShaderExport":"EffectData","ShaderResourceViewDx12":"DescriptorHeapViewDx12","ShadingLanguage":"OutputHLSL","ShadowQuality":"Tr2LightManager","SizeCountStream":"EffectData","SolidColorTextureConstructor":"SolidColorTexture","SplineTunnel":"SplineTunnelGroup","SplineTunnelPoint":"SplineTunnelGroup","StageData":"EffectData","StageInput":"EffectData","StateDescription":"FXAnalyzer","StateValue":"FXAnalyzer","StaticSampler":"EffectData","StringReference":"StringTable","SwarmVehicle":"EveSwarm","SwarmVehicleDebug":"EveSwarm","Symbol":"SymbolTable","SymbolAnnotation":"SymbolTable","Technique":"EffectData","TextEventTrack":"Tr2GrannyAnimationLayer","Texture":"EffectData","TextureSize2D":"Tr2GpuResourcePool","TextureType":"EffectData","Tr2AccumulatedGenericEffects":"Tr2PPGenericEffect","Tr2AdapterInfo":"Tr2AdapterStructures","Tr2AnimationMeshBinding":"Tr2GrannyAnimation","Tr2BaseDeviceResourceAL":"Tr2DeviceResourceAL","Tr2BindlessResourcesAL":"Tr2RenderContextDx11","Tr2BufferDescriptionAL":"Tr2BufferAL","Tr2CameraFollowCurveKey":"Tr2FollowCurveKey","Tr2ChildBoosterInstanceData":"Tr2RingBuffer","Tr2CmfContents":"Tr2CmfContent","Tr2ColorAttachment":"Tr2RenderPassAL","Tr2ConstantEffectParameter":"Tr2Effect","Tr2CurveBase":"Tr2Curve","Tr2CurveQuaternionKey":"Tr2CurveQuaternion","Tr2CurveRasterizeDestination":"Tr2CurveScalar","Tr2CurveScalarDefinition":"Tr2CurveScalar","Tr2CurveScalarKey":"Tr2CurveScalar","Tr2CurveSetRange":"TriCurveSet","Tr2DebugObjectReference":"ITr2DebugRenderer2","Tr2DepthAttachment":"Tr2RenderPassAL","Tr2DisplayMode":"Tr2VideoAdapters","Tr2DisplayModeInfo":"Tr2AdapterStructures","Tr2DlssUpscalingContext":"Tr2DlssUpscaling","Tr2DlssUpscalingTechnique":"Tr2DlssUpscaling","Tr2DxtCompressControl":"Tr2DxtCompressor","Tr2EffectConstant":"Tr2EffectDescription","Tr2EffectDefine":"Tr2EffectDescription","Tr2EffectLibrary":"Tr2EffectDescription","Tr2EffectLibraryParameters":"Tr2Material","Tr2EffectParam":"Tr2Material","Tr2EffectParameterAnnotation":"Tr2EffectDescription","Tr2EffectPassParameters":"Tr2Material","Tr2EffectResource":"Tr2EffectDescription","Tr2EffectStageInput":"Tr2EffectDescription","Tr2EffectTechnique":"Tr2EffectDescription","Tr2EffectTechniqueInputs":"Tr2Material","Tr2EnumerableThreadSpecific":"TbbStub","Tr2FontRenderData":"Tr2FontMeasurer","Tr2Fsr1UpscalingContext":"Tr2Fsr1Upscaling","Tr2Fsr1UpscalingTechnique":"Tr2Fsr1Upscaling","Tr2Fsr3UpscalingContext":"Tr2Fsr3Upscaling","Tr2Fsr3UpscalingTechnique":"Tr2Fsr3Upscaling","Tr2GlobalVariableStore":"Tr2VariableStore","Tr2GpuProfilerZone":"Tr2GpuProfiler","Tr2GpuRegion":"Tr2RenderContextAL","Tr2GrannyIntersectionResult":"TriGrannyRes","Tr2IndirectBufferLayoutAL":"Tr2ShaderProgramAL","Tr2IndirectDrawBufferLayout":"Tr2IndirectDrawBuffer","Tr2IndirectDrawBufferWriter":"Tr2IndirectDrawBuffer","Tr2IntKeyGenerator":"Tr2InteriorRenderBatch","Tr2InteriorBatchGroup":"Tr2InteriorRenderBatch","Tr2InteriorPerLightPSData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectLightData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectPSData":"Tr2InteriorConstantBufferFormats","Tr2InteriorPerObjectVSData":"Tr2InteriorConstantBufferFormats","Tr2Key":"Tr2Curve","Tr2Lod":"Tr2LodResource","Tr2MainWindowState":"Tr2MainWindow","Tr2MaterialArea":"Tr2MaterialRes","Tr2MaterialMesh":"Tr2MaterialRes","Tr2MaterialStageInput":"Tr2Material","Tr2MatrixKey":"Tr2BoneMatrixCurve","Tr2MeshAreaItem":"Tr2MeshArea","Tr2MeshItem":"Tr2Mesh","Tr2MetalFxUpscalingContext":"Tr2MetalFxUpscaling","Tr2MetalFxUpscalingTechnique":"Tr2MetalFxUpscaling","Tr2MorphTargetAnimationData":"Tr2RingBuffer","Tr2MsaaDesc":"Tr2HalHelperStructures","Tr2ObjectFollowCurveKey":"Tr2FollowCurveKey","Tr2OcclusionBuffer":"EveOccluder","Tr2ParallelTaskGroup":"TbbStub","Tr2ParticleElementData":"Tr2ParticleElementDeclaration","Tr2ParticleElementDeclarationName":"Tr2ParticleElementDeclaration","Tr2ParticleStreamIterator":"Tr2ParticleElementDeclaration","Tr2Pass":"Tr2EffectDescription","Tr2PerAreaDataSkinned":"Tr2PerObjectData","Tr2PerFramePSData":"Tr2ConstantBufferFormats","Tr2PerFrameShadowPSData":"Tr2ConstantBufferFormats","Tr2PerFrameVSData":"Tr2ConstantBufferFormats","Tr2PerObjectDataPSBuffer":"Tr2PerObjectData","Tr2PerObjectDataSkinned":"Tr2PerObjectData","Tr2PerObjectDataStandard":"Tr2PerObjectData","Tr2PerObjectDataWithPersistentBuffers":"Tr2PersistentPerObjectData","Tr2PerObjectPSData":"Tr2ConstantBufferFormats","Tr2PerObjectParticleVSData":"Tr2InteriorConstantBufferFormats","Tr2PerObjectPerPixelPointLightData":"Tr2ConstantBufferFormats","Tr2PerObjectVSData":"Tr2ConstantBufferFormats","Tr2PickType":"ITr2Renderable","Tr2PipelineStatsDataAL":"Tr2PipelineStatsQueryALDx11","Tr2PresentParametersAL":"Tr2AdapterStructures","Tr2PrimaryRenderContext":"Tr2RenderContext","Tr2ProceduralBuffer":"Tr2ProceduralResources","Tr2RaycastGeometryRes":"TriGeometryRes","Tr2RaytracingMesh":"Tr2RaytracingGeometry","Tr2RaytracingMeshArea":"Tr2RaytracingGeometry","Tr2RaytracingPipelineStateManager":"Tr2RaytracingGeometry","Tr2ReadbackAL":"Tr2TextureAL","Tr2Rect":"Rect","Tr2RenderBatch":"TriRenderBatch","Tr2RenderContextBase":"Tr2RenderContext","Tr2RenderReason":"ITr2Renderable","Tr2RenderStateEmulation":"Tr2RenderStateEmulationDx11","Tr2ResourceBindings":"Tr2ResourceBindingsDx11","Tr2RingBufferOffsets":"Tr2RingBuffer","Tr2RingIndexBuffer":"Tr2DynamicRingBuffer","Tr2RingVertexBuffer":"Tr2DynamicRingBuffer","Tr2RootSignatureAL":"Tr2ShaderProgramALDx12","Tr2RtGeometryAL":"Tr2RtBottomLevelAccelerationStructureAL","Tr2RtIndicesStreamAL":"Tr2RtBottomLevelAccelerationStructureAL","Tr2RtInstanceAL":"Tr2RtTopLevelAccelerationStructureAL","Tr2RtLocalMaterialDescriptionAL":"Tr2RtShaderTableAL","Tr2RtPipelineStateDescriptionAL":"Tr2RtPipelineStateAL","Tr2RtPositionStreamAL":"Tr2RtBottomLevelAccelerationStructureAL","Tr2RtShaderTableDescriptionAL":"Tr2RtShaderTableAL","Tr2SBitWrapper":"Tr2SBit","Tr2SamplerDescription":"Tr2HalHelperStructures","Tr2SamplerOverride":"Tr2Effect","Tr2SamplerOverrideData":"Tr2Material","Tr2SamplerSetup":"Tr2EffectDescription","Tr2ScalarExprKey":"Tr2ScalarExprKeyCurve","Tr2ScreenVertex":"Tr2RenderUtils","Tr2SerializedMorphAnimation":"Tr2Mesh","Tr2ShaderBytecodeAL":"Tr2ShaderAL","Tr2ShaderOption":"Tr2EffectDescription","Tr2ShaderPermutation":"Tr2EffectRes","Tr2ShaderPipelineInputAL":"Tr2ShaderAL","Tr2ShaderRegisterAL":"Tr2ShaderAL","Tr2ShaderSignatureAL":"Tr2ShaderAL","Tr2SharedConstantBuffers":"Tr2Material","Tr2SpinMutex":"TbbStub","Tr2Sprite2dClipRect":"ITr2Sprite2dRenderer","Tr2Sprite2dContainerBase":"Tr2Sprite2dContainer","Tr2Sprite2dD3DVertex":"ITr2Sprite2dRenderer","Tr2Sprite2dLineTraceVertex":"Tr2Sprite2dLineTrace","Tr2Sprite2dRenderEffect":"ITr2Sprite2dRenderer","Tr2Sprite2dTriangle":"Tr2Sprite2dPolygon","Tr2Sprite2dVertex":"Tr2Sprite2dPolygon","Tr2Sprite2dVertexBase":"ITr2Sprite2dRenderer","Tr2SpriteObjectBase":"Tr2SpriteObject","Tr2SpriteObjectBlendMode":"ITr2Sprite2dRenderer","Tr2SpriteObjectEffect":"ITr2Sprite2dRenderer","Tr2SpriteObjectPickState":"ITr2Sprite2dRenderer","Tr2SpriteTarget":"ITr2Sprite2dRenderer","Tr2StandardIlluminant":"Tr2KelvinColor","Tr2StaticSamplerAL":"Tr2ShaderAL","Tr2StretchScaleBehavior":"Tr2Sprite2dStretch","Tr2SubresourceData":"Tr2HalHelperStructures","Tr2TextureArrayElement":"Tr2TextureArray","Tr2TextureAtlasArea":"Tr2TextureAtlas","Tr2TextureCoordBox":"Tr2HalHelperStructures","Tr2TextureLodUpdateRequest":"Tr2TextureLodManager","Tr2TexturePackChannel":"Tr2TexturePipelineStepPack","Tr2TexturePipelineParams":"ITr2TexturePipelineStep","Tr2TextureSubresource":"Tr2HalHelperStructures","Tr2TexturedSpriteObject":"Tr2SpriteObject","Tr2TimelineEntry":"Tr2TimelineController","Tr2TransformModifier":"Tr2Transform","Tr2TransientTextureReference":"Tr2TextureReference","Tr2UpscalingContextAL":"Tr2UpscalingAL","Tr2UpscalingTechniqueAL":"Tr2UpscalingAL","Tr2UpscalingTechniqueDx11":"Tr2UpscalingALDx11","Tr2UpscalingTechniqueDx12":"Tr2UpscalingALDx12","Tr2UpscalingTechniqueInfo":"TriDevice","Tr2VideoAdapter":"Tr2VideoAdapters","Tr2VideoAdapterInfo":"Tr2VideoAdapterInfoALDx11","Tr2VideoDriver":"Tr2VideoAdapters","Tr2VideoDriverInfo":"Tr2AdapterStructures","Tr2Viewport":"Tr2HalHelperStructures","Tr2VisibilityEvent":"Tr2VisibilityResults","Tr2VolumerticQuality":"ITr2VolumetricRenderable","Tr2XessUpscalingContext":"Tr2XessUpscaling","Tr2XessUpscalingTechnique":"Tr2XessUpscaling","Tree":"BVH","TriBatchType":"ITr2Renderable","TriColorSequencer":"TriSequencer","TriDeviceLock":"TriDevice","TriFrustumTestResult":"TriFrustum","TriGeometryResAreaData":"TriGeometryRes","TriGeometryResJointData":"TriGeometryRes","TriGeometryResLodData":"TriGeometryRes","TriGeometryResMeshData":"TriGeometryRes","TriGeometryResSkeletonData":"TriGeometryRes","TriJointBinding":"TriGeometryRes","TriMorphTargetGeometryConstants":"TriGeometryRes","TriPerlinCurve":"TriSequencer","TriPerlinNoise":"TriMath","TriRenderBatchAccumulator":"TriRenderBatch","TriRenderBatchAreaBlock":"TriRenderBatch","TriRenderBatchAreaBlocksWithSharedMaterial":"TriRenderBatch","TriRenderJobStatus":"TriRenderJob","TriRtGeometryConstants":"TriGeometryRes","TriShadowFrustum":"IEveShadowCaster","TriShadowOrthoFrustum":"IEveShadowCaster","TriStepResult":"TriRenderStep","TriStepSetStdRndStates":"TriStepSetStandardRenderStates","TriStorageFlags":"Tr2DeviceResource","TriTorque":"TriRigidOrientation","TriVariableContentType":"TriVariable","TriVector4":"TriFloatArrayParameter","TriVectorSequencer":"TriSequencer","TriangleData":"Tr2SolidSet","TriangleVertex":"Tr2SolidSet","UIALIGN":"IUILib","UIScancode":"Scancodes","Uav":"EffectData","UnlinkReason":"ITr2Controller","UnorderedAccessViewDx12":"DescriptorHeapViewDx12","UsageCode":"EffectData","VisualizeMethod":"Tr2InteriorVisualization","VtxOffsets":"Tr2RaytracingGeometry","WorkQueue2":"WorkQueue","YamlListing":"YamlOutput"};
 let cvTree=null, cvTreePromise=null, cvFiles=[], cvTargetName=null;
 const cv=document.getElementById('codeview');
 function cvClose(){ cv.classList.remove('show'); }
