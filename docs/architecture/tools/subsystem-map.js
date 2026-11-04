@@ -28,7 +28,7 @@ module.exports = {
     TriDevice11: 'Core-Render', TriDevice12: 'Core-Render', TriDeviceMetal: 'Core-Render', TriDeviceStub: 'Core-Render',
     ALResultBlue: 'Core-Render', ContinueOnMainThread: 'Core-Render', TriConstants: 'Core-Render', Tr2FFXDenoiser: 'Core-Render',
     Tr2ImageIOHelpers: 'Resources', Tr2VertexDefinitionUtilities: 'Core-Geometry', TbbStub: 'Utilities',
-    EveChildModifierTransformCommon: 'Eve-Children', TriPythonThunkers: 'Core-Render', Tr2LabelTextParser: 'UI',
+    EveChildModifierTransformCommon: 'Eve-Children', TriPythonThunkers: 'Core-Render', Tr2LabelTextParser: 'UI', EveSOFData_Blue2: 'Eve-Objects',
     // headers with no includers at v8.0.0 (dead), pinned so the audit stops listing them
     Point: 'Core-Math', ITr2GeometryProvider: 'Core-Geometry', ITr2AudioEmitter: 'Audio',
   },
@@ -41,8 +41,8 @@ module.exports = {
   // flagged as a rename/removal. Maintain by hand: if the audit flags a name as removed but it's genuinely external
   // (a new vcpkg/Blue type), add it here; if a listed type comes into tracked source, drop it.
   externalTypes: [
-    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','ICurveSetDriver','IStretchAudio','CcpParser::Program','Color',
-    'IBlueEvents','IBluePlacementObserver','ICacheable','IInitialize','IListNotify','INotify',
+    'AxisAlignedBoundingBox','Be::Result<HRESULT>','BlueAsyncRes','ICurveSetDriver','IStretchAudio','Tr2BitmapDimensions','CcpParser::Program','Color',
+    'IBlueEvents','IBluePlacementObserver','ICacheable','ICustomPersist','IInitialize','IListNotify','INotify',
     'IRoot','IBlueResource','ISimTimeRebaseNotify','ITr2BoxVolume','ITr2AudEmitter','ITr2Audio','ITriColorFunction','ITriCurveLength','ITriFunction',
     'ITriObserverLocal','ITriQuaternionFunction','ITriScalarFunction','ITriVectorFunction','Matrix','Plane',
     'PriorityBlend::Attribute','Quaternion','Vector3','cmf::AnimationSequencer',
