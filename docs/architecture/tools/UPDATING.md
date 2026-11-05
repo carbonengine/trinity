@@ -125,3 +125,30 @@ classes for several subsystems and are resolved per file/class via `overrides.js
 shared zone is what audit §2 flags: teach it by curating one of its types and rerunning `gen-overrides.js`, or, for a file
 with no type worth showing, by adding its basename to `pinnedFiles` in `subsystem-map.js` (hand edits to `overrides.json` are
 overwritten by the next `gen-overrides.js --write`). The `Blue` subsystem is an external framework and is intentionally not scanned.
+
+## Dependency matrix (`docs/architecture/trinity-dependency-map.html`, added 2026-11-05)
+
+A third page: the 26 subsystems in their 5 layers with **measured** dependencies as a dependency structure matrix (row =
+depends, column = depended on; blue = towards a lower layer, red = upward, amber = same layer; a layered node-link map was
+tried first and dropped as unreadable). The five layers
+are these pages' own reading of the engine, not a documented Trinity design rule, so an upward edge is "against the
+layer order", never a "violation" — it may just as well mean the layer assignment should move. The data is generated,
+not curated:
+
+```
+node docs/architecture/tools/deps/scan-deps.js            # summary only (upward pairs, mutual pairs, curated-vs-measured drift)
+node docs/architecture/tools/deps/scan-deps.js --write    # also splices `const DEPS = …` into the HTML (run after a REF bump)
+```
+
+Two measures, switchable in the page header (type references is the default). **#include edges** count every `#include` in a tracked source whose target
+file the classifier (`subsystem-map.js` + `overrides.json`, so exactly the explorer's own file → subsystem map; a
+`X_Blue.cpp` shim counts for X's subsystem) puts in another subsystem; Blue headers (`<IBlue*.h>`, `<Blue*.h>`, …) count
+towards the Blue pseudo-subsystem; `StdAfx.h` is skipped. That skip is the measure's blind spot: trinity gets TrinityAL
+and most Blue headers through the precompiled header, so HAL / Blue edges barely register there. **type references**
+count mentions of type names defined in another subsystem (from `scanDecls`, names defined in exactly one subsystem,
+generic nested names such as `Type` / `Entry` / `Attribute` excluded, ShaderCompiler's types only from subsystems that
+include one of its headers because its `Vector4` shadows the math type) and see through the precompiled header. The
+scanner's summary also lists curated `deps` of the explorer that have no measured include behind them (mostly Blue /
+trinityal, i.e. the PCH blind spot) and measured pairs with ≥ 5 includes the curation lacks — review those when
+re-syncing `SUBSYS`. Unclassified files (a dozen flat `trinity/*` helpers: StdAfx, version, resource.h, …) and unresolved
+includes (vendor / generated headers) are listed in the page's start panel, not drawn.
