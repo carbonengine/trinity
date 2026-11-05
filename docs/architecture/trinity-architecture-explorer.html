@@ -2985,6 +2985,7 @@ function showOverview(){
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   updateSpreadEnabled();   // overview never uses the spacing slider
   document.getElementById('detailOpts').style.display='none';   // layout, edge / kind toggles, hub bundling and spacing act on the class diagram only
+  chrome('overview');
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
   hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set(); currentExtChip=null;
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
@@ -3069,7 +3070,7 @@ function drillIn(id, keepGroup){
   if(!keepGroup) curGroup=null;
   view=id; curSub=s; currentExtChip=null;   // rebuild clears the old chip element
   updateSpreadEnabled();   // slider is active only in detail + force layout
-  document.getElementById('detailOpts').style.display='';
+  document.getElementById('detailOpts').style.display=''; chrome('detail');
   // Effective grouper: an explicit GROUPERS entry, else (in All-classes mode) a synthesised inheritance-family grouper.
   // It drives the layout grouping AND the focus pills — so the pill filter now works for EVERY subsystem, not just Eve.
   const full = displayClasses(s);
@@ -3428,18 +3429,25 @@ document.getElementById('layout').addEventListener('change',e=>{ layoutMode=e.ta
   if(view==='overview')showOverview(); else drillIn(view); });
 updateSpreadEnabled();   // hierarchical is the default → slider starts disabled
 
-/* ---- legend ---- */
-(function(){
-  let h='<div style="font-weight:600;margin-bottom:4px">Layers</div>';
-  // list layers top→bottom to match the overview's node stacking (scene at top … foundation at bottom) — i.e. reverse of the LAYERS definition order
-  for(const k of Object.keys(LAYERS).reverse()) h+=`<div class="row"><span class="sw" style="background:${LAYERS[k].color}"></span>${LAYERS[k].label}</div>`;
-  h+='<div style="font-weight:600;margin:6px 0 4px">Relations</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#9aa7b6"></span>inheritance ▷</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#e0a93b"></span>composition ◆→</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#566;border-style:dashed"></span>uses →</div>';
-  h+='<div class="row"><span class="ln" style="border-color:#ff6b6b"></span>cross-subsystem →</div>';
-  document.getElementById('legend').innerHTML=h;
-})();
+/* ---- legend + bottom hint per view: only what the view on screen draws and supports ---- */
+function chrome(v){ const L=document.getElementById('legend'), H=document.getElementById('hint'); let h='';
+  if(v==='overview'){
+    h='<div style="font-weight:600;margin-bottom:4px">Layers</div>';
+    for(const k of Object.keys(LAYERS).reverse()) h+='<div class="row"><span class="sw" style="background:'+LAYERS[k].color+'"></span>'+LAYERS[k].label+'</div>';   // top → bottom as the nodes stack
+    h+='<div style="font-weight:600;margin:6px 0 4px">Subsystems</div><div class="row">circle size = number of classes</div>';
+    h+='<div class="row"><span class="ln" style="border-color:#ff6b6b"></span>depends on → (↔ mutual)</div>';
+    H.textContent='Click a subsystem to open its class diagram · hover a subsystem for its purpose, an arrow for the reason · drag nodes to arrange · scroll to zoom · drag the background to pan'; }
+  else {
+    h='<div style="font-weight:600;margin-bottom:4px">Classes</div>';
+    [['interface','interface (dashed)'],['abstract','abstract'],['class','class'],['struct','struct'],['enum','enum'],['namespace','namespace']].forEach(([k,l])=>{ h+='<div class="row"><span class="sw" style="background:'+KIND_COLOR[k]+'"></span>'+l+'</div>'; });
+    h+='<div class="row"><span class="sw" style="background:none;border:1px dashed #7d8a99"></span>↗ class of another subsystem</div>';
+    h+='<div style="font-weight:600;margin:6px 0 4px">Relations</div>';
+    h+='<div class="row"><span class="ln" style="border-color:#9aa7b6"></span>inheritance ▷</div>';
+    h+='<div class="row"><span class="ln" style="border-color:#e0a93b"></span>composition ◆→</div>';
+    h+='<div class="row"><span class="ln" style="border-color:#566;border-style:dashed"></span>uses →</div>';
+    h+='<div class="row" style="color:var(--muted)">glowing node = hub: its edges are bundled into badges</div>';
+    H.textContent='Click a class to select it · double-click for its source · ↗ click a greyed class to focus it, then its chip opens its subsystem · drag nodes to arrange · scroll to zoom · drag the background to pan'; }
+  L.innerHTML=h; }
 
 window.addEventListener('resize',()=>{ if(layoutMode==='force') wake();
   else if(currentRelayout){ currentRelayout(); if(currentNodes) fitView(currentNodes, view!=='overview'?{widthFit:true}:{}); } });

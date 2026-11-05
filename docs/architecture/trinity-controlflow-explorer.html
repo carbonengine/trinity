@@ -52,7 +52,7 @@
   #legend{position:absolute;left:10px;bottom:10px;background:rgba(22,28,36,.92);border:1px solid var(--line);
     border-radius:8px;padding:9px 12px;font-size:11px;line-height:1.7;max-width:240px}
   #legend .row{display:flex;align-items:center;gap:7px}
-  #legend .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto}
+  #legend .sw{width:12px;height:12px;border-radius:3px;flex:0 0 auto} #legend .ln{width:18px;height:0;border-top:2px solid;flex:0 0 auto}
   #hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(22,28,36,.92);
     border:1px solid var(--line);border-radius:8px;padding:6px 14px;font-size:11px;color:var(--muted);pointer-events:none;max-width:60%;text-align:center}
   #tip{position:absolute;pointer-events:none;background:#0b0f14;border:1px solid var(--line);border-radius:6px;
@@ -6139,7 +6139,7 @@ let cfLoopRefs=(function(){ try{ return (localStorage.getItem('cfLoopRefs')??'1'
 function showOverview(){
   hideTip();   // clear any lingering tooltip when returning to the overview
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // no selection at the overview
-  syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden'); headerFor('overview');
+  syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden'); headerFor('overview'); chrome('overview');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   const keepT=arguments[0]===true?{...T}:null;   // re-render after a lane toggle keeps the pan / zoom
   clearVp();
@@ -6175,7 +6175,7 @@ function showOverview(){
 let flSel=null;
 function showFrame(){
   hideTip(); cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfSelectByQuery=null;
-  syncHash('frame'); view='frame'; backBtn.style.display=''; panel.classList.remove('hidden'); headerFor('frame');
+  syncHash('frame'); view='frame'; backBtn.style.display=''; panel.classList.remove('hidden'); headerFor('frame'); chrome('frame');
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>Frame timeline</b> <span style="color:var(--muted)">· one Blue pump, DX12 path · positions are order, not time</span>';
   clearVp(); addDefs(); if(!vp.querySelector('#cf-fllink')){ const d=vp.querySelector('defs'); d.innerHTML+='<marker id="cf-fllink" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 Z" fill="#e0a93b"/></marker>'; }
   const g=el('g',{}); vp.appendChild(g); const bands=el('g',{}), links=el('g',{}), stages=el('g',{}); g.appendChild(bands); g.appendChild(links); g.appendChild(stages);
@@ -6257,7 +6257,7 @@ function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // reset selection when navigating (the renderer re-arms these)
-  syncHash(id); view=id; backBtn.style.display=''; headerFor(f.kind==='activity'?'activity':'sequence');
+  syncHash(id); view=id; backBtn.style.display=''; headerFor(f.kind==='activity'?'activity':'sequence'); chrome(f.kind==='activity'?'activity':'sequence');
   const par=f.parent&&flowById[f.parent];   // a lane flow split out of an overview: the overview is a crumb too
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; '+(par?'<span class="pill" onclick="window.__openFlow(\''+par.id+'\')">'+esc(par.title)+'</span> &nbsp;›&nbsp; ':'')+'<b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -6888,16 +6888,24 @@ window.__home=showOverview;
 backBtn.addEventListener('click',showOverview);
 
 /* ---------------- legend ---------------- */
-(function(){ const L=document.getElementById('legend');
-  L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Sequence</div>'+
-    '<div class="row"><span class="sw" style="background:var(--call)"></span>call</div>'+
-    '<div class="row"><span class="sw" style="background:var(--ret)"></span>return</div>'+
-    '<div class="row"><span class="sw" style="background:var(--async)"></span>async / deferred</div>'+
-    '<div style="font-weight:600;margin:6px 0 4px">Activity</div>'+
-    '<div class="row"><span class="sw" style="background:var(--action)"></span>action</div>'+
-    '<div class="row"><span class="sw" style="background:#2a2a1a;border:1px solid var(--decision)"></span>decision</div>'+
-    '<div class="row" style="color:var(--accent)">⤵ = drill into sub-flow</div>';
-})();
+// legend + bottom hint per view: only what the view on screen actually draws and supports
+function chrome(v){ const L=document.getElementById('legend'), H=document.getElementById('hint'); const sw=(st,txt)=>'<div class="row"><span class="sw" style="'+st+'"></span>'+txt+'</div>'; const ln=(st,txt)=>'<div class="row"><span class="ln" style="'+st+'"></span>'+txt+'</div>';
+  if(v==='overview'){
+    L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Phases</div>'+PHASES.map(p=>sw('background:'+p.color,p.label)).join('')+
+      '<div style="font-weight:600;margin:6px 0 4px">Cards</div><div class="row">⇄ sequence · ▸ activity</div><div class="row" style="color:var(--accent)">▸ n lanes = sub-flows of an overview</div>';
+    H.textContent='Click a card to open its flow · ▸ n lanes shows the sub-flows under an overview · the filters narrow the grid · search finds flows, steps and functions · scroll to zoom · drag to pan'; }
+  else if(v==='activity'){
+    L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Activity</div>'+sw('background:var(--startc);border-radius:50%','start')+sw('background:var(--action)','action')+sw('background:#2a2a1a;border:1px solid var(--decision)','decision')+sw('background:var(--panel2);border:2px solid var(--endc);border-radius:50%','end')+
+      sw('background:var(--panel2);border:1px dashed #7f8b99;border-radius:6px','↩ loop back to a node (or a side lane)')+'<div class="row" style="color:var(--accent)">⤵ = drills into a sub-flow · ⓘ = has details</div>';
+    H.textContent='Click a node to select it · double-click for its source · hover an edge or its label, click to select it · ↗ chip drills into a sub-flow · click empty space to deselect · scroll to zoom · drag to pan'; }
+  else if(v==='sequence'){
+    L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Messages</div>'+ln('border-color:var(--call)','call')+ln('border-color:var(--ret)','return')+ln('border-color:var(--async)','async / deferred')+
+      '<div class="row">boxes = opt / loop / alt frames</div><div class="row" style="color:var(--accent)">↗ chip = drills into a sub-flow</div>';
+    H.textContent='Click a message to select it · double-click for its source · click a participant for its description · ↗ chip drills into a sub-flow · click empty space to deselect · scroll to zoom · drag to pan'; }
+  else if(v==='frame'){
+    L.innerHTML='<div style="font-weight:600;margin-bottom:4px">Frame timeline</div>'+sw('background:var(--panel2);border:1px solid #5b6b7d','stage of this pump, in order')+sw('background:rgba(27,32,40,.6);border:1px dashed #5b6b7d','runs whenever queued, not per frame')+sw('background:none;border:1px solid var(--accent)','bracket: the stages below nest in it')+
+      ln('border-color:#e0a93b;border-top-style:dashed','control / data crosses a thread')+'<div class="row" style="color:var(--muted)">width = order and nesting, not time</div>';
+    H.textContent='Hover a box for its details · click it for its flows and crossings · double-click opens the flow · click a lane name for what runs on that thread · click empty space to deselect · scroll to zoom · drag to pan'; } }
 
 /* ---------------- pan / zoom ---------------- */
 svg.addEventListener('wheel',ev=>{ ev.preventDefault(); const s=Math.exp(-ev.deltaY*0.0012);
