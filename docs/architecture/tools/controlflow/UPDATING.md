@@ -1,7 +1,7 @@
 # Updating the Trinity Control-Flow Explorer
 
 `../../trinity-controlflow-explorer.html` is a self-contained interactive map of Trinity's **runtime control flow** —
-69 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
+91 flows drawn as activity + sequence diagrams, each node/message double-clickable to jump to the exact source line.
 Its **behaviour** (the two renderers, focus/selection, search, the GitHub code viewer + `cv*` symbol resolver) is
 source-agnostic and never needs touching. Its **data** — the `FLOWS[]` array — is a **hand-curated, source-traced
 snapshot** pinned to a tag. When the engine changes (renames, moved code, removed files, new subsystems), the anchors
@@ -100,7 +100,7 @@ searchable/selectable but are **not** code-anchored.
 
 ## Adding a new flow
 
-Same recipe used for the existing 69 (keeps everything source-true):
+Same recipe used for the existing 91 (keeps everything source-true):
 
 1. **Trace it from real source** — read the actual method(s); build `nodes` + `edges` from the true control flow. Do
    not invent steps.
@@ -136,6 +136,27 @@ Same recipe used for the existing 69 (keeps everything source-true):
      paths) re-running it with another frustum.
 6. **Check the structure** — every node reachable from a `start`, no dead-end actions, every decision with at least
    two labelled exits, no duplicate edges, sequence `frames` inside the step range. The audit does not check this.
+7. **Keep the diagram text short (readability pass, 2026-11-05)** — the diagram shows `label` / `note` / edge labels; the
+   full story belongs in `detail` (hover tooltip + side panel). Limits: activity node labels ≤ 60 chars (start / end ≤ 40),
+   sequence step labels ≤ 40 and notes ≤ 80, edge labels ≤ 32, titles ≤ 34. A label is a step name (what happens + the
+   key function), not a sentence. The renderer cuts anything longer with "…" and shows the full text in the tooltip, but
+   do not rely on that. Pick the kind by shape: a mostly linear hand-off between 2-5 objects with no loops is a
+   **sequence** flow; anything with branches, early-outs or loops is an **activity** flow. A flow whose start fans into
+   more than ~5 independent lanes should be an overview (one `sub` node per lane) plus one small flow per lane
+   (see gpu-resource-pool / scene-object-kinds / tactical-ui / texture-atlas / screenshot-readback).
+   Validators used by that pass live in `%TEMP%claude10alidate-*.js` (label limits, anchors preserved on a split / conversion).
+
+## How the activity renderer lays a flow out (2026-11-05)
+
+Ranks = longest path from the start node(s) over forward edges; nodes in a rank are ordered by barycenter sweeps and
+placed side by side (widths capped, labels wrapped to ≤ 3 lines, the `fn` symbol as a line inside the box). A forward
+edge that skips ranks gets an invisible pass-through node per skipped rank, so it is laid out between the real nodes.
+Loops (edges back up the page) are drawn as small dashed `↩ target` reference nodes under their source (hover highlights
+the target, click selects it); the **loop refs** checkbox in the header switches to shared side lanes instead, and the
+choice is kept in `localStorage`. An end node that ≥ 3 edges converge on is cloned next to each source. Edge labels sit
+on their own edge and are moved clear of nodes and other labels. Hover and click resolve to the drawn path nearest the
+pointer (straight edges, loop stubs and shared lanes alike; a click re-resolves at the click position), show a tooltip and
+open the side panel; a hovered or selected edge is never dimmed. Nothing in the data needs to know any of this.
 
 ## Tools
 
