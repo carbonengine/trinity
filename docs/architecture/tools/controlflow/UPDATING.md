@@ -164,6 +164,19 @@ on their own edge and are moved clear of nodes and other labels. Hover and click
 pointer (straight edges, loop stubs and shared lanes alike; a click re-resolves at the click position), show a tooltip and
 open the side panel; a hovered or selected edge is never dimmed. Nothing in the data needs to know any of this.
 
+## Frame timeline (`#frame`, added 2026-11-05)
+
+The **Frame timeline** button in the header draws one BlueOS pump across the engine's threads from the `FRAME` literal next
+to `GROUPS`: `lanes` (threads; `rows` per lane), `stages` (`lane`, `row`, ordinal `x0`/`x1` in 0–100 — order and nesting,
+not time; `flow` + optional `flows` to open; `detail` for the tooltip / panel; `dashed` for work that is not frame-bound)
+and `links` (where control or data crosses a lane; labels show on hover). The main lane has three rows: the tick, the
+render-graph level inside it, the scene render driver's passes inside that. Facts come from TriDevice.cpp / TriDevice12.cpp,
+EveSpaceScene.cpp (task group + Tr2ParallelDo), ContinueOnMainThread.cpp, Tr2PrimaryRenderContextDx12 (3 back buffers,
+watchdog), Tr2TextureAnimation.cpp, and Blue's BlueOS::PumpOS / BlueResMan / CallbackMan (vendor sources under
+`vendor/github.com/microsoft/vcpkg/buildtrees/carbon-blue/src/<hash>.clean/src/`). The audit checks every stage's lane
+and flow ids and every link's endpoints. When a frame-level fact changes (new thread, new pass, different present /
+fence scheme), edit the stage's `detail` and re-run the audit.
+
 ## Tools
 
 `audit.js` is also a module: `tools/deps/scan-deps.js` requires it for `resolve()` / `FLOWS` to compute the dependency

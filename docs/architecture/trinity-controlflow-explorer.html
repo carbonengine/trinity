@@ -29,6 +29,7 @@
   #search:focus{outline:none;border-color:var(--accent)}
   .spacer{flex:1}
   .filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+  #flowFilters{display:contents}   /* a grouping wrapper only: its children stay items of the header flex row */
   .filters label{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
   .filters select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:3px 4px;font-size:11px}
   main{flex:1;position:relative;overflow:hidden}
@@ -61,7 +62,12 @@
   .fcard rect{transition:stroke .12s}
   .fcard:hover rect.card{stroke:var(--accent)}
   .lane-label{fill:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
-  .grp-label{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.2px} .fcard.lane rect.card{fill:var(--bg)} .lane-pill{cursor:pointer} .lane-pill rect{fill:#1d2531;stroke:var(--line)} .lane-pill:hover rect{stroke:var(--accent)} .lane-pill text{font-size:10px;fill:var(--accent)}
+  .grp-label{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.2px}
+  .fl-band{fill:rgba(255,255,255,.025)} .fl-band.alt{fill:rgba(255,255,255,.045)} .fl-lane{font-size:11.5px;font-weight:600;fill:var(--fg)} .fl-lane-sub{font-size:10px;fill:var(--muted)}
+  .fl-stage{cursor:pointer} .fl-stage rect{fill:var(--panel2);stroke:#5b6b7d;stroke-width:1.1;rx:5} .fl-stage.dashed rect{stroke-dasharray:4 3;fill:rgba(27,32,40,.6)} .fl-stage.bracket rect{fill:none;stroke:var(--accent);stroke-opacity:.55}
+  .fl-stage:hover rect,.fl-stage.sel rect{stroke:var(--accent);stroke-width:1.8;stroke-opacity:1} .fl-stage text{font-size:10.5px;fill:var(--fg);pointer-events:none} .fl-stage.dim{opacity:.3}
+  .fl-link{fill:none;stroke:#e0a93b;stroke-width:1.3;stroke-dasharray:5 3;opacity:.75;marker-end:url(#cf-fllink)} .fl-link.hot{stroke:var(--accent);opacity:1;stroke-width:2} .fl-link.dim{opacity:.1} .fl-linklbl{font-size:9.5px;fill:#e0a93b;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+  .fl-axis{stroke:var(--line)} .fl-axislbl{font-size:10px;fill:var(--muted)} .fcard.lane rect.card{fill:var(--bg)} .lane-pill{cursor:pointer} .lane-pill rect{fill:#1d2531;stroke:var(--line)} .lane-pill:hover rect{stroke:var(--accent)} .lane-pill text{font-size:10px;fill:var(--accent)}
   /* sequence */
   .seq-part{cursor:pointer} .seq-part rect{fill:var(--panel2);transition:stroke .12s} .seq-part.sel rect{stroke:var(--accent);stroke-width:2} .seq-part text{font-weight:600;font-size:12px}
   .lifeline{stroke:var(--line);stroke-dasharray:3 4}
@@ -126,13 +132,16 @@
     <h1>Trinity Engine <small>· Control-Flow Explorer</small> <a class="ver" href="https://github.com/carbonengine/trinity/tree/v8.0.0" target="_blank" rel="noopener">v8.0.0</a></h1>
     <span class="crumb" id="crumb">Flow overview</span>
     <button id="back" style="display:none">&larr; Overview</button>
+    <button id="frameBtn" title="One frame of Trinity across its threads, each stage linked to its flow">Frame timeline</button>
     <input id="search" placeholder="Search flows / steps / functions…" list="allnames" autocomplete="off"/>
     <datalist id="allnames"></datalist>
     <div class="spacer"></div>
     <div class="filters" id="filters">
+      <span id="flowFilters">
       <label>Phase <select id="fphase"><option value="">all</option></select></label>
       <label>Subsystem <select id="fsub"><option value="">all</option></select></label>
       <label>Kind <select id="fkind"><option value="">all</option><option value="sequence">sequence</option><option value="activity">activity</option></select></label>
+      </span>
       <label id="floop" title="Draw each loop as a small reference node under its source instead of a line back up the page"><input type="checkbox" id="floopcb"> loop refs</label>
     </div>
   </header>
@@ -179,6 +188,79 @@ const PHASES = [
 ];
 const PHASE_BY = {}; PHASES.forEach((p,i)=>{PHASE_BY[p.id]={...p,ord:i};});
 // topic groups inside each phase lane of the overview (display order); every top-level flow names one in `group`, lane flows (with `parent`) nest under their overview card
+// One frame of Trinity across threads (DX12 path), source-traced at v8.0.0. Positions are ORDINAL (0–100 per pump), not time.
+// lanes = threads; a stage's flow / flows open the control-flow flows that detail it; links = where control or data crosses a lane.
+const FRAME = {
+  lanes:[
+    {id:'main', label:'Blue main thread', rows:3, desc:"One thread runs everything that is not explicitly forked: the Python tasklets, every registered ticker (BlueOS::TickTickers, in registration order) and inside TriDevice::OnTick the update, the Present of the previous frame and the recording of the next one. There is no separate render thread."},
+    {id:'tbb',  label:'TBB worker pool', rows:1, desc:"tbb::global_control sized to the hardware concurrency (TriDevice.cpp); Throttle lowers it to ¼ when the window is unfocused and to 1 when hidden or thermally throttled. Work arrives only as fork / join from the main thread: Tr2ParallelTaskGroup, Tr2ParallelDo, Tr2ParallelFor (TbbStub.h)."},
+    {id:'load', label:'Blue loader threads', rows:2, desc:"BlueResMan's background queue, a BlueCallbackMan running SetLoadingThreadCount threads (CallbackMan.cpp): DoLoad reads and parses files there. Results come back through the resource manager's main-thread queue, drained in BlueResMan::OnTick. The same callback-manager mechanism (BeCallbackMan) runs the background DXT compression jobs."},
+    {id:'gpu',  label:'GPU · DX12 primary queue', rows:2, desc:"Receives one DIRECT command list per frame at Present and signals a fence when done. With three back buffers (Tr2SwapChainUtils::BACK_BUFFER_COUNT) the CPU may run up to two frames ahead; readbacks (picking, screenshots) become readable once GetRenderedFrameNumber() reaches their recording frame."},
+    {id:'other',label:'Other threads', rows:3, desc:"Not frame-bound: the DX12 video-memory budget watchdog (Tr2PrimaryRenderContextDx12 Watcher, 1 s poll), the texture-animation compute worker (Tr2TextureAnimation TasksWorker, a detached std::thread) and the cloud editable-volume worker (EveCloudEditableVolume, CcpCreateThread)."},
+  ],
+  stages:[
+    {id:'py',    lane:'main', row:0, x0:0,  x1:9,  label:'Python tasklets (PumpPython)', flow:'engine-bootstrap', detail:"BlueOS::PumpOS switches to Python first: PyOS->PumpPython runs the stackless tasklets (game logic, UI), which call into trinity — scene edits, SOF builds, picks, resource requests. Then EvaluateTimeDilation and TickTickers() call every registered ticker, on this same thread (BlueOS.cpp)."},
+    {id:'resman',lane:'main', row:0, x0:9,  x1:14, label:'BlueResMan tick: main-thread prepares', flow:'resource-load', detail:"BlueResMan::OnTick → Update() drains the main-thread queue: DoPrepare creates the GPU texture / buffers, then the notify targets run RebuildCachedData. Time-sliced by m_mainThreadTimeSlice, forced on while the queue exceeds m_maxAllowedInPrepareQueue. Registered in BlueResMan::Initialize, so it precedes TriDevice's tick in the same pump; the loads themselves ran earlier on the loader threads."},
+    {id:'tick',  lane:'main', row:0, x0:14, x1:18, label:'TriDevice::OnTick: stats, clock, curve sets', flow:'frame-tick', detail:"Frame-time / FPS stats, ++g_currentFrameCounter, the animation clock (Δ clamped to 1 s × timescale) and the device-level curve sets (a Python callback on curve-set finish may add sets)."},
+    {id:'hrt',   lane:'main', row:0, x0:18, x1:22, label:'HandleRenderTick checks', flow:'frame-tick', flows:['device-recovery'], detail:"DX12 HandleRenderTick: device lost → ChangeDevice, no frame; window hidden → skip 49 of 50 ticks (Throttle: 20 ms sleep, 1 TBB thread); device removed or upscaler changed → TearDownDevice, recreated next tick."},
+    {id:'upd',   lane:'main', row:0, x0:22, x1:26, label:'RunUpdate: update jobs; post-update callbacks', flow:'render-graph', flows:['frame-tick'], detail:"UPDATE_STARTED frame event → Tr2RenderJobs::RunUpdate (jobs flagged update-recurring) → m_postUpdateCallbacks->Update() — a BlueCallbackMan instance filled by TriDevice::AddPostUpdateCallback and drained here, on the main thread → UPDATE_FINISHED."},
+    {id:'present',lane:'main',row:0, x0:26, x1:32, label:'Present frame N−1', flow:'dx12-present', flows:['metal-dx11-frame'], detail:"Closes and submits the previous tick's single DIRECT command list, signals its fence, presents the main swap chain (tearing when VRR) and the secondary ones, then paces the CPU: wait for the fence of the NEXT back buffer, free that buffer's deferred releases, reset descriptor indices, allocator and command list. Metal instead waits on a semaphore (≤ 2 frames in flight); DX11 polls EVENT queries and never blocks here."},
+    {id:'render',lane:'main', row:0, x0:32, x1:90, label:'Render frame N: record the command list', flow:'frame-tick', flows:['draw-submission','dx12-pso'], detail:"RENDERING_STARTED → TriDevice::Render. Everything below records into the frame's command list; nothing reaches the GPU until the next tick's Present. Draw calls go through Tr2RenderContext → Tr2RenderContextAL (draw-submission); DX12 pipeline states are built on first use (dx12-pso)."},
+    {id:'thr',   lane:'main', row:1, x0:32, x1:35, label:'Throttle; SyncToGpu tick', flow:'frame-tick', detail:"Throttle (sleep + TBB thread cap when unfocused / hidden / thermal, else restore default concurrency). Tr2SyncToGpu::Tick runs queued tasks whose frame the GPU has finished — the queue has no producer in trinity/ or trinityal/ at v8.0.0; only TriDevice ticks and flushes it."},
+    {id:'bf',    lane:'main', row:1, x0:35, x1:38, label:'BeginFrame', flow:'frame-tick', detail:"Device viewport, Tr2GpuProfiler::BeginFrame, Tr2Renderer::BeginFrame writes the RenderTime shader variable, BeginRenderContext → BeginScene."},
+    {id:'rj',    lane:'main', row:1, x0:38, x1:88, label:'Tr2RenderJobs::Run: recurring → once → chained render graphs', flow:'render-graph', detail:"Each TriRenderJob runs its ordered TriRenderStep list with a persistent cursor (a job may yield mid-list and resume next frame). One step executes the EVE scene render node, EveSpaceSceneRenderDriver::Execute — the row below."},
+    {id:'su',    lane:'main', row:2, x0:38, x1:43, label:'Scene Update: sync phase', flow:'object-update', flows:['frame-pipeline','scene-object-kinds','virtual-camera'], detail:"EveSpaceScene::Update after Validate / PropagateSettings / camera update: UpdateSyncronous per object on the main thread — world transforms, pre-physics animation, effect children, merged locator sets."},
+    {id:'au',    lane:'main', row:2, x0:43, x1:50, label:'async phase: fork → join', flow:'object-update', flows:['controllers-state','curve-playback','particle-sim'], detail:"A Tr2ParallelTaskGroup runs object->UpdateAsyncronous for every scene object and UI object (EveSpaceScene.cpp), then taskGroup.wait(): controllers at LOD-scaled frequency, per-object shader data, curve sets, children and attachment lights, CPU particle emitters and systems. The main thread blocks in the join."},
+    {id:'mta',   lane:'main', row:2, x0:50, x1:53, label:'main-thread actions', flow:'frame-tick', flows:['controllers-state'], detail:"Drains the ContinueOnMainThread queue right after the join: controller actions that must touch Python (Tr2ActionPython, Tr2StateMachineState) queue themselves from the workers and run here. Then UpdatePostProcessAttributes, background objects, warp tunnel, starfield."},
+    {id:'gp',    lane:'main', row:2, x0:53, x1:55, label:'GPU particles (compute)', flow:'particle-sim', detail:"UpdateGpuParticleSystem records the emit, update and sort dispatches of the scene's Tr2GpuParticleSystem from the EmitRequests the async update queued."},
+    {id:'br',    lane:'main', row:2, x0:55, x1:59, label:'BeginRender → GatherBatches', flow:'frame-pipeline', flows:['texture-lod','instanced-meshes','quad-renderer'], detail:"Jitter / fog update, then GatherBatches: UpdateVisibility over every object in parallel (Tr2ParallelDo) — frustum test, pixel-diameter estimate, LOD selection, texture-LOD requests — then the opaque / decal / additive / transparent batch lists, camera attachments, instanced meshes and the quad renderer."},
+    {id:'refl',  lane:'main', row:2, x0:59, x1:61, label:'Reflection', flow:'reflection', detail:"RenderReflectionPass: environment capture into the reflection cubemap when enabled."},
+    {id:'bg',    lane:'main', row:2, x0:61, x1:64, label:'Background', flow:'background-pass', detail:"RenderBackgroundPass: the deep-space backdrop before the depth prepass."},
+    {id:'depth', lane:'main', row:2, x0:64, x1:66, label:'Depth prepass', flow:'frame-pipeline', detail:"RenderDepthPass: opaque depth for SSAO, light culling and the main pass."},
+    {id:'shadow',lane:'main', row:2, x0:66, x1:70, label:'Shadows', flow:'shadow-render', flows:['rt-shadows','rt-build'], detail:"RenderShadows picks cascaded shadow maps or ray-traced shadows (acceleration structures built in PrepareRaytracedShadows). Shadow casters are collected in parallel (Tr2ParallelDo over the caster list)."},
+    {id:'ssao',  lane:'main', row:2, x0:70, x1:72, label:'SSAO', flow:'ssao', detail:"RenderSSAO: CACAO / CORTAO from the prepass depth."},
+    {id:'lc',    lane:'main', row:2, x0:72, x1:74, label:'Light culling', flow:'light-cull', detail:"Tr2LightManager::UpdateLists: scene lights culled against screen tiles."},
+    {id:'mp',    lane:'main', row:2, x0:74, x1:80, label:'Main pass', flow:'main-pass', flows:['volumetrics','volumetric-clouds','gdpr','decals'], detail:"RenderMainPass: opaque + SSSSS, volumetrics (fog, clouds), transparent + additive, distortion, GPU particles; the driver composites distortion after it."},
+    {id:'lens',  lane:'main', row:2, x0:80, x1:82, label:'Lens flares', flow:'lensflare', detail:"RunLensflareOcclusionQueries: sun flare placement and GPU occlusion query."},
+    {id:'post',  lane:'main', row:2, x0:82, x1:85, label:'Post-process', flow:'post-process', flows:['post-process-blend','upscaler-init'], detail:"Tr2PostProcessRenderer::Execute: HDR resolve and the fullscreen chain; upscaling (DLSS / FSR) sits in this stage when enabled."},
+    {id:'ui',    lane:'main', row:2, x0:85, x1:88, label:'3-D UI, tool scenes', flow:'frame-pipeline', flows:['tactical-ui','ui-render','debug-render'], detail:"Render3DUI: UpdateVisibility over m_uiObjects (parallel), then their batches over the scene without depth; then tool scenes and the FPS overlay. The 2-D Sprite2d UI renders through its own render job (ui-render)."},
+    {id:'ef',    lane:'main', row:1, x0:88, x1:90, label:'EndFrame', flow:'frame-tick', detail:"Tr2GpuProfiler::EndFrame; EndRenderContext clears the TriPoolAllocator and calls EndScene; Tr2Renderer::EndFrame clears debug text / lines."},
+    {id:'tail',  lane:'main', row:0, x0:90, x1:93, label:'main-thread actions; clear unused pools', flow:'frame-tick', flows:['gpu-resource-pool'], detail:"Back in OnTick: the ContinueOnMainThread queue is drained once more (it runs on every tick, including early-returned ones), then Tr2GpuResourcePool::ClearAllUnusedResources frees pool entries unused for ≥ 3 frames."},
+    {id:'lod',   lane:'main', row:0, x0:93, x1:96, label:'Other tickers: texture LOD manager …', flow:'texture-lod', detail:"Every other BeOS ticker runs in the same TickTickers loop, e.g. Tr2TextureLodManager::OnTick: mip requests recorded during visibility become ≤ 4 GPU texture creates from RAM and ≤ 2 disk reloads per tick (the reload goes through the loader threads again)."},
+    {id:'sleep', lane:'main', row:0, x0:96, x1:100, label:'PumpOS: sleep, network, next pump', flow:'engine-bootstrap', detail:"BlueOS::PumpOS bookkeeping: FPS timestamps, DoSleep, BeNet->DeliverCPackets, then the next pump starts with Python again."},
+    // TBB
+    {id:'t_au',  lane:'tbb', row:0, x0:43, x1:50, label:'UpdateAsyncronous per object', flow:'object-update', detail:"Task-group tasks: one per scene / UI object. Controllers, per-object shader data, curve sets, children, attachment lights, CPU particle systems; GPU emitters only queue EmitRequests. Python must not be touched here — hence ContinueOnMainThread."},
+    {id:'t_vis', lane:'tbb', row:0, x0:55, x1:58, label:'UpdateVisibility per object', flow:'frame-pipeline', detail:"Tr2ParallelDo over m_objects, static particles, planets; frustum test, LOD and texture-LOD requests per object."},
+    {id:'t_sc',  lane:'tbb', row:0, x0:66, x1:69, label:'shadow casters', flow:'shadow-render', detail:"Tr2ParallelDo over the collected shadow casters."},
+    {id:'t_ui',  lane:'tbb', row:0, x0:85, x1:88, label:'UI visibility', flow:'frame-pipeline', detail:"Tr2ParallelDo over m_uiObjects inside Render3DUI."},
+    // loader threads
+    {id:'l_load',lane:'load', row:0, x0:0, x1:100, dashed:true, label:'DoLoad: read + parse (whenever queued)', flow:'resource-load', flows:['geometry-load','effect-binding'], detail:"BlueAsyncRes::Initialize queues the load on BlueResMan's background queue; a loader thread opens the stream and runs DoLoad (ImageIO::ReadImage, ReadCMFFile, Granny, .sm effect files …), then queues DoPrepare for the main thread. Not tied to the frame."},
+    {id:'l_dxt', lane:'load', row:1, x0:0, x1:100, dashed:true, label:'DXT compression jobs (BeCallbackMan)', flow:'screenshot-readback-compress', detail:"Tr2DxtCompressSurfaceAsync adds a job to BeCallbackMan (s_wodBackgroundCompressor) and the caller yields until it completes."},
+    // GPU
+    {id:'g_exec',lane:'gpu', row:0, x0:27, x1:76, label:'execute frame N−1', flow:'draw-submission', flows:['dx12-present'], detail:"The command list submitted by Present runs on the primary queue while the CPU records frame N. The fence signalled with it is what Present waits on two ticks later (next back buffer) and what readbacks and GetRenderedFrameNumber() are gated on."},
+    {id:'g_fence',lane:'gpu', row:0, x0:76, x1:79, label:'fence: N−1 rendered', flow:'dx12-present', detail:"SignalDx12 increments m_fenceValue; GetRecordingFrameNumber() is m_fenceValue + 1. WaitForFenceDx12 in Present blocks in 1 s slices, checking GetDeviceRemovedReason between them."},
+    {id:'g_rb',  lane:'gpu', row:1, x0:79, x1:100, dashed:true, label:'readbacks ready: picking, screenshots', flow:'gpu-picking', flows:['screenshot-readback'], detail:"A Tr2ReadbackAL remembers its recording frame; IsReady = RenderedFrameNumber ≥ that frame. Async picks are resolved on a later PerformPicking call on the main thread; immediate picks make Map wait for the GPU."},
+    {id:'g_show',lane:'gpu', row:1, x0:32, x1:79, dashed:true, label:'swap chain: frame N−1 on screen after Present', flow:'dx12-present', detail:"swapChain->Present(syncInterval, tearing if VRR); secondary swap chains present with their own interval."},
+    // other
+    {id:'o_wd',  lane:'other', row:0, x0:0, x1:100, dashed:true, label:'DX12 video-memory budget watchdog (1 s)', flow:'device-startup', detail:"Tr2PrimaryRenderContextDx12 registers for budget-change notifications and runs Watcher(): WaitForMultipleObjects(budget event, stop event, 1000 ms) → ReportMemory (QueryVideoMemoryInfo)."},
+    {id:'o_ta',  lane:'other', row:1, x0:0, x1:100, dashed:true, label:'texture-animation compute worker', flow:null, detail:"Tr2TextureAnimation::AddToComputeQueue starts a detached std::thread (TasksWorker) on first use; tasks are a BlueCallbackMan callback + context handed over through a mutex / condition variable."},
+    {id:'o_cl',  lane:'other', row:2, x0:0, x1:100, dashed:true, label:'cloud editable-volume worker', flow:null, detail:"EveCloudEditableVolume starts a CcpCreateThread worker (ThreadProc / ThreadProcAnimated) for its volume generation."},
+  ],
+  links:[
+    {from:'py',     to:'l_load',  label:'resource requests → BlueAsyncRes::Initialize queues DoLoad'},
+    {from:'l_load', to:'resman',  label:'DoPrepare queued to the main thread'},
+    {from:'au',     to:'t_au',    label:'fork: task group'},
+    {from:'t_au',   to:'au',      label:'join: taskGroup.wait()'},
+    {from:'t_au',   to:'mta',     label:'ContinueOnMainThread (Python-touching actions)'},
+    {from:'br',     to:'t_vis',   label:'Tr2ParallelDo'},
+    {from:'shadow', to:'t_sc',    label:'Tr2ParallelDo'},
+    {from:'present',to:'g_exec',  label:'ExecuteCommandLists + Signal'},
+    {from:'g_fence',to:'present', label:'wait for the fence of the next back buffer (≤ 2 frames ahead)'},
+    {from:'g_rb',   to:'py',      label:'next pumps: PerformPicking / screenshot callbacks map the readback'},
+    {from:'lod',    to:'l_load',  label:'mip reloads re-enter the loader queue'},
+  ],
+};
+
 const GROUPS = {'startup':['Engine & device bring-up','Ship construction (SOF)','Shader build'],'update':['Frame tick & scene update','Animation & controllers','Ship effect children','Weapons, swarms & damage','Simulation & streaming'],'render':['Frame pipeline & passes','Lighting & shadows','Volumetrics & atmosphere','Scene renderables','UI & debug','Backends & interiors'],'gpu':['Draw submission','DX12 backend'],'ondemand':['Resources & shaders','GPU memory & device','Picking','Ship assembly (Python)']};
 const SUBS = {  // short subsystem labels (for the participant tags / filter)
   scene:'Eve · Scene', object:'Eve · Objects', children:'Eve · Children', render:'Core-Render',
@@ -6057,7 +6139,7 @@ let cfLoopRefs=(function(){ try{ return (localStorage.getItem('cfLoopRefs')??'1'
 function showOverview(){
   hideTip();   // clear any lingering tooltip when returning to the overview
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // no selection at the overview
-  syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
+  syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden'); headerFor('overview');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
   const keepT=arguments[0]===true?{...T}:null;   // re-render after a lane toggle keeps the pan / zoom
   clearVp();
@@ -6088,6 +6170,61 @@ function showOverview(){
   });
   if(!FLOWS.length){ const t=el('text',{x:laneX,y:top,fill:'var(--muted)'}); t.textContent='No flows loaded yet.'; g.appendChild(t); }
   if(keepT){ T=keepT; applyT(); } else fitOverview(y);
+}
+/* ============================ FRAME TIMELINE ============================ */
+let flSel=null;
+function showFrame(){
+  hideTip(); cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfSelectByQuery=null;
+  syncHash('frame'); view='frame'; backBtn.style.display=''; panel.classList.remove('hidden'); headerFor('frame');
+  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>Frame timeline</b> <span style="color:var(--muted)">· one Blue pump, DX12 path · positions are order, not time</span>';
+  clearVp(); addDefs(); if(!vp.querySelector('#cf-fllink')){ const d=vp.querySelector('defs'); d.innerHTML+='<marker id="cf-fllink" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L7,3.5 L0,7 Z" fill="#e0a93b"/></marker>'; }
+  const g=el('g',{}); vp.appendChild(g); const bands=el('g',{}), links=el('g',{}), stages=el('g',{}); g.appendChild(bands); g.appendChild(links); g.appendChild(stages);
+  const X0=170, XW=2600, rowH=50, rowGap=6, lanePad=14; const xOf=v=>X0+v*XW/100;
+  // lane bands
+  let y=40; const laneY={}; FRAME.lanes.forEach((l,i)=>{ const h=lanePad*2+l.rows*rowH+(l.rows-1)*rowGap; laneY[l.id]={y,h};
+    const b=el('rect',{class:'fl-band'+(i%2?' alt':''),x:0,y,width:X0+XW+20,height:h}); bands.appendChild(b);
+    const lt=el('text',{class:'fl-lane',x:12,y:y+lanePad+14}); lt.textContent=l.label; bands.appendChild(lt);
+    const lg=el('g',{class:'fl-lanehit',style:'cursor:pointer'}); lg.appendChild(el('rect',{x:8,y:y+6,width:X0-20,height:h-12,style:'fill:transparent;stroke:none'})); lg.addEventListener('click',ev=>{ ev.stopPropagation(); selectFrame({lane:true,l}); }); lg.addEventListener('mouseenter',()=>showTipAt(lt,'<b>'+esc(l.label)+'</b><br>'+esc(l.desc))); lg.addEventListener('mouseleave',hideTip); bands.appendChild(lg);
+    y+=h+4; });
+  // axis: pump boundaries
+  [0,100].forEach(v=>{ bands.appendChild(el('line',{class:'fl-axis',x1:xOf(v),y1:34,x2:xOf(v),y2:y})); });
+  const ax=el('text',{class:'fl-axislbl',x:xOf(0),y:28}); ax.textContent='BlueOS::PumpOS begins'; bands.appendChild(ax);
+  const ax2=el('text',{class:'fl-axislbl',x:xOf(100),y:28,'text-anchor':'end'}); ax2.textContent='next pump'; bands.appendChild(ax2);
+  // stages
+  const pos={}, els={};
+  FRAME.stages.forEach(s=>{ const L=laneY[s.lane]; if(!L) return; const x=xOf(s.x0), w=Math.max(10,xOf(s.x1)-xOf(s.x0)), sy=L.y+lanePad+s.row*(rowH+rowGap), isBr=s.id==='render'||s.id==='rj';
+    pos[s.id]={x,y:sy,w,h:rowH,cx:x+w/2,cy:sy+rowH/2};
+    const sg=el('g',{class:'fl-stage'+(s.dashed?' dashed':'')+(isBr?' bracket':'')}); sg.appendChild(el('rect',{x,y:sy,width:w,height:rowH}));
+    const t=el('text',{x:x+w/2,y:sy+rowH/2,'text-anchor':'middle'}); wrapTextN(t,s.label,x+w/2,sy+rowH/2,w-8,isBr?1:3,12,5.7,''); if(isBr){ t.setAttribute('y',sy+13); t.firstChild&&t.firstChild.setAttribute('x',x+w/2); } sg.appendChild(t);
+    sg.addEventListener('click',ev=>{ ev.stopPropagation(); selectFrame(s); });
+    sg.addEventListener('dblclick',ev=>{ ev.stopPropagation(); ev.preventDefault(); if(s.flow&&flowById[s.flow]) openFlow(s.flow); });
+    sg.addEventListener('mouseenter',()=>{ focusFrame(s.id); showTipAt(sg,'<b>'+esc(s.label)+'</b><br>'+esc(s.detail||'')+(s.flow?'<br><span style="color:var(--muted)">double-click: open '+esc((flowById[s.flow]||{}).title||s.flow)+'</span>':'')); });
+    sg.addEventListener('mouseleave',()=>{ focusFrame(flSel&&!flSel.lane?flSel.id:null); hideTip(); });
+    stages.appendChild(sg); els[s.id]=sg; });
+  // links: curves between lanes, label at the midpoint
+  const linkEls=[];
+  FRAME.links.forEach((k,i)=>{ const a=pos[k.from], b=pos[k.to]; if(!a||!b) return; const down=b.cy>a.cy; const sx=Math.min(Math.max(a.x+8,b.cx),a.x+a.w-8), tx=Math.min(Math.max(b.x+8,a.cx),b.x+b.w-8);
+    const sy=down?a.y+a.h:a.y, ty=down?b.y-3:b.y+b.h+3, my=(sy+ty)/2; const d='M'+sx+','+sy+' C'+sx+','+my+' '+tx+','+my+' '+tx+','+ty;
+    const pth=el('path',{class:'fl-link',d}); links.appendChild(pth); const lb=el('text',{class:'fl-linklbl',x:(sx+tx)/2,y:my+3,'text-anchor':'middle'}); lb.textContent=k.label.length>44?k.label.slice(0,43)+'…':k.label; lb.style.display='none'; links.appendChild(lb);
+    const hit=el('path',{d,fill:'none',stroke:'transparent','stroke-width':12,style:'cursor:pointer'}); links.appendChild(hit);
+    const on=ev=>{ pth.classList.add('hot'); lb.style.display=''; showTip(ev,'<b>'+esc(k.label)+'</b><br>'+esc(FRAME.stages.find(s=>s.id===k.from).label)+' → '+esc(FRAME.stages.find(s=>s.id===k.to).label)); }, off=()=>{ pth.classList.remove('hot'); lb.style.display='none'; hideTip(); };
+    [hit,lb].forEach(e=>{ e.style.pointerEvents='all'; e.addEventListener('mouseenter',on); e.addEventListener('mousemove',ev=>showTip(ev,'<b>'+esc(k.label)+'</b>')); e.addEventListener('mouseleave',off); });
+    linkEls.push({k,pth,lb}); });
+  function focusFrame(id){ FRAME.stages.forEach(s=>{ const e=els[s.id]; if(!e) return; const on=!id||s.id===id||FRAME.links.some(k=>(k.from===id&&k.to===s.id)||(k.to===id&&k.from===s.id)); e.classList.toggle('dim',!on); });
+    linkEls.forEach(x=>{ x.pth.classList.toggle('dim',!!id&&x.k.from!==id&&x.k.to!==id); x.lb.classList.toggle('dim',!!id&&x.k.from!==id&&x.k.to!==id); }); }
+  function selectFrame(s){ flSel=s; Object.values(els).forEach(e=>e.classList.remove('sel')); if(!s.lane||s.lane===true){ } if(els[s.id]) els[s.id].classList.add('sel'); cfSelNode=s.id||'lane';
+    if(s.lane===true){ const l=s.l; panel.innerHTML='<button class="close" onclick="window.__deselectNode()">×</button><h2>'+esc(l.label)+'</h2><span class="tag" style="background:#2a323d;color:#cbd5e1">thread lane</span><div class="pp">'+esc(l.desc)+'</div>'; focusFrame(null); return; }
+    focusFrame(s.id); const fl=[s.flow].concat(s.flows||[]).filter(f=>f&&flowById[f]); const lane=FRAME.lanes.find(l=>l.id===s.lane);
+    panel.innerHTML='<button class="close" onclick="window.__deselectNode()">×</button><h2>'+esc(s.label)+'</h2><span class="tag" style="background:#2a323d;color:#cbd5e1">'+esc(lane?lane.label:s.lane)+'</span>'+(s.dashed?'<span class="tag" style="background:#222b36;color:#8b97a7">not frame-bound</span>':'')+'<div class="pp">'+esc(s.detail||'')+'</div>'
+      +(fl.length?'<h3>Flows</h3><ul>'+fl.map(f=>'<li><a onclick="window.__openFlow(\''+f+'\')" style="cursor:pointer">'+esc(flowById[f].title)+' →</a></li>').join('')+'</ul>':'')
+      +'<h3>Crosses to</h3><ul>'+FRAME.links.filter(k=>k.from===s.id||k.to===s.id).map(k=>{ const o=FRAME.stages.find(x=>x.id===(k.from===s.id?k.to:k.from)); return '<li>'+(k.from===s.id?'→ ':'← ')+esc(o?o.label:'')+' <span style="color:var(--muted)">· '+esc(k.label)+'</span></li>'; }).join('')+'</ul>'; }
+  cfDeselect=()=>{ flSel=null; cfSelNode=null; Object.values(els).forEach(e=>e.classList.remove('sel')); focusFrame(null); framePanel(); };
+  function framePanel(){ panel.innerHTML='<h2>One frame across threads</h2><span class="tag" style="background:#222b36;color:#8b97a7">DX12 path · v8.0.0</span>'
+    +'<div class="pp">Every box is a stage of one BlueOS pump; its width shows order and nesting, not duration. Three rows in the main lane: the tick, the render-graph level inside it, and the scene render driver\'s passes inside that. Dashed boxes are threads that run whenever work is queued, not once per frame. Amber arrows show where control or data crosses a thread.</div>'
+    +'<div class="pp">Hover a box for the details, click it for the list of flows, double-click to open its flow. Click a lane name for what runs on that thread.</div>'
+    +'<h3>Lanes</h3><ul>'+FRAME.lanes.map(l=>'<li><b>'+esc(l.label)+'</b></li>').join('')+'</ul>'; }
+  framePanel();
+  const H=y; fitContent(0,20,X0+XW+20,H); if(T.x<20){ T.x=20; applyT(); }   // wider than the pane: start at the left edge, pan for the rest
 }
 let laneOpen=new Set(); try{ laneOpen=new Set(JSON.parse(localStorage.getItem('cfLaneOpen')||'[]')); }catch(e){}   // overview cards whose lane flows are expanded
 function toggleLanes(id){ if(laneOpen.has(id)) laneOpen.delete(id); else laneOpen.add(id); try{ localStorage.setItem('cfLaneOpen',JSON.stringify([...laneOpen])); }catch(e){} showOverview(true); }
@@ -6120,7 +6257,7 @@ function openFlow(id){
   const f=flowById[id]; if(!f) return;
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // reset selection when navigating (the renderer re-arms these)
-  syncHash(id); view=id; backBtn.style.display='';
+  syncHash(id); view=id; backBtn.style.display=''; headerFor(f.kind==='activity'?'activity':'sequence');
   const par=f.parent&&flowById[f.parent];   // a lane flow split out of an overview: the overview is a crumb too
   crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; '+(par?'<span class="pill" onclick="window.__openFlow(\''+par.id+'\')">'+esc(par.title)+'</span> &nbsp;›&nbsp; ':'')+'<b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
@@ -6798,9 +6935,17 @@ document.getElementById('search').addEventListener('change',e=>{ const v=e.targe
 
 /* ---------------- history (hash routing, back/forward) ---------------- */
 let curRoute=null,hashLock=false;
-function routeId(){ const h=location.hash?decodeURIComponent(location.hash.slice(1)):''; return (h&&flowById[h])?h:'overview'; }
+function routeId(){ const h=location.hash?decodeURIComponent(location.hash.slice(1)):''; return h==='frame'?'frame':(h&&flowById[h])?h:'overview'; }
 function syncHash(v){ if(v===curRoute)return; curRoute=v; const target=(v==='overview'?'':v),cur=location.hash.replace(/^#/,''); if(cur===target)return; hashLock=true; try{location.hash=target;}catch(e){} }
-function go(v){ curRoute=v; if(v==='overview'||!flowById[v]) showOverview(); else openFlow(v); }
+function go(v){ curRoute=v; if(v==='frame') showFrame(); else if(v==='overview'||!flowById[v]) showOverview(); else openFlow(v); }
+document.getElementById('frameBtn').addEventListener('click',()=>showFrame());
+// header options are shown only where they do something: phase / subsystem / kind filter the overview, loop refs redraw an
+// activity flow, the Frame timeline button leads away from the overview and from flows
+function headerFor(v){ const $=id=>document.getElementById(id);
+  $('frameBtn').style.display=v==='frame'?'none':'';
+  $('flowFilters').style.display=v==='overview'?'':'none';
+  $('floop').style.display=v==='activity'?'':'none';
+  $('filters').style.display=(v==='overview'||v==='activity')?'':'none'; }
 window.addEventListener('hashchange',()=>{ if(hashLock){hashLock=false;return;} go(routeId()); });
 window.addEventListener('resize',()=>{ /* keep transform; user can re-fit by reopening */ });
 

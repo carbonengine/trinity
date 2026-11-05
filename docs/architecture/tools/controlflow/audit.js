@@ -46,6 +46,7 @@ function extractLiteral(name){
 }
 const FLOWS = eval('(' + extractLiteral('FLOWS') + ')');
 const GROUPS = eval('(' + extractLiteral('GROUPS') + ')');   // topic groups per phase (overview structure)
+const FRAME = eval('(' + extractLiteral('FRAME') + ')');     // frame timeline (lanes / stages / links)
 const byId = {}; FLOWS.forEach(f => byId[f.id] = f);
 const REF = (script.match(/REF\s*=\s*['"]([^'"]+)['"]/) || [])[1] || '(unknown)';
 
@@ -114,6 +115,11 @@ function runAudit(){
 // classify every codeable node/message across every flow
 const broken = [], tree = [], structural = [], badRef = [], missingSrc = [], wrongFn = [];
 let okCount = 0, nodeCount = 0, downstream = 0;
+// frame timeline: every stage sits in a declared lane, names existing flows, and every link joins two stages
+{ const laneIds = new Set((FRAME.lanes || []).map(l => l.id)), stageIds = new Set((FRAME.stages || []).map(s => s.id));
+  (FRAME.stages || []).forEach(s => { if (!laneIds.has(s.lane)) badRef.push('frame/' + s.id + '  lane→' + s.lane + '  (no such lane)');
+    [s.flow].concat(s.flows || []).forEach(fl => { if (fl && !byId[fl]) badRef.push('frame/' + s.id + '  flow→' + fl + '  (no such flow)'); }); });
+  (FRAME.links || []).forEach(k => { if (!stageIds.has(k.from) || !stageIds.has(k.to)) badRef.push('frame link ' + k.from + '→' + k.to + '  (endpoint not a stage id)'); }); }
 for (const f of FLOWS){
   const files = loadFiles(f);
   const hasLive = files.some(f => !f.MISSING);                                          // if a flow's sources are ALL missing, its anchor failures are downstream of that (reported under MISSING), not separate "broken anchors"

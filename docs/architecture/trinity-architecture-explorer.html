@@ -33,6 +33,7 @@
   #search:focus{outline:none;border-color:var(--accent)}
   .spacer{flex:1}
   .filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+  #detailOpts{display:contents}   /* a grouping wrapper only: its children stay items of the header flex row */
   .filters label{display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
   .filters input{accent-color:var(--accent)}
   main{flex:1;position:relative;overflow:hidden}
@@ -144,12 +145,13 @@
     <datalist id="allnames"></datalist>
     <div class="spacer"></div>
     <div class="filters" id="filters">
+      <label style="color:var(--accent);font-weight:600"><input type="checkbox" data-mode="all">All classes</label>
+      <span id="detailOpts">
+      <span style="color:var(--line)">|</span>
       <label>Layout <select id="layout" style="background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:3px 4px;font-size:11px">
         <option value="tree">Hierarchical</option>
         <option value="force">Force</option>
       </select></label>
-      <span style="color:var(--line)">|</span>
-      <label style="color:var(--accent);font-weight:600"><input type="checkbox" data-mode="all">All classes</label>
       <span style="color:var(--line)">|</span>
       <label><input type="checkbox" data-f="inh" checked>Inheritance</label>
       <label><input type="checkbox" data-f="comp" checked>Composition</label>
@@ -163,6 +165,7 @@
       <label title="Relax edges: spread connected nodes further apart">Spacing
         <input type="range" id="spread" min="0.6" max="4" step="0.1" value="1" style="vertical-align:middle;width:96px">
       </label>
+      </span>
     </div>
   </header>
   <main>
@@ -2981,6 +2984,7 @@ function showOverview(){
   syncHash('overview');   // reflect into browser history (back/forward)
   view='overview'; curSub=null; highlightId=null; currentGroupLayer=null; currentLabelLayer=null; TREE_GROUPS=null;
   updateSpreadEnabled();   // overview never uses the spacing slider
+  document.getElementById('detailOpts').style.display='none';   // layout, edge / kind toggles, hub bundling and spacing act on the class diagram only
   curGroup=null; groupbar.classList.remove('show'); groupbar.innerHTML='';
   hublegend.classList.remove('show'); hublegend.innerHTML=''; currentHubs=new Set(); currentExtChip=null;
   crumb.innerHTML='Subsystem overview <span style="color:var(--muted)">· '+SUBSYS.length+' subsystems</span>';
@@ -3065,6 +3069,7 @@ function drillIn(id, keepGroup){
   if(!keepGroup) curGroup=null;
   view=id; curSub=s; currentExtChip=null;   // rebuild clears the old chip element
   updateSpreadEnabled();   // slider is active only in detail + force layout
+  document.getElementById('detailOpts').style.display='';
   // Effective grouper: an explicit GROUPERS entry, else (in All-classes mode) a synthesised inheritance-family grouper.
   // It drives the layout grouping AND the focus pills — so the pill filter now works for EVERY subsystem, not just Eve.
   const full = displayClasses(s);
