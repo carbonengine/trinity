@@ -144,6 +144,9 @@ Same recipe used for the existing 91 (keeps everything source-true):
    **sequence** flow; anything with branches, early-outs or loops is an **activity** flow. A flow whose start fans into
    more than ~5 independent lanes should be an overview (one `sub` node per lane) plus one small flow per lane
    (see gpu-resource-pool / scene-object-kinds / tactical-ui / texture-atlas / screenshot-readback).
+   Each lane flow carries `parent:'<overview id>'` (drawn as a crumb in the header, so the overview is one click away)
+   and its "entered from overview" start node(s) carry `sub:'<overview id>'` (the drill chip leads back); the audit
+   checks that the parent really drills into the lane.
    Validators used by that pass live in `%TEMP%claude10alidate-*.js` (label limits, anchors preserved on a split / conversion).
 
 ## How the activity renderer lays a flow out (2026-11-05)

@@ -4224,14 +4224,14 @@ const FLOWS = [
     {path:'trinity/Sprite2d/Tr2Sprite2dScene.cpp',label:'Tr2Sprite2dScene.cpp'},
   ]
 },
-{ id:'texture-atlas-free',
+{ id:'texture-atlas-free', parent:'texture-atlas',
   title:'Atlas: free, eject, device release',
   kind:'activity',
   phase:'ondemand',
   subs:['resources','render'],
   purpose:'RemoveFromAtlas returns an atlas texture\'s area to the free list; with optimizeOnRemoval, PullInOutsiders collapses free areas and moves outsiders into the atlas. EjectTexture copies an insider out to its own texture and parks its area on a pending-free list until the GPU has finished that frame. A device re-create releases the atlas texture and every area; on re-prepare the atlas is rebuilt, file-backed textures reload and glyphs are re-created on demand.',
   nodes:[
-    {kind:'start',id:'sR',label:'entered from UI texture atlas: remove',detail:'Entered from UI texture atlas: RemoveFromAtlas — Tr2AtlasTexture::OnShutdown (e.g. an evicted glyph texture destroyed by TrimGlyphCache) or a reload.'},
+    {kind:'start',id:'sR',sub:'texture-atlas',label:'entered from UI texture atlas: remove',detail:'Entered from UI texture atlas: RemoveFromAtlas — Tr2AtlasTexture::OnShutdown (e.g. an evicted glyph texture destroyed by TrimGlyphCache) or a reload.'},
     {at:'m_textureAtlas->RemoveFromAtlas( this );',detail:'Tr2AtlasTexture::OnShutdown → RemoveFromAtlas: area back to the FREE list (+freeTexels), PaintEmptyArea. Also runs at the start of every DoPrepare (reload). Erases the texture from both the inside and outside sets; PaintEmptyArea only does something with the Python debug flag paintEmptyAreas.',kind:'action',id:'f1',label:'OnShutdown → RemoveFromAtlas: area back to FREE list'},
     {at:'CollapseFreeAreas();',detail:'PullInOutsiders: CollapseFreeAreas (merge FREE areas sharing a full edge; sort left→right, then top→bottom; repeat until stable). Runs once per PullInOutsiders, before the outsider loop. Outsiders are visited in set order (smallest first only when Python passes optimizeInsertion). Python can also call CollapseFreeAreas and ConsolidateFreeAreas (re-splits adjacent free areas for squareness) directly. had an area and optimizeOnRemoval: runs PullInOutsiders.',kind:'action',id:'f2',label:'PullInOutsiders: CollapseFreeAreas'},
     {at:'Tr2TextureAtlasArea* area = GetFreeArea( tex->m_width + m_margin * 2, tex->m_height + m_margin * 2 );',kind:'action',id:'f3',label:'next outsider: GetFreeArea(w + 2m, h + 2m)',detail:'next non-stand-alone outsider: GetFreeArea(w + 2m, h + 2m) (no area → skip to next).'},
@@ -4272,7 +4272,7 @@ const FLOWS = [
     {path:'trinity/Tr2AtlasTexture.cpp',label:'Tr2AtlasTexture.cpp'},
   ]
 },
-{ id:'texture-atlas-glyph',
+{ id:'texture-atlas-glyph', parent:'texture-atlas',
   title:'Atlas: glyphs and glyph cache',
   kind:'activity',
   phase:'ondemand',
@@ -4304,7 +4304,7 @@ const FLOWS = [
     {path:'trinity/Font/Tr2FontMeasurer.cpp',label:'Tr2FontMeasurer.cpp'},
   ]
 },
-{ id:'texture-atlas-sprite',
+{ id:'texture-atlas-sprite', parent:'texture-atlas',
   title:'Atlas: sprite texture load',
   kind:'activity',
   phase:'ondemand',
@@ -4392,7 +4392,7 @@ const FLOWS = [
     {from:'Lhelper',to:'e'},
   ]
 },
-{ id:'gpu-resource-pool-dx12',
+{ id:'gpu-resource-pool-dx12', parent:'gpu-resource-pool',
   title:'DX12 constants & descriptors',
   kind:'activity',
   phase:'ondemand',
@@ -4406,7 +4406,7 @@ const FLOWS = [
     {label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'},
   ],
   nodes:[
-    {id:'S',kind:'start',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: DX12 constant-buffer + descriptor allocators. Entered via the "which allocator?" exits "shader constants (DX12)" and "SRV / UAV / sampler / RTV / DSV".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: DX12 constant-buffer + descriptor allocators. Entered via the "which allocator?" exits "shader constants (DX12)" and "SRV / UAV / sampler / RTV / DSV".'},
     {id:'c1',kind:'decision',label:'UploadConstants: already uploaded this frame?',at:'if( constantBuffer.m_token.m_frameNumber != frameNr )',detail:'UploadConstants: CB token frame == rendered frame (already uploaded)?. Tr2RenderContextAL::SetConstants / UploadConstants use m_descriptorCache[current back buffer]. The key is GetRenderedFrameNumber() (m_completedFrameIndex, which changes only in WaitForFenceDx12). Tr2ConstantBufferAL::Unlock decrements the token to force a re-upload. The raw (data, size) overload always allocates.'},
     {id:'c2',kind:'action',label:'ConstantBufferAllocator: 256-aligned bump, spill page',at:'uint64_t offset = m_offset.fetch_add( size, std::memory_order_relaxed );',detail:'ConstantBufferAllocator::Allocate: 256-aligned atomic bump in the 2 MB page; overflow → spill page (mutex, doubled). Lock-free on the main page (CONST_PAGE_SIZE = 2 MB, upload heap, persistently mapped). If it overflows, the spill page (size doubled on each create, starting at 4 MB) is used under m_spillMutex from m_spillOffset, which starts at m_page.size. A replaced spill page goes into m_retiredBuffers. The data is memcpy\'d unless data is null.'},
     {id:'dd',kind:'action',label:'view creation: descriptor heap allocators',at:'if( Resize() )',detail:'view creation: shader-visible SRV/UAV (16K) / sampler (1K) allocator grows by its initial size; RTV/DSV from paged heaps. GpuVisibleDescriptorAllocator::Allocate (mutex) pops a free entry. If none is left, Resize creates GPU-visible and CPU heaps of size + increment, copies the old descriptors from the CPU heap, rebases every entry, appends the new range and parks the old heaps until the frame completes. Free is deferred to SetFrameIndices once the rendered frame passes. GlobalDescriptorHeapAllocator (CPU-only, fixed maxPages pages created lazily) asserts and returns nullptr when every page is full. Samplers: CreateSamplerState writes only the GPU-visible heap (CreateSampler on entry->m_offsetCPU, :1383), and the sampler allocator never gets SetFrameIndices. So freed sampler slots are never reused, and a sampler-heap Resize copies an unwritten CPU heap.'},
@@ -4423,7 +4423,7 @@ const FLOWS = [
     {from:'c2',to:'c4',label:'bound at Commit; frame recorded'},
   ]
 },
-{ id:'gpu-resource-pool-dynring',
+{ id:'gpu-resource-pool-dynring', parent:'gpu-resource-pool',
   title:'Tr2DynamicRingBuffer',
   kind:'activity',
   phase:'ondemand',
@@ -4434,7 +4434,7 @@ const FLOWS = [
     {label:'Tr2DynamicRingBuffer.cpp',path:'trinity/Tr2DynamicRingBuffer.cpp'},
   ],
   nodes:[
-    {id:'S',kind:'start',label:'from overview: Tr2DynamicRingBuffer',detail:'Entered from GPU memory pools & allocators: Tr2DynamicRingBuffer. Entered via the "which allocator?" exit "per-draw dynamic VB / IB (ring)".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: Tr2DynamicRingBuffer',detail:'Entered from GPU memory pools & allocators: Tr2DynamicRingBuffer. Entered via the "which allocator?" exit "per-draw dynamic VB / IB (ring)".'},
     {id:'r2',kind:'decision',label:'PutData: trim fenced regions; free span ≥ size + align?',at:'if( !GetUnusedRegion( allocationSize, allocationOffset ) )',detail:'PutData: trim fence-reached regions from the front; free span >= size + alignment?. Each PutData first runs TrimUnusedRegions, which drops regions from the front until it finds one whose fence is not reached (DX12 fence: rendered frame >= frame when PutFence was called). A failed IsReached counts as still in use. Zero size returns S_OK, and a missing buffer returns E_INVALIDCALL. allocationSize = size + alignment (default 4). GetUnusedRegion looks after the newest region and then wraps to 0 before the oldest, using strict < tests at the end.'},
     {id:'r3',kind:'action',label:'no room: drop regions, CreateBuffer bigger',at:'RemoveRegions( m_regions.begin(), m_regions.end() );',detail:'no room: forget all regions, CreateBuffer bigger (exact need + increment, + increment, or x2). Rules: if m_bufferSize < allocationSize + m_sizeIncrement, the new size is allocationSize + increment. Else, if an increment is set, the size grows by it. Else it doubles. The new Tr2BufferAL replaces the old one, whose Destroy RELEASE_LATERs it, so regions still in flight stay valid in the old resource. Fences go back to m_availableFences. Growth is permanent: nothing shrinks the ring, and OnPrepareResources recreates it at m_bufferSize.'},
     {id:'r4',kind:'action',label:'map whole buffer, memcpy, record fenced region',at:'CR_RETURN_HR( m_buffer.MapForWriting( bufferData, renderContext ) );',detail:'map whole buffer (NON_SYNCHRONIZED: live upload resource), memcpy at aligned offset, record fenced region. Both ring types are created with WRITE_OFTEN | NON_SYNCRONIZED_WRITE, which on DX12 means a DYNAMIC strategy and a NON_SYNCHRONIZED lock. MapForWriting therefore returns the current upload resource\'s persistent mapping, with no scratch and no copy. The region {offset, size + alignment, AllocateFence()} is appended. After drawing, the caller\'s DoneUsingData calls PutFence on m_regions.back() only.'},
@@ -4448,10 +4448,10 @@ const FLOWS = [
     {from:'r4',to:'eT',label:'DoneUsingData fences the region'},
   ]
 },
-{ id:'gpu-resource-pool-helper', title:'Tr2ResourceHelper upload path', kind:'activity', phase:'ondemand', subs:['resources','hal','render'],
+{ id:'gpu-resource-pool-helper', parent:'gpu-resource-pool', title:'Tr2ResourceHelper upload path', kind:'activity', phase:'ondemand', subs:['resources','hal','render'],
   purpose:'Tr2ResourceHelper upload path lane of the GPU memory overview: how a DX12 buffer write gets its upload memory. The strategy (STATIC, SEMI_DYNAMIC, DYNAMIC) is fixed at Create from the CPU-usage flags. A SYNCHRONIZED map of a SEMI_DYNAMIC / DYNAMIC buffer reuses a pooled scratch only if its frame has completed; otherwise it commits a new FULL-size upload buffer that is kept until Destroy. This is the allocation behind the damage-overlay memory blow-up.',
   nodes:[
-    {id:'S',kind:'start',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: Tr2ResourceHelper upload path. Entered via UpdateBuffer from the Tr2RingBuffer lane ("UpdateBuffer per dirty region") and the Tr2SuballocatedBuffer lane ("data given"), and via MapForWriting from the "which allocator?" exit "own Tr2BufferAL (Map / DrawPrimitiveUP)".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: Tr2ResourceHelper upload path. Entered via UpdateBuffer from the Tr2RingBuffer lane ("UpdateBuffer per dirty region") and the Tr2SuballocatedBuffer lane ("data given"), and via MapForWriting from the "which allocator?" exit "own Tr2BufferAL (Map / DrawPrimitiveUP)".'},
     {id:'h10',kind:'decision',label:'UpdateBuffer: STATIC + SYNCHRONIZED?',at:'if( lockType == Tr2LockType::SYNCHRONIZED && m_strategy == STATIC )',detail:'Tr2ResourceHelper::UpdateBuffer, reached through Tr2BufferAL::UpdateBuffer. A DYNAMIC buffer returns E_FAIL before this test (:253-256). Neither branch calls UnmapForWriting: UpdateBuffer records its own copy of [offset, offset + size). The STATIC + SYNCHRONIZED branch (:261-279) uses an exact-size scratch and RELEASE_LATERs it. The other branch (:284-300) gets a scratch via MapForWriting (a FULL-size one for SYNCHRONIZED SEMI_DYNAMIC, even for a tiny update), memcpy\'s at offset, records CopyBufferRegion of just that range between COPY_DEST barriers, and clears m_mapped.'},
     {id:'h3',kind:'decision',label:'MapForWriting: lock type / strategy?',at:'if( lockType == Tr2LockType::NON_SYNCHRONIZED )',detail:'MapForWriting: lock type / strategy? (fixed at Create: no WRITE_OFTEN = STATIC; + SRV/UAV = SEMI_DYNAMIC; else DYNAMIC). no: scratch via MapForWriting: no (SEMI_DYNAMIC, or STATIC NON_SYNCHRONIZED): scratch via MapForWriting, copy only [offset, offset+size); no Unmap. Tr2ResourceHelper::Create works as follows. STATIC / SEMI_DYNAMIC buffers live in a DEFAULT heap. Initial data goes through a full-size UPLOAD scratch: STATIC RELEASE_LATERs it, SEMI_DYNAMIC keeps it mapped in m_resources. DYNAMIC buffers are one persistently mapped UPLOAD-heap buffer (GENERIC_READ), pushed into m_resources. The lock type is NON_SYNCHRONIZED only when NON_SYNCRONIZED_WRITE is set. Tr2BufferAL::MapForWriting returns E_INVALIDCALL without CpuUsage::WRITE and passes NON_SYNCHRONIZED iff NON_SYNCRONIZED_WRITE is set.'},
     {id:'h4',kind:'action',label:'NON_SYNCHRONIZED: live resource or persistent scratch',at:'m_mapped = m_gpuResource;',detail:'NON_SYNCHRONIZED: DYNAMIC → live resource; STATIC / SEMI → the one persistent scratch. DYNAMIC restamps the live resource\'s pool entry with the recording frame. The others create m_resources.front() on first use (full m_size) and reuse it forever. The caller (Tr2DynamicRingBuffer / Tr2RingBuffer) must keep regions in flight apart.'},
@@ -4469,7 +4469,7 @@ const FLOWS = [
   ],
   related:['gpu-resource-pool','gpu-resource-pool-pool','gpu-resource-pool-dynring','gpu-resource-pool-ringbuf','gpu-resource-pool-suballoc','gpu-resource-pool-dx12'],
   sources:[{label:'Tr2ResourceHelper.cpp',path:'trinityal/dx12/Tr2ResourceHelper.cpp'},{label:'Tr2ResourceHelper.h',path:'trinityal/dx12/Tr2ResourceHelper.h'}] },
-{ id:'gpu-resource-pool-pool',
+{ id:'gpu-resource-pool-pool', parent:'gpu-resource-pool',
   title:'Tr2GpuResourcePool',
   kind:'activity',
   phase:'ondemand',
@@ -4481,7 +4481,7 @@ const FLOWS = [
     {label:'Tr2GpuResourcePool.h',path:'trinity/Tr2GpuResourcePool.h'},
   ],
   nodes:[
-    {id:'S',kind:'start',label:'from overview: Tr2GpuResourcePool',detail:'Entered from GPU memory pools & allocators: Tr2GpuResourcePool. Entered via the "which allocator?" exits "temp texture / buffer", "persistent texture / buffer" and "device release / debug toggle".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: Tr2GpuResourcePool',detail:'Entered from GPU memory pools & allocators: Tr2GpuResourcePool. Entered via the "which allocator?" exits "temp texture / buffer", "persistent texture / buffer" and "device release / debug toggle".'},
     {id:'p1',kind:'decision',label:'GetTempTexture / Buffer: description valid?',at:'if( !IsValid( desc ) )',detail:'GetTempTexture / GetTempBuffer: forward to outer pool unless debug; description valid?. When m_outer is set and m_debugMode is off, the request goes straight to m_outer (EveSpaceSceneRenderDriver\'s pool is built with &GetGlobalGpuResourcePool()). Textures fail on PIXEL_FORMAT_UNKNOWN, zero sizes, or a cube with height != width. Buffers fail on count == 0. Failure is logged with CCP_LOGERR and returns an empty handle. The width/height and TextureSize2D overloads build a Tr2BitmapDimensions with depth 1.'},
     {id:'p3',kind:'decision',label:'unlocked entry with same desc + GPU usage?',at:'return x->lockCount == 0 && x->resource.GetDesc() == desc && x->resource.GetGpuUsage() == gpuUsage;',detail:'unlocked entry with same description and GPU usage (debug mode: and same name)?. Linear find_if over m_tempTextures / m_tempBuffers. Buffers compare count, stride, format, gpuUsage and cpuUsage (CompatibleDescriptions). An entry whose handles have all been destroyed (lockCount 0) is shared by any later request in the same frame, so temp resources alias between passes by design. In debug mode the name must also match, so each pass keeps its own resource.'},
     {id:'p4',kind:'action',label:'create resource, stamp lastAccessFrame, return handle',at:'auto tex = std::make_shared<TextureRec>();',detail:'create the resource, name it, stamp lastAccessFrame, push_back, return handle. Uses Tr2TextureAL::Create / Tr2BufferAL::Create on the main-thread render context. Temp buffers have no initial data. If creation fails, CCP_LOGERR is logged and an empty handle is returned. lastAccessFrame = GetRecordingFrameNumber() (DX12: m_fenceValue + 1). The handle constructor increments lockCount. Copies increment it, the destructor and assignment decrement it, and a move transfers it without changing the count. Reuse case (p3 yes): lastAccessFrame is restamped, AppendName adds ",name" to the record name when it is not already a substring and renames the GPU resource, and a handle is returned (lockCount++). The handle holds both the shared record and a copy of the AL resource, so the resource outlives the pool record.'},
@@ -4505,7 +4505,7 @@ const FLOWS = [
     {from:'p7',to:'eInv',label:'invalid / create failed'},
   ]
 },
-{ id:'gpu-resource-pool-ringbuf',
+{ id:'gpu-resource-pool-ringbuf', parent:'gpu-resource-pool',
   title:'Tr2RingBuffer',
   kind:'activity',
   phase:'ondemand',
@@ -4516,7 +4516,7 @@ const FLOWS = [
     {label:'Tr2RingBuffer.cpp',path:'trinity/Tr2RingBuffer.cpp'},
   ],
   nodes:[
-    {id:'S',kind:'start',label:'from overview: Tr2RingBuffer',detail:'Entered from GPU memory pools & allocators: Tr2RingBuffer. Entered via the "which allocator?" exit "bones / morphs / booster instances".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: Tr2RingBuffer',detail:'Entered from GPU memory pools & allocators: Tr2RingBuffer. Entered via the "which allocator?" exit "bones / morphs / booster instances".'},
     {id:'t2',kind:'decision',label:'UploadTransforms: write would reach m_tail?',at:'if( m_head < m_tail && m_head + dataCount >= m_tail )',detail:'UploadTransforms (once per owner per frame; wrap head to 0 if past end): write would reach m_tail (data in flight)?. Tr2RingBufferOffsets::UploadTransforms returns at once if the owner already has an offset this frame. Callers: bones from EveSpaceObject2 / EveChildMesh / EveChildContainer / EveTurretSet GetPerObjectData (batch collection) and UpdateRtSkeleton; morph weights from EveChildMesh; booster instances from EveChildBoosterSet::UpdateAsyncronous, which runs in EveSpaceScene\'s parallel task group. Hence Tr2RingBuffer::UploadTransforms takes m_mutex. Earlier, EveSpaceScene::Update calls SetFrameNumbers on all three rings. That sets m_frame and advances m_tail past regions locked in frames <= min(completed, recording - 2). Each singleton starts at 16K elements (Resize(INITIAL_SIZE) on first GetInstance). If the write would not reach m_tail, the data is memcpy\'d into m_mirror at m_head and the matching dirty region grows (CCP_ASSERT if neither region ends at m_head); the element offset is returned.'},
     {id:'t3',kind:'action',label:'Resize(2x): new SEMI_DYNAMIC buffer, head = old size',at:'void Tr2RingBuffer::Resize( uint32_t size )',detail:'Resize(2x): new SEMI_DYNAMIC buffer, whole old range dirty, head = old size. Logs \'Resizing Tr2RingBuffer\'. Clears m_lockedRegions, grows the mirror, sets m_head = old size and m_tail = new size, and creates SHADER_RESOURCE + WRITE_OFTEN | NON_SYNCRONIZED_WRITE (SEMI_DYNAMIC) in place of the old buffer. Called on a worker thread under m_mutex. Doubles only once per upload (the overrun when one upload exceeds the old size is already in the backlog).'},
     {id:'t4',kind:'action',label:'PrepareBuffer: upload dirty regions, lock with m_frame',at:'m_buffer.UpdateBuffer( region.offset * m_stride, region.size * m_stride, m_mirror.data() + region.offset * m_stride, renderContext );',detail:'PrepareBuffer (start of every RenderBatches*): UpdateBuffer what was added since the previous call, lock it with m_frame. no: copy to mirror: no: copy to mirror, extend dirty region. Called from RenderBatches, RenderBatchesInOrder, RenderBatchesSortedByEffect, the override and picking variants, Tr2RaytracingGeometry and EveChildMesh. Each call uploads what was added since the previous call: objects first collected in a later pass, and EveChildMesh\'s morph merge (:1741-1744). After the upload the dirty regions reset to {m_head, 0}. Tr2BufferAL::UpdateBuffer is NON_SYNCHRONIZED here, so the SEMI_DYNAMIC helper reuses its single persistent scratch and copies only the dirty range.'},
@@ -4530,7 +4530,7 @@ const FLOWS = [
     {from:'t4',to:'eT',label:'UpdateBuffer per dirty region'},
   ]
 },
-{ id:'gpu-resource-pool-suballoc',
+{ id:'gpu-resource-pool-suballoc', parent:'gpu-resource-pool',
   title:'Tr2SuballocatedBuffer / VMA',
   kind:'activity',
   phase:'ondemand',
@@ -4542,7 +4542,7 @@ const FLOWS = [
     {label:'Tr2VirtualAllocator.cpp',path:'trinity/Tr2VirtualAllocator.cpp'},
   ],
   nodes:[
-    {id:'S',kind:'start',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: Tr2SuballocatedBuffer / VMA. Entered via the "which allocator?" exit "shared geometry / instance range".'},
+    {id:'S',kind:'start',sub:'gpu-resource-pool',label:'from overview: DX12 CB + descriptors',detail:'Entered from GPU memory pools & allocators: Tr2SuballocatedBuffer / VMA. Entered via the "which allocator?" exit "shared geometry / instance range".'},
     {id:'u1',kind:'decision',label:'Allocate: room in the VMA virtual block?',at:'if( m_allocator.Allocate( size, stride, allocation ) )',detail:'Tr2SuballocatedBuffer::Allocate: room in the VMA virtual block (alignment = stride)?. If the buffer is missing, PrepareResources runs first (READ | WRITE: STATIC strategy, size = allocator current size). Tr2VirtualAllocator wraps a VMA virtual block of maxSize that starts filled with blockSize reservations. Expand frees the lowest reservation. A non-power-of-two alignment pads the request by alignment - 1 and aligns the offset by hand. Every Allocate and Free calls CCP_LOG.'},
     {id:'u2',kind:'action',label:'record allocation; Update(data) if given',at:'result.Update( data, renderContext );',detail:'record allocation (offset, size, stride); Update(data) if given. The Allocation is pushed into m_allocations, and its destructor calls Free, which releases the VMA range. ReleaseResources(MANAGEDMEMORY) frees every allocation and nulls m_parent. Update → Tr2BufferAL::UpdateBuffer on a STATIC buffer, i.e. an exact-size scratch per update.'},
     {id:'u3',kind:'decision',label:'Expand: already at max size?',at:'if( m_allocator.GetCurrentSize() == m_allocator.GetMaxSize() )',detail:'Otherwise it creates a new buffer of current + blockSize (stride-1 description; the stride mismatch is already in the backlog), copies the old contents with CopySubBuffer, swaps it in and calls m_allocator.Expand(). Allocate then retries recursively. A failed Create returns its HRESULT.'},
@@ -5029,14 +5029,14 @@ const FLOWS = [
     {path:'trinity/Curves/TriCurveSet.cpp',label:'TriCurveSet.cpp'},
   ]
 },
-{ id:'tactical-ui-brackets',
+{ id:'tactical-ui-brackets', parent:'tactical-ui',
   title:'Screen-space brackets',
   kind:'activity',
   phase:'render',
   subs:['scene','object','children','render'],
   purpose:'Lane of the 3-D tactical UI overview: screen-space brackets, entered when a TriCurveSet holding bracket functions applies its curves. EveProjectBracket projects a ball or transform with the current camera and shows, docks and positions its Sprite2d container, while Tr2ProjectBoundingBoxBracket projects an object\'s bounding box to a constrained screen rect or publishes an empty projection. EveSprite2dBracketRenderer then draws the displayed icons during the Sprite2d render.',
   nodes:[
-    {id:'in',kind:'start',label:'entered from overview: brackets',detail:'entered from 3-D tactical UI & brackets: screen-space brackets.'},
+    {id:'in',kind:'start',sub:'tactical-ui',label:'entered from overview: brackets',detail:'entered from 3-D tactical UI & brackets: screen-space brackets.'},
     {kind:'decision',id:'dB',label:'bracket type?'},
     {at:'void EveProjectBracket::UpdateValue(',detail:'EveProjectBracket::UpdateValue: source → view space; in front?; camera distance; raw projection. The time argument is ignored. Source: trackBall at BeOS->GetCurrentFrameTime() x ballTrackingScaling, else trackTransform\'s world position, else trackPosition. In front means view-space z <= 0. Projects with the Tr2Renderer projection and viewport into rawProjectedPosition.',kind:'action',id:'pb1',label:'EveProjectBracket::UpdateValue: project source'},
     {at:'if( ( !isInFront && !m_dock ) )',detail:'behind the camera without dock, or outside min / max display range?. SetBracketDisplayState acts only on a change (or the first call): bracket container and icon SetDisplay, then displayChangeCallback(self, state).',kind:'decision',id:'dPb',label:'behind camera (no dock) or outside display range?'},
@@ -5071,14 +5071,14 @@ const FLOWS = [
     {path:'trinity/EveSprite2dBracketRenderer.cpp',label:'EveSprite2dBracketRenderer.cpp'},
   ]
 },
-{ id:'tactical-ui-lines',
+{ id:'tactical-ui-lines', parent:'tactical-ui',
   title:'Line sets & ellipse sets',
   kind:'activity',
   phase:'render',
   subs:['scene','object','children','render'],
   purpose:'Lane of the 3-D tactical UI overview: the UpdateSyncronous work for EveLineContainer, EveLineSet and EveUiObject / other EveSpaceObject2 with EveEllipseSet children. A line container rebuilds its connector lines into a Tr2CurveLineSet vertex buffer, a line set takes its world transform from the ball curves, and a displayed, dirty ellipse set rebuilds its centre-line ribbon geometry. Each branch returns to the overview\'s per-object type dispatch.',
   nodes:[
-    {id:'in',kind:'start',label:'entered from overview: lines & ellipses',detail:'entered from 3-D tactical UI & brackets: line sets, line containers & ellipse sets.'},
+    {id:'in',kind:'start',sub:'tactical-ui',label:'entered from overview: lines & ellipses',detail:'entered from 3-D tactical UI & brackets: line sets, line containers & ellipse sets.'},
     {at:'void EveLineContainer::Update(',detail:'EveLineContainer::Update: ClearLines, per EveConnector Update + AddLine, SubmitChanges → Tr2CurveLineSet::FillVertexBuffer. Returns when lineSet (an EveCurveLineSet) is not set. EveConnector::Update reads sourceObject / destObject curves at the context time into sourcePosition / destPosition. AddLine by type: PointToPoint (straight, cut to length with a faded end when longer), StraightAnchor / CurvedAnchor (projected or rotated onto the horizontal plane through the source, y = source.y), XZ_Circle / XZ_CircleStraight / Circle / Orbit (four sphered quarter arcs of 20 segments; Orbit adds a straight line to the ring), Ellipse (32 curved lines of 5 segments; destPosition is read as radiusX, radiusY, rotation in degrees). isAnimated adds ChangeLineAnimation (autoScaleAnimation divides the speed by and multiplies the scale with the line length). The whole set is rebuilt and submitted every frame. SubmitChanges → FillVertexBuffer: Also reached whenever Python calls SubmitChanges on an EveCurveLineSet, and from OnPrepareResources / lineWidthFactor changes. Resets the line count and the local bounding sphere / box; with lines: GetNumOfLines = sum of numOfSegments over valid lines; the VB (6 vertices per segment, WRITE_OFTEN if dynamic else WRITE) is re-created when invalid or too small. Each line type is tessellated into pool memory (straight = 1 segment, sphered = arcs rotated about the centre, curved = Hermite through the intermediate point, particle), the local bounding sphere grows, then the VB is mapped and its whole capacity copied. EveLineSet (a separate class; Python AddLine / ChangeLine / SubmitChanges) is similar with one EveLineData per line: it grows its WRITE_OFTEN VB to the vector capacity, memcpys m_lines and rebuilds its local bounding sphere.',kind:'action',id:'lc1',label:'EveLineContainer::Update: connectors → FillVertexBuffer'},
     {at:'m_worldTransform = TransformationMatrix( m_scaling, rotation, translation );',detail:'EveLineSet: world transform from the ball position / rotation curves. Nothing is uploaded per frame: lines only reach the GPU when Python calls SubmitChanges. UpdateVisibility is empty and GetRenderables pushes the set whenever display is on (no culling). GetBatches emits a TOP_LINES draw of 2 x submitted lines as ADDITIVE, or TRANSPARENT when renderTransparent is set.',kind:'action',id:'ls1',label:'EveLineSet: world transform from ball curves'},
     {kind:'decision',sub:'object-update',detail:'EveUiObject / other EveSpaceObject2: effect children; EveEllipseSet displayed and geometry dirty?. EveUiObject is an EveSpaceObject2 whose UpdateWorldTransform can scale by camera distance (usePerspectiveScale off) and whose UpdateVisibility forces visible / high LOD / no impostor, but only after the base class has passed its computed LOD to the effect children. Its UpdateSyncronous runs every effect child; EveEllipseSet (an EveSpaceObjectChild) first prepares its vertex declaration, then RefreshGeometryIfNeeded returns when display is off or nothing is dirty. Dirty comes from AddEllipse / ClearEllipses, list changes, ribbonSegmentCount (NOTIFY) and each EveEllipseDefinition\'s OnModified through a raw bool pointer into the set.',label:'EveEllipseSet displayed and geometry dirty?',at:'if( !m_geometryDirty )',id:'dEl'},
@@ -5107,14 +5107,14 @@ const FLOWS = [
     {path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp',label:'EveSpaceObject2.cpp'},
   ]
 },
-{ id:'tactical-ui-overlay',
+{ id:'tactical-ui-overlay', parent:'tactical-ui',
   title:'Tactical overlay visibility',
   kind:'activity',
   phase:'render',
   subs:['scene','object','children','render'],
   purpose:'Lane of the 3-D tactical UI overview: EveTacticalOverlay::UpdateVisibility, run from Render3DUI\'s parallel UpdateVisibility pass. For every track object within range and visible it computes a segment count from the projected pixel diameter and adds anchor, connector and velocity instances, which the overview later hands to the shared quad renderer.',
   nodes:[
-    {id:'in',kind:'start',label:'entered from overview: overlay',detail:'entered from 3-D tactical UI & brackets: tactical overlay visibility (Render3DUI UpdateVisibility, per EveTacticalOverlay).'},
+    {id:'in',kind:'start',sub:'tactical-ui',label:'entered from overview: overlay',detail:'entered from 3-D tactical UI & brackets: tactical overlay visibility (Render3DUI UpdateVisibility, per EveTacticalOverlay).'},
     {at:'void EveTacticalOverlay::UpdateVisibility(',detail:'EveTacticalOverlay::UpdateVisibility: more track objects?. The anchor, connector and velocity instance vectors are cleared first. After the loop one velocity instance is added for the root (own ship) and, when interestObject shows velocity, two blinking ones (own velocity at the target, target velocity at the root). totalSegmentsLast = connector instances; requestedSegmentsLast feeds the next frame\'s throttle. per EveTacticalOverlay: per EveTacticalOverlay (other types: see detail).',kind:'decision',id:'dOv',label:'overlay UpdateVisibility: more track objects?'},
     {at:'float segments = GetSubdivisionCount( pixelDiameter',detail:'track object within range and visible → segment count; anchor, connector and velocity instances. Skipped when farther than (activeRange + rangeFadeLength) x rangeMultiplier (default 250000) from the root, or when the sphere through the object and its point on the root\'s horizontal plane fails IsSphereVisible. Segments: GetSubdivisionCount(pixel diameter) gives 0 below the visibility threshold, else lerps 1 → segmentsLow (2) → Medium (5) → High (9) between the LOD thresholds; x (1 + arcSegmentMultiplier x planar length / height); scaled by targetMaxSegments (25000) / last frame\'s request when that exceeded it (min 1); x segmentCountMultiplier (2) after rounding. One anchor instance always; segments (+1 when radius > minRadiusForRange 150) connector instances (segment info = segments x 256 + j); velocity instances for showVelocity (i = 0), isAggressive (i = 1, blink) and always i = 2. Objects outside interestRange get the outsideInterestIntensity reduction.',kind:'action',id:'ov2',label:'track in range & visible → anchor / connector / velocity'},
     {id:'out',kind:'end',label:'→ shared tail: gather batches',detail:'Back to the overview shared tail: GetRenderables → GetAllBatchesFromRenderables.'},
@@ -5130,14 +5130,14 @@ const FLOWS = [
     {path:'trinity/Eve/UI/EveTacticalOverlay.cpp',label:'EveTacticalOverlay.cpp'},
   ]
 },
-{ id:'tactical-ui-tactical',
+{ id:'tactical-ui-tactical', parent:'tactical-ui',
   title:'Tactical overlay, trails & pins',
   kind:'activity',
   phase:'render',
   subs:['scene','object','children','render'],
   purpose:'Lane of the 3-D tactical UI overview: the UpdateSyncronous work for EveTacticalOverlay, EveTacticalTrails and EveSpherePin, run per UI object from EveSpaceScene::Update. The overlay reads root and track positions / velocities from curves, the trails age out and add control points and rebuild their vertices, and a sphere pin rebuilds its 16-bit index buffer from the shared spherical face tree when needed. Each branch returns to the overview\'s per-object type dispatch.',
   nodes:[
-    {id:'in',kind:'start',label:'entered from overview: tactical objects',detail:'entered from 3-D tactical UI & brackets: tactical overlay, trails & sphere pins.'},
+    {id:'in',kind:'start',sub:'tactical-ui',label:'entered from overview: tactical objects',detail:'entered from 3-D tactical UI & brackets: tactical overlay, trails & sphere pins.'},
     {at:'void EveTacticalOverlay::UpdateSyncronous(',detail:'EveTacticalOverlay: root position / velocity and every track object\'s position / velocity from their curves. m_positionCurve (translationCurve) gives m_rootPosition and m_rootVelocity (GetValueDotAt); without a curve the persisted worldPosition is used and the velocity keeps its last value (zero-initialised). EveTacticalOverlayTrackObject::UpdatePosition reads its translationCurve the same way, else keeps the Python-set position. RegisterVariables then re-registers PlanePosition, Fadeout (= m_ranges) and RootVelocity in the overlay\'s own variable store, which Initialize / OnModified attached to the anchor, connector and velocity effects.',kind:'action',id:'to1',label:'EveTacticalOverlay: root + track positions / velocities'},
     {at:'void EveTacticalTrails::UpdateSyncronous(',detail:'EveTacticalTrails: age out / add control points → UpdateGraphicsState (12 vertices per segment). Per tracked ball (RegisterObject; BlueWeakRef): drop leading points while the next one is older than fadeOutTime (default 5 s); remove objects whose ball is gone (UnregisterObject or destroyed) once fewer than 2 points remain. Then InterpolatedPosition(now): append a point if the last point is > 1 m off the line from the one before it to the new position, the motion reversed, or the last segment is > 10000 long; otherwise replace the last point. UpdateGraphicsState: segment count = sum(points - 1); 0 or an invalid render context → nothing drawn. Writes 12 LineVertex (quad + two joint triangles) per segment, positions relative to the egoBall (double → float), age / fadeOutTime as time, into pool memory; grows the WRITE_OFTEN VB to max(1024, 2 x needed) vertices; a failed map sets the count to 0. GetBatches later commits one non-indexed TRANSPARENT draw with RM_ALPHA and trailEffect.',kind:'action',id:'tt',label:'EveTacticalTrails: age / add points → UpdateGraphicsState'},
     {at:'if( m_tree && m_rebuildIndices )',detail:'EveSpherePin: shared index tree found and indices need (re)building?. Without a tree, geometryResPath is loaded again as a TriGrannyRes ("raw") and looked up in the process-wide s_treeMap (one EveSpherePinIndexTree per resource, never freed); m_rebuildIndices is then set. It is also set by OnModified(centerNormal / pinMaxRadius) and by OnPrepareResources when the IB was lost. The draw geometry is a separate TriGeometryRes from the same path (InitializeGeometryResource). When the pin is a space object\'s child instead of a uiObjects member, this runs from the parent\'s UpdateAsyncronous on a worker thread (EveSpherePin::Update calls UpdateSyncronous), touching the global s_treeMap and the shared tree without a lock.',kind:'decision',id:'sp1',label:'EveSpherePin: index tree found, indices need rebuild?'},
@@ -5671,14 +5671,14 @@ const FLOWS = [
     {label:'IEveSpaceObject2.h',path:'trinity/Eve/IEveSpaceObject2.h'},
   ]
 },
-{ id:'scene-object-kinds-effectroot',
+{ id:'scene-object-kinds-effectroot', parent:'scene-object-kinds',
   title:'Scene kind: EveEffectRoot2',
   kind:'activity',
   phase:'update',
   subs:['scene','object','children','controllers'],
   purpose:'What an EveEffectRoot2 in m_objects does in the three per-object calls: the sync call builds its world transform and syncs observers and effect children, the async call ticks controllers, curve sets and children at a size-based frequency, and the visibility call (skipped when hidden) picks a dynamic LOD and runs the children\'s visibility. EvePlanet follows this lane.',
   nodes:[
-    {id:'st',kind:'start',label:'from overview: EveEffectRoot2',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveEffectRoot2 exit.'},
+    {id:'st',kind:'start',sub:'scene-object-kinds',label:'from overview: EveEffectRoot2',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveEffectRoot2 exit.'},
     {id:'er1',kind:'action',label:'EveEffectRoot2 · Sync: world transform, observers, children',at:'void EveEffectRoot2::UpdateSyncronous(',detail:'EveEffectRoot2 · Sync: ball / model curves → world transform; observers; effect children sync. m_worldTransform = rotation(ball rotation, then model rotation) × translation(ball position), with the model translation applied in that frame (identity without curves). m_lastUpdateMatrix = TransformationMatrix(m_scaling, m_rotation, m_translation) × m_worldTransform — the local transform Python or the camera attachment (SetTransform) sets. Observers get m_lastUpdateMatrix; effect children get EveChildUpdateParams with the local-to-world matrix and isVisible = m_display. The scene\'s camera-attachment root is also an EveEffectRoot2, but it is not in m_objects: GatherBatches sets its transform to the inverse view and runs sync, async and visibility on it in one go.'},
     {id:'er2',kind:'action',label:'EveEffectRoot2 · Async: controllers, curve sets, children',at:'UpdateControllers( controllerUpdateFrequency );',sub:'controllers-state',detail:'EveEffectRoot2 · Async: controller frequency → controllers; curve sets; effect children async. Frequency 0 when hidden, min(1, m_estimatedSize / high-detail threshold) with dynamic LOD selection, otherwise 0.5. Each controller maps it to 2–20 Hz by default (EveThrottleable, when throttling is on, its default; 0 still means the 2 Hz floor, not \'off\'). Then every curve set Update(time, time), then the effect children\'s UpdateAsyncronous with the same frequency and isVisible = m_display.'},
     {id:'erD',kind:'decision',label:'EveEffectRoot2 · Visibility: m_display?',at:'void EveEffectRoot2::UpdateVisibility(',detail:'A hidden root returns before its effect children\'s UpdateVisibility, and GetRenderables / AddQuadsToQuadRenderer / GetLights also return early for it.'},
@@ -5699,28 +5699,28 @@ const FLOWS = [
     {label:'EveThrottleable.cpp',path:'trinity/Eve/SpaceObject/Utils/EveThrottleable.cpp'},
   ]
 },
-{ id:'scene-object-kinds-other',
+{ id:'scene-object-kinds-other', parent:'scene-object-kinds',
   title:'Scene kinds: sync-only & others',
   kind:'activity',
   phase:'update',
   subs:['scene','object','children','controllers'],
   purpose:'The smaller object kinds in m_objects, each entered from its own start. EveTriggerVolume, EveVolumeObject, AudioGameObject and EveMultiEffect do all their work in the sync call (their async and visibility calls are empty); the EveSpaceObject2 family, the stretch / firing-effect containers and the Eve/UI kinds are only pointers here, traced in their own flows.',
   nodes:[
-    {id:'s1',kind:'start',label:'from overview: EveTriggerVolume',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveTriggerVolume exit.'},
+    {id:'s1',kind:'start',sub:'scene-object-kinds',label:'from overview: EveTriggerVolume',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveTriggerVolume exit.'},
     {id:'tvD',kind:'decision',label:'EveTriggerVolume · Sync: inside state changed?',at:'void EveTriggerVolume::UpdateTriggerState(',detail:'EveTriggerVolume · Sync: inside state changed? (intensity ≥ enterThreshold). UpdateSyncronous first rebuilds the world transform from the ball position / rotation curves and the local bounding sphere enclosing all m_volumes. UpdateTriggerState then needs a tracked-position curve and at least one volume (otherwise inside = false): the tracked position is moved into object space; only if it lies inside the bounding sphere is intensity = max over volumes (early exit at 1) minus max over exclusion volumes, floored at 0. inside = intensity ≥ m_enterThreshold (0.5). Async and visibility are empty; the object never renders.'},
     {id:'tv3',kind:'action',label:'m_isInside = inside → InvokeCallback into Python',at:'void EveTriggerVolume::InvokeCallback(',detail:'m_isInside = inside → InvokeCallback(name, entered) into Python. A copy of the BlueScriptCallback is called with (m_name, entered) on the main thread, synchronously, while EveSpaceScene::Update is still iterating m_objects; exceptions are reported, not propagated. No callback set → nothing happens.'},
-    {id:'s2',kind:'start',label:'from overview: EveVolumeObject',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveVolumeObject exit.'},
+    {id:'s2',kind:'start',sub:'scene-object-kinds',label:'from overview: EveVolumeObject',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveVolumeObject exit.'},
     {id:'voD',kind:'decision',label:'EveVolumeObject · PushToConsumer: consumer + box set?',at:'void EveVolumeObject::PushToConsumer()',detail:'EveVolumeObject · Sync PushToConsumer: consumer and box volume set?. UpdateSyncronous first rebuilds the world transform from the ball curves and the bounding sphere from the box volume. PushToConsumer returns when no ITr2BoxVolume consumer is set; with a consumer but no box volume it removes the shape from the consumer (Remove() only if a transform had been sent). Async and visibility are empty.'},
     {id:'vo2',kind:'action',label:'send enabled state, then unit-box-to-world if moved',at:'if( !m_hasSentTransform || !TransformsNearlyEqual( unitBoxToWorld, m_lastSentTransform ) )',detail:'send enabled state (first push or changed), then unit-box-to-world when it moved. SetEnabled goes first because a consumer starts enabled. unitBoxToWorld = box transform × world transform, relative to the ego ball, so it changes whenever the player moves; it is re-sent when any axis differs by more than 1e-4 or the translation by more than 1 cm.'},
-    {id:'s3',kind:'start',label:'from overview: AudioGameObject',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", AudioGameObject exit.'},
+    {id:'s3',kind:'start',sub:'scene-object-kinds',label:'from overview: AudioGameObject',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", AudioGameObject exit.'},
     {id:'au1',kind:'action',label:'AudioGameObject · Sync: world transform → emitter position',at:'void AudioGameObject::UpdateSyncronous(',detail:'AudioGameObject · Sync: world transform; if emitter and not muted → emitter SetPosition(front, top, pos). World transform from the ball curves, falling back to the object\'s own translation / rotation. front = rotated +Y, top = rotated +Z. The AudEmitter is created in Initialize (also py __init__); a muted object stops moving its emitter. Async and visibility are empty.'},
-    {id:'s4',kind:'start',label:'from overview: EveMultiEffect',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveMultiEffect exit.'},
+    {id:'s4',kind:'start',sub:'scene-object-kinds',label:'from overview: EveMultiEffect',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveMultiEffect exit.'},
     {id:'me1',kind:'action',label:'EveMultiEffect · Sync: curve sets, controllers, bindings',at:'void EveMultiEffect::UpdateSyncronous(',sub:'controllers-state',detail:'EveMultiEffect · Sync: curve sets, controllers Update(0.5), dynamic bindings. All on the main thread: every curve set Update(time, time), every controller Update(0.5) (≈ 11 Hz with the default 2–20 Hz range), then every Tr2DynamicBinding Update(time). Async and visibility are empty; it has no bounds and draws nothing itself.'},
-    {id:'s5',kind:'start',label:'from overview: EveSpaceObject2 family',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveSpaceObject2 family exit.'},
+    {id:'s5',kind:'start',sub:'scene-object-kinds',label:'from overview: EveSpaceObject2 family',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveSpaceObject2 family exit.'},
     {id:'aSO',kind:'action',label:'EveSpaceObject2 family: sync, async, visibility / LOD',at:'void EveSpaceObject2::UpdateSyncronous(',sub:'object-update',detail:'EveSpaceObject2 and subclasses: sync, async, visibility / LOD.'},
-    {id:'s6',kind:'start',label:'from overview: stretch / container',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", stretch / firing-effect container exit.'},
+    {id:'s6',kind:'start',sub:'scene-object-kinds',label:'from overview: stretch / container',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", stretch / firing-effect container exit.'},
     {id:'aST',kind:'action',label:'EveStretch / EveStretch3 / firing-effect container',at:'void EveStretch::UpdateSyncronous(',sub:'stretch-effects',detail:'EveStretch / EveStretch3 / EveFiringEffectElementContainer placed directly in scene.objects. These three classes implement IEveSpaceObject2 themselves; EveStretch2 does not and reaches the scene only through a container.'},
-    {id:'s7',kind:'start',label:'from overview: UI kinds',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", UI line sets / pins / overlays exit.'},
+    {id:'s7',kind:'start',sub:'scene-object-kinds',label:'from overview: UI kinds',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", UI line sets / pins / overlays exit.'},
     {id:'aUI',kind:'action',label:'Eve/UI kinds: own sync / async / visibility',at:'void EveLineSet::UpdateSyncronous(',detail:'Eve/UI kinds (EveLineSet, EveCurveLineSet, EveSpherePin, EveTacticalOverlay / Trails, EveLineContainer): own sync / async / visibility (not traced here). These six trinity/Eve/UI classes also expose IEveSpaceObject2 and go through the same three calls when they sit in m_objects (they are presumably usually in m_uiObjects; not checked). Their update paths are covered by the tactical-ui flow (see tactical-ui).'},
     {id:'en',kind:'end',label:'next object (back to: which class?)',detail:'no consumer / no box (from EveVolumeObject): no consumer: return / no box: remove shape.'},
   ],
@@ -5755,14 +5755,14 @@ const FLOWS = [
     {label:'EveLineSet.cpp',path:'trinity/Eve/UI/EveLineSet.cpp'},
   ]
 },
-{ id:'scene-object-kinds-pre',
+{ id:'scene-object-kinds-pre', parent:'scene-object-kinds',
   title:'Scene lists before the object loop',
   kind:'activity',
   phase:'update',
   subs:['scene','object','children','controllers'],
   purpose:'The two scene lists that EveSpaceScene::Update ticks before walking m_objects: static particle clusters re-derive their world matrix from the update origin, and distance fields turn the camera distance into a curve-set time. Entered from the overview after both early-outs pass; it returns to the per-object dispatch.',
   nodes:[
-    {id:'st',kind:'start',label:'from overview: before the object loop',detail:'Entered from Scene object kinds (non-ship) on the yes exit of "scene.update enabled?" (after background objects, warp tunnel, starfield).'},
+    {id:'st',kind:'start',sub:'scene-object-kinds',label:'from overview: before the object loop',detail:'Entered from Scene object kinds (non-ship) on the yes exit of "scene.update enabled?" (after background objects, warp tunnel, starfield).'},
     {id:'nSP',kind:'action',label:'m_staticParticles · Update: world from cluster centre',at:'void EveSceneStaticParticles::Update(',detail:'m_staticParticles · Update: world = translation(cluster centre − origin). Runs after the background objects, warp tunnel and starfield. Returns at once on low-quality rendering, with no clusters or without a mesh. Otherwise it keeps the previous matrix as m_lastWorldMatrix (motion vectors), rebuilds m_worldMatrix from the double-precision cluster centre minus the update context\'s origin, and moves the bounding-sphere centre into that frame (m_center).'},
     {id:'nDF',kind:'action',label:'m_distanceFields · Update: distance → curve set time',at:'void EveDistanceField::Update(',detail:'m_distanceFields · Update: distance to the field → smoothed → curve set time. Reference point = the translation row of the cameraView\'s view matrix (not the camera position; origin without a view). Dynamic fields take the minimum distance from the reference to every tracked object (CalculateFieldCoverageAndDistance; the bounds / middle / dimensions are recomputed only while m_dirty, which the constructor, SetupDynamicDistanceField and list inserts set; removals do not); static fields use the single object\'s position as the middle (or shift the middle by the origin shift). m_distance eases towards that distance with dt / 2 s when moving away and dt / 0.25 s when closing in, is clamped to m_maxDistance (75000), and drives the curve set as its time (PlayFrom the first time, then Update(distance)). Data textures update just before; lensflares, planets, the virtual camera and the scene\'s own curve sets update after.'},
     {id:'en',kind:'end',label:'→ object loop (which class?)'},
@@ -5778,14 +5778,14 @@ const FLOWS = [
     {label:'EveDistanceField.cpp',path:'trinity/Eve/EveDistanceField.cpp'},
   ]
 },
-{ id:'scene-object-kinds-registry',
+{ id:'scene-object-kinds-registry', parent:'scene-object-kinds',
   title:'Scene list → component registry',
   kind:'activity',
   phase:'update',
   subs:['scene','object','children','controllers'],
   purpose:'When an object enters or leaves one of the scene lists, EveSpaceScene::OnListModified registers or unregisters it with the SH lighting manager and the quad renderer and, for EveEntity objects in m_objects / m_backgroundObjects / m_planets, with the scene\'s EveComponentRegistry. That registry is what the light, shadow, reflection and volumetric passes iterate.',
   nodes:[
-    {id:'st',kind:'start',label:'from overview: scene list changes',detail:'Entered from Scene object kinds (non-ship): scene list changes (Python append / remove, .red load or unload).'},
+    {id:'st',kind:'start',sub:'scene-object-kinds',label:'from overview: scene list changes',detail:'Entered from Scene object kinds (non-ship): scene list changes (Python append / remove, .red load or unload).'},
     {id:'rD',kind:'decision',label:'EveSpaceScene::OnListModified: event?',at:'switch( event & BELIST_EVENTMASK )',detail:'The scene is the notify target of m_objects, m_uiObjects, m_backgroundObjects and m_planets. EveSpaceScene::Initialize additionally registers every m_objects entity (and the camera-attachment root) and registers all objects with the quad renderer.'},
     {id:'rIns',kind:'action',label:'INSERTED: SH light source; RegisterWithQuadRenderer',at:'spaceObject->RegisterWithQuadRenderer( *Tr2QuadRenderer::Instance() );',detail:'INSERTED: SH secondary light source; RegisterWithQuadRenderer. With an SH lighting manager, an ITr2SecondaryLightSource (e.g. EveEffectRoot2) registers itself. Any IEveSpaceObject2 registers its quad effects (EveEffectRoot2 forwards to its effect children; EveMultiEffect\'s is empty). This happens for every list, m_uiObjects included.'},
     {id:'rER',kind:'action',label:'EveEntity::Register → registry → RegisterComponents',at:'void EveEntity::Register( EveComponentRegistry* registry )',detail:'if EveEntity and list is m_objects / m_backgroundObjects / m_planets: EveEntity::Register → registry Register → RegisterComponents. EveEntity::Register returns when already in this registry, unregisters from another one first, then EveComponentRegistry::Register appends the entity under the exclusive lock (logging an error and refusing if m_indexInRegistry ≠ −1 — RegisterComponents still runs afterwards). RegisterComponents is per class. EveEffectRoot2 (only when displayed) registers itself as ITr2LightOwner when it has lights, and registers its EveEntity effect children. EveVolumeObject re-pushes its shape if an UnRegister took it down. EveSpaceObject2 registers audio geometry whenever it has a registry (audio occluders with loaded geometry only). When displayed, it also registers ITr2LightOwner (if it has lights), ITr2Renderable (if its reflection mode reflects at the current setting), IEveShadowCaster (if castShadow), and its EveEntity effect children and attachments. EveMobile adds turret sets (displayed), EveShip2 adds boosters (no display check), and EveSwarm drops its own components and registers its renderables. The stretch classes have their own overrides (see stretch-effects). Among the lane kinds, EveEffectRoot2, EveVolumeObject, the stretch / container classes and EveSpaceObject2 are EveEntity; EveTransform, EveTriggerVolume, AudioGameObject and EveMultiEffect never enter the registry. EveEffectRoot2 also re-registers on every display change (OnModified → ReRegister).'},
@@ -5809,14 +5809,14 @@ const FLOWS = [
     {label:'EveSpaceObject2.cpp',path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp'},
   ]
 },
-{ id:'scene-object-kinds-transform',
+{ id:'scene-object-kinds-transform', parent:'scene-object-kinds',
   title:'Scene kind: EveTransform',
   kind:'activity',
   phase:'update',
   subs:['scene','object','children','controllers'],
   purpose:'What an EveTransform (or EveRootTransform) in m_objects does: a hideOnLowQuality transform on low-quality rendering is neither animated nor drawn; otherwise the async call ticks LOD-throttled curve sets, children and particles, and the visibility call builds the world transform and picks screen size, LOD and visibility. EveRootTransform does its async work inside its sync call.',
   nodes:[
-    {id:'st',kind:'start',label:'from overview: EveTransform',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveTransform exit (EveRootTransform included).'},
+    {id:'st',kind:'start',sub:'scene-object-kinds',label:'from overview: EveTransform',detail:'Entered from Scene object kinds (non-ship), dispatch "next object in m_objects: which class?", EveTransform exit (EveRootTransform included).'},
     {id:'trD',kind:'decision',label:'hideOnLowQuality on low-quality rendering?',at:'if( m_hideOnLowQuality && Tr2Renderer::IsLowQuality() )',detail:'EveTransform (and EveRootTransform): hideOnLowQuality on low-quality rendering?. Checked at the top of UpdateAsyncronous and (after resetting LOD to LOW and m_isVisible to false) of UpdateVisibility, so such a transform is neither animated nor drawn. EveTransform::UpdateSyncronous is empty. Subclass EveRootTransform is the exception: its UpdateSyncronous computes a ball / model-curve root matrix and then runs EveTransform\'s sync and async (tr1) on the main thread inside the sync loop, its UpdateAsyncronous is empty, and its visibility uses that root matrix instead of the identity as the parent (EveRootTransform.cpp:15-74).'},
     {id:'tr1',kind:'action',label:'EveTransform · Async: curve sets, children, particles',at:'void EveTransform::UpdateAsyncronous(',sub:'curve-playback',detail:'EveTransform · Async (EveRootTransform: inside its sync call): LOD-throttled curve sets, child transforms, particle systems / emitters. Curve sets tick when m_useLodLevel is off or EveLODHelper::ShouldUpdate(m_lodLevel, accumulated dt) allows it. Then each IEveTransform child Update(sync + async), particle systems get UpdateTransform(m_worldTransform), and emitters / particle systems Update with the GPU particle system. m_worldTransform here is the one the previous UpdateVisibility computed (this frame\'s is built only in the visibility step). No m_display check in this phase.'},
     {id:'tr2',kind:'action',label:'EveTransform · Visibility: world, frustum → LOD, visible',at:'void EveTransform::UpdateVisibility(',detail:'EveTransform · Visibility: world transform; mesh sphere vs frustum → screen size, LOD, visible. Returns after the reset when !m_display. Tr2Transform::UpdateViewDependentData builds local (optionally distance-scaled) × parent, billboard modifiers, and m_lastWorldTransform; observers are updated with the world transform. With a mesh and a bounding sphere: in the frustum (or m_visibilityThreshold < 0) → pixel size → UseWithScreenSize (texture LOD), HIGH / MEDIUM / LOW from the medium / low thresholds, visible when size > m_visibilityThreshold (default 2). No mesh → always visible. Particle systems force HIGH. Children run UpdateVisibility(m_worldTransform) and the highest child LOD is merged in.'},
@@ -5878,14 +5878,14 @@ const FLOWS = [
     {label:'Tr2StreamingBitmapSaver_Blue.cpp',path:'trinity/Tr2StreamingBitmapSaver_Blue.cpp'},
   ]
 },
-{ id:'screenshot-readback-compress',
+{ id:'screenshot-readback-compress', parent:'screenshot-readback',
   title:'Readback: Compress (DXT)',
   kind:'activity',
   phase:'ondemand',
   subs:['resources','hal'],
   purpose:'Tr2HostBitmap.Compress validates the request, then runs a DXT / squish compression job on BeCallbackMan through Tr2DxtCompressSurfaceAsync while the calling tasklet yields until Tr2DxtCompressControl reports Done. The BCn result is copied into a new bitmap and uploaded into the output TriTextureRes.',
   nodes:[
-    {id:'ls',kind:'start',label:'entered from overview: Compress',detail:'Entered from Screenshot readback & bitmap save: Compress (DXT).'},
+    {id:'ls',kind:'start',sub:'screenshot-readback',label:'entered from overview: Compress',detail:'Entered from Screenshot readback & bitmap save: Compress (DXT).'},
     {id:'cm',kind:'decision',label:'Compress: output set, valid 2D bitmap, format < 10?',at:'if( !output || !IsValid() || GetType() != TEX_TYPE_2D || compressionFormat >= TR2DXT_COMPRESS_COUNT )',detail:'Compress(format, quality, output): output set, bitmap valid 2D, format < 10?. Maps the format index to a pixel format (DXT1 → BC1, DXT5 / DXT5N / YCoCg / 3Dc → BC3, squish DXT1 / DXT3 → BC1, squish DXT5 → BC3, KBC4 → BC4, KBC5 → BC5). The pixel format and the 4-pixel alignment of the source are not checked. Allocates the destination at ceil(w / 4) × block bytes per block row.'},
     {id:'cz',kind:'action',label:'Tr2DxtCompressSurfaceAsync: job on BeCallbackMan, yield',at:'s_wodBackgroundCompressor->Add( Tr2DxtCompressSurfaceAsyncHelper, (void*)data, 0, &data->control->m_id );',detail:'Tr2DxtCompressSurfaceAsync: job on BeCallbackMan, tasklet yields until Done → BCn bitmap → output.CreateFromHostBitmap. Returns false immediately if the tasklet cannot block. The helper runs Tr2DxtCompressSurface and then control->Done(). The caller loops on PyOS->Yield; if Yield fails (tasklet killed) it calls Tr2DxtCompressControl::Cancel and cancels the job. Squish KBC4 / KBC5 have no case in Tr2DxtCompressSurface and return false. Then a new BCn Tr2HostBitmap is filled by memcpy and output->CreateFromHostBitmap uploads an immutable texture. Compress ignores both the BCn bitmap\'s Create result and the upload result, so it returns true even when the output was cleared and not re-created. That happens when the size is not a multiple of 4 (HostBitmap::Create rejects it) or when resource creation is not allowed (CreateFromHostBitmap destroys the old texture first). On a cancelled job the returned value is the uninitialised data->succeeded.'},
     {id:'x_ok',kind:'end',label:'→ shared tail: done (true)',detail:'Continues in the overview at: done: pixels in the bitmap / file written / output texture created (true, S_OK). From the compress job: returns true (upload result ignored).'},
@@ -5905,14 +5905,14 @@ const FLOWS = [
     {label:'Tr2HostBitmap_Blue.cpp',path:'trinity/Tr2HostBitmap_Blue.cpp'},
   ]
 },
-{ id:'screenshot-readback-copy',
+{ id:'screenshot-readback-copy', parent:'screenshot-readback',
   title:'Readback: copy from RT / texture',
   kind:'activity',
   phase:'ondemand',
   subs:['resources','hal'],
   purpose:'The blocking GPU→CPU copy behind Tr2HostBitmap.CopyFromRenderTarget[Region] / CopyFaceFromRenderTarget and CopyFromTextureRes / CopyFromTexture. After the type gates and CheckForMatch, each subresource is read with Tr2TextureAL::MapForReading (DX12), which copies into a READBACK buffer and calls FlushAndSyncDx12, a full GPU stall per subresource. The rows are then copied into the bitmap.',
   nodes:[
-    {id:'ls',kind:'start',label:'entered from overview: copy paths',detail:'Entered from Screenshot readback & bitmap save: copy from RT / texture.'},
+    {id:'ls',kind:'start',sub:'screenshot-readback',label:'entered from overview: copy paths',detail:'Entered from Screenshot readback & bitmap save: copy from RT / texture.'},
     {id:'rt',kind:'action',label:'CopyFrom[Face]RenderTarget[Region]: bitmap type gate',at:'return m_type == TEX_TYPE_2D ? SharedCopyFaceFromRenderTarget( CUBEMAP_FACE_FIRST, rtAL, nullptr',detail:'CopyFromRenderTarget[Region] / CopyFaceFromRenderTarget: bitmap type gate → SharedCopyFaceFromRenderTarget. The Python wrappers take the main-thread render context and return false for a null RT. A 2D bitmap is needed for CopyFromRenderTarget[Region] and a cube bitmap for CopyFaceFromRenderTarget; otherwise they return false. The source is always subresource (mip) of the RT, i.e. face 0; the face only selects the destination face, and a Python face index of 6 or more is not range-checked (see bugs). C++ callers: only these Python wrappers and the Tr2HostBitmap(Tr2RenderTarget) constructor (which first Create()s the bitmap at the RT\'s size, mip count and format).'},
     {id:'tx',kind:'action',label:'CopyFromTextureRes / CopyFromTexture: source gates',at:'bool Tr2HostBitmap::CopyFromTextureRes( TriTextureRes& res, Tr2RenderContext& renderContext )',detail:'CopyFromTextureRes / CopyFromTexture: source gates (2D or cube, valid texture). CopyFromTextureRes returns false without a GPU texture, for non-2D/cube types or when the bitmap type differs. It maps the wrapped render target if the res wraps one, else the texture. It copies the TriTextureRes\'s current GPU texture (SetTexture copies that texture\'s desc into the res). The first upload (DoPrepare → Tr2ImageIOHelpers::CreateTexture, CPU READ) may already skip mips. Once texture LOD has re-created the texture (ProcessLodRequest uses Tr2CpuUsage::NONE, TriTextureRes.cpp:788), MapForReading returns E_INVALIDCALL and the copy returns false (\'error locking surface\'). The second \'legacy CUBE\' check is dead: it repeats !res.GetTexture(), which already returned. CopyFromTexture (same loop, Tr2TextureAL source) is only reached from the Tr2HostBitmap(Tr2TextureAtlas) constructor. C++ callers of CopyFromTextureRes: the Python wrapper; the Tr2HostBitmap(TriTextureRes) constructor, which Create()s a 2D bitmap first, so a cube TriTextureRes fails the type check; and TriTextureRes::Save and TriTextureRes::DoPrepareAsyncSave, each copying into a fresh bitmap made with CreateFromBitmapDimensions(*this). Entry edge from the dispatch: copy from TriTextureRes / atlas texture.'},
     {id:'d1',kind:'decision',label:'CheckForMatch: size, format and source OK?',at:'if( !CheckForMatch( rtAL.GetDesc(), srcRect == nullptr, alphaConvert,',detail:'carbon-imageio HostBitmap::CheckForMatch: the bitmap must be valid; width/height must match (not checked for a Region copy); the formats must be equal, or source B8G8R8X8 → bitmap B8G8R8A8 (alphaConvert). A mip-count mismatch only logs a warning, and the copy then uses min(mip counts). The RT path then also rejects an invalid RT or a compressed bitmap. It clips the source rect and offsets to both surfaces, and returns true without copying anything when the clipped region is empty.'},
@@ -5947,14 +5947,14 @@ const FLOWS = [
     {label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'},
   ]
 },
-{ id:'screenshot-readback-save',
+{ id:'screenshot-readback-save', parent:'screenshot-readback',
   title:'Readback: Save / SaveAsync',
   kind:'activity',
   phase:'ondemand',
   subs:['resources','hal'],
   purpose:'Writing a Tr2HostBitmap to disk. Save opens a Blue ResFile and calls ImageIO::SaveImage synchronously, with the handler chosen by file extension. SaveAsync goes through Tr2AsyncSave: a prepare step on the Blue main queue, the file write on the background queue, then CleanupAsyncSave, which Python observes by polling.',
   nodes:[
-    {id:'ls',kind:'start',label:'entered from overview: Save / SaveAsync',detail:'Entered from Screenshot readback & bitmap save: Save / SaveAsync.'},
+    {id:'ls',kind:'start',sub:'screenshot-readback',label:'entered from overview: Save / SaveAsync',detail:'Entered from Screenshot readback & bitmap save: Save / SaveAsync.'},
     {id:'sv',kind:'action',label:'Save(path): ResFile → ImageIO::SaveImage (by extension)',at:'bool Tr2HostBitmap::Save( const wchar_t* path )',detail:'Save(path): open / create a Blue ResFile → ImageIO::SaveImage (handler by extension). Returns false for an invalid bitmap or if the stream cannot be opened. An existing file is opened read-write with ResFile::OpenW(path, false) and is not truncated: CCP_OM_READWRITE → _O_CREAT | _O_RDWR with no _O_TRUNC (carbon-core CcpFileUtils.cpp:45-46), so a shorter image leaves the old file\'s tail. The file is opened or created before SaveImage picks the handler from the extension (UNRECOGNIZED_IMAGE_TYPE / METHOD_NOT_SUPPORTED otherwise), so an unsupported extension leaves an empty file. The stream is closed on exit. Synchronous on the calling thread. Also run by the async path below and by TriTextureRes::Save after its CopyFromTextureRes.'},
     {id:'sa',kind:'decision',label:'SaveAsync → StartAsyncSave: save already pending?',at:'if( m_isSavePrepared || m_saveCbId || m_prepareSaveCbId )',detail:'SaveAsync → StartAsyncSave: a save already pending?. If not: stores the file name, sets m_isSaving, clears m_saveSucceeded / m_isSavePrepared, and queues StaticPrepare on BRMQ_MAIN (the Blue main-thread queue) and returns true. TriTextureRes.SaveAsync enters here too after its own 2D/cube type check.'},
     {id:'dp',kind:'decision',label:'PrepareSave [main queue]: DoPrepareAsyncSave OK?',at:'if( !DoPrepareAsyncSave() )',detail:'m_prepareSaveCbId is cleared on exit. Tr2HostBitmap::DoPrepareAsyncSave just returns true; it takes no snapshot, so the worker later reads the live pixel buffer. TriTextureRes::DoPrepareAsyncSave would CopyFromTextureRes into m_asyncSaveBitmap, but it first tests m_asyncSaveImage. Nothing assigns that member, so it always logs \'Unsupported extension for saving\' and fails. On failure, CleanupAsyncSave(true) runs while m_prepareSaveCbId still holds this running entry\'s own id (it is cleared only by the ON_BLOCK_EXIT). So CancelFromQueue(BRMQ_MAIN) targets the running callback itself and waits on its own in-progress mutex, which the same thread already holds; this works only because that mutex is re-entrant (per the verifier; not read here). It also logs a spurious \'Save canceled\'.'},
@@ -5983,14 +5983,14 @@ const FLOWS = [
     {label:'TriTextureRes.cpp',path:'trinity/Resources/TriTextureRes.cpp'},
   ]
 },
-{ id:'screenshot-readback-stream-tga',
+{ id:'screenshot-readback-stream-tga', parent:'screenshot-readback',
   title:'Readback: streaming TGA saver',
   kind:'activity',
   phase:'ondemand',
   subs:['resources','hal'],
   purpose:'Tr2StreamingBitmapSaver writes very large TGAs in row batches and is driven only from Python. StartSaving writes the header, then each StartBatch moves a row window up the image, Python copies tiles into it with CopyFromRenderTargetRegion (one MapForReading stall per tile), and FlushBatch writes the rows bottom-up. EndSaving releases the stream.',
   nodes:[
-    {id:'ls',kind:'start',label:'entered from overview: streaming TGA',detail:'Entered from Screenshot readback & bitmap save: streaming TGA saver.'},
+    {id:'ls',kind:'start',sub:'screenshot-readback',label:'entered from overview: streaming TGA',detail:'Entered from Screenshot readback & bitmap save: streaming TGA saver.'},
     {id:'st',kind:'action',label:'StartStreamingBitmap → StartSaving: open file, TGA header',at:'ALResult Tr2StreamingBitmapSaver::StartSaving(',detail:'trinity.StartStreamingBitmap → StartSaving: open file, write TGA header, window at bottom. Creates a fresh saver. The only C++ caller of StartSaving is this Python function (Tr2StreamingBitmapSaver_Blue.cpp). The format check tests the member m_format (still UNKNOWN), not the pixelFormat argument; carbon-imageio\'s Tga::IsSaveSupported(format) returns OK for every format anyway. Rejects zero sizes, opens or creates the ResFile, and SaveHeader accepts only B8G8R8X8 (24-bit), B8G8R8A8 (32-bit) or R8 (grey). m_currentOffset = height. SaveHeader stores width and height as uint16 (carbon-imageio Tr2TgaHandler.cpp:719-720), and StartSaving does not reject sizes over 65535, so those headers are corrupt. An existing file is opened without truncation, as in Save.'},
     {id:'sb',kind:'action',label:'StartBatch(rows): flush open batch, move window up',at:'m_currentOffset -= m_rowsPerBatch;',detail:'StartBatch(rows): flush any open batch, move the window up (m_currentOffset -= rows). Python only. Fails if StartSaving was not called, rows == 0 or rows > m_currentOffset. Resizes the batch buffer to rows × width × bytes per pixel. The implicit FlushBatch\'s result is ignored. FlushBatch\'s only C++ caller is this implicit flush; otherwise Python calls it.'},
     {id:'sr',kind:'action',label:'CopyFromRenderTargetRegion (tile): clip, MapForReading',at:'if( FAILED( hr = rt->GetRenderTarget().MapForReading( Tr2TextureSubresource( 0 ), data, srcPitch, renderContext ) ) )',detail:'CopyFromRenderTargetRegion (per tile): clip to window, MapForReading(mip 0), copy rows, Unmap. No C++ caller; Python only. Needs an open batch and the RT format equal to the saver\'s. Clips the rect to the RT and to the current window (image rows m_currentOffset … + rows), and returns S_OK without copying if the region is empty. MapForReading is the same DX12 path as above, with one GPU stall per tile. The extra bottom clamp at Tr2StreamingBitmapSaver.cpp:188 drops tile rows that lie inside the window when a tile starts above it: bottom = min(bottom, RT height − (m_currentOffset − offsetY)). For example, a 512-row tile with 256-row batches gives an empty first batch; see bugs.'},
@@ -6097,7 +6097,8 @@ function openFlow(id){
   hideTip();   // a click doesn't fire mouseleave — clear any overview/drill tooltip before navigating
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // reset selection when navigating (the renderer re-arms these)
   syncHash(id); view=id; backBtn.style.display='';
-  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; <b>'+esc(f.title)+'</b>'
+  const par=f.parent&&flowById[f.parent];   // a lane flow split out of an overview: the overview is a crumb too
+  crumb.innerHTML='<span class="pill" onclick="window.__home()">Overview</span> &nbsp;›&nbsp; '+(par?'<span class="pill" onclick="window.__openFlow(\''+par.id+'\')">'+esc(par.title)+'</span> &nbsp;›&nbsp; ':'')+'<b>'+esc(f.title)+'</b>'
     +' <span style="color:var(--muted)">· '+(PHASE_BY[f.phase]?PHASE_BY[f.phase].label:'')+'</span>';
   clearVp(); T={x:40,y:40,k:1}; applyT();
   if(f.kind==='sequence') renderSequence(f); else renderActivity(f);
@@ -6257,7 +6258,7 @@ function renderActivity(f){
   // ---- sizes: capped widths, wrapped labels (≤ 3 lines), fn symbol as a line inside the box, start/end labels wrapped under the circle
   nodes.forEach(n=>{ n._lbl=shortLabel(n); const L=n._lbl.length;
     if(n._ref){ const tl=shortLabel({label:(nById[n._refTo]||{}).label||''}); n._lbl='↩ '+(tl.length>28?tl.slice(0,27).replace(/\s+\S*$/,'')+'…':tl); n._w=Math.max(80,n._lbl.length*5.6+18); n._h=22; }
-    else if(n.kind==='start'||n.kind==='end'){ n._circ=true; n._tl=wrapLines(n._lbl,24,2); n._w=Math.max(90,Math.min(140,Math.max(...n._tl.map(s=>s.length))*5.6+12)); n._h=26+n._tl.length*12; }
+    else if(n.kind==='start'||n.kind==='end'){ n._circ=true; n._tl=wrapLines(n._lbl,24,2,n.sub?'⤵':''); n._w=Math.max(90,Math.min(140,Math.max(...n._tl.map(s=>s.length))*5.6+12)); n._h=26+n._tl.length*12; }
     else if(n.kind==='decision'){ n._w=Math.min(230,Math.max(110,L*6.2+30)); n._lines=wrapLines(n._lbl,Math.floor((n._w-30)/6.0),3,n.detail?'ⓘ':'').length; n._h=Math.max(44,22+13*n._lines); }
     else { n._w=Math.min(230,Math.max(130,L*6.6+22)); n._lines=wrapLines(n._lbl,Math.floor((n._w-14)/6.4),3,(n.sub?'⤵':'')+(n.detail?'ⓘ':'')).length;
       n._showFn=!!(n.fn&&!cvFnRedundant(n.fn,n._lbl)); n._h=Math.max(40,16+13*n._lines+(n._showFn?12:0)); } });
@@ -6334,7 +6335,7 @@ function renderActivity(f){
       ng.style.cursor='pointer'; ng.addEventListener('click',ev=>{ ev.stopPropagation(); const tg=nById[n._refTo]; if(tg) selectNode(tg); });
       ng.addEventListener('mouseenter',()=>{ focusActivity(n._refTo); showTipAt(ng,'loops back to: <b>'+esc((nById[n._refTo]||{}).label||'')+'</b> (click to select it)'); }); ng.addEventListener('mouseleave',()=>{ if(cfSelEdge) selectEdge(cfSelEdge); else focusActivity(cfSelNode); hideTip(); });
       nLayer.appendChild(ng); nodeEls[n.id]=ng; return; }
-    if(n._circ){ ng.appendChild(el('circle',{class:n.kind==='start'?'act-start':'act-end',cx:n.x,cy:n.y,r:12}));
+    if(n._circ){ ng.appendChild(el('circle',Object.assign({class:n.kind==='start'?'act-start':'act-end',cx:n.x,cy:n.y,r:12},n.sub?{stroke:'var(--accent)','stroke-width':2}:{})));
       const t=el('text',{x:n.x,y:n.y+26,'text-anchor':'middle','font-size':10,fill:'var(--muted)'}); n._tl.forEach((ln,i)=>{ const sp=el('tspan',{x:n.x,dy:i?12:0}); sp.textContent=ln; t.appendChild(sp); }); ng.appendChild(t);
     } else if(n.kind==='decision'){ const w=n._w, h=n._h;
       ng.appendChild(el('path',{class:'act-decision',d:'M'+n.x+','+(n.y-h/2)+' L'+(n.x+w/2)+','+n.y+' L'+n.x+','+(n.y+h/2)+' L'+(n.x-w/2)+','+n.y+' Z'}));
@@ -6343,7 +6344,7 @@ function renderActivity(f){
       ng.appendChild(el('rect',{class:'act-action'+(n.sub?' act-sub':''),x:n.x-w/2,y:n.y-h/2,width:w,height:h,rx:7,stroke:n.sub?'var(--accent)':'#5b6b7d'}));
       const t=el('text',{x:n.x,y:n.y-(n._showFn?6:0),'text-anchor':'middle','font-size':11}); wrapTextN(t,label,n.x,n.y-(n._showFn?6:0),w-14,3,13,6.4,(n.sub?'⤵':'')+(n.detail?'ⓘ':'')); ng.appendChild(t);
       if(n._showFn){ const ft=el('text',{x:n.x,y:n.y+h/2-8,'text-anchor':'middle','font-size':9,fill:'var(--muted)'}); ft.textContent=n.fn.length>36?n.fn.slice(0,35)+'…':n.fn; ng.appendChild(ft); } }
-    if(n.sub){ const st=flowById[n.sub], txt='↗ '+((st&&st.title)||n.sub), cw=Math.max(72, txt.length*5.4+16), cy=bot(n)+13;
+    if(n.sub){ const st=flowById[n.sub], txt='↗ '+((st&&st.title)||n.sub), cw=Math.max(72, txt.length*5.4+16), cy=n._circ?(n.y+26+12*(n._tl.length-1)+20):(bot(n)+13);   // a circle's label hangs below it, so its chip goes under the label
       const chip=el('g',{class:'act-chip'}); chip.style.display='none'; chip.appendChild(el('rect',{x:n.x-cw/2,y:cy-9,width:cw,height:18,rx:9}));
       const ct=el('text',{x:n.x,y:cy+3,'text-anchor':'middle'}); ct.textContent=txt; chip.appendChild(ct); chip.addEventListener('click',ev=>{ ev.stopPropagation(); openFlow(n.sub); }); ng.appendChild(chip); n._chip=chip; }
     const codeable=n.kind!=='start'&&n.kind!=='end'; ng.style.cursor='pointer';
@@ -6366,7 +6367,7 @@ function renderActivity(f){
     panel.innerHTML='<button class="close" onclick="window.__deselectNode()">×</button><h2>'+esc(rec.e.label||'(unlabelled edge)')+'</h2><span class="tag" style="background:#2a323d;color:#cbd5e1">edge</span><span class="tag" style="background:#222b36;color:#8b97a7">'+esc(f.title)+'</span>'
       +'<div class="pp"><b>from</b> '+esc(a.label||'')+'</div><div class="pp"><b>to</b> '+esc(b._ref?('↩ '+((nById[b._refTo]||{}).label||'')):(b.label||''))+'</div>'; }
   function selectNode(n){ cfSelNode=n.id; cfSelEdge=null; nodes.forEach(x=>{ if(nodeEls[x.id]) nodeEls[x.id].classList.remove('sel'); if(x._chip) x._chip.style.display='none'; });
-    nodeEls[n.id].classList.add('sel'); if(n._chip){ nLayer.appendChild(nodeEls[n.id]); n._chip.style.display=''; } focusActivity(n.id); selectNodePanel(f,n); }
+    nodeEls[n.id].classList.add('sel'); if(n._chip){ g.appendChild(nodeEls[n.id]); n._chip.style.display=''; }   /* above the edge-label layer, so the chip is never covered by a label */ focusActivity(n.id); selectNodePanel(f,n); }
   function deselectNode(){ cfSelNode=null; cfSelEdge=null; nodes.forEach(x=>{ if(nodeEls[x.id]) nodeEls[x.id].classList.remove('sel'); if(x._chip) x._chip.style.display='none'; }); focusActivity(null); selectFlowPanel(f); }
   cfFocus=focusActivity; cfDeselect=deselectNode; cfSelNode=null;
   // nearest-edge hover: every edge path is sampled once (straight edges, loop stubs, and the shared loop lanes); the pointer picks the closest sample within ~8 screen px

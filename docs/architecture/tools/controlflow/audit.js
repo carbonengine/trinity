@@ -136,6 +136,8 @@ for (const f of FLOWS){
   (f.related || []).forEach(r => { if (!byId[r]) badRef.push(f.id + '  related→' + r + '  (no such flow)'); });
   (f.nodes || []).forEach(n => { if (n.sub && !byId[n.sub]) badRef.push(f.id + '/' + n.id + '  sub→' + n.sub + '  (no such flow)'); });
   (f.steps || []).forEach(s => { if (s.sub && !byId[s.sub]) badRef.push(f.id + '/n' + s.n + '  sub→' + s.sub + '  (no such flow)'); });
+  if (f.parent){ const P = byId[f.parent]; const drillsIn = P && [...(P.nodes || []), ...(P.steps || []), ...(P.participants || [])].some(x => x.sub === f.id);
+    if (!P) badRef.push(f.id + '  parent→' + f.parent + '  (no such flow)'); else if (!drillsIn) badRef.push(f.id + '  parent→' + f.parent + '  (parent never drills into this flow)'); }
 }
 
 // --- report ---
