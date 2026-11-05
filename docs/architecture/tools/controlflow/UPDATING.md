@@ -147,6 +147,9 @@ Same recipe used for the existing 91 (keeps everything source-true):
    Each lane flow carries `parent:'<overview id>'` (drawn as a crumb in the header, so the overview is one click away)
    and its "entered from overview" start node(s) carry `sub:'<overview id>'` (the drill chip leads back); the audit
    checks that the parent really drills into the lane.
+   The overview groups each phase lane into topic groups: `GROUPS` (next to `PHASES` in the html) lists the group names per
+   phase in display order, and every top-level flow names one of its phase's groups in `group` (a lane flow has `parent`
+   instead and nests under its overview card behind the "n lanes" expander). The audit flags a missing or unknown group.
    Validators used by that pass live in `%TEMP%claude10alidate-*.js` (label limits, anchors preserved on a split / conversion).
 
 ## How the activity renderer lays a flow out (2026-11-05)

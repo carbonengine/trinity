@@ -45,6 +45,7 @@ function extractLiteral(name){
   return script.slice(start, k);
 }
 const FLOWS = eval('(' + extractLiteral('FLOWS') + ')');
+const GROUPS = eval('(' + extractLiteral('GROUPS') + ')');   // topic groups per phase (overview structure)
 const byId = {}; FLOWS.forEach(f => byId[f.id] = f);
 const REF = (script.match(/REF\s*=\s*['"]([^'"]+)['"]/) || [])[1] || '(unknown)';
 
@@ -136,6 +137,9 @@ for (const f of FLOWS){
   (f.related || []).forEach(r => { if (!byId[r]) badRef.push(f.id + '  related→' + r + '  (no such flow)'); });
   (f.nodes || []).forEach(n => { if (n.sub && !byId[n.sub]) badRef.push(f.id + '/' + n.id + '  sub→' + n.sub + '  (no such flow)'); });
   (f.steps || []).forEach(s => { if (s.sub && !byId[s.sub]) badRef.push(f.id + '/n' + s.n + '  sub→' + s.sub + '  (no such flow)'); });
+  if (!f.parent && !f.group) badRef.push(f.id + '  no group  (every top-level flow names a topic group of its phase; see GROUPS in the html)');
+  if (f.group && GROUPS[f.phase] && !GROUPS[f.phase].includes(f.group)) badRef.push(f.id + '  group "' + f.group + '"  (not listed under phase ' + f.phase + ' in GROUPS)');
+  if (f.parent && f.group) badRef.push(f.id + '  has both parent and group  (a lane flow nests under its overview; drop group)');
   if (f.parent){ const P = byId[f.parent]; const drillsIn = P && [...(P.nodes || []), ...(P.steps || []), ...(P.participants || [])].some(x => x.sub === f.id);
     if (!P) badRef.push(f.id + '  parent→' + f.parent + '  (no such flow)'); else if (!drillsIn) badRef.push(f.id + '  parent→' + f.parent + '  (parent never drills into this flow)'); }
 }

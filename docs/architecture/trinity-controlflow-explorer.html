@@ -61,6 +61,7 @@
   .fcard rect{transition:stroke .12s}
   .fcard:hover rect.card{stroke:var(--accent)}
   .lane-label{fill:var(--muted);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  .grp-label{fill:var(--muted);font-size:11px;font-weight:600;letter-spacing:.2px} .fcard.lane rect.card{fill:var(--bg)} .lane-pill{cursor:pointer} .lane-pill rect{fill:#1d2531;stroke:var(--line)} .lane-pill:hover rect{stroke:var(--accent)} .lane-pill text{font-size:10px;fill:var(--accent)}
   /* sequence */
   .seq-part{cursor:pointer} .seq-part rect{fill:var(--panel2);transition:stroke .12s} .seq-part.sel rect{stroke:var(--accent);stroke-width:2} .seq-part text{font-weight:600;font-size:12px}
   .lifeline{stroke:var(--line);stroke-dasharray:3 4}
@@ -177,6 +178,8 @@ const PHASES = [
   {id:'ondemand',label:'On-demand / Async', color:'#e0607f'},
 ];
 const PHASE_BY = {}; PHASES.forEach((p,i)=>{PHASE_BY[p.id]={...p,ord:i};});
+// topic groups inside each phase lane of the overview (display order); every top-level flow names one in `group`, lane flows (with `parent`) nest under their overview card
+const GROUPS = {'startup':['Engine & device bring-up','Ship construction (SOF)','Shader build'],'update':['Frame tick & scene update','Animation & controllers','Ship effect children','Weapons, swarms & damage','Simulation & streaming'],'render':['Frame pipeline & passes','Lighting & shadows','Volumetrics & atmosphere','Scene renderables','UI & debug','Backends & interiors'],'gpu':['Draw submission','DX12 backend'],'ondemand':['Resources & shaders','GPU memory & device','Picking','Ship assembly (Python)']};
 const SUBS = {  // short subsystem labels (for the participant tags / filter)
   scene:'Eve · Scene', object:'Eve · Objects', children:'Eve · Children', render:'Core-Render',
   rendergraph:'RenderJob', geometry:'Core-Geometry', anim:'Animation', hal:'trinityal (HAL)',
@@ -188,7 +191,7 @@ const SUBS = {  // short subsystem labels (for the participant tags / filter)
    Each codeable node is anchored to source by `fn` (a symbol) or `at` (an exact code substring). When the engine
    changes, re-sync this data: run `node docs/architecture/tools/controlflow/audit.js` and see that dir's UPDATING.md. */
 const FLOWS = [
-{ id:'render-graph',
+{ id:'render-graph', group:'Frame pipeline & passes',
   title:'Render-graph execution',
   kind:'activity',
   phase:'render',
@@ -236,7 +239,7 @@ const FLOWS = [
     {label:'Tr2RenderJobs.cpp',path:'trinity/RenderJob/Tr2RenderJobs.cpp'},
   ]
 },
-{ id:'frame-pipeline',
+{ id:'frame-pipeline', group:'Frame pipeline & passes',
   title:'Frame render pipeline',
   kind:'sequence',
   phase:'render',
@@ -286,7 +289,7 @@ const FLOWS = [
     {label:'Tr2PostProcessRenderer.cpp',path:'trinity/PostProcess/Tr2PostProcessRenderer.cpp'},
   ]
 },
-{ id:'object-update',
+{ id:'object-update', group:'Frame tick & scene update',
   title:'Space-object update',
   kind:'activity',
   phase:'update',
@@ -345,7 +348,7 @@ const FLOWS = [
     {label:'EveChildMesh.cpp',path:'trinity/Eve/SpaceObject/Children/EveChildMesh.cpp'},
   ]
 },
-{ id:'shadow-render',
+{ id:'shadow-render', group:'Lighting & shadows',
   title:'Shadow rendering',
   kind:'activity',
   phase:'render',
@@ -403,7 +406,7 @@ const FLOWS = [
     {label:'Tr2ShadowMap.cpp',path:'trinity/Tr2ShadowMap.cpp'},
   ]
 },
-{ id:'draw-submission',
+{ id:'draw-submission', group:'Draw submission',
   title:'Draw submission (renderable → GPU)',
   kind:'sequence',
   phase:'gpu',
@@ -447,7 +450,7 @@ const FLOWS = [
     {label:'Tr2GpuProfiler.cpp',path:'trinity/Tr2GpuProfiler.cpp'},
   ]
 },
-{ id:'resource-load',
+{ id:'resource-load', group:'Resources & shaders',
   title:'Async resource loading',
   kind:'activity',
   phase:'ondemand',
@@ -507,7 +510,7 @@ const FLOWS = [
     {label:'Tr2Mesh.cpp',path:'trinity/Tr2Mesh.cpp'},
   ]
 },
-{ id:'sof-build',
+{ id:'sof-build', group:'Ship construction (SOF)',
   title:'SOF ship build (DNA → object)',
   kind:'activity',
   phase:'startup',
@@ -593,7 +596,7 @@ const FLOWS = [
     {label:'EveMobile.cpp',path:'trinity/Eve/SpaceObject/EveMobile.cpp'},
   ]
 },
-{ id:'modular-parts',
+{ id:'modular-parts', group:'Ship assembly (Python)',
   title:'Modular-ship part lifecycle',
   kind:'activity',
   phase:'ondemand',
@@ -655,7 +658,7 @@ const FLOWS = [
     {label:'EveSpaceObjectChild.cpp',path:'trinity/Eve/SpaceObject/Children/EveSpaceObjectChild.cpp'},
   ]
 },
-{ id:'animation-skinning',
+{ id:'animation-skinning', group:'Animation & controllers',
   title:'Animation pose → skinning',
   kind:'activity',
   phase:'update',
@@ -716,7 +719,7 @@ const FLOWS = [
     {label:'EveSpaceObject2.cpp',path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp'},
   ]
 },
-{ id:'particle-sim',
+{ id:'particle-sim', group:'Simulation & streaming',
   title:'Particle simulation (CPU / GPU)',
   kind:'activity',
   phase:'update',
@@ -778,7 +781,7 @@ const FLOWS = [
     {label:'SetDrawParameters.fx',path:'shaders/Managed/Space/SpecialFX/Particles/Gpu/SetDrawParameters.fx'},
   ]
 },
-{ id:'controllers-state',
+{ id:'controllers-state', group:'Animation & controllers',
   title:'Controller state machines',
   kind:'activity',
   phase:'update',
@@ -831,7 +834,7 @@ const FLOWS = [
     {label:'Tr2ControllerReference.cpp',path:'trinity/Controllers/Tr2ControllerReference.cpp'},
   ]
 },
-{ id:'gpu-picking',
+{ id:'gpu-picking', group:'Picking',
   title:'GPU picking (async readback)',
   kind:'sequence',
   phase:'ondemand',
@@ -873,7 +876,7 @@ const FLOWS = [
     {label:'EvePicking.h',path:'trinity/Eve/EvePicking.h'},
   ]
 },
-{ id:'gdpr',
+{ id:'gdpr', group:'Draw submission',
   title:'GPU-driven rendering (GDPR)',
   kind:'activity',
   phase:'gpu',
@@ -924,7 +927,7 @@ const FLOWS = [
     {label:'Tr2ShaderProgramALDx12.cpp',path:'trinityal/dx12/Tr2ShaderProgramALDx12.cpp'},
   ]
 },
-{ id:'post-process',
+{ id:'post-process', group:'Frame pipeline & passes',
   title:'Post-processing',
   kind:'activity',
   phase:'render',
@@ -996,7 +999,7 @@ const FLOWS = [
     {label:'Tr2PostProcessRenderer.cpp',path:'trinity/PostProcess/Tr2PostProcessRenderer.cpp'},
   ]
 },
-{ id:'light-cull',
+{ id:'light-cull', group:'Lighting & shadows',
   title:'Tiled light culling',
   kind:'activity',
   phase:'render',
@@ -1044,7 +1047,7 @@ const FLOWS = [
     {label:'Tr2LightProfileRes.cpp',path:'trinity/Resources/Tr2LightProfileRes.cpp'},
   ]
 },
-{ id:'volumetrics',
+{ id:'volumetrics', group:'Volumetrics & atmosphere',
   title:'Volumetric froxel fog',
   kind:'activity',
   phase:'render',
@@ -1090,7 +1093,7 @@ const FLOWS = [
     {label:'ApplyFroxels.fx',path:'shaders/Managed/Space/SpecialFX/Volumetric/Fog/ApplyFroxels.fx'},
   ]
 },
-{ id:'rt-build',
+{ id:'rt-build', group:'Lighting & shadows',
   title:'Ray-tracing acceleration build',
   kind:'activity',
   phase:'render',
@@ -1131,7 +1134,7 @@ const FLOWS = [
     {label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'},
   ]
 },
-{ id:'reflection',
+{ id:'reflection', group:'Frame pipeline & passes',
   title:'Reflection probe capture',
   kind:'activity',
   phase:'render',
@@ -1176,7 +1179,7 @@ const FLOWS = [
     {label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'},
   ]
 },
-{ id:'main-pass',
+{ id:'main-pass', group:'Frame pipeline & passes',
   title:'Main pass composition',
   kind:'activity',
   phase:'render',
@@ -1211,7 +1214,7 @@ const FLOWS = [
     {label:'Tr2SSSSS.cpp',path:'trinity/Tr2SSSSS.cpp'},
   ]
 },
-{ id:'device-startup',
+{ id:'device-startup', group:'Engine & device bring-up',
   title:'GPU device startup (DX12)',
   kind:'activity',
   phase:'startup',
@@ -1262,7 +1265,7 @@ const FLOWS = [
     {label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'},
   ]
 },
-{ id:'upscaler-init',
+{ id:'upscaler-init', group:'Engine & device bring-up',
   title:'Upscaler / DLSS-G setup',
   kind:'activity',
   phase:'startup',
@@ -1322,7 +1325,7 @@ const FLOWS = [
     {label:'Tr2PrimaryRenderContextDx12.cpp',path:'trinityal/dx12/Tr2PrimaryRenderContextDx12.cpp'},
   ]
 },
-{ id:'frame-tick',
+{ id:'frame-tick', group:'Frame tick & scene update',
   title:'Device frame tick (DX12)',
   kind:'activity',
   phase:'update',
@@ -1393,7 +1396,7 @@ const FLOWS = [
     {label:'Tr2GpuResourcePool.cpp',path:'trinity/Tr2GpuResourcePool.cpp'},
   ]
 },
-{ id:'device-recovery',
+{ id:'device-recovery', group:'GPU memory & device',
   title:'Device lost & recovery (DX12)',
   kind:'activity',
   phase:'ondemand',
@@ -1455,7 +1458,7 @@ const FLOWS = [
     {label:'Tr2GpuBuffer.cpp',path:'trinity/Tr2GpuBuffer.cpp'},
   ]
 },
-{ id:'dx12-present',
+{ id:'dx12-present', group:'DX12 backend',
   title:'Present & frame pacing (DX12)',
   kind:'activity',
   phase:'gpu',
@@ -1509,7 +1512,7 @@ const FLOWS = [
     {label:'TriStepPresentSwapChain.cpp',path:'trinity/RenderJob/TriStepPresentSwapChain.cpp'},
   ]
 },
-{ id:'texture-lod',
+{ id:'texture-lod', group:'Simulation & streaming',
   title:'Texture LOD streaming',
   kind:'activity',
   phase:'update',
@@ -1568,7 +1571,7 @@ const FLOWS = [
     {label:'EveSpaceObject2.cpp',path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp'},
   ]
 },
-{ id:'ui-render',
+{ id:'ui-render', group:'UI & debug',
   title:'UI (Sprite2d) scene render',
   kind:'activity',
   phase:'render',
@@ -1657,7 +1660,7 @@ const FLOWS = [
     {label:'Tr2Sprite2dLineTrace.cpp',path:'trinity/Sprite2d/Tr2Sprite2dLineTrace.cpp'},
   ]
 },
-{ id:'impact-damage',
+{ id:'impact-damage', group:'Weapons, swarms & damage',
   title:'Impacts & damage overlay',
   kind:'activity',
   phase:'update',
@@ -1723,7 +1726,7 @@ const FLOWS = [
     {label:'EvePlanet.cpp',path:'trinity/Eve/EvePlanet.cpp'},
   ]
 },
-{ id:'turret-fire',
+{ id:'turret-fire', group:'Weapons, swarms & damage',
   title:'Turret targeting & firing',
   kind:'activity',
   phase:'update',
@@ -1781,7 +1784,7 @@ const FLOWS = [
     {label:'EveTurretAiming.cpp',path:'trinity/Eve/Turret/EveTurretAiming.cpp'},
   ]
 },
-{ id:'boosters',
+{ id:'boosters', group:'Ship effect children',
   title:'Ship boosters (EveBoosterSet2)',
   kind:'activity',
   phase:'update',
@@ -1824,7 +1827,7 @@ const FLOWS = [
     {label:'EveChildBoosterSet.cpp',path:'trinity/Eve/SpaceObject/Children/EveChildBoosterSet.cpp'},
   ]
 },
-{ id:'instanced-meshes',
+{ id:'instanced-meshes', group:'Scene renderables',
   title:'Shared instanced meshes',
   kind:'activity',
   phase:'render',
@@ -1873,7 +1876,7 @@ const FLOWS = [
     {label:'PerObjectData.fxh',path:'shaders/include/Carbon/SpaceScene/PerObjectData.fxh'},
   ]
 },
-{ id:'lensflare',
+{ id:'lensflare', group:'Volumetrics & atmosphere',
   title:'Lens flares & GPU occlusion',
   kind:'activity',
   phase:'render',
@@ -1923,7 +1926,7 @@ const FLOWS = [
     {label:'EveLensflare.fxh',path:'shaders/include/Carbon/SpaceScene/EveLensflare.fxh'},
   ]
 },
-{ id:'effect-compile',
+{ id:'effect-compile', group:'Shader build',
   title:'Effect compile & load (.fx → .sm)',
   kind:'activity',
   phase:'startup',
@@ -2043,7 +2046,7 @@ const FLOWS = [
     {label:'Tr2EffectDescription.cpp',path:'trinity/Shader/Tr2EffectDescription.cpp'},
   ]
 },
-{ id:'effect-binding',
+{ id:'effect-binding', group:'Resources & shaders',
   title:'Effect binding (permutations)',
   kind:'activity',
   phase:'ondemand',
@@ -2146,7 +2149,7 @@ const FLOWS = [
     {label:'Tr2Sprite2dScene.cpp',path:'trinity/Sprite2d/Tr2Sprite2dScene.cpp'},
   ]
 },
-{ id:'geometry-load',
+{ id:'geometry-load', group:'Resources & shaders',
   title:'Geometry load (CMF)',
   kind:'activity',
   phase:'ondemand',
@@ -2274,7 +2277,7 @@ const FLOWS = [
     {label:'TriGrannyRes.cpp',path:'trinity/Resources/TriGrannyRes.cpp'},
   ]
 },
-{ id:'sof-layout',
+{ id:'sof-layout', group:'Ship construction (SOF)',
   title:'SOF layout placement (extensions)',
   kind:'activity',
   phase:'startup',
@@ -2400,7 +2403,7 @@ const FLOWS = [
     {label:'EveModularObjectModifier.cpp',path:'trinity/Eve/SpaceObject/Children/EveModularObjectModifier.cpp'},
   ]
 },
-{ id:'curve-playback',
+{ id:'curve-playback', group:'Animation & controllers',
   title:'Curve-set playback (TriCurveSet)',
   kind:'activity',
   phase:'update',
@@ -2492,7 +2495,7 @@ const FLOWS = [
     {label:'TriCurveSet_Blue.cpp',path:'trinity/Curves/TriCurveSet_Blue.cpp'},
   ]
 },
-{ id:'swarm-behaviour',
+{ id:'swarm-behaviour', group:'Weapons, swarms & damage',
   title:'Swarm behaviour system',
   kind:'activity',
   phase:'update',
@@ -2574,7 +2577,7 @@ const FLOWS = [
     {label:'EveSwarm.cpp',path:'trinity/Eve/SpaceObject/EveSwarm.cpp'},
   ]
 },
-{ id:'volumetric-clouds',
+{ id:'volumetric-clouds', group:'Volumetrics & atmosphere',
   title:'Volumetric clouds / slices',
   kind:'activity',
   phase:'render',
@@ -2655,7 +2658,7 @@ const FLOWS = [
     {label:'Tr2TextureAnimation.cpp',path:'trinity/Tr2TextureAnimation.cpp'},
   ]
 },
-{ id:'ssao', title:'SSAO (CACAO / CORTAO)', kind:'activity', phase:'render', subs:['render','scene'],
+{ id:'ssao', group:'Frame pipeline & passes', title:'SSAO (CACAO / CORTAO)', kind:'activity', phase:'render', subs:['render','scene'],
   purpose:'EveSpaceSceneRenderDriver::Execute computes screen-space ambient occlusion right after RenderShadows and before the light-list update and the main pass. RenderSSAO runs the script-assigned Tr2SSAO (the driver\'s "SSAO" Blue attribute; no C++ code creates one), whose Filter takes one of two compute paths: CORTAO (a pack + main pass + optional two-pass blur over the depth and normal maps; the constructor default, as cortaoEnabled starts true) or AMD FidelityFX CACAO (deinterleaved prepare → optional adaptive importance map → 4 per-quadrant generate passes → edge-aware blur → apply or bilateral upsample). The result, or a 1×1 white EmptySSAO texture whenever SSAO is disabled, has no Tr2SSAO or hits an early-out, is registered as the global variable SSAOMap, which shaders bind by name during the main pass. After the main pass the driver unregisters SSAOMap (empty texture) and re-registers EmptySSAO at the end of Execute.',
   nodes:[
     {id:'s',kind:'start',label:'Execute (enabled, scene + camera set)',detail:'Execute (rendering enabled, scene + camera set).'},
@@ -2714,7 +2717,7 @@ const FLOWS = [
   ],
   related:['frame-pipeline','main-pass','shadow-render','rt-shadows'],
   sources:[{label:'Tr2SSAO.cpp',path:'trinity/Tr2SSAO.cpp'},{label:'EveSpaceSceneRenderDriver.cpp',path:'trinity/Eve/EveSpaceSceneRenderDriver.cpp'},{label:'Tr2SSAO_Blue.cpp',path:'trinity/Tr2SSAO_Blue.cpp'}] },
-{ id:'rt-shadows',
+{ id:'rt-shadows', group:'Lighting & shadows',
   title:'Ray-traced shadows',
   kind:'activity',
   phase:'render',
@@ -2805,7 +2808,7 @@ const FLOWS = [
     {label:'Denoise1D.fx',path:'shaders/Managed/Space/System/Denoise1D.fx'},
   ]
 },
-{ id:'missile-flight',
+{ id:'missile-flight', group:'Weapons, swarms & damage',
   title:'Missile flight & warheads',
   kind:'activity',
   phase:'update',
@@ -2930,7 +2933,7 @@ const FLOWS = [
     {label:'EveTurretSet.cpp',path:'trinity/Eve/Turret/EveTurretSet.cpp'},
   ]
 },
-{ id:'quad-renderer',
+{ id:'quad-renderer', group:'Scene renderables',
   title:'Shared quad renderer',
   kind:'activity',
   phase:'render',
@@ -3030,7 +3033,7 @@ const FLOWS = [
     {label:'EveSpriteSet.fxh',path:'shaders/include/Carbon/SpaceScene/EveSpriteSet.fxh'},
   ]
 },
-{ id:'eve-swarm',
+{ id:'eve-swarm', group:'Weapons, swarms & damage',
   title:'Fighter squads (EveSwarm boids)',
   kind:'activity',
   phase:'update',
@@ -3140,7 +3143,7 @@ const FLOWS = [
     {label:'EveSpaceScene.cpp',path:'trinity/Eve/EveSpaceScene.cpp'},
   ]
 },
-{ id:'impostor-atlas',
+{ id:'impostor-atlas', group:'Scene renderables',
   title:'Impostor billboards (atlas)',
   kind:'activity',
   phase:'render',
@@ -3255,7 +3258,7 @@ const FLOWS = [
     {label:'TriDevice.cpp',path:'trinity/TriDevice.cpp'},
   ]
 },
-{ id:'upscaler-probe',
+{ id:'upscaler-probe', group:'Engine & device bring-up',
   title:'Upscaler availability probe',
   kind:'activity',
   phase:'startup',
@@ -3357,7 +3360,7 @@ const FLOWS = [
     {label:'TriDevice_Blue.cpp',path:'trinity/TriDevice_Blue.cpp'},
   ]
 },
-{ id:'timeline-controller',
+{ id:'timeline-controller', group:'Animation & controllers',
   title:'Timeline controller',
   kind:'activity',
   phase:'update',
@@ -3435,7 +3438,7 @@ const FLOWS = [
     {label:'Tr2ActionCallback.cpp',path:'trinity/Controllers/Actions/Tr2ActionCallback.cpp'},
   ]
 },
-{ id:'fog-settings',
+{ id:'fog-settings', group:'Volumetrics & atmosphere',
   title:'Froxel fog settings blend',
   kind:'activity',
   phase:'render',
@@ -3518,7 +3521,7 @@ const FLOWS = [
     {label:'Volumetrics.fxh',path:'shaders/include/Carbon/SpaceScene/Volumetrics.fxh'},
   ]
 },
-{ id:'child-boosters',
+{ id:'child-boosters', group:'Ship effect children',
   title:'Modular-part boosters',
   kind:'activity',
   phase:'update',
@@ -3600,7 +3603,7 @@ const FLOWS = [
     {label:'EveBoosterSet2.cpp',path:'trinity/Eve/SpaceObject/Attachments/EveBoosterSet2.cpp'},
   ]
 },
-{ id:'child-turret',
+{ id:'child-turret', group:'Ship effect children',
   title:'Child turret (EveChildTurret)',
   kind:'activity',
   phase:'update',
@@ -3708,7 +3711,7 @@ const FLOWS = [
     {label:'EveTurretSet.cpp',path:'trinity/Eve/Turret/EveTurretSet.cpp'},
   ]
 },
-{ id:'interior-render',
+{ id:'interior-render', group:'Backends & interiors',
   title:'Interior scene render',
   kind:'activity',
   phase:'render',
@@ -3835,7 +3838,7 @@ const FLOWS = [
     {label:'Tr2InteriorScene_Blue.cpp',path:'trinity/Interior/Tr2InteriorScene_Blue.cpp'},
   ]
 },
-{ id:'engine-bootstrap',
+{ id:'engine-bootstrap', group:'Engine & device bring-up',
   title:'Engine bootstrap (import → tick)',
   kind:'sequence',
   phase:'startup',
@@ -3907,7 +3910,7 @@ const FLOWS = [
     {path:'trinity/TriDevice12.cpp',label:'TriDevice12.cpp'},
   ]
 },
-{ id:'main-window-input',
+{ id:'main-window-input', group:'GPU memory & device',
   title:'Main window & OS input',
   kind:'activity',
   phase:'ondemand',
@@ -4007,7 +4010,7 @@ const FLOWS = [
     {label:'TriDevice12.cpp',path:'trinity/TriDevice12.cpp'},
   ]
 },
-{ id:'background-pass',
+{ id:'background-pass', group:'Frame pipeline & passes',
   title:'Background pass (space backdrop)',
   kind:'activity',
   phase:'render',
@@ -4082,7 +4085,7 @@ const FLOWS = [
     {path:'trinity/Eve/EveSpaceScene_Blue.cpp',label:'EveSpaceScene_Blue.cpp'},
   ]
 },
-{ id:'debug-render',
+{ id:'debug-render', group:'UI & debug',
   title:'Debug rendering',
   kind:'activity',
   phase:'render',
@@ -4184,7 +4187,7 @@ const FLOWS = [
     {label:'TriStepRenderSceneDebug.cpp',path:'trinity/RenderJob/TriStepRenderSceneDebug.cpp'},
   ]
 },
-{ id:'texture-atlas',
+{ id:'texture-atlas', group:'Resources & shaders',
   title:'UI texture atlas',
   kind:'activity',
   phase:'ondemand',
@@ -4350,7 +4353,7 @@ const FLOWS = [
     {path:'trinity/Sprite2d/Tr2SpriteObject.cpp',label:'Tr2SpriteObject.cpp'},
   ]
 },
-{ id:'gpu-resource-pool',
+{ id:'gpu-resource-pool', group:'GPU memory & device',
   title:'GPU memory pools & allocators',
   kind:'activity',
   phase:'ondemand',
@@ -4559,7 +4562,7 @@ const FLOWS = [
     {from:'u1',to:'eOOM',label:'buffer missing: E_FAIL'},
   ]
 },
-{ id:'stretch-effects',
+{ id:'stretch-effects', group:'Ship effect children',
   title:'Stretch beam effects',
   kind:'activity',
   phase:'update',
@@ -4654,7 +4657,7 @@ const FLOWS = [
     {path:'trinity/Controllers/Actions/Tr2ActionOverlay.cpp',label:'Tr2ActionOverlay.cpp'},
   ]
 },
-{ id:'post-process-blend',
+{ id:'post-process-blend', group:'Frame tick & scene update',
   title:'Post-process volume blend',
   kind:'sequence',
   phase:'update',
@@ -4722,7 +4725,7 @@ const FLOWS = [
     {label:'ITr2PostProcessOwner.h',path:'trinity/PostProcess/ITr2PostProcessOwner.h'},
   ]
 },
-{ id:'sh-lighting',
+{ id:'sh-lighting', group:'Lighting & shadows',
   title:'SH secondary lighting',
   kind:'sequence',
   phase:'render',
@@ -4791,7 +4794,7 @@ const FLOWS = [
     {path:'shaders/include/Carbon/SpaceScene/PerObjectData.fxh',label:'PerObjectData.fxh'},
   ]
 },
-{ id:'decals',
+{ id:'decals', group:'Scene renderables',
   title:'Mesh-projected decals',
   kind:'activity',
   phase:'render',
@@ -4885,7 +4888,7 @@ const FLOWS = [
     {label:'TriGeometryRes.h',path:'trinity/Resources/TriGeometryRes.h'},
   ]
 },
-{ id:'virtual-camera',
+{ id:'virtual-camera', group:'Frame tick & scene update',
   title:'Cameras (virtual + classic)',
   kind:'activity',
   phase:'update',
@@ -4980,7 +4983,7 @@ const FLOWS = [
     {label:'EveCamera_Blue.cpp',path:'trinity/Eve/EveCamera_Blue.cpp'},
   ]
 },
-{ id:'tactical-ui',
+{ id:'tactical-ui', group:'UI & debug',
   title:'3-D tactical UI & brackets',
   kind:'activity',
   phase:'render',
@@ -5162,7 +5165,7 @@ const FLOWS = [
     {path:'trinity/Eve/UI/EveSpherePinIndexTree.cpp',label:'EveSpherePinIndexTree.cpp'},
   ]
 },
-{ id:'metal-dx11-frame',
+{ id:'metal-dx11-frame', group:'Backends & interiors',
   title:'Frame & Present (DX11 / Metal)',
   kind:'sequence',
   phase:'render',
@@ -5240,7 +5243,7 @@ const FLOWS = [
     {label:'trinity.cpp',path:'trinity/trinity.cpp'},
   ]
 },
-{ id:'dx12-pso',
+{ id:'dx12-pso', group:'DX12 backend',
   title:'DX12 pipeline states (PSO)',
   kind:'activity',
   phase:'gpu',
@@ -5335,7 +5338,7 @@ const FLOWS = [
     {path:'trinityal/Tr2DeviceResourceAL.cpp',label:'Tr2DeviceResourceAL.cpp'},
   ]
 },
-{ id:'socket-plug-binding',
+{ id:'socket-plug-binding', group:'Ship assembly (Python)',
   title:'Socket / plug / child-ref wiring',
   kind:'activity',
   phase:'ondemand',
@@ -5439,7 +5442,7 @@ const FLOWS = [
     {label:'EveSpaceObject2.cpp',path:'trinity/Eve/SpaceObject/EveSpaceObject2.cpp'},
   ]
 },
-{ id:'effect-propagator',
+{ id:'effect-propagator', group:'Ship effect children',
   title:'Effect propagator & instances',
   kind:'activity',
   phase:'update',
@@ -5545,7 +5548,7 @@ const FLOWS = [
     {label:'EveTurretSet.cpp',path:'trinity/Eve/Turret/EveTurretSet.cpp'},
   ]
 },
-{ id:'sprite2d-picking',
+{ id:'sprite2d-picking', group:'Picking',
   title:'UI (Sprite2d) hit testing',
   kind:'activity',
   phase:'ondemand',
@@ -5625,7 +5628,7 @@ const FLOWS = [
     {label:'TriDevice.cpp',path:'trinity/TriDevice.cpp'},
   ]
 },
-{ id:'scene-object-kinds',
+{ id:'scene-object-kinds', group:'Frame tick & scene update',
   title:'Scene object kinds (non-ship)',
   kind:'activity',
   phase:'update',
@@ -5836,7 +5839,7 @@ const FLOWS = [
     {label:'Tr2Transform.cpp',path:'trinity/Tr2Transform.cpp'},
   ]
 },
-{ id:'screenshot-readback',
+{ id:'screenshot-readback', group:'GPU memory & device',
   title:'Screenshot readback & bitmap save',
   kind:'activity',
   phase:'ondemand',
@@ -6056,33 +6059,54 @@ function showOverview(){
   cfSelNode=null; cfSelEdge=null; cfEdgeHover=null; cfSelMsg=null; cfSelPart=null; cfFocus=null; cfDeselect=null; cfSelectByQuery=null;   // no selection at the overview
   syncHash('overview'); view='overview'; backBtn.style.display='none'; panel.classList.add('hidden');
   crumb.innerHTML='Flow overview <span style="color:var(--muted)">· '+FLOWS.length+' flows</span>';
+  const keepT=arguments[0]===true?{...T}:null;   // re-render after a lane toggle keeps the pan / zoom
   clearVp();
-  const laneX=20, colW=250, gapX=22, gapY=16, cardH=66, top=54, laneGap=30;
+  const laneX=20, colW=250, gapX=22, gapY=16, cardH=66, top=54, laneGap=30, grpH=20, grpGap=8;
   const g=el('g',{}); vp.appendChild(g);
   let y=top;
+  const perRow=Math.max(1,Math.floor((W()-laneX-30)/(colW+gapX)));
+  const lanesOf=f=>FLOWS.filter(l=>l.parent===f.id&&passesFilter(l));
   PHASES.forEach(ph=>{
-    const flows=FLOWS.filter(f=>f.phase===ph.id && passesFilter(f));
-    if(!flows.length) return;
+    // phase lane → topic groups (GROUPS order; unknown names fall into "Other") → cards. An overview card is followed by its lane cards
+    // when expanded; a lane whose overview is filtered out stands on its own in the overview's group
+    const order=(GROUPS[ph.id]||[]).slice(), byGrp={};
+    FLOWS.filter(f=>f.phase===ph.id&&!f.parent).forEach(f=>{ const gn=order.includes(f.group)?f.group:'Other'; (byGrp[gn]=byGrp[gn]||[]).push(f); });
+    if(byGrp.Other) order.push('Other');
+    const groups=[];
+    order.forEach(gn=>{ const items=[]; (byGrp[gn]||[]).forEach(f=>{ const ls=lanesOf(f);
+        if(passesFilter(f)){ items.push({f,lanes:ls.length}); if(laneOpen.has(f.id)) ls.forEach(l=>items.push({f:l,lane:true})); }
+        else ls.forEach(l=>items.push({f:l,lane:true})); });
+      if(items.length) groups.push({gn,items}); });
+    if(!groups.length) return;
     const lbl=el('text',{x:laneX,y:y-14,class:'lane-label',fill:ph.color}); lbl.textContent=ph.label; g.appendChild(lbl);
-    const perRow=Math.max(1,Math.floor((W()-laneX-30)/(colW+gapX)));
-    flows.forEach((f,i)=>{ const cx=laneX+(i%perRow)*(colW+gapX), cy=y+Math.floor(i/perRow)*(cardH+gapY);
-      g.appendChild(flowCard(f,cx,cy,colW,cardH,ph.color)); });
-    const rows=Math.ceil(flows.length/perRow);
-    y += rows*(cardH+gapY) + laneGap;
+    groups.forEach(gr=>{
+      const gl=el('text',{x:laneX,y:y+8,class:'grp-label'}); gl.textContent=gr.gn+'  ·  '+gr.items.filter(it=>!it.lane).length; g.appendChild(gl); y+=grpH;
+      gr.items.forEach((it,i)=>{ const cx=laneX+(i%perRow)*(colW+gapX), cy=y+Math.floor(i/perRow)*(cardH+gapY);
+        g.appendChild(flowCard(it.f,cx,cy,colW,cardH,ph.color,it)); });
+      y += Math.ceil(gr.items.length/perRow)*(cardH+gapY) + grpGap; });
+    y += laneGap-grpGap;
   });
   if(!FLOWS.length){ const t=el('text',{x:laneX,y:top,fill:'var(--muted)'}); t.textContent='No flows loaded yet.'; g.appendChild(t); }
-  fitOverview(y);
+  if(keepT){ T=keepT; applyT(); } else fitOverview(y);
 }
-function flowCard(f,x,y,w,h,color){
-  const g=el('g',{class:'fcard'});
+let laneOpen=new Set(); try{ laneOpen=new Set(JSON.parse(localStorage.getItem('cfLaneOpen')||'[]')); }catch(e){}   // overview cards whose lane flows are expanded
+function toggleLanes(id){ if(laneOpen.has(id)) laneOpen.delete(id); else laneOpen.add(id); try{ localStorage.setItem('cfLaneOpen',JSON.stringify([...laneOpen])); }catch(e){} showOverview(true); }
+function flowCard(f,x,y,w,h,color,opt){ opt=opt||{};
+  if(opt.lane){ x+=18; w-=18; }   // a lane flow nests under its overview card: indented, ↳ in the title
+  const g=el('g',{class:'fcard'+(opt.lane?' lane':'')});
   g.appendChild(el('rect',{class:'card',x:x,y:y,width:w,height:h,rx:8,fill:'var(--panel2)',stroke:'var(--line)'}));
-  g.appendChild(el('rect',{x:x,y:y,width:4,height:h,rx:2,fill:color}));   // phase color stripe
-  const t1=el('text',{x:x+14,y:y+19,'font-weight':600,'font-size':13,fill:'var(--fg)'}); wrapLines(f.title,30,2).forEach((ln,i)=>{ const sp=el('tspan',{x:x+14,dy:i?14:0}); sp.textContent=ln; t1.appendChild(sp); }); g.appendChild(t1);
+  g.appendChild(el('rect',{x:x,y:y,width:4,height:h,rx:2,fill:color,opacity:opt.lane?0.45:1}));   // phase color stripe
+  const t1=el('text',{x:x+14,y:y+19,'font-weight':600,'font-size':13,fill:'var(--fg)'}); wrapLines((opt.lane?'↳ ':'')+f.title,30,2).forEach((ln,i)=>{ const sp=el('tspan',{x:x+14,dy:i?14:0}); sp.textContent=ln; t1.appendChild(sp); }); g.appendChild(t1);
   const t2=el('text',{x:x+14,y:y+52,'font-size':10.5,fill:'var(--muted)'});
-  t2.textContent=(f.kind==='sequence'?'⇄ sequence':'▸ activity')+' · '+(f.subs||[]).map(s=>(SUBS[s]||s)).slice(0,2).join(', ');
+  let t2s=(f.kind==='sequence'?'⇄ sequence':'▸ activity')+' · '+(f.subs||[]).map(s=>(SUBS[s]||s)).slice(0,2).join(', ');
+  if(opt.lanes){ const maxc=Math.floor((w-24-((String(opt.lanes).length+8)*5.6+14))/5.6); if(t2s.length>maxc) t2s=t2s.slice(0,Math.max(8,maxc-1)).replace(/[ ,·]+$/,'')+'…'; }   // keep clear of the lane pill
+  t2.textContent=t2s;
   g.appendChild(t2);
   const cnt=(f.steps?f.steps.length:(f.nodes?f.nodes.length:0));
-  const t3=el('text',{x:x+w-10,y:y+52,'text-anchor':'end','font-size':10,fill:'var(--muted)'}); t3.textContent=cnt+' steps'; g.appendChild(t3);
+  if(opt.lanes){ const open=laneOpen.has(f.id), txt=(open?'▾ ':'▸ ')+opt.lanes+' lane'+(opt.lanes>1?'s':''), pw=txt.length*5.6+14;   // expander: shows / hides the lane flows under this overview
+    const pill=el('g',{class:'lane-pill'}); pill.appendChild(el('rect',{x:x+w-10-pw,y:y+42,width:pw,height:16,rx:8})); const pt=el('text',{x:x+w-10-pw/2,y:y+54,'text-anchor':'middle'}); pt.textContent=txt; pill.appendChild(pt);
+    pill.addEventListener('click',ev=>{ ev.stopPropagation(); hideTip(); toggleLanes(f.id); }); g.appendChild(pill); }
+  else { const t3=el('text',{x:x+w-10,y:y+52,'text-anchor':'end','font-size':10,fill:'var(--muted)'}); t3.textContent=cnt+' steps'; g.appendChild(t3); }
   g.addEventListener('click',ev=>{ev.stopPropagation(); openFlow(f.id);});
   g.addEventListener('mousemove',ev=>showTip(ev,'<b>'+f.title+'</b><br>'+(f.purpose||'')));
   g.addEventListener('mouseleave',hideTip);
