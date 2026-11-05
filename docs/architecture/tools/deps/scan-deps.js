@@ -107,11 +107,52 @@ const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1] || (a[0] < b[
 const edges = Object.values(edge).sort((a, b) => b.n - a.n).map(e => ({ from: e.from, to: e.to, n: e.n, headers: top(e.headers, 15), includers: top(e.includers, 15), distinctHeaders: Object.keys(e.headers).length, distinctIncluders: Object.keys(e.includers).length }));
 const uses = Object.values(use).sort((a, b) => b.n - a.n).map(u => ({ from: u.from, to: u.to, n: u.n, files: Object.keys(u.files).length, types: top(u.types, 15), topFiles: top(u.files, 15), distinctTypes: Object.keys(u.types).length }));
 const ref = /const REPO='([^']+)', REF='([^']+)'/.exec(data.html);
+// --- flow hand-offs: the third measure. Every codeable step of the control-flow explorer's flows is placed in a subsystem
+//     (the class named in its fn when the architecture catalogue knows it, else the file its anchor resolves to, else the
+//     flow's subsystem tag), and each edge / consecutive message whose two ends sit in different subsystems counts one hand-off.
+const cf = require('../controlflow/audit');
+const classSub = {};
+data.SUBSYS.forEach(s => (s.classes || []).forEach(c => { classSub[c.n] = s.id; }));
+Object.entries(data.MORE || {}).forEach(([sid, rows]) => (rows || []).forEach(r => { if (!classSub[r[0]]) classSub[r[0]] = sid; }));
+Object.assign(classSub, map.classOverrides || {});
+const TAGSUB = { scene: 'Eve-Support', object: 'Eve-Objects', children: 'Eve-Children', render: 'Core-Render', rendergraph: 'RenderJob', geometry: 'Core-Geometry', anim: 'Core-Animation', hal: 'trinityal', resources: 'Resources', shader: 'Shader', particle: 'Particle', post: 'PostProcess', controllers: 'Controllers', sof: 'Eve-Objects', picking: 'Eve-Support', shadercompiler: 'ShaderCompiler' };
+function stepSub(files, fn, at, label, tag){
+  const m = /^([A-Za-z_][A-Za-z0-9_]*)::/.exec(fn || ''); if (m && classSub[m[1]]) return { sub: classSub[m[1]], via: 'class' };
+  let r = null; try { r = cf.resolve(files, fn, at, label); } catch (e) {}
+  const file = r && r.status === 'OK' ? (r.file || (r.first && r.first.file)) : null;
+  const s = file ? classify(file) : null; if (s) return { sub: s, via: 'file' };
+  if (tag && TAGSUB[tag]) return { sub: TAGSUB[tag], via: 'tag' };
+  return null;
+}
+const hand = {}, subFlowMap = {}, via = {}; let placed = 0, unplaced = 0;
+for (const f of cf.FLOWS){
+  const files = cf.loadFiles(f), tag = (f.subs || [])[0], subOf = {};
+  const touch = s => { (subFlowMap[s] = subFlowMap[s] || {})[f.id] = (subFlowMap[s][f.id] || 0) + 1; };
+  const add = (a, b, from, to) => { if (!a || !b || a === b) return; const k = a + '|' + b; const h = (hand[k] = hand[k] || { from: a, to: b, n: 0, flows: {}, samples: [] });
+    h.n++; h.flows[f.id] = (h.flows[f.id] || 0) + 1; if (h.samples.length < 12) h.samples.push([f.id, from, to]); };
+  const place = r => { if (!r){ unplaced++; return null; } placed++; via[r.via] = (via[r.via] || 0) + 1; touch(r.sub); return r.sub; };
+  if (f.kind === 'activity'){
+    (f.nodes || []).forEach(n => { if (n.kind === 'start' || n.kind === 'end') return; const s = place(stepSub(files, n.fn, n.at, n.label, tag)); if (s) subOf[n.id] = s; });
+    const lbl = id => { const n = (f.nodes || []).find(x => x.id === id); return n ? (n.label || id) : id; };
+    (f.edges || []).forEach(e => add(subOf[e.from], subOf[e.to], lbl(e.from), lbl(e.to)));
+  } else if (f.kind === 'sequence'){
+    const parts = f.participants || []; let prev = null, prevLbl = null;
+    (f.steps || []).slice().sort((a, b) => a.n - b.n).forEach(s => { if (!s.label) return; const toP = parts.find(x => x.id === s.to) || {}; const pl = toP.label || '';
+      const symFor = (/^[A-Z][A-Za-z0-9_]*$/.test(pl) ? pl + '::' : '') + s.label;
+      const sub = place(stepSub(files, symFor, s.at, undefined, toP.sub || tag)); if (!sub) return;
+      if (prev) add(prev, sub, prevLbl, s.label); prev = sub; prevLbl = s.label; });
+  }
+}
+const title = id => (cf.byId[id] || {}).title || id;
+const flows = Object.values(hand).sort((a, b) => b.n - a.n).map(h => ({ from: h.from, to: h.to, n: h.n, flows: Object.keys(h.flows).length, topFlows: top(h.flows, 15).map(([id, n]) => [id, title(id), n]), samples: h.samples }));
+const subFlows = {}; Object.entries(subFlowMap).forEach(([s, m]) => { subFlows[s] = top(m, 400).map(([id, n]) => [id, title(id), n]); });
+
 const out = {
   repo: ref ? ref[1] : 'carbonengine/trinity', ref: ref ? ref[2] : '', generated: new Date().toISOString().slice(0, 10),
   layers: layerOrder.map(id => ({ id, label: data.LAYERS[id].label, color: data.LAYERS[id].color })),
   subsystems: subs.map(s => ({ ...s, files: subFiles[s.id] || 0, loc: subLoc[s.id] || 0 })),
-  edges, uses,
+  edges, uses, flows, subFlows,
+  flowStats: { flows: cf.FLOWS.length, placed, unplaced, via },
   typeNames: typeNames.length,
   unresolved: top(unresolvedTop, 25).map(([seg, n]) => ({ seg, n })),
   unclassified: unclassified.sort(),
@@ -125,6 +166,7 @@ const mutual = edges.filter(e => edges.some(o => o.from === e.to && o.to === e.f
 console.log(`scanned ${files.length} tracked sources (${unclassified.length} unclassified) → ${edges.length} subsystem pairs, ${edges.reduce((s, e) => s + e.n, 0)} cross-subsystem includes`);
 console.log(`upward (lower layer includes higher): ${upward.length} pairs — ` + upward.map(e => e.from + '→' + e.to + '(' + e.n + ')').join(', '));
 console.log(`mutual pairs: ${mutual.length} — ` + mutual.map(e => e.from + '⇄' + e.to).join(', '));
+console.log(`flow hand-offs: ${flows.length} subsystem pairs, ${flows.reduce((s, e) => s + e.n, 0)} hand-offs over ${cf.FLOWS.length} flows; steps placed ${placed} (class ${via.class || 0} / file ${via.file || 0} / tag ${via.tag || 0}), unplaced ${unplaced}`);
 console.log('top unresolved include roots: ' + out.unresolved.slice(0, 12).map(u => u.seg + '(' + u.n + ')').join(', '));
 if (Object.keys(ambiguous).length) console.log('ambiguous includes (not counted): ' + Object.keys(ambiguous).length + ' e.g. ' + Object.keys(ambiguous).slice(0, 5).join(', '));
 if (unclassified.length) console.log('unclassified files: ' + unclassified.slice(0, 10).join(', ') + (unclassified.length > 10 ? ' …' : ''));

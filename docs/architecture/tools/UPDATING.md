@@ -140,7 +140,7 @@ node docs/architecture/tools/deps/scan-deps.js            # summary only (upward
 node docs/architecture/tools/deps/scan-deps.js --write    # also splices `const DEPS = …` into the HTML (run after a REF bump)
 ```
 
-Two measures, switchable in the page header (type references is the default). **#include edges** count every `#include` in a tracked source whose target
+Three measures, switchable in the page header (type references is the default). **#include edges** count every `#include` in a tracked source whose target
 file the classifier (`subsystem-map.js` + `overrides.json`, so exactly the explorer's own file → subsystem map; a
 `X_Blue.cpp` shim counts for X's subsystem) puts in another subsystem; Blue headers (`<IBlue*.h>`, `<Blue*.h>`, …) count
 towards the Blue pseudo-subsystem; `StdAfx.h` is skipped. That skip is the measure's blind spot: trinity gets TrinityAL
@@ -150,5 +150,10 @@ generic nested names such as `Type` / `Entry` / `Attribute` excluded, ShaderComp
 include one of its headers because its `Vector4` shadows the math type) and see through the precompiled header. The
 scanner's summary also lists curated `deps` of the explorer that have no measured include behind them (mostly Blue /
 trinityal, i.e. the PCH blind spot) and measured pairs with ≥ 5 includes the curation lacks — review those when
-re-syncing `SUBSYS`. Unclassified files (a dozen flat `trinity/*` helpers: StdAfx, version, resource.h, …) and unresolved
+re-syncing `SUBSYS`. **flow hand-offs** is the runtime measure: every codeable step of the control-flow explorer's 91 flows is
+placed in a subsystem (the class named in its `fn` when the architecture catalogue knows it, else the file its anchor
+resolves to via the control-flow audit's own resolver, else the flow's subsystem tag), and each activity edge /
+consecutive sequence message between steps of different subsystems counts one hand-off; the panel links each pair's
+flows into the control-flow explorer and lists the flows through a subsystem. `tools/controlflow/audit.js` is therefore a
+module too (exports FLOWS / resolve / loadFiles; the report still runs when executed directly). Unclassified files (a dozen flat `trinity/*` helpers: StdAfx, version, resource.h, …) and unresolved
 includes (vendor / generated headers) are listed in the page's start panel, not drawn.

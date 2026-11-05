@@ -106,6 +106,11 @@ function wrongClassDef(files, sym){
   return { file: live[bm.fi].path, line: bm.line + 1, text: text(bm).trim().slice(0, 90) };
 }
 
+// resolver + data for other tools (tools/deps/scan-deps.js uses resolve() to place every flow step in a subsystem);
+// the report below runs only when this file is executed directly
+module.exports = { ROOT, HTML, REF, FLOWS, byId, GROUPS, tracked, resolve, wrongClassDef, loadFiles, extractLiteral };
+if (require.main === module) runAudit();
+function runAudit(){
 // classify every codeable node/message across every flow
 const broken = [], tree = [], structural = [], badRef = [], missingSrc = [], wrongFn = [];
 let okCount = 0, nodeCount = 0, downstream = 0;
@@ -178,3 +183,4 @@ structural.forEach(x => P('    · ' + x));
 const problems = broken.length + badRef.length + missingSrc.length + wrongFn.length;
 P('\n' + (problems ? ('!!! ' + problems + ' problem(s) to fix') : 'ALL GOOD — every declared anchor resolves, all cross-refs + source files valid'));
 process.exitCode = problems ? 1 : 0;
+}

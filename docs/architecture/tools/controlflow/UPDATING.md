@@ -166,6 +166,9 @@ open the side panel; a hovered or selected edge is never dimmed. Nothing in the 
 
 ## Tools
 
+`audit.js` is also a module: `tools/deps/scan-deps.js` requires it for `resolve()` / `FLOWS` to compute the dependency
+matrix's flow hand-off measure; the report runs only when the script is executed directly.
+
 | Script | Purpose |
 | --- | --- |
 | `audit.js` | Re-run the explorer's own `cv*` resolver over the local tree and report broken anchors, `Class::name` anchors that open another class's definition (WRONG-CLASS), dangling `sub`/`related`/edges, and missing/untracked `sources`. Read-only; exits non-zero on real problems. `CF_EXPLORER_HTML=<path>` overrides the target HTML. |
