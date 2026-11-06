@@ -164,11 +164,11 @@ A fourth page: everything Trinity exposes to Python, grouped by subsystem — cl
 flags R / W / P persisted / N notify / H hidden / E enum, doc), properties, methods, mapped interfaces and the exposure
 inherited through `EXPOSURE_CHAINTO`, the module-level `MAP_FUNCTION`s, the registered enums, the
 `BLUE_DEFINE_EXCEPTION`s, the singletons and helpers of the `trinity` Python package (`trinity.device`, `trinity.Load` …),
-and for every entry a runnable example plus where the EVE Python code uses it. Generated in three steps:
+and for every entry a runnable example plus where the Frontier Python code uses it. Generated in three steps:
 
 ```
 node docs/architecture/tools/pyapi/scan-pyapi.js --json                                 # exposure macros → pyapi.json (input of the next step)
-node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophv-wfh_streams    # call sites in the EVE Python workspace → usages.json
+node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophv-wfh_streams    # call sites in the Frontier Python workspace → usages.json
 node docs/architecture/tools/pyapi/scan-pyapi.js --write                                # splice `const API = …` (with usages.json) into the HTML
 ```
 

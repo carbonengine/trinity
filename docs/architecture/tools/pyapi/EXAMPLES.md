@@ -61,4 +61,4 @@ standard they follow and the way to add or change one.
 ```
 `usage` is the class-level example (how to get an instance and do something small). `attributes` are optional and only
 for attributes whose read / write deserves more than the generic two-liner. The first set (v8.0.0, 2026-11-06) was
-written per subsystem from the API data plus real EVE call sites, checked by the validator, and not run in a client.
+written per subsystem from the API data plus real Frontier call sites, checked by the validator, and not run in a client.

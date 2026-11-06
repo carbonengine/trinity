@@ -110025,7 +110025,7 @@
      "snippet": "result = obj.ProcessMessages()  → bool",
      "example": "import trinity\nobj = trinity.mainWindow  # the Tr2MainWindow singleton\nresult = obj.ProcessMessages()\nprint(result)  # bool",
      "exampleKind": "none",
-     "why": "Only for standalone Trinity hosts; inside the EVE client / Graphite (exefile) the message loop already runs and the docs say not to call it there."
+     "why": "Only for standalone Trinity hosts; inside the client / Graphite (exefile) the message loop already runs and the docs say not to call it there."
     },
     {
      "name": "GetHwndAsLong",
@@ -147760,7 +147760,7 @@
      "snippet": "result = obj.CreateWindowedDevice(hwnd, width, height, presentInterval, adapter)  # hwnd: int, width: Optional[int], height: Optional[int], presentInterval: Optional[int], adapter: Optional[int]  → None",
      "example": "import trinity\nobj = trinity.device  # the TriDevice singleton\nhwnd = 0\nwidth = None\nheight = None\npresentInterval = None\nadapter = None\nresult = obj.CreateWindowedDevice(hwnd, width, height, presentInterval, adapter)\nprint(result)  # None",
      "exampleKind": "none",
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it"
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it"
     },
     {
      "name": "CreateFullScreenDevice",
@@ -147799,7 +147799,7 @@
      "snippet": "result = obj.CreateFullScreenDevice(hwnd, width, height, presentInterval)  # hwnd: int, width: Optional[int], height: Optional[int], presentInterval: Optional[int]  → None",
      "example": "import trinity\nobj = trinity.device  # the TriDevice singleton\nhwnd = 0\nwidth = None\nheight = None\npresentInterval = None\nresult = obj.CreateFullScreenDevice(hwnd, width, height, presentInterval)\nprint(result)  # None",
      "exampleKind": "none",
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it"
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it"
     },
     {
      "name": "CreateWindowlessDevice",
@@ -147817,7 +147817,7 @@
      "snippet": "result = obj.CreateWindowlessDevice()  → None",
      "example": "import trinity\nobj = trinity.device  # the TriDevice singleton\nresult = obj.CreateWindowlessDevice()\nprint(result)  # None",
      "exampleKind": "none",
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it"
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it"
     },
     {
      "name": "Render",

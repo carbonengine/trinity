@@ -764,17 +764,17 @@
    "name": "TriDevice",
    "methods": [
     {
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it",
      "name": "CreateWindowedDevice",
      "example": null
     },
     {
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it",
      "name": "CreateFullScreenDevice",
      "example": null
     },
     {
-     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "why": "creates the device itself; in the client and Graphite trinity.device already exists and calling this would replace it",
      "name": "CreateWindowlessDevice",
      "example": null
     },

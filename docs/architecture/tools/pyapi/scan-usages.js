@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Finds where the exposed Python API is used in the EVE Python code (a synced Perforce workspace, searched locally — no
+// Finds where the exposed Python API is used in the Frontier Python code (a synced Perforce workspace, searched locally — no
 // p4 commands) and writes usages.json next to this script; scan-pyapi.js --write embeds it into the page.
 //
 //   node docs/architecture/tools/pyapi/scan-usages.js <workspace root> [--dirs eve,carbon,packages,platformtools,evemark]

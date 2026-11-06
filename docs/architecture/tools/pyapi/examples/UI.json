@@ -108,7 +108,7 @@
     {
      "name": "ProcessMessages",
      "example": null,
-     "why": "Only for standalone Trinity hosts; inside the EVE client / Graphite (exefile) the message loop already runs and the docs say not to call it there."
+     "why": "Only for standalone Trinity hosts; inside the client / Graphite (exefile) the message loop already runs and the docs say not to call it there."
     },
     {
      "name": "GetHwndAsLong",

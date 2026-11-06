@@ -2,9 +2,9 @@
 // Enumerates Trinity's Python-facing surface from the Blue exposure macros and (with --write) splices it into
 // docs/architecture/trinity-python-api.html as `const API = {...}`.
 //
-//   node docs/architecture/tools/pyapi/scan-pyapi.js [--workspace <EVE python workspace>] [--stub <stub.py>] [--json] [--write]
+//   node docs/architecture/tools/pyapi/scan-pyapi.js [--workspace <Frontier python workspace>] [--stub <stub.py>] [--json] [--write]
 //
-//   --workspace  a synced EVE Python workspace (default C:/Perforce/christophv-wfh_streams when present): adds the singletons
+//   --workspace  a synced Frontier Python workspace (default C:/Perforce/christophv-wfh_streams when present): adds the singletons
 //                and helpers of packages/trinity (trinity.device, trinity.Load, …) and, when usages.json exists next to this
 //                script (made by scan-usages.js), the call sites of every class / method / function / attribute
 //   --stub       the generated module stub (default <workspace>/packages/stubgen/stubs/_trinity_dx12_internal_stub.py):
