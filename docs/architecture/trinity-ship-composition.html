@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trinity · What a ship is made of</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1b2028; --line:#2b323c; --fg:#e6edf3; --muted:#8b97a7;
+    --accent:#4ea1ff; --accent-dim:#12324a; --sof:#4ea1ff; --client:#e0a93b; --engine:#9b7bff; --data:#5fd3a0; --hot:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap;z-index:5}
+  header h1{font-size:15px;margin:0;white-space:nowrap}
+  header h1 small{color:var(--muted);font-weight:400;font-size:11px}
+  header h1 .ver{display:inline-block;font-size:10.5px;font-weight:600;color:var(--accent);text-decoration:none;background:var(--accent-dim);border:1px solid var(--accent);border-radius:10px;padding:1px 7px;margin-left:6px;vertical-align:middle}
+  header h1 .ver:hover{background:var(--accent);color:#06121f}
+  button{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px}
+  button:hover{border-color:var(--accent)} button.on{border-color:var(--accent);background:var(--accent-dim)}
+  .seg{display:inline-flex} .seg button{border-radius:0;margin-left:-1px} .seg button:first-child{border-radius:6px 0 0 6px;margin-left:0} .seg button:last-child{border-radius:0 6px 6px 0}
+  .seg button.on{color:var(--fg);font-weight:600;position:relative;z-index:1}
+  .node .only{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:0 6px;margin-left:6px}
+  .ctl{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+  .ctl label{display:flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+  .ctl select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font-size:12px;max-width:420px}
+  .spacer{flex:1}
+  #summary{color:var(--muted);font-size:12px}
+  main{flex:1;position:relative;overflow:hidden}
+  #treeWrap{position:absolute;inset:0;overflow:auto;padding:14px 370px 24px 16px}
+  #panel{position:absolute;top:12px;right:12px;width:350px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;z-index:4}
+  #panel h2{font-size:14px;margin:0 0 6px} #panel h3{font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  #panel .pp{color:#c7d0da;margin:4px 0;line-height:1.45}
+  #panel ul{margin:4px 0;padding-left:18px} #panel li{margin:2px 0;line-height:1.35}
+  #panel a{color:var(--accent);text-decoration:none} #panel a:hover{text-decoration:underline}
+  #panel .close{float:right;border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;padding:0 2px}
+  #panel code,.tree code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:#c7d0da}
+  .tag{display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;margin-right:4px;background:#222b36;color:#8b97a7;vertical-align:middle}
+  .tag.sof{background:#12324a;color:var(--sof)} .tag.client{background:#3a2d10;color:var(--client)} .tag.engine{background:#2a2050;color:var(--engine)} .tag.data{background:#133a2c;color:var(--data)}
+  /* pipeline strip */
+  #pipe{display:flex;gap:0;align-items:stretch;margin:0 0 14px;flex-wrap:wrap}
+  #pipe .st{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:150px;max-width:230px;margin:0 10px 8px 0;position:relative;cursor:pointer}
+  #pipe .st:hover,#pipe .st.sel{border-color:var(--accent)}
+  #pipe .st:after{content:"→";position:absolute;right:-11px;top:9px;color:var(--muted)} #pipe .st:last-child:after{content:""}
+  #pipe .st b{display:block;font-size:12px;margin-bottom:2px} #pipe .st span{color:var(--muted);font-size:11px;line-height:1.35;display:block}
+  /* tree */
+  .tree{list-style:none;margin:0;padding:0}
+  .tree ul{list-style:none;margin:0;padding-left:18px;border-left:1px solid var(--line)}
+  .tree li{margin:1px 0}
+  .node{display:flex;align-items:center;gap:7px;padding:3px 6px;border-radius:6px;cursor:pointer;min-height:24px}
+  .node:hover{background:var(--panel2)} .node.sel{background:var(--accent-dim);outline:1px solid var(--accent)}
+  .node .tw{width:12px;color:var(--muted);font-size:10px;flex:none;text-align:center} .node .tw.leaf{opacity:.25}
+  .node .lab{font-weight:600} .node .cls{color:var(--muted);font-size:11.5px}
+  .node .cnt{margin-left:auto;font-variant-numeric:tabular-nums;font-size:11.5px;color:#c7d0da;white-space:nowrap;padding-left:10px}
+  .node .cnt.zero{color:#4b5563} .node .cnt b{color:var(--fg)}
+  .node .org{width:7px;height:7px;border-radius:50%;flex:none}
+  .org.sof{background:var(--sof)} .org.client{background:var(--client)} .org.engine{background:var(--engine)} .org.data{background:var(--data)}
+  .dim{opacity:.45}
+  /* survey */
+  #survey{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-width:900px}
+  #survey h2{font-size:13px;margin:0 0 4px} #survey .pp{color:var(--muted);font-size:12px;margin:0 0 8px}
+  .bar{display:grid;grid-template-columns:170px 1fr 60px;gap:8px;align-items:center;font-size:11.5px;margin:2px 0}
+  .bar .b{height:9px;background:var(--accent-dim);border-radius:4px;overflow:hidden} .bar .b i{display:block;height:100%;background:var(--accent)}
+  .bar .n{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  footer{padding:7px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:11.5px;display:flex;gap:18px;flex-wrap:wrap}
+  footer .lg{display:flex;align-items:center;gap:5px}
+  footer .lg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+  #note{color:var(--muted);font-size:12px;max-width:900px;margin:0 0 12px;line-height:1.5}
+  #note a,footer a{color:var(--accent);text-decoration:none}
+  /* narrow panes: the tree takes the full width and the detail panel docks at the bottom instead of the right */
+  @media (max-width: 900px){
+    #treeWrap{padding:12px 16px 24px}
+    #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:55%}
+    .node .cls{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Trinity Engine <small>· what a ship is made of</small> <a class="ver" id="ver" href="#" target="_blank" rel="noopener">v?</a></h1>
+  <div class="ctl">
+    <span class="seg" id="gameSeg" title="Which game's SOF data and client code the page shows"></span>
+    <label>example <select id="exSel"></select></label>
+    <label><input type="checkbox" id="onlyPresent"> only parts this example has</label>
+    <button id="expandAll">expand all</button><button id="collapseAll">collapse</button>
+  </div>
+  <div class="spacer"></div>
+  <div id="summary"></div>
+</header>
+<main>
+  <div id="treeWrap">
+    <div id="pipe"></div>
+    <div id="note"></div>
+    <ul class="tree" id="tree"></ul>
+    <div id="survey"></div>
+  </div>
+  <div id="panel" style="display:none"></div>
+</main>
+<footer>
+  <span class="lg"><i style="background:var(--sof)"></i> built by the factory (EveSOF::BuildFromDNA)</span>
+  <span class="lg"><i style="background:var(--client)"></i> attached by the client's Python</span>
+  <span class="lg"><i style="background:var(--engine)"></i> created by the engine at runtime</span>
+  <span class="lg"><i style="background:var(--data)"></i> data the build reads</span>
+  <span>Click a part for where it comes from, its class, and the flows that touch it. Counts are for the selected example ship, read from its SOF data files. See also the <a href="trinity-architecture-explorer.html">architecture</a>, <a href="trinity-controlflow-explorer.html">control-flow</a>, <a href="trinity-dependency-map.html">dependency</a> and <a href="trinity-python-api.html">Python API</a> pages.</span>
+</footer>
+</div>
+<script>
+const SHIPDATA = {"repo":"carbonengine/trinity","ref":"v8.0.0","generated":"2026-11-06","games":[{"id":"frontier","label":"Frontier","sof":"eve/client/res/dx9/model/SpaceObjectFactory","workspace":"C:/Perforce/christophv-wfh_streams","geometry":"CMF (.cmf)","examples":[{"dna":"data_cr_heavy_01:dataist_generic:dataist","hullNames":["data_cr_heavy_01"],"factionName":"dataist_generic","raceName":"dataist","commands":{},"missing":[],"hulls":[{"name":"data_cr_heavy_01","category":"placeholder","buildClass":"ship","sof6":true,"geometry":"res:/dx9/model/ship/dataist/cruiser/data_cr_heavy_01/data_cr_heavy_01.cmf","boundingRadius":173.5847473,"isSkinned":false,"castShadow":null,"impactEffectType":1,"areas":{"opaque":[{"name":"M_Default","shader":"pbr/simplepbr/simplepbr.fx","textures":5,"parameters":0,"index":null,"count":null,"areaType":null}],"decal":[],"transparent":[],"additive":[],"distortion":[]},"spriteSets":[],"spotlightSets":[],"planeSets":[],"spriteLineSets":[],"hazeSets":[],"lightSets":[],"decalSets":[],"banners":0,"bannerSets":[],"booster":{"items":18,"hasTrails":false},"soundEmitters":["Engine_SFX","ship_general_atmo"],"audioPosition":true,"controllers":["res:/dx9/audio_controllers/frontier_audioshipstandard.red"],"children":[],"childSets":[],"animations":0,"instancedMeshes":[],"locatorTurrets":["locator_turret_1a","locator_turret_1b","locator_turret_2a","locator_turret_2b","locator_turret_3a","locator_turret_3b"],"locatorSets":[{"name":"damage","locators":68}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"dataist_generic","description":"dataist","resPathInsert":null,"areaTypes":[{"area":"Primary","materials":["dataist_blue_shiny","dataist_blue_metal","dataist_blue_metal","dataist_blue_matte"],"colorType":0},{"area":"Glass","materials":["glass_caldari"],"colorType":13},{"area":"Sails","materials":["blue_bluedsteel_metallic","sails_minmatar"],"colorType":3},{"area":"Reactor","materials":[],"colorType":14}],"colorSet":21,"logoSet":["Primary","Secondary"],"spotlightSets":["Primary","Primary_Haze","Blue_Haze","Secondary"],"planeSets":[],"children":0,"visibilityGroups":["primary"],"defaultPattern":null},"race":{"name":"dataist","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[]},{"dna":"data_frig_assa_01:dataist_ship_01:dataist","hullNames":["data_frig_assa_01"],"factionName":"dataist_ship_01","raceName":"dataist","commands":{},"missing":[],"hulls":[{"name":"data_frig_assa_01","category":"placeholder","buildClass":"ship","sof6":true,"geometry":"res:/dx9/model/ship/dataist/frigate/data_frig_assa_01/data_frig_assa_01.cmf","boundingRadius":51.0681725,"isSkinned":false,"castShadow":null,"impactEffectType":1,"areas":{"opaque":[{"name":"dataist_ship_01","shader":"pbr/shipquadmaterial/ship.fx","textures":13,"parameters":41,"index":1,"count":null,"areaType":null}],"decal":[{"name":"ship_atlas_alpha_01","shader":"pbr/simplepbr/simplepbr.fx","textures":7,"parameters":2,"index":null,"count":null,"areaType":4}],"transparent":[],"additive":[],"distortion":[]},"spriteSets":[{"name":"blinkies","items":38,"group":null,"visibilityGroup":null,"skinned":null}],"spotlightSets":[],"planeSets":[],"spriteLineSets":[],"hazeSets":[],"lightSets":[],"decalSets":[],"banners":0,"bannerSets":[],"booster":{"items":56,"hasTrails":false},"soundEmitters":["Engine_SFX","ship_general_atmo","thrust_front_right","thrust_front_left","thrust_rear_right","thrust_rear_left"],"audioPosition":true,"controllers":["res:/dx9/audio_controllers/frontier_audioshipstandard.red"],"children":[],"childSets":[{"name":null,"visibilityGroup":null,"items":["res:/dx9/fx/ship/thruster/cpu_thrusters_propagator.red"]}],"animations":0,"instancedMeshes":[],"locatorTurrets":["locator_turret_1a","locator_turret_1b","locator_turret_2a","locator_turret_2b","locator_turret_1c","locator_turret_2c"],"locatorSets":[{"name":"damage","locators":12},{"name":"thrusters","locators":16}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"dataist_ship_01","description":"dataist_ship_01","resPathInsert":null,"areaTypes":[{"area":"Primary","materials":["dataist_hull_01","dataist_hull_02","dataist_hull_metal_01","dataist_hull_03"],"colorType":0},{"area":"Darkhull","materials":["dataist_hull_01","dataist_hull_02","dataist_hull_metal_01","dataist_hull_03"],"colorType":0},{"area":"Turret","materials":["dataist_hull_01","dataist_hull_02","dataist_hull_metal_01","dataist_hull_03"],"colorType":0}],"colorSet":21,"logoSet":[],"spotlightSets":["Primary","Primary_Haze","Blue_Haze","Secondary"],"planeSets":[],"children":0,"visibilityGroups":["primary"],"defaultPattern":null},"race":{"name":"dataist","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[]},{"dna":"sta_gen_01v01:station_generic_01:generic:layout?strl_sta_gen_01v01","hullNames":["sta_gen_01v01"],"factionName":"station_generic_01","raceName":"generic","commands":{"layout":["strl_sta_gen_01v01"]},"missing":[],"hulls":[{"name":"sta_gen_01v01","category":"station","buildClass":"stationary","sof6":true,"geometry":"res:/dx9/model/station/generic/sta_gen_01/sta_gen_01v01.cmf","boundingRadius":48222.78125,"isSkinned":false,"castShadow":null,"impactEffectType":null,"areas":{"opaque":[{"name":"trim_mega_metal_01","shader":"pbr/simplepbr/simplepbr.fx","textures":5,"parameters":0,"index":4,"count":null,"areaType":7},{"name":"trim_mega_gen_08","shader":"pbr/simplepbr/simplepbr.fx","textures":5,"parameters":0,"index":5,"count":null,"areaType":7},{"name":"concrete_01","shader":"pbr/structurematerial/structure.fx","textures":10,"parameters":50,"index":null,"count":null,"areaType":null},{"name":"concrete_02","shader":"pbr/structurematerial/structure.fx","textures":10,"parameters":50,"index":1,"count":null,"areaType":null},{"name":"concrete_debris_03","shader":"pbr/structurematerial/structure.fx","textures":10,"parameters":50,"index":2,"count":null,"areaType":null}],"decal":[{"name":"trim_mega_gen_alpha_01","shader":"pbr/simplepbr/simplepbr.fx","textures":6,"parameters":0,"index":3,"count":null,"areaType":7}],"transparent":[],"additive":[],"distortion":[]},"spriteSets":[{"name":"Nav_red_lights","items":81,"group":null,"visibilityGroup":null,"skinned":null}],"spotlightSets":[{"name":"Spotlights","items":4,"group":null,"visibilityGroup":null,"skinned":null}],"planeSets":[{"name":"Messages_01","items":40,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Main_Haze","items":1,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Main_Shield","items":1,"group":null,"visibilityGroup":null,"skinned":null}],"spriteLineSets":[{"name":"landing_lines","items":760,"group":null,"visibilityGroup":null,"skinned":null}],"hazeSets":[{"name":"Holograms_state","items":1,"group":null,"visibilityGroup":null,"skinned":null}],"lightSets":[{"name":"Spotlights","items":8,"group":null,"visibilityGroup":null,"skinned":null}],"decalSets":[{"name":"primary","items":2,"group":null,"visibilityGroup":null,"skinned":null}],"banners":0,"bannerSets":[],"booster":null,"soundEmitters":["frontier_stationExt01_main","frontier_stationExt01_dockingWindow"],"audioPosition":false,"controllers":["res:/dx9/audio_controllers/frontier_stationext01_controller.red"],"children":[],"childSets":[{"name":null,"visibilityGroup":null,"items":["res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_main_dock_traffic_01.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_main_dock_traffic_02.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_main_dock_traffic_03.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_wing_docks_traffic_01.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_drone_bays_back_traffic_01.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_drone_bays_back_traffic_02.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_top_greeble_traffic_01.red","res:/dx9/model/station/generic/sta_gen_01/fx/sta_gen_01_bottom_greeble_traffic_01.red"]}],"animations":0,"instancedMeshes":[],"locatorTurrets":[],"locatorSets":[{"name":"damage","locators":302},{"name":"strls_sta_gen_01v01_kb_debris_block_03v01_station_generic_01_generic","locators":3},{"name":"strls_sta_gen_01v01_kb_debris_block_01v11_station_generic_01_generic","locators":2},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_05_station_generic_01_generic","locators":346},{"name":"strls_sta_gen_01v01_kb_debris_block_01v01_station_generic_01_generic","locators":1},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_l_01_station_generic_01_generic","locators":50},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_01_station_generic_01_generic","locators":360},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_06v01_station_generic_01_generic","locators":14},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_06_station_generic_01_generic","locators":359},{"name":"strls_sta_gen_01v01_kb_debris_block_01v09_station_generic_01_generic","locators":1},{"name":"strls_sta_gen_01v01_kb_debris_block_04v02_station_generic_01_generic","locators":8},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05_station_generic_01_generic","locators":48},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_06v02_station_generic_01_generic","locators":6},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_02_station_generic_01_generic","locators":359},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v06_station_generic_01_generic","locators":1},{"name":"strls_sta_gen_01v01_kb_debris_block_01v08_station_generic_01_generic","locators":4},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_01_station_generic_01_generic","locators":44},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_03_station_generic_01_generic","locators":32},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_03_station_generic_01_generic","locators":533},{"name":"strls_sta_gen_01v01_kb_debris_block_03v03_station_generic_01_generic","locators":3},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v04_station_generic_01_generic","locators":6},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_02_station_generic_01_generic","locators":21},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_04_station_generic_01_generic","locators":22},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_12_stargate_generic_01_generic","locators":40},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v05_station_generic_01_generic","locators":5},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_01_station_generic_01_generic","locators":42},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_09_stargate_generic_01_generic","locators":22},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v02_station_generic_01_generic","locators":7},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v02_station_generic_01_generic","locators":38},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_03_stargate_generic_01_generic","locators":272},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v04_station_generic_01_generic","locators":3},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v03_station_generic_01_generic","locators":13},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_05_stargate_generic_01_generic","locators":16},{"name":"strls_sta_gen_01v01_kb_debris_block_01v10_station_generic_01_generic","locators":3},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_04_station_generic_01_generic","locators":344},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_04_stargate_generic_01_generic","locators":52},{"name":"strls_sta_gen_01v01_kb_debris_block_04v03_station_generic_01_generic","locators":4},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v01_station_generic_01_generic","locators":2},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_06_stargate_generic_01_generic","locators":58},{"name":"strls_sta_gen_01v01_kb_debris_block_03v02_station_generic_01_generic","locators":2},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_10_station_generic_01_generic","locators":35},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_08_stargate_generic_01_generic","locators":108},{"name":"strls_sta_gen_01v01_kb_debris_beam_01v03_station_generic_01_generic","locators":2},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_06_station_generic_01_generic","locators":4},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_10_stargate_generic_01_generic","locators":56},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_11_stargate_generic_01_generic","locators":60},{"name":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_02_station_generic_01_generic","locators":38},{"name":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_07_stargate_generic_01_generic","locators":92}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"station_generic_01","description":"station_generic_01","resPathInsert":null,"areaTypes":[{"area":"Primary","materials":["ms_concrete_grey_01","ms_concrete_light_02","ms_concrete_light_01","ms_paint_brown_01"],"colorType":0},{"area":"Glass","materials":["glass_caldari"],"colorType":13},{"area":"Sails","materials":["blue_bluedsteel_metallic","sails_minmatar"],"colorType":3},{"area":"Reactor","materials":[],"colorType":14},{"area":"Darkhull","materials":["black_machine_metallic","copper_metallic","brown_rust_metallic","green_carapace_metallic"],"colorType":15},{"area":"Rock","materials":["rock_white_algae","rock_brown_dirt","rock_grey_dirt","rock_black_dirt"],"colorType":3},{"area":"Monument","materials":["structure_metal_rough","structure_metal_polished","structure_concrete_rough","structure_concrete_polished"]},{"area":"Ornament","materials":[]},{"area":"SimplePrimary","materials":["ms_metal_brown_01","ms_metal_blue_01","ms_metal_brown_02","ms_paint_black_01"]}],"colorSet":21,"logoSet":["Marking_01","Marking_02"],"spotlightSets":["Primary","Primary_Haze","Blue_Haze","Secondary","Orange","White"],"planeSets":["Forcefield_Primary","Forcefield_Primary_Haze","Forcefield_Blue","Forcefield_Blue_Haze","Sprite_Primary","Planeset_Docks","Planeset_Lights_Primary","Planeset_Lights_Orange","Area_Haze","Holograms_primary","Holograms_Secondary","Holograms_Tertiary","Holo_Primary","Holo_Secondary","Holo_Secondary_Dull","InfestorPoint","union_holo_banners","union_holo_logos","holo_banners_trim","omega_effects","Yoiul_Banners","State_Red","union_19","Empire_Hangar_Holo_Primary","Empire_Hangar_Holo_Secondary","Empire_Hangar_Holo_Tertiary","Empire_Hangar_Holo_DockCenter","Triglavian_Hangar_Holo_Primary","Triglavian_Hangar_Holo_Secondary","Triglavian_Hangar_Holo_Tertiary","Triglavian_Hangar_Holo_DockCenter","Triglavian_Banners","Convocation_Banners","Veles_Banners","Perun_Banners","Svarog_Banners","Blackfriday2021"],"children":51,"visibilityGroups":["primary"],"defaultPattern":null},"race":{"name":"generic","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[{"name":"strl_sta_gen_01v01","placements":[{"name":"strp_sta_gen_mod_drone_bay_03_001","hull":"sta_gen_mod_drone_bay_03","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_03_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_04_273","hull":"sta_gen_mod_drone_bay_04","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_04_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_08_301","hull":"sta_gen_mod_drone_bay_08","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_08_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_07_393","hull":"sta_gen_mod_drone_bay_07","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_07_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_01.288","hull":"sta_gen_mod_greeble_s_01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_01_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_05.036","hull":"sta_gen_mod_greeble_m_05","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_01.030","hull":"sta_gen_mod_drone_bay_01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_01_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_02.013","hull":"sta_gen_mod_drone_bay_02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_09.012","hull":"sta_gen_mod_drone_bay_09","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_09_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_05.011","hull":"sta_gen_mod_drone_bay_05","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_05_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_06.021","hull":"sta_gen_mod_drone_bay_06","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_06_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_10.016","hull":"sta_gen_mod_drone_bay_10","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_10_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_05.004","hull":"sta_gen_mod_greeble_s_05","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_05_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_06.063","hull":"sta_gen_mod_greeble_s_06","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_06_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_02.043","hull":"sta_gen_mod_greeble_s_02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_03.485","hull":"sta_gen_mod_greeble_s_03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_03_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_12.023","hull":"sta_gen_mod_drone_bay_12","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_12_stargate_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_05v02.033","hull":"sta_gen_mod_greeble_m_05v02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_s_04.320","hull":"sta_gen_mod_greeble_s_04","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_s_04_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_10.075","hull":"sta_gen_mod_drone_bay_10","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_10_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_02.011","hull":"sta_gen_mod_greeble_m_02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_l_01.003","hull":"sta_gen_mod_greeble_l_01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_l_01_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_04v02.005","hull":"kb_debris_block_04v02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_04v02_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_01v08.001","hull":"kb_debris_block_01v08","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_01v08_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_05v04.004","hull":"sta_gen_mod_greeble_m_05v04","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v04_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_01.007","hull":"sta_gen_mod_greeble_m_01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_01_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_05v03.009","hull":"sta_gen_mod_greeble_m_05v03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_05v03_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v01.001","hull":"kb_debris_beam_01v01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v01_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_06.059","hull":"sta_gen_mod_drone_bay_06","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_06_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_01v11","hull":"kb_debris_block_01v11","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_01v11_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_06v01.001","hull":"sta_gen_mod_greeble_m_06v01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_06v01_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_06v02.006","hull":"sta_gen_mod_greeble_m_06v02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_06v02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_03.024","hull":"sta_gen_mod_greeble_m_03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_03_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_greeble_m_04.020","hull":"sta_gen_mod_greeble_m_04","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_greeble_m_04_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v02","hull":"kb_debris_beam_01v02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v02_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_01v10.002","hull":"kb_debris_block_01v10","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_01v10_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_03v02","hull":"kb_debris_block_03v02","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_03v02_station_generic_01_generic","isAGroup":false},{"name":"strp_sta_gen_mod_drone_bay_11.013","hull":"sta_gen_mod_drone_bay_11","faction":"stargate_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_sta_gen_mod_drone_bay_11_stargate_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_01v01","hull":"kb_debris_block_01v01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_01v01_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_01v09","hull":"kb_debris_block_01v09","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_01v09_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v06","hull":"kb_debris_beam_01v06","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v06_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_03v03.001","hull":"kb_debris_block_03v03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_03v03_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v05.003","hull":"kb_debris_beam_01v05","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v05_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v04.001","hull":"kb_debris_beam_01v04","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v04_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_04v03.002","hull":"kb_debris_block_04v03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_04v03_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_beam_01v03.001","hull":"kb_debris_beam_01v03","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_beam_01v03_station_generic_01_generic","isAGroup":false},{"name":"strp_kb_debris_block_03v01.002","hull":"kb_debris_block_03v01","faction":"station_generic_01","race":"generic","isInstanced":false,"isShared":false,"distribution":"Placement","locatorSetName":"strls_sta_gen_01v01_kb_debris_block_03v01_station_generic_01_generic","isAGroup":false}]}]}],"survey":{"hulls":1288,"failed":[],"sof6":1211,"skinned":3,"sections":{"name":1288,"sof6":1211,"description":1194,"category":1288,"buildClass":1076,"geometryResFilePath":1190,"boundingSphere":1288,"shapeEllipsoidCenter":786,"shapeEllipsoidRadius":1185,"opaqueAreas":1127,"controllers":193,"impactEffectType":315,"locatorSets":942,"children":6,"childSets":38,"spriteSets":58,"spotlightSets":12,"planeSets":31,"banners":1,"bannerSets":1,"decalSets":11,"booster":74,"audioPosition":71,"soundEmitters":125,"locatorTurrets":65,"modelRotationCurvePath":9,"lightSets":11,"decalAreas":67,"isSkinned":3,"spriteLineSets":9,"transparentAreas":2,"enableDynamicBoundingSphere":1,"hazeSets":1},"categories":{"celestial":1,"container":4,"structure_xl":131,"structure_large":126,"asteroid":257,"placeholder":434,"frigate":2,"corpse":14,"structure_small":91,"structure_medium":194,"shuttle":4,"capsule":1,"wreck":3,"hangar4k":11,"structure_wreck":2,"station":7,"jumpgate":5,"drone":1},"buildClasses":{"stationary":852,"mobile":82,"ship":212,"extension":142},"geometryExt":{".cmf":1189,".gr2":1},"factions":171,"races":18,"layouts":162,"materials":780},"generic":{"areaShaders":38,"decalShaders":6,"materialPrefixes":4,"variants":5,"visibilityGroups":73,"hullCategories":42,"areaShaderLocation":"res:/graphics/effect/managed/space/spaceobject/v5","decalShaderLocation":"res:/graphics/effect/managed/space/decals/v5","shaderPrefixAnimated":"skinned_"}},{"id":"eve","label":"EVE","sof":"eve/client/res/dx9/model/SpaceObjectFactory","workspace":"C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE","geometry":"Granny (.gr2)","examples":[{"dna":"mf4_t1:minmatarbase:minmatar","hullNames":["mf4_t1"],"factionName":"minmatarbase","raceName":"minmatar","commands":{},"missing":[],"hulls":[{"name":"mf4_t1","category":"frigate","buildClass":"ship","sof6":true,"geometry":"res:/dx9/model/ship/minmatar/frigate/mf4/mf4_t1.gr2","boundingRadius":68.4296494,"isSkinned":true,"castShadow":null,"impactEffectType":1,"areas":{"opaque":[{"name":"area_hull","shader":"quad/quadv5.fx","textures":7,"parameters":1,"index":null,"count":null,"areaType":null},{"name":"area_booster","shader":"quad/quadheatv5.fx","textures":7,"parameters":5,"index":1,"count":null,"areaType":null},{"name":"area_glass","shader":"quad/quadglassv5.fx","textures":7,"parameters":0,"index":4,"count":null,"areaType":1},{"name":"area_sails","shader":"quad/quadsailsv5.fx","textures":8,"parameters":1,"index":2,"count":null,"areaType":2},{"name":"area_reactor","shader":"quad/quadheatv5.fx","textures":7,"parameters":5,"index":3,"count":null,"areaType":3}],"decal":[],"transparent":[],"additive":[],"distortion":[]},"spriteSets":[{"name":"primary skinned right","items":416,"group":null,"visibilityGroup":null,"skinned":1},{"name":"police skinned right","items":416,"group":null,"visibilityGroup":"police","skinned":1}],"spotlightSets":[],"planeSets":[{"name":"liberationday_2018_square","items":6,"group":null,"visibilityGroup":"liberationday_2018","skinned":null},{"name":"liberationday_2018_round","items":7,"group":null,"visibilityGroup":"liberationday_2018","skinned":null},{"name":"liberationday_2018_sides","items":12,"group":null,"visibilityGroup":"liberationday_2018","skinned":null},{"name":"liberationday_2018_kumaak","items":5,"group":null,"visibilityGroup":"liberationday_2018","skinned":null}],"spriteLineSets":[],"hazeSets":[],"lightSets":[],"decalSets":[{"name":"primary","items":13,"group":null,"visibilityGroup":null,"skinned":null},{"name":"korea","items":1,"group":null,"visibilityGroup":"korea","skinned":null},{"name":"academy_enforcer","items":2,"group":null,"visibilityGroup":"academy_enforcer","skinned":null},{"name":"tournament_vii","items":2,"group":null,"visibilityGroup":"tournament_vii","skinned":null},{"name":"primary_t1","items":2,"group":null,"visibilityGroup":"primary_t1","skinned":null},{"name":"police","items":13,"group":null,"visibilityGroup":"police","skinned":null},{"name":"academy_air","items":6,"group":null,"visibilityGroup":"academy_air","skinned":null}],"banners":8,"bannerSets":[{"name":null,"items":4,"group":null,"visibilityGroup":null,"skinned":null},{"name":null,"items":4,"group":null,"visibilityGroup":"police","skinned":null}],"booster":{"items":15,"hasTrails":false},"soundEmitters":["Engine_SFX","ship_sfx","ShipDefense_Module_sfx"],"audioPosition":true,"controllers":["res:/dx9/model/controller/audioshipstandard.red","res:/dx9/model/controller/shipstandard.red","res:/dx9/model/controller/shiploop.red","res:/fisfx/vds/visualdamagecontroller.red","res:/dx9/model/ship/minmatar/frigate/mf4/effects/parenthullcontrollers/academy_air_overlay_spawner.red"],"children":[{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_korea_fx.red","groupIndex":1337},{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_japan_fx.red","groupIndex":232815},{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_fx.red","groupIndex":null},{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_northern_fx.red","groupIndex":2424},{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_ff20_fx.red","groupIndex":9212323},{"name":null,"redFilePath":"res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_police_fx.red","groupIndex":50}],"childSets":[{"name":null,"visibilityGroup":null,"items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_fx.red","res:/dx9/model/shared/fx/smartlightsets/minmatar_primaryspotlight_01a.red"]},{"name":null,"visibilityGroup":"korea","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_korea_fx.red"]},{"name":null,"visibilityGroup":"japan_2020","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_japan_fx.red"]},{"name":null,"visibilityGroup":"holiday_19","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_northern_fx.red"]},{"name":null,"visibilityGroup":"fanfest_2023","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_ff20_fx.red"]},{"name":null,"visibilityGroup":"police","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_fx.red","res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_police_fx.red"]},{"name":null,"visibilityGroup":"academy_air","items":["res:/dx9/model/ship/minmatar/frigate/mf4/effects/mf4_t1_air_academy_fx_01a.red"]}],"animations":0,"instancedMeshes":[],"locatorTurrets":["locator_turret_1a","locator_turret_1b","locator_turret_1c","locator_turret_2a","locator_turret_2b","locator_turret_3a","locator_turret_3b","locator_turret_4a","locator_turret_4b"],"locatorSets":[{"name":"damage","locators":18},{"name":"display_offset","locators":1},{"name":"vds_ambient","locators":52},{"name":"lightupsequence","locators":10},{"name":"contrails","locators":2},{"name":"gasjets_minmatar","locators":52},{"name":"hangar_drones","locators":23},{"name":"vds_trail","locators":3},{"name":"smartlightsets","locators":0}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"minmatarbase","description":"minmatar","resPathInsert":"minmatarbase","areaTypes":[{"area":"Primary","materials":["black_gunmetal_brushed","grey_darksteel_brushed","blue_bluedsteel_metallic","brown_rust_matt"]},{"area":"Glass","materials":["glass_minmatar"],"colorType":13},{"area":"Sails","materials":["blue_bluedsteel_metallic","sails_minmatar"],"colorType":3},{"area":"Reactor","materials":[],"colorType":14},{"area":"Darkhull","materials":["black_gunmetal_brushed","grey_darksteel_brushed","black_gunmetal_brushed","black_gunmetal_brushed"]},{"area":"Rock","materials":["asteroid_rock_01a","asteroid_rock_02a","asteroid_rock_03a","asteroid_rock_04a"],"colorType":3}],"colorSet":32,"logoSet":["Primary","Secondary"],"spotlightSets":["Primary","White","Secondary","Tertiary","Blue","Glow_Haze","Special_01","Special_01_Volume","Orange_Haze","Green"],"planeSets":["Forcefield","Forcefield_Haze","Engine_forcefield","Sprite","Haze","Haze_Hangar","billboards red","billboards blue","Area_Haze","InfestorPoint","Green","Holograms_primary","Holograms_Secondary","Holograms_Tertiary","holos_red","holos_orange","holos_lights","Hologram decorations","Hologram Logos","Liberation_Holograms","Yoiul_Banners","Empire_Holo_Primary","Empire_Holo_Secondary","Empire_Hangar_Holo_Tertiary","Empire_Hangar_Holo_DockCenter","Triglavian_Hangar_Holo_Primary","Triglavian_Hangar_Holo_Secondary","Triglavian_Hangar_Holo_Tertiary","Triglavian_Hangar_Holo_DockCenter","Triglavian_Banners","Convocation_Banners","Veles_Banners","Perun_Banners","Svarog_Banners","Universal_banners","MinmatarBase_banners","MinmatarNavy_banners","holos_pirates_primary","holos_pirates_secondary","holos_pirates_tertiary","holos_pirates_red","holos_pirates_orange","holos_pirates_lights","angelbase_banner","guristasbase_banner","amarrbase_banner","caldaribase_banner","gallentebase_banner","minmatarbase_banner","orebase_banner","upwell_banner"],"children":54,"visibilityGroups":["primary","empire_hangar","primary_t1","rorqual_fx","minmatarbase","test"],"defaultPattern":null},"race":{"name":"minmatar","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[]},{"dna":"ab1_t1:amarrbase:amarr","hullNames":["ab1_t1"],"factionName":"amarrbase","raceName":"amarr","commands":{},"missing":[],"hulls":[{"name":"ab1_t1","category":"battleship","buildClass":"ship","sof6":true,"geometry":"res:/dx9/model/ship/amarr/battleship/ab1/ab1_t1.gr2","boundingRadius":774.8382568,"isSkinned":false,"castShadow":null,"impactEffectType":1,"areas":{"opaque":[{"name":"area_hull","shader":"quad/quadv5.fx","textures":7,"parameters":1,"index":null,"count":null,"areaType":null},{"name":"area_booster","shader":"quad/quadheatv5.fx","textures":7,"parameters":5,"index":1,"count":null,"areaType":null}],"decal":[],"transparent":[],"additive":[],"distortion":[]},"spriteSets":[{"name":"primary","items":11,"group":null,"visibilityGroup":null,"skinned":null}],"spotlightSets":[{"name":"primary","items":7,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Infested","items":6,"group":null,"visibilityGroup":"infested","skinned":null}],"planeSets":[{"name":"Forcefield","items":8,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Haze","items":12,"group":null,"visibilityGroup":null,"skinned":null}],"spriteLineSets":[],"hazeSets":[],"lightSets":[],"decalSets":[{"name":"primary","items":10,"group":null,"visibilityGroup":null,"skinned":null},{"name":"igc","items":1,"group":null,"visibilityGroup":"igc","skinned":null},{"name":"infested","items":7,"group":null,"visibilityGroup":"infested","skinned":null},{"name":"coronation-murkon","items":1,"group":null,"visibilityGroup":"coronation_amarr_murkon","skinned":null},{"name":"halloween_22","items":2,"group":null,"visibilityGroup":"halloween_22","skinned":null},{"name":"capsuleerday_26","items":6,"group":null,"visibilityGroup":"capsuleerday_26","skinned":null},{"name":"Khanid_CK","items":4,"group":null,"visibilityGroup":"khanid_ck","skinned":null},{"name":"xxii","items":8,"group":null,"visibilityGroup":"tournament_xxii","skinned":null}],"banners":4,"bannerSets":[{"name":null,"items":4,"group":null,"visibilityGroup":null,"skinned":null}],"booster":{"items":7,"hasTrails":false},"soundEmitters":["Engine_SFX","ShipDefense_Module_sfx"],"audioPosition":true,"controllers":["res:/dx9/model/controller/audioshipstandard.red","res:/fisfx/vds/visualdamagecontroller.red"],"children":[{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_lavatiger_effect.red","groupIndex":8965},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_darkness_fx.red","groupIndex":3275},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_firestorm_fx.red","groupIndex":3318},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_northern_fx.red","groupIndex":2424},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_japanese_t1_fx.red","groupIndex":232815},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_t1_halloween22_fx.red","groupIndex":112022},{"name":null,"redFilePath":"res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_20_t4_fx.red","groupIndex":2020204}],"childSets":[{"name":null,"visibilityGroup":"lavatiger","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_lavatiger_effect.red"]},{"name":null,"visibilityGroup":"darkness","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_darkness_fx.red"]},{"name":null,"visibilityGroup":"firestorm","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_firestorm_fx.red"]},{"name":null,"visibilityGroup":"holiday_19","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_northern_fx.red"]},{"name":null,"visibilityGroup":"japan_2020","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_japanese_t1_fx.red"]},{"name":null,"visibilityGroup":"halloween_22","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_t1_halloween22_fx.red"]},{"name":null,"visibilityGroup":"capsuleerday_23_t4","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_20_t4_fx.red"]},{"name":null,"visibilityGroup":"capsuleerday_26","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_capsuleerday_26_fx.red"]},{"name":null,"visibilityGroup":"khanid_ck","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_t1_khanid_ck_fx.red"]},{"name":null,"visibilityGroup":"tournament_xxii","items":["res:/dx9/model/ship/amarr/battleship/ab1/effects/ab1_t1_tournament_xxii_fx.red"]}],"animations":0,"instancedMeshes":[],"locatorTurrets":["locator_turret_1a","locator_turret_1b","locator_turret_2a","locator_turret_2b","locator_turret_3a","locator_turret_3b","locator_turret_4a","locator_turret_4b","locator_turret_5a","locator_turret_5b","locator_turret_6a","locator_turret_6b","locator_turret_7a","locator_turret_7b","locator_turret_8a","locator_turret_8b"],"locatorSets":[{"name":"damage","locators":27},{"name":"display_offset","locators":1},{"name":"vds_ambient","locators":74},{"name":"contrails","locators":2},{"name":"gasjets_amarr","locators":62},{"name":"lightupsequence","locators":27},{"name":"hangar_drones","locators":32},{"name":"vds_trail","locators":6}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"amarrbase","description":"amarr","resPathInsert":"amarrbase","areaTypes":[{"area":"Primary","materials":["white_ivory_matt","grey_steel_brushed","black_gunmetal_metallic","gold_true_polished"]},{"area":"Glass","materials":["glass_amarr"],"colorType":13},{"area":"Sails","materials":["green_deepocean_metallic","sails_amarr"],"colorType":3},{"area":"Reactor","materials":[],"colorType":14},{"area":"Darkhull","materials":["black_gunmetal_metallic","grey_darksteel_polished"],"colorType":15},{"area":"Rock","materials":["asteroid_rock_01a","asteroid_rock_02a","asteroid_rock_03a","asteroid_rock_04a"],"colorType":3},{"area":"Ornament","materials":["gold_true_polished"]},{"area":"SimplePrimary","materials":["white_ivory_matt","white_ivory_matt"]}],"colorSet":38,"logoSet":["Primary","Secondary"],"spotlightSets":["Primary","Secondary","Secondary_Haze","Forcefield_Haze","Haze_Primary","Haze_Blue","Tertiary","Blue_Light","White"],"planeSets":["forcefield_Primary","Forcefield_Primary_Haze","forcefield_Secondary","forcefield_Secondary_Haze","forcefield_Blue","forcefield_Blue_Haze","forcefield_White","forcefield_White_Haze","Sprite","Sprite_Red","Area_Haze","InfestorPoint","Holograms_primary","Holograms_Secondary","Holograms_Tertiary","Amarr_Holograms_Docking","Yoiul_Banners","Gala_01","Gala_02","Winter_2019","Empire_Hangar_Holo_Primary","Empire_Hangar_Holo_Secondary","Empire_Hangar_Holo_Tertiary","Empire_Hangar_Holo_DockCenter","Triglavian_Hangar_Holo_Primary","Triglavian_Hangar_Holo_Secondary","Triglavian_Hangar_Holo_Tertiary","Triglavian_Hangar_Holo_DockCenter","Triglavian_Banners","Convocation_Banners","Veles_Banners","Perun_Banners","Svarog_Banners","Tetrimon_Forcefield_Primary_01","Universal_banners","AmarrBase_banners","AmarrNavy_banners","Imperial_banners","angelbase_banner","guristasbase_banner","amarrbase_banner","caldaribase_banner","gallentebase_banner","minmatarbase_banner","orebase_banner","upwell_banner"],"children":62,"visibilityGroups":["primary","empire_hangar","rorqual_fx","amarrbase"],"defaultPattern":null},"race":{"name":"amarr","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[]},{"dna":"mo1_t1:angelbase:angel:layout?library_generic","hullNames":["mo1_t1"],"factionName":"angelbase","raceName":"angel","commands":{"layout":["library_generic"]},"missing":[],"hulls":[{"name":"mo1_t1","category":"structure_large","buildClass":"mobile","sof6":false,"geometry":"res:/dx9/model/outposts/minmatar/mo1/mo1_t1.gr2","boundingRadius":11437.7041016,"isSkinned":false,"castShadow":null,"impactEffectType":1,"areas":{"opaque":[{"name":"area_hull","shader":"quad/quadv5.fx","textures":7,"parameters":1,"index":null,"count":null,"areaType":null}],"decal":[{"name":"area_hull","shader":"quad/quadv5.fx","textures":7,"parameters":1,"index":1,"count":null,"areaType":null}],"transparent":[{"name":"area_glass","shader":"quad/quadglassv5.fx","textures":7,"parameters":0,"index":2,"count":null,"areaType":1}],"additive":[],"distortion":[]},"spriteSets":[{"name":"station","items":33,"group":null,"visibilityGroup":null,"skinned":null}],"spotlightSets":[{"name":"Spotlights","items":30,"group":null,"visibilityGroup":null,"skinned":null}],"planeSets":[{"name":"Billboards","items":2,"group":null,"visibilityGroup":null,"skinned":null},{"name":"QuafeBubbles","items":1,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Structure_Holos_01","items":15,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Angels_Holos","items":20,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Generic_Pirate_Holos","items":16,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Forcefield","items":3,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Haze","items":7,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Portals","items":6,"group":null,"visibilityGroup":null,"skinned":null},{"name":"Floodlights","items":16,"group":null,"visibilityGroup":null,"skinned":null}],"spriteLineSets":[{"name":null,"items":15,"group":null,"visibilityGroup":null,"skinned":null}],"hazeSets":[{"name":"primary","items":17,"group":null,"visibilityGroup":null,"skinned":null}],"lightSets":[{"name":"primary","items":25,"group":null,"visibilityGroup":null,"skinned":null}],"decalSets":[{"name":"primary","items":6,"group":null,"visibilityGroup":null,"skinned":null}],"banners":0,"bannerSets":[],"booster":null,"soundEmitters":["structure_sfx"],"audioPosition":false,"controllers":["res:/dx9/model/station/audio/ctrl_audio_minmatar_outpost.red","res:/fisfx/vds/visualdamagecontroller_structure.red"],"children":[{"name":null,"redFilePath":"res:/dx9/model/outposts/minmatar/mo1/effects/mo1_traffic.red","groupIndex":null},{"name":null,"redFilePath":"res:/dx9/model/outposts/minmatar/mo1/effects/mo1_t1_angel_fx_01a.red","groupIndex":6630}],"childSets":[],"animations":0,"instancedMeshes":[],"locatorTurrets":["locator_turret_1a","locator_turret_1b","locator_turret_2a","locator_turret_2b","locator_turret_3a","locator_turret_3b","locator_turret_4a","locator_turret_4b","locator_turret_5a","locator_turret_5b","locator_turret_6a","locator_turret_6b","locator_turret_7a","locator_turret_7b","locator_turret_8a","locator_turret_8b","locator_turretm_1a","locator_turretm_1b","locator_turretm_2a","locator_turretm_2b","locator_turretm_3a","locator_turretm_3b","locator_turretm_4a","locator_turretm_4b","locator_turretm_5a","locator_turretm_5b","locator_turretm_6a","locator_turretm_6b","locator_turretm_7a","locator_turretm_7b","locator_turretm_8a","locator_turretm_8b"],"locatorSets":[{"name":"damage","locators":42},{"name":"angelbase","locators":0},{"name":"vds_structure","locators":19}],"modelRotationCurvePath":null,"modelTranslationCurvePath":null,"defaultPattern":null}],"faction":{"name":"angelbase","description":"angel","resPathInsert":"angelbase","areaTypes":[{"area":"Primary","materials":["brown_umber_matt","brown_sediment_matt","black_deadstar_coated","grey_darksteel_brushed"]},{"area":"Glass","materials":["glass_angel"],"colorType":13},{"area":"Sails","materials":["blue_bluedsteel_metallic","sails_minmatar"],"colorType":3},{"area":"Reactor","materials":[],"colorType":14},{"area":"Darkhull","materials":["black_deadstar_matt","black_machine_brushed"]},{"area":"Rock","materials":["asteroid_rock_01a","asteroid_rock_02a","asteroid_rock_03a","asteroid_rock_04a"],"colorType":3}],"colorSet":30,"logoSet":["Primary","Secondary"],"spotlightSets":["Primary"],"planeSets":["Forcefield","Forcefield_Haze","Reactor_Haze","Sprite","InfestorPoint","DarkAngelFlare","union_holo_banners","union_holo_logos","holo_banners_trim","Liberation_Holograms","Yoiul_Banners","Upwell_Extraction_holos","Gala_01","Gala_02","union_19","Blackfriday2021","angelbase_banner","guristasbase_banner","amarrbase_banner","caldaribase_banner","gallentebase_banner","minmatarbase_banner","upwell_banner","orebase_banner","holos_primary","holos_secondary","holos_tertiary","holos_red","holos_orange","holos_lights","holos_pirates_primary","holos_pirates_secondary","holos_pirates_tertiary","holos_pirates_red","holos_pirates_orange","holos_pirates_lights"],"children":46,"visibilityGroups":["primary","rorqual_fx","angelbase"],"defaultPattern":null},"race":{"name":"angel","booster":true,"damage":["armorImpactParameters[17]","armorImpactTextures[8]","shieldImpactParameters[12]","shieldImpactTextures[4]"]},"layouts":[{"name":"library_generic","placements":[{"name":"prop","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"pipe","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"pillar","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"container","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"smokestacks","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"fx","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"structure","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"assemblies","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"wall","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"exo","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"platform","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"dock","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false},{"name":"scaffold","isInstanced":false,"isShared":false,"distribution":null,"locatorSetName":null,"isAGroup":false}]}]}],"survey":{"hulls":2566,"failed":[],"sof6":1002,"skinned":466,"sections":{"name":2566,"description":2561,"category":2566,"buildClass":2045,"geometryResFilePath":2561,"boundingSphere":2563,"shapeEllipsoidCenter":1462,"shapeEllipsoidRadius":2351,"enableDynamicBoundingSphere":134,"opaqueAreas":2520,"spriteSets":1218,"spotlightSets":488,"planeSets":704,"spriteLineSets":420,"decalSets":1113,"lightSets":331,"impactEffectType":1893,"soundEmitters":813,"controllers":1116,"locatorSets":1867,"sof6":1002,"banners":441,"bannerSets":425,"booster":466,"audioPosition":443,"children":915,"childSets":605,"locatorTurrets":516,"decalAreas":296,"isSkinned":466,"additiveAreas":49,"distortionAreas":19,"hazeSets":412,"transparentAreas":201,"instancedMeshes":26,"modelRotationCurvePath":22,"castShadow":43,"defaultPattern":16},"categories":{"nonreflective-4k-object":49,"battleship":38,"wreck":195,"battlecruiser":35,"jumpgate":48,"structure_medium":153,"structure_wreck":22,"battlestation":22,"cruiser":69,"carrier":14,"celestial":117,"structure_small":385,"conquestengine":1,"container":23,"control_tower":6,"destroyer":40,"drone":50,"dreadnought":11,"frigate":110,"forceauxillary":4,"fighter":9,"freighter":10,"hangar":378,"industrial":28,"hangar4k":2,"station4k":5,"structure_wreck4k":1,"extension":5,"station":166,"structure_large":27,"titan":6,"structure_states":108,"asteroid":325,"shuttle":5,"strategiccruiser":52,"capsule":1,"corpse":14,"structure_xl":2,"library":2,"structure":1,"drone_traffic":5,"barge":6,"industrialcommandship":1,"placeholder":11,"asteroid_field":1,"vat":3},"buildClasses":{"mobile":437,"ship":521,"stationary":953,"swarm":9,"extension":646},"geometryExt":{".gr2":2561},"factions":664,"races":20,"layouts":22,"materials":1180},"generic":{"areaShaders":22,"decalShaders":6,"materialPrefixes":4,"variants":5,"visibilityGroups":200,"hullCategories":42,"areaShaderLocation":"res:/graphics/effect/managed/space/spaceobject/v5","decalShaderLocation":"res:/graphics/effect/managed/space/decals/v5","shaderPrefixAnimated":"skinned_"}}],"flowTitles":{"render-graph":"Render-graph execution","frame-pipeline":"Frame render pipeline","object-update":"Space-object update","shadow-render":"Shadow rendering","draw-submission":"Draw submission (renderable → GPU)","resource-load":"Async resource loading","sof-build":"SOF ship build (DNA → object)","modular-parts":"Modular-ship part lifecycle","animation-skinning":"Animation pose → skinning","particle-sim":"Particle simulation (CPU / GPU)","controllers-state":"Controller state machines","gpu-picking":"GPU picking (async readback)","gdpr":"GPU-driven rendering (GDPR)","post-process":"Post-processing","light-cull":"Tiled light culling","volumetrics":"Volumetric froxel fog","rt-build":"Ray-tracing acceleration build","reflection":"Reflection probe capture","main-pass":"Main pass composition","device-startup":"GPU device startup (DX12)","upscaler-init":"Upscaler / DLSS-G setup","frame-tick":"Device frame tick (DX12)","device-recovery":"Device lost & recovery (DX12)","dx12-present":"Present & frame pacing (DX12)","texture-lod":"Texture LOD streaming","ui-render":"UI (Sprite2d) scene render","impact-damage":"Impacts & damage overlay","turret-fire":"Turret targeting & firing","boosters":"Ship boosters (EveBoosterSet2)","instanced-meshes":"Shared instanced meshes","lensflare":"Lens flares & GPU occlusion","effect-compile":"Effect compile & load (.fx → .sm)","effect-binding":"Effect binding (permutations)","geometry-load":"Geometry load (CMF)","sof-layout":"SOF layout placement (extensions)","curve-playback":"Curve-set playback (TriCurveSet)","swarm-behaviour":"Swarm behaviour system","volumetric-clouds":"Volumetric clouds / slices","ssao":"SSAO (CACAO / CORTAO)","rt-shadows":"Ray-traced shadows","missile-flight":"Missile flight & warheads","quad-renderer":"Shared quad renderer","eve-swarm":"Fighter squads (EveSwarm boids)","impostor-atlas":"Impostor billboards (atlas)","upscaler-probe":"Upscaler availability probe","timeline-controller":"Timeline controller","fog-settings":"Froxel fog settings blend","child-boosters":"Modular-part boosters","child-turret":"Child turret (EveChildTurret)","interior-render":"Interior scene render","engine-bootstrap":"Engine bootstrap (import → tick)","main-window-input":"Main window & OS input","background-pass":"Background pass (space backdrop)","debug-render":"Debug rendering","texture-atlas":"UI texture atlas","texture-atlas-free":"Atlas: free, eject, device release","texture-atlas-glyph":"Atlas: glyphs and glyph cache","texture-atlas-sprite":"Atlas: sprite texture load","gpu-resource-pool":"GPU memory pools & allocators","gpu-resource-pool-dx12":"DX12 constants & descriptors","gpu-resource-pool-dynring":"Tr2DynamicRingBuffer","gpu-resource-pool-helper":"Tr2ResourceHelper upload path","gpu-resource-pool-pool":"Tr2GpuResourcePool","gpu-resource-pool-ringbuf":"Tr2RingBuffer","gpu-resource-pool-suballoc":"Tr2SuballocatedBuffer / VMA","stretch-effects":"Stretch beam effects","post-process-blend":"Post-process volume blend","sh-lighting":"SH secondary lighting","decals":"Mesh-projected decals","virtual-camera":"Cameras (virtual + classic)","tactical-ui":"3-D tactical UI & brackets","tactical-ui-brackets":"Screen-space brackets","tactical-ui-lines":"Line sets & ellipse sets","tactical-ui-overlay":"Tactical overlay visibility","tactical-ui-tactical":"Tactical overlay, trails & pins","metal-dx11-frame":"Frame & Present (DX11 / Metal)","dx12-pso":"DX12 pipeline states (PSO)","socket-plug-binding":"Socket / plug / child-ref wiring","effect-propagator":"Effect propagator & instances","sprite2d-picking":"UI (Sprite2d) hit testing","scene-object-kinds":"Scene object kinds (non-ship)","scene-object-kinds-effectroot":"Scene kind: EveEffectRoot2","scene-object-kinds-other":"Scene kinds: sync-only & others","scene-object-kinds-pre":"Scene lists before the object loop","scene-object-kinds-registry":"Scene list → component registry","scene-object-kinds-transform":"Scene kind: EveTransform","screenshot-readback":"Screenshot readback & bitmap save","screenshot-readback-compress":"Readback: Compress (DXT)","screenshot-readback-copy":"Readback: copy from RT / texture","screenshot-readback-save":"Readback: Save / SaveAsync","screenshot-readback-stream-tga":"Readback: streaming TGA saver"}}; /* end SHIPDATA */
+const PARTS = [
+ {
+  "id": "input",
+  "label": "What the build reads",
+  "origin": "data",
+  "desc": "The SOF data files a DNA string resolves to. The factory reads them; nothing here ends up on the ship as an object, but every part below is driven by one of them.",
+  "flows": [
+   "sof-build"
+  ],
+  "children": [
+   {
+    "id": "hull",
+    "label": "Hull",
+    "cls": "EveSOFDataHull",
+    "origin": "data",
+    "count": "hull",
+    "unit": "hull",
+    "attr": "SpaceObjectFactory/hulls/<name>.red",
+    "desc": "Geometry path, bounding sphere and shield ellipsoid, the mesh areas with their shader file, textures and parameters, and every set the factory turns into parts: decal sets, turret locators, locator sets, sprite / spotlight / plane / sprite-line / haze / light / banner sets, booster items, sound emitters, controllers, children (SOF5) or child sets (SOF6), instanced meshes, model curves, impact effect type. A multi-hull DNA lists several; their parts are offset by each hull's <code>next_subsystem</code> locator.",
+    "notes": "Sound emitters, controllers, instanced meshes, model curves, impact type, shield ellipsoid and shadow casting are read from the first hull only; mesh areas, decals, locators, attachments and boosters come from every hull."
+   },
+   {
+    "id": "faction",
+    "label": "Faction",
+    "cls": "EveSOFDataFaction",
+    "origin": "data",
+    "count": "faction",
+    "attr": "SpaceObjectFactory/factions/<name>.red",
+    "desc": "The look of a hull for one faction: which material goes into each area type (<code>areaTypes</code>), the colour set every coloured part indexes into, the logo set for decals, colour groups for SOF5 spotlight and plane sets, and the visibility groups that switch sets on or off.",
+    "children": [
+     {
+      "id": "faction-materials",
+      "label": "Area materials",
+      "origin": "data",
+      "count": "factionMaterials",
+      "unit": "materials",
+      "desc": "Per area type (Primary, Glass, Sails, Reactor, …) up to four material names. A mesh area's shader parameters are looked up here unless a DNA <code>material?</code> or <code>pattern?</code> command, the race (Primary and Reactor) or the hull area itself supplies them first."
+     },
+     {
+      "id": "faction-colors",
+      "label": "Colour set",
+      "cls": "EveChildInheritProperties",
+      "origin": "data",
+      "count": "colorSet",
+      "unit": "colours",
+      "attr": "ship.inheritProperties",
+      "desc": "Named colours (Primary, Booster, Glass, …). Sprite, plane, haze, spotlight (SOF6) and light items pick one by <code>colorType</code>; decal glow colours too. The factory also hands the set to the ship as its inherit properties, which effect children and lights read.",
+      "by": "BuildFromDNA",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "newObj->SetInheritProperties( dna->GetColorSet() );",
+      "line": 266
+     },
+     {
+      "id": "faction-logos",
+      "label": "Logo set",
+      "origin": "data",
+      "count": "logos",
+      "unit": "logos",
+      "desc": "Textures for logo decals; a logo decal whose logo is missing in the faction is skipped."
+     },
+     {
+      "id": "faction-visibility",
+      "label": "Visibility groups",
+      "origin": "data",
+      "count": "visibilityGroups",
+      "unit": "groups",
+      "desc": "The groups this faction shows. Sprite, sprite-line, haze, light, decal and banner sets, SOF6 child sets and controllers are skipped when their group is not listed. Before SOF6, spotlight and plane sets are not filtered."
+     }
+    ]
+   },
+   {
+    "id": "race",
+    "label": "Race",
+    "cls": "EveSOFDataRace",
+    "origin": "data",
+    "count": "race",
+    "attr": "SpaceObjectFactory/races/<name>.red",
+    "desc": "Booster look (glow, halo and trail colours, the volumetric flame shapes, light radius and flicker) and the shield and armor impact parameters. Also the Primary and Reactor materials when the race defines them.",
+    "children": [
+     {
+      "id": "race-booster",
+      "label": "Booster look",
+      "origin": "data",
+      "count": "raceBooster",
+      "desc": "Feeds the two booster effects, the glow sprites and the trails."
+     },
+     {
+      "id": "race-damage",
+      "label": "Damage look",
+      "origin": "data",
+      "count": "raceDamage",
+      "unit": "parameter lists",
+      "desc": "Shield and armor impact parameters and textures for the impact overlay and the armor damage effect."
+     }
+    ]
+   },
+   {
+    "id": "generic",
+    "label": "Generic data",
+    "cls": "EveSOFDataGeneric",
+    "origin": "data",
+    "attr": "SpaceObjectFactory/generic.red",
+    "desc": "Shared by every build: the shader folder and the skinned prefix, the parameter list and default textures of every area and decal shader, the damage shaders and particle settings, material prefixes, variants and hull categories."
+   },
+   {
+    "id": "layout",
+    "label": "Layout",
+    "cls": "EveSOFDataLayout",
+    "origin": "data",
+    "count": "layout",
+    "attr": "SpaceObjectFactory/layouts/<name>.red",
+    "desc": "Only with a <code>layout?</code> DNA command. A list of placements, each naming another hull (a descriptor with hull, faction and race), the locator set of the parent to place it on, whether it is instanced and shared, and an optional distribution that thins out or rotates the locators.",
+    "flows": [
+     "sof-layout"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ship",
+  "label": "The space object",
+  "cls": [
+   "EveShip2",
+   "EveMobile",
+   "EveStation2",
+   "EveSwarm"
+  ],
+  "origin": "sof",
+  "count": "rootClass",
+  "attr": "sof.BuildFromDNA(dna)",
+  "desc": "The root everything below hangs off. A ship is an <code>EveShip2</code>, which is an <code>EveMobile</code> (turrets) and an <code>EveSpaceObject2</code> (everything else).",
+  "by": "EveSOF::CreateSpaceObject",
+  "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+  "at": "EveSpaceObject2Ptr newObj = CreateSpaceObject( dna );",
+  "flows": [
+   "sof-build"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "children": [
+   {
+    "id": "mesh",
+    "label": "Mesh",
+    "cls": "Tr2Mesh",
+    "origin": "sof",
+    "count": "geometry",
+    "attr": "ship.mesh",
+    "subs": [
+     "Core-Geometry"
+    ],
+    "flows": [
+     "sof-build",
+     "geometry-load"
+    ],
+    "desc": "One mesh. The factory only stores the geometry path and builds the areas; it never reads the geometry file itself. Also sets the bounding sphere, shield ellipsoid, shadow casting, whether the hull is animated, and the reflection mode.",
+    "by": "EveSOF::SetupMesh → CreateMesh",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->SetMesh( CreateMesh( dna ) );",
+    "children": [
+     {
+      "id": "geometry",
+      "label": "Geometry",
+      "cls": "TriGeometryRes",
+      "origin": "engine",
+      "count": "geometry",
+      "unit": "file",
+      "attr": "ship.mesh.geometryResPath",
+      "flows": [
+       "geometry-load",
+       "resource-load"
+      ],
+      "subs": [
+       "Resources"
+      ],
+      "desc": "The geometry file named by the hull, loaded on demand by the mesh. It supplies vertex and index buffers, the mesh LODs, the list of geometry areas (index ranges) the mesh areas point into, and the skeleton for animation.",
+      "games": {
+       "frontier": "Hulls point at <code>.cmf</code> files (CMF, the carbon-mesh format). Frontier builds Trinity without Granny.",
+       "eve": "Hulls point at Granny <code>.gr2</code> files. EVE builds Trinity with <code>WITH_GRANNY</code>, which compiles the Granny loading and animation paths in."
+      },
+      "by": "EveSOF::CreateMesh",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "mesh->SetMeshResPath( dna->GetHullGeometryResPath().c_str() );",
+      "line": 729
+     },
+     {
+      "id": "areas",
+      "label": "Mesh areas",
+      "cls": [
+       "Tr2MeshArea",
+       "Tr2Effect"
+      ],
+      "origin": "sof",
+      "count": "areasAll",
+      "unit": "areas",
+      "attr": "ship.mesh.opaqueAreas …",
+      "subs": [
+       "Core-Geometry",
+       "Shader"
+      ],
+      "flows": [
+       "effect-binding",
+       "draw-submission"
+      ],
+      "desc": "One <code>Tr2MeshArea</code> with its own <code>Tr2Effect</code> per area entry of each hull. The area's <code>index</code> and <code>count</code> select geometry areas. The effect path is the generic shader folder plus the skinned prefix when animated plus the hull area's shader file; its parameters are the generic shader's list, each looked up in the DNA material command, the pattern, the race, the faction materials and finally the hull area; textures come from the hull, rewritten by the faction's path insert when that file exists; generic defaults are added last.",
+      "by": "EveSOF::FillMeshAreaVector",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "meshAreaVector->Append( newMeshArea );",
+      "notes": "Found while tracing, not tested: a hull area whose shader is missing from the generic data aborts the rest of that area list for the hull (a <code>return</code> instead of <code>continue</code>), which also shifts the area indices of the next hull on a multi-hull ship. <code>GenerateLodResourcePaths</code> has no caller, so no texture LOD paths are generated.",
+      "children": [
+       {
+        "id": "areas-opaque",
+        "label": "Opaque areas",
+        "origin": "sof",
+        "count": "opaque",
+        "unit": "areas",
+        "attr": "ship.mesh.opaqueAreas",
+        "desc": "Shader option <code>SOT_OPAQUE</code>; cast shadows."
+       },
+       {
+        "id": "areas-decal",
+        "label": "Decal areas",
+        "origin": "sof",
+        "count": "decal",
+        "unit": "areas",
+        "attr": "ship.mesh.opaqueAreas",
+        "desc": "The hull's <code>decalAreas</code> go into the opaque list as well, with <code>SOT_CLIP</code> and alpha cutout; they cast shadows only when the <code>alphaCutoutShadowsEnabled</code> setting is on.",
+        "by": "EveSOF::SetupShaders",
+        "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+        "at": "cntr += FillMeshAreaVector( mesh->GetAreas( TRIBATCHTYPE_OPAQUE ), TRIBATCHTYPE_DECAL, dna, hullIdx, meshIndexOffset );",
+        "line": 2377
+       },
+       {
+        "id": "areas-transparent",
+        "label": "Transparent areas",
+        "origin": "sof",
+        "count": "transparent",
+        "unit": "areas",
+        "attr": "ship.mesh.transparentAreas",
+        "desc": "Sorted back to front at draw time. Those whose generic shader asks for it get a depth-only copy in <code>depthAreas</code>."
+       },
+       {
+        "id": "areas-additive",
+        "label": "Additive areas",
+        "origin": "sof",
+        "count": "additive",
+        "unit": "areas",
+        "attr": "ship.mesh.additiveAreas"
+       },
+       {
+        "id": "areas-distortion",
+        "label": "Distortion areas",
+        "origin": "sof",
+        "count": "distortion",
+        "unit": "areas",
+        "attr": "ship.mesh.distortionAreas",
+        "desc": "Drawn only at high LOD."
+       },
+       {
+        "id": "areas-depth",
+        "label": "Depth areas",
+        "origin": "sof",
+        "attr": "ship.mesh.depthAreas",
+        "desc": "Copies of transparent areas re-pointed at <code>depthonlyv5.fx</code>, keeping only the transparency texture.",
+        "by": "EveSOF::GenerateDepthFromAreaVector",
+        "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+        "at": "depthAreas->Append( destMeshArea );",
+        "line": 768
+       },
+       {
+        "id": "areas-textures",
+        "label": "Textures",
+        "origin": "sof",
+        "count": "textures",
+        "unit": "textures",
+        "desc": "Hull texture slots across all areas, before generic default textures are added."
+       },
+       {
+        "id": "areas-shaders",
+        "label": "Distinct shader files",
+        "origin": "sof",
+        "count": "shaders",
+        "unit": "shaders",
+        "desc": "How many different hull shader files the areas use."
+       }
+      ],
+      "line": 897
+     }
+    ],
+    "line": 711
+   },
+   {
+    "id": "custom-masks",
+    "label": "Custom masks",
+    "cls": "EveCustomMask",
+    "origin": "sof",
+    "attr": "ship.customMasks",
+    "desc": "One per enabled pattern layer, from a <code>pattern?</code> command or, for SOF6 hulls, the faction's default pattern. They project the pattern onto the hull in the shaders.",
+    "by": "EveSOF::SetupCustomMask",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->AddCustomMask( customMask );",
+    "line": 2586
+   },
+   {
+    "id": "decals",
+    "label": "Decals",
+    "cls": [
+     "EveSpaceObjectDecal",
+     "Tr2Effect"
+    ],
+    "origin": "sof",
+    "count": "decalItems",
+    "unit": "decals",
+    "attr": "ship.decals",
+    "flows": [
+     "decals"
+    ],
+    "desc": "One decal with its own effect per item of each visible decal set. The usage picks the shader (decal, counter, hole, cylindric, glow); glow colours come from the colour set, logos from the faction's logo set, the hull textures under the decal from the opaque area the item names. Decal priority is the order they were added.",
+    "by": "EveSOF::SetupDecalSets",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->AddDecal( decal );",
+    "line": 3286
+   },
+   {
+    "id": "locators",
+    "label": "Turret locators",
+    "cls": "EveLocator2",
+    "origin": "sof",
+    "count": "locatorTurrets",
+    "unit": "locators",
+    "attr": "ship.locators",
+    "flows": [
+     "turret-fire"
+    ],
+    "desc": "One per turret locator of each hull (<code>locator_turret_1a</code> …), plus a <code>locator_audio_booster</code> at the last hull's audio position. Turret sets fitted later are placed on these by name and slot number.",
+    "by": "EveSOF::SetupLocators",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "loc->SetName( \"locator_audio_booster\" );",
+    "line": 3337
+   },
+   {
+    "id": "locator-sets",
+    "label": "Locator sets",
+    "cls": "EveLocatorSets",
+    "origin": "sof",
+    "count": "locatorSets",
+    "unit": "sets",
+    "attr": "ship.locatorSets",
+    "flows": [
+     "impact-damage",
+     "modular-parts"
+    ],
+    "desc": "Named point lists from the hull (<code>damage</code> for impacts and collisions, <code>thrusters</code> for RCS effects, the sets layouts place parts on …), merged by name across hulls.",
+    "by": "EveSOF::SetupLocatorSets",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->MergeToLocatorSet( *locSets );",
+    "children": [
+     {
+      "id": "locator-points",
+      "label": "Locators in the sets",
+      "origin": "sof",
+      "count": "locators",
+      "unit": "points",
+      "desc": "All points of all sets of the hull data."
+     }
+    ],
+    "line": 3394
+   },
+   {
+    "id": "attachments",
+    "label": "Attachments",
+    "origin": "sof",
+    "attr": "ship.attachments",
+    "flows": [
+     "quad-renderer",
+     "sh-lighting"
+    ],
+    "subs": [
+     "Eve-Objects"
+    ],
+    "desc": "Small renderables in the hull's space, one per set of the hull data, each holding one item per entry. Colours come from the faction colour set. With SOF6 data most items can also carry a light that the set feeds to the light manager.",
+    "by": "EveSOF::SetupAttachments",
+    "children": [
+     {
+      "id": "sprite-sets",
+      "label": "Sprite sets",
+      "cls": "EveSpriteSet",
+      "origin": "sof",
+      "count": "spriteSets",
+      "unit": "sets",
+      "detailCount": "sprites",
+      "attr": "ship.attachments",
+      "desc": "Blinking lights; all share one effect (<code>blinkinglightspool.fx</code>).",
+      "by": "EveSOF::SetupSpriteSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddAttachment( spriteSet );",
+      "children": [
+       {
+        "id": "sprites",
+        "label": "Sprites",
+        "origin": "sof",
+        "count": "sprites",
+        "unit": "sprites"
+       }
+      ],
+      "line": 1009
+     },
+     {
+      "id": "spotlight-sets",
+      "label": "Spotlight sets",
+      "cls": "EveSpotlightSet",
+      "origin": "sof",
+      "count": "spotlightSets",
+      "unit": "sets",
+      "attr": "ship.attachments",
+      "desc": "Light cones with a glow; two new effects per set (cone and glow).",
+      "by": "EveSOF::SetupSpotlightSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddAttachment( spotlightSet );",
+      "notes": "Found while tracing, not tested: items of the second and later hull get the hull offset added twice.",
+      "children": [
+       {
+        "id": "spotlights",
+        "label": "Spotlights",
+        "origin": "sof",
+        "count": "spotlights",
+        "unit": "spotlights"
+       }
+      ],
+      "line": 1170
+     },
+     {
+      "id": "plane-sets",
+      "label": "Plane sets",
+      "cls": "EvePlaneSet",
+      "origin": "sof",
+      "count": "planeSets",
+      "unit": "sets",
+      "attr": "ship.attachments",
+      "desc": "Textured quads: glows, haze sheets, hologram video screens. One new effect per set, by usage.",
+      "by": "EveSOF::SetupPlaneSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddAttachment( planeSet );",
+      "children": [
+       {
+        "id": "planes",
+        "label": "Planes",
+        "origin": "sof",
+        "count": "planes",
+        "unit": "planes"
+       }
+      ],
+      "line": 1333
+     },
+     {
+      "id": "sprite-line-sets",
+      "label": "Sprite line sets",
+      "cls": "EveSpriteLineSet",
+      "origin": "sof",
+      "count": "spriteLineSets",
+      "unit": "sets",
+      "attr": "ship.attachments",
+      "desc": "Rows or circles of sprites along a line (landing lights).",
+      "by": "EveSOF::SetupSpriteLineSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddAttachment( spriteLineSet );",
+      "children": [
+       {
+        "id": "sprite-lines",
+        "label": "Lines",
+        "origin": "sof",
+        "count": "spriteLines",
+        "unit": "lines"
+       }
+      ],
+      "line": 1451
+     },
+     {
+      "id": "haze-sets",
+      "label": "Haze sets",
+      "cls": "EveHazeSet",
+      "origin": "sof",
+      "count": "hazeSets",
+      "unit": "sets",
+      "attr": "ship.attachments",
+      "desc": "Spherical or half-spherical glow volumes.",
+      "by": "EveSOF::SetupHazeSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddAttachment( hazeSet );",
+      "children": [
+       {
+        "id": "hazes",
+        "label": "Hazes",
+        "origin": "sof",
+        "count": "hazes",
+        "unit": "hazes"
+       }
+      ],
+      "line": 1568
+     },
+     {
+      "id": "banners",
+      "label": "Banners",
+      "cls": [
+       "EveBannerSet",
+       "Tr2ExternalParameter"
+      ],
+      "origin": "sof",
+      "count": "banners",
+      "unit": "banners",
+      "attr": "ship.attachments, ship.externalParameters",
+      "desc": "Logo or portrait boards. Each set also gets an external parameter named by its usage (<code>AllianceLogoResPath</code>, <code>CorpLogoResPath</code>, …) that the client sets to swap the picture. Only on the root object, never on layout parts. SOF6 hulls use banner sets (one set per usage); older hulls use the single <code>banners</code> list; the count follows the one the factory reads.",
+      "by": "EveSOF::SetupBannerSets",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "bannerSet->SetKey( int32_t( usage ) );",
+      "line": 1834
+     },
+     {
+      "id": "lights",
+      "label": "Lights",
+      "cls": [
+       "Tr2PointLight",
+       "Tr2TexturedPointLight",
+       "Tr2SpotLight"
+      ],
+      "origin": "sof",
+      "count": "lights",
+      "unit": "lights",
+      "attr": "ship.lights",
+      "flows": [
+       "light-cull"
+      ],
+      "subs": [
+       "Lights"
+      ],
+      "desc": "Real light sources, one per item of each visible light set, coloured from the colour set.",
+      "by": "EveSOF::SetupLights",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "spaceObject->AddLight( light );",
+      "notes": "Found while tracing, not tested: when the owner is a child container (instanced layout placements, non-animated modular parts) the lights are created and dropped, because <code>EveChildContainer</code> does not override the default no-op <code>AddLight</code>.",
+      "line": 2860
+     }
+    ]
+   },
+   {
+    "id": "impact",
+    "label": "Impact overlay",
+    "cls": "EveImpactOverlay",
+    "origin": "sof",
+    "count": "impact",
+    "attr": "ship.impactOverlay",
+    "flows": [
+     "impact-damage"
+    ],
+    "desc": "Shield hits, armor damage and hull damage on this object. Skipped when the hull's impact effect type is none.",
+    "by": "EveSOF::SetupImpactEffects",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->SetImpactOverlay( impactOverlay );",
+    "notes": "Found while tracing, not tested: the branch that would use the hull geometry as the shield mesh is nested inside the ellipsoid branch and can never run.",
+    "children": [
+     {
+      "id": "impact-shield",
+      "label": "Shield mesh",
+      "cls": [
+       "Tr2Mesh",
+       "Tr2Effect"
+      ],
+      "origin": "sof",
+      "desc": "An ellipsoid mesh with the race's shield effect, drawn only while the shield is active."
+     },
+     {
+      "id": "impact-armor",
+      "label": "Armor damage effect",
+      "cls": "Tr2Effect",
+      "origin": "sof",
+      "desc": "One per race and animated flag, shared within a build; drawn over the mesh areas where armor impacts are."
+     },
+     {
+      "id": "impact-emitters",
+      "label": "Debris emitters",
+      "cls": "Tr2GpuUniqueEmitter",
+      "origin": "sof",
+      "desc": "Armor and hull particle emitters, fired at damage locators when impacts spawn debris."
+     },
+     {
+      "id": "damage-overlay",
+      "label": "Damage overlay",
+      "cls": "EveDamageOverlay",
+      "origin": "engine",
+      "desc": "Created by the impact overlay itself; keeps the armor impacts and writes them, with the shield impacts, into a block of the shared data texture each frame.",
+      "by": "EveImpactOverlay constructor",
+      "file": "trinity/Eve/SpaceObject/Attachments/EveImpactOverlay.cpp",
+      "at": "m_damageOverlay.CreateInstance();",
+      "line": 36
+     }
+    ],
+    "line": 2782
+   },
+   {
+    "id": "effect-children",
+    "label": "Effect children",
+    "cls": [
+     "EveSpaceObjectChild",
+     "EveTransform"
+    ],
+    "origin": "sof",
+    "count": "childItems",
+    "unit": "children",
+    "attr": "ship.effectChildren, ship.children",
+    "flows": [
+     "effect-propagator",
+     "particle-sim",
+     "scene-object-kinds"
+    ],
+    "subs": [
+     "Eve-Children"
+    ],
+    "desc": "Effects authored as their own <code>.red</code> files (thruster propagators, docking traffic, particle systems, child meshes). Each file is loaded fresh, given the item's transform and LOD, marked as made by the SOF and added to the effect children. A file whose root is an <code>EveTransform</code> goes into the ship's <code>children</code> list instead. SOF6 hulls list them in child sets (counted here); older hulls in <code>children</code>, with optional curve-set animations.",
+    "by": "EveSOF::SetupEffectChildren",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "transformedChild->Setup( &childSetItem.scaling, &rot, &pos, childSetItem.lowestLodVisible );",
+    "notes": "Found while tracing, not tested: a child file of the wrong type ends the whole child pass with <code>return</code> instead of skipping that file.",
+    "children": [
+     {
+      "id": "child-sets",
+      "label": "Child sets (SOF6)",
+      "origin": "sof",
+      "count": "childSets",
+      "unit": "sets",
+      "desc": "Used when the first hull has <code>sof6</code> set; then the hull's old <code>children</code> list is ignored even if it is filled (several EVE hulls carry both)."
+     },
+     {
+      "id": "children-sof5",
+      "label": "Children (SOF5)",
+      "origin": "sof",
+      "count": "children",
+      "unit": "children",
+      "desc": "Used only when the first hull is not <code>sof6</code>; each child can name a faction group that hides it and an id that hull animations bind to.",
+      "by": "EveSOF::SetupChildrenAndAnimations",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "transformedChild->Setup( &childIt->scaling, &rot, &pos, childIt->lowestLodVisible );",
+      "line": 2058
+     },
+     {
+      "id": "child-anims",
+      "label": "Hull animations (SOF5)",
+      "cls": "TriCurveSet",
+      "origin": "sof",
+      "count": "animations",
+      "unit": "curve sets",
+      "attr": "ship.curveSets",
+      "desc": "Curve sets that ramp particle emitter rates or rotate the model.",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "obj->AddCurveSet( curveSet );",
+      "flows": [
+       "curve-playback"
+      ],
+      "line": 2133
+     }
+    ],
+    "line": 2222
+   },
+   {
+    "id": "audio",
+    "label": "Audio emitters",
+    "cls": "TriObserverLocal",
+    "origin": "sof",
+    "count": "soundEmitters",
+    "unit": "emitters",
+    "attr": "ship.observers",
+    "subs": [
+     "Audio"
+    ],
+    "desc": "One observer per sound emitter of the first hull, wrapping an audio emitter created by class name in the audio module.",
+    "by": "EveSOF::SetupAudio",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "newObj->AddObserver( observer );",
+    "line": 2304
+   },
+   {
+    "id": "controllers",
+    "label": "Controllers",
+    "cls": "ITr2Controller",
+    "origin": "sof",
+    "count": "controllers",
+    "unit": "controllers",
+    "attr": "ship.controllers",
+    "flows": [
+     "controllers-state"
+    ],
+    "subs": [
+     "Controllers"
+    ],
+    "desc": "State machines loaded from the <code>.red</code> paths of the first hull (audio controllers, animation states), filtered by build filter and visibility group. Initialize links them to the ship; the client feeds them controller variables.",
+    "by": "EveSOF::SetupControllers",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "owner->AddController( controller );",
+    "line": 2259
+   },
+   {
+    "id": "model-curves",
+    "label": "Model curves",
+    "origin": "sof",
+    "count": "modelCurves",
+    "unit": "curves",
+    "attr": "ship.modelRotationCurve, ship.modelTranslationCurve",
+    "flows": [
+     "curve-playback"
+    ],
+    "desc": "A rotation and a translation function loaded from the first hull's paths, applied to the model inside its ball transform.",
+    "by": "EveSOF::SetupModelCurves",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "obj->SetModelRotationCurve( rotationCurve );",
+    "line": 1906
+   },
+   {
+    "id": "instanced-meshes",
+    "label": "Instanced meshes",
+    "cls": [
+     "EveChildContainer",
+     "EveChildMesh",
+     "Tr2InstancedMesh"
+    ],
+    "origin": "sof",
+    "count": "instancedMeshes",
+    "unit": "meshes",
+    "attr": "ship.effectChildren[\"Instanced Meshes\"]",
+    "flows": [
+     "instanced-meshes"
+    ],
+    "subs": [
+     "Eve-Children"
+    ],
+    "desc": "Repeated small geometry listed in the first hull (greebles, lights). A container named <code>Instanced Meshes</code> holds one child mesh per entry, each an instanced mesh with one opaque area named <code>hull</code>.",
+    "by": "EveSOF::SetupInstancedMeshes",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "meshContainer->SetName( \"Instanced Meshes\" );",
+    "line": 2410
+   },
+   {
+    "id": "layouts",
+    "label": "Layout placements",
+    "cls": [
+     "EveChildContainer",
+     "EveChildMesh",
+     "EveChildInstancedMeshes"
+    ],
+    "origin": "sof",
+    "count": "placements",
+    "unit": "placements",
+    "attr": "ship.effectChildren[\"layouts\"]",
+    "flows": [
+     "sof-layout"
+    ],
+    "subs": [
+     "Eve-Children"
+    ],
+    "desc": "Other hulls placed on the parent's locators: station modules, structure greebles. Every placement location gets a container named after the placement. A non-instanced placement adds a full child mesh named <code>Hull</code> with its own mesh, decals, attachments, owned locator sets and part tag; an instanced one either adds rows to the shared <code>SharedInstancedMeshes</code> child or one <code>Instanced Hull</code> child mesh. Placement hulls can bring their own effect children, controllers, audio and nested layouts. The <code>layouts</code> container is added to the ship only when it received children.",
+    "by": "EveSOF::CreatePlacement",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "child->SetName( \"Hull\" );",
+    "notes": "Found while tracing, not tested: instanced placements get no part tag, owned locator sets or armor damage shader on their child mesh; layout <code>PARENT_MATCH</code> conditions compare only faction and race.",
+    "children": [
+     {
+      "id": "layout-hulls",
+      "label": "Distinct placement hulls",
+      "origin": "sof",
+      "count": "placementHulls",
+      "unit": "hulls"
+     },
+     {
+      "id": "layout-instanced",
+      "label": "Instanced placements",
+      "origin": "sof",
+      "count": "instancedPlacements",
+      "unit": "placements"
+     }
+    ],
+    "line": 4002
+   },
+   {
+    "id": "boosters",
+    "label": "Boosters",
+    "cls": "EveBoosterSet2",
+    "origin": "sof",
+    "count": "boosterSet",
+    "attr": "ship.boosters",
+    "flows": [
+     "boosters"
+    ],
+    "subs": [
+     "Eve-Objects"
+    ],
+    "desc": "Only on <code>EveShip2</code>, only when a hull has booster items. One set holding a high and a low LOD volumetric flame effect built from the race data, a glow sprite set, optional trails, and one entry per booster item. Booster lights are not objects: the set emits them to the light manager at render time.",
+    "by": "EveSOF::SetupBoosters",
+    "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+    "at": "ship->SetBoosters( set );",
+    "notes": "Found while tracing, not tested: on a multi-hull ship each hull replaces the glow sprite set after the previous hull's flares were added to it.",
+    "children": [
+     {
+      "id": "booster-items",
+      "label": "Booster flames",
+      "origin": "sof",
+      "count": "boosterItems",
+      "unit": "flames",
+      "desc": "One flame per hull booster item, each with a <code>locator_booster_N</code> locator on the ship and an entry in a <code>boosters</code> locator set.",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "ship->AddLocator( locator );",
+      "line": 3033
+     },
+     {
+      "id": "booster-glow",
+      "label": "Glow sprites",
+      "cls": "EveSpriteSet",
+      "origin": "sof",
+      "attr": "ship.boosters.glows",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "auto glow = CreateGlow();",
+      "line": 2995
+     },
+     {
+      "id": "booster-trails",
+      "label": "Trails",
+      "cls": "EveTrailsSet",
+      "origin": "sof",
+      "count": "trails",
+      "attr": "ship.boosters.trails",
+      "file": "trinity/Eve/SpaceObjectFactory/EveSOF.cpp",
+      "at": "set->SetTrail( trail );",
+      "line": 3012
+     }
+    ],
+    "line": 3068
+   },
+   {
+    "id": "init-parts",
+    "label": "Made by Initialize",
+    "origin": "engine",
+    "desc": "The last step of the build.",
+    "by": "EveSpaceObject2::Initialize",
+    "flows": [
+     "animation-skinning"
+    ],
+    "children": [
+     {
+      "id": "anim",
+      "label": "Animation updater",
+      "cls": "Tr2GrannyAnimation",
+      "origin": "engine",
+      "count": "skinned",
+      "unit": "skinned",
+      "attr": "ship.animationUpdater",
+      "subs": [
+       "Core-Animation"
+      ],
+      "flows": [
+       "animation-skinning"
+      ],
+      "desc": "Created with every space object and bound to the mesh geometry by <code>PrepareForAnimation</code> (on <code>SetMesh</code> and again in Initialize). It only becomes active when the geometry has a skeleton; the count is the number of skinned hulls. When the geometry resource loads, the updater takes its CMF branch if the resource is CMF and its Granny branch otherwise (that branch exists only in a <code>WITH_GRANNY</code> build).",
+      "games": {
+       "frontier": "CMF geometry, so the CMF branch; only a handful of Frontier hulls are skinned (see the survey).",
+       "eve": "Granny <code>.gr2</code> geometry, so the Granny branch; many EVE hulls are skinned (see the survey), and their area shaders get the skinned prefix."
+      },
+      "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+      "at": "m_animationUpdater->SetUseMeshBinding( true );",
+      "line": 3201
+     },
+     {
+      "id": "audio-geometry",
+      "label": "Audio geometry",
+      "origin": "engine",
+      "desc": "An occluder created by class name; ships do not register as audio occluders.",
+      "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+      "at": "BeClasses->CreateInstanceFromName( \"AudGeometry\", BlueInterfaceIID<ITr2AudGeometry>(), reinterpret_cast<void**>( &m_audioGeometry.p ) );",
+      "line": 288
+     },
+     {
+      "id": "turret-positions",
+      "label": "Turret placement data",
+      "origin": "engine",
+      "desc": "<code>EveMobile</code> resets its turret locator counters and rebuilds turret positions, so turret sets fitted later find their locators.",
+      "file": "trinity/Eve/SpaceObject/EveMobile.cpp",
+      "at": "// initialize the locator counts",
+      "line": 41
+     }
+    ]
+   }
+  ],
+  "line": 192
+ },
+ {
+  "id": "client",
+  "label": "Added by the client",
+  "origin": "client",
+  "desc": "What the client's Python attaches after the build, in <code>SpaceObject.LoadModel</code> and <code>Ship.Assemble</code>, and later on events. Not counted from the SOF data: it depends on fitting and on what happens in space.",
+  "flows": [
+   "turret-fire",
+   "boosters"
+  ],
+  "children": [
+   {
+    "id": "scene-add",
+    "label": "Ball, name and scene",
+    "origin": "client",
+    "attr": "ship.translationCurve, ship.rotationCurve, scene.objects",
+    "desc": "The ball becomes the translation and rotation curve, the name and albedo colour are set, and the model is appended to <code>scene.objects</code> (<code>spaceObject.py</code> <code>_SetupModelAttributes</code>, <code>_AddModelToScene</code>)."
+   },
+   {
+    "id": "turrets",
+    "label": "Turret sets",
+    "cls": "EveTurretSet",
+    "origin": "client",
+    "attr": "ship.turretSets",
+    "flows": [
+     "turret-fire",
+     "child-turret"
+    ],
+    "desc": "One <code>EveTurretSet</code> per fitted turret module, loaded from the module's graphic, coloured by <code>sof.SetupTurretMaterialFromDNA</code> and appended to <code>turretSets</code> (<code>turretSet.py</code> <code>AddTurretToModel</code>). The engine reacts to the list insert by placing it on the turret locator <code>locatorName + slotNumber</code>. NPC entities get one set per turret locator.",
+    "file": "trinity/Eve/SpaceObject/EveMobile.cpp",
+    "at": "m_turretSets.SetNotify( this );",
+    "line": 22
+   },
+   {
+    "id": "booster-config",
+    "label": "Booster settings",
+    "origin": "client",
+    "attr": "ship.boosters.maxVel / alwaysOn / warpIntensity …",
+    "desc": "Maximum velocity and always-on at load (<code>Ship.FitBoosters</code>), warp intensity on warp.",
+    "games": {
+     "frontier": "Trails are hidden with <code>trails.display = False</code>; the always-on intensity follows speed changes; while a microwarpdrive runs, <code>MicroWarpDrive.py</code> changes the light colour, light radius and effect parameters.",
+     "eve": "Disabled trails are removed with <code>boosters.trails = None</code>. EVE has no <code>MicroWarpDrive.py</code> booster tweak."
+    }
+   },
+   {
+    "id": "custom-shader-data",
+    "label": "Custom shader data",
+    "origin": "client",
+    "only": [
+     "frontier"
+    ],
+    "attr": "ship.customShaderData",
+    "desc": "<code>(1, 0, 0)</code> for the player's own ship, else zero; the outline highlight writes the third component. Copied into the per-object shader data."
+   },
+   {
+    "id": "event-children",
+    "label": "Event effect children",
+    "origin": "client",
+    "attr": "ship.effectChildren",
+    "flows": [
+     "effect-propagator"
+    ],
+    "desc": "Effects authored as <code>.red</code> files, added to the ship and removed on events: child and proximity effects (<code>Ship.AddChildEffect</code>) and targeted render effects (<code>shipRenderEffect.py</code>).",
+    "games": {
+     "frontier": "Also collision sparks at the nearest damage locator (<code>Ship.OnCollisions</code>) and the cloak placeholder, which hides the <code>layouts</code> child while cloaked.",
+     "eve": "No collision sparks and no cloak placeholder: the EVE client has neither."
+    }
+   },
+   {
+    "id": "overlays",
+    "label": "Overlay effects",
+    "origin": "client",
+    "attr": "ship.overlayEffects",
+    "desc": "Full-hull render overlays from effects and the skin change; drawn over the mesh areas with the area blocks the engine precomputes."
+   },
+   {
+    "id": "event-audio",
+    "label": "Effect audio emitters",
+    "cls": "TriObserverLocal",
+    "origin": "client",
+    "attr": "ship.observers",
+    "desc": "One <code>effect_&lt;ship&gt;_&lt;guid&gt;</code> emitter per running effect, reused when it already exists."
+   }
+  ]
+ },
+ {
+  "id": "runtime",
+  "label": "Made by the engine each frame",
+  "origin": "engine",
+  "desc": "Parts the engine creates or refills while the object lives in a scene.",
+  "flows": [
+   "object-update",
+   "draw-submission"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "children": [
+   {
+    "id": "shader-data",
+    "label": "Per-object shader data",
+    "origin": "engine",
+    "desc": "World transforms, ship data (booster glow, activation strength, dirt, radius), the dissolve clip sphere, the impact data offset and custom masks, refilled in the asynchronous update and uploaded per batch with the bone matrices.",
+    "by": "EveSpaceObject2::PrepareShaderData",
+    "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+    "at": "m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();",
+    "line": 684
+   },
+   {
+    "id": "merged-locators",
+    "label": "Merged locator sets",
+    "cls": "EveLocatorSets",
+    "origin": "engine",
+    "flows": [
+     "modular-parts"
+    ],
+    "desc": "The ship's own sets plus every child's owned sets moved into ship space, rebuilt when a child marks them dirty. Collision effects, impacts and turrets look locators up here.",
+    "by": "EveSpaceObject2::EnsureChildLocatorMerged",
+    "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+    "at": "void EveSpaceObject2::EnsureChildLocatorMerged() const",
+    "line": 1889
+   },
+   {
+    "id": "part-overlays",
+    "label": "Part damage overlays",
+    "cls": "EveDamageOverlay",
+    "origin": "engine",
+    "flows": [
+     "modular-parts",
+     "impact-damage"
+    ],
+    "desc": "Modular ships only: one damage overlay per part, created the first time damage reaches it and sharing the ship overlay's impact numbering.",
+    "by": "EveSpaceObject2::EnsureChildDamageOverlay",
+    "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+    "at": "child->CreatePartDamageOverlay( range.partTag );",
+    "line": 3540
+   },
+   {
+    "id": "lod",
+    "label": "LOD and screen size",
+    "origin": "engine",
+    "flows": [
+     "object-update",
+     "texture-lod"
+    ],
+    "desc": "From the estimated pixel diameter: high, medium or low LOD for the object and its children, impostor mode at the lowest, and the mesh screen size that picks the geometry LOD.",
+    "by": "EveSpaceObject2::UpdateVisibility",
+    "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+    "at": "m_mesh->UseWithScreenSize( m_meshScreenSize, m_boundingSphereWorldRadius );",
+    "line": 1725
+   },
+   {
+    "id": "batches",
+    "label": "Render batches",
+    "cls": "Tr2RenderBatch",
+    "origin": "engine",
+    "flows": [
+     "draw-submission",
+     "main-pass"
+    ],
+    "subs": [
+     "Core-Render"
+    ],
+    "desc": "Per batch type: attachments, the shield, then one batch per mesh area from the geometry LOD (transparent areas sorted), then overlay and armor damage batches.",
+    "by": "Tr2MeshBase::GetBatches",
+    "file": "trinity/Tr2MeshBase.cpp",
+    "at": "batch.SetPickingData( m_meshIndex, area->GetIndex() );",
+    "line": 414
+   },
+   {
+    "id": "rt-mesh",
+    "label": "Ray-tracing mesh",
+    "origin": "engine",
+    "flows": [
+     "rt-build",
+     "rt-shadows"
+    ],
+    "subs": [
+     "Raytracing"
+    ],
+    "desc": "With ray tracing on, an RT mesh per mesh and an RT area per opaque area, refreshed every frame; shadow-casting areas are added to the acceleration structure when the object is large enough on screen.",
+    "by": "EveSpaceObject2::UpdateRtMesh",
+    "file": "trinity/Eve/SpaceObject/EveSpaceObject2.cpp",
+    "at": "auto rtMesh = m_mesh->GetOrCreateRtMesh();",
+    "line": 1745
+   }
+  ]
+ }
+]; /* end PARTS */
+const PIPE = [
+ {
+  "id": "dna",
+  "label": "DNA string",
+  "sub": "hull : faction : race [: command?args]",
+  "flows": [
+   "sof-build"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "html": "A ship is described by a DNA string such as <code>data_cr_heavy_01:dataist_generic:dataist</code>: one or more hull names (separated by <code>;</code>), a faction and a race, then optional commands such as <code>layout?strl_sta_gen_01v01</code>, <code>pattern?…</code>, <code>material?…</code> or <code>class?…</code>. The client takes the three names from the graphic ID data (<code>sofHullName</code>, <code>sofFactionName</code>, <code>sofRaceName</code>, <code>sofLayout</code>)."
+ },
+ {
+  "id": "resolve",
+  "label": "Resolve the data",
+  "sub": "EveSOFDNA::Setup",
+  "flows": [
+   "sof-build"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "html": "<code>EveSOF::CreateDna</code> builds an <code>EveSOFDNA</code>. Its <code>Setup</code> splits the string at <code>:</code>, looks the hull, faction and race up in the <code>EveSOFDataMgr</code> (loaded once from <code>res:/dx9/model/spaceobjectfactory/data.red</code>, the bundle of the per-item <code>.red</code> files), and resolves the pattern and layout commands. A missing hull, faction or race makes the DNA invalid and the build returns nothing."
+ },
+ {
+  "id": "object",
+  "label": "Create the object",
+  "sub": "CreateSpaceObject",
+  "flows": [
+   "sof-build"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "html": "The build class (a <code>class?</code> command, else the first hull's <code>buildClass</code>) picks the root class: ship → <code>EveShip2</code>, mobile → <code>EveMobile</code>, stationary → <code>EveStation2</code>, swarm → <code>EveSwarm</code>, extension → <code>EveMobile</code> with the hull built as a child placement."
+ },
+ {
+  "id": "build",
+  "label": "Fill it",
+  "sub": "the Setup* steps, in order",
+  "flows": [
+   "sof-build",
+   "sof-layout"
+  ],
+  "subs": [
+   "Eve-Objects",
+   "Eve-Children"
+  ],
+  "html": "Mesh and areas, custom masks, decals, locators and locator sets, attachments (sprites, spotlights, planes, sprite lines, haze, banners, lights), impact overlay, effect children, colour set, audio, controllers, model curves, instanced meshes, layout placements, and for <code>EveShip2</code> the boosters. The tree below follows this order."
+ },
+ {
+  "id": "init",
+  "label": "Initialize",
+  "sub": "EveSpaceObject2::Initialize",
+  "flows": [
+   "sof-build",
+   "animation-skinning"
+  ],
+  "subs": [
+   "Eve-Objects",
+   "Core-Animation"
+  ],
+  "html": "Binds the animation updater to the mesh geometry, hands every effect child its owner, links the controllers, numbers the decals and creates the audio geometry. <code>EveMobile</code> then resets the turret locator counters and rebuilds turret positions."
+ },
+ {
+  "id": "client",
+  "label": "Client assembly",
+  "sub": "Python: LoadModel, Assemble",
+  "flows": [
+   "turret-fire",
+   "boosters"
+  ],
+  "subs": [
+   "Eve-Objects"
+  ],
+  "html": "The client points the ship's translation and rotation curves at its ball, sets name and albedo colour, appends the model to <code>scene.objects</code>, fits one <code>EveTurretSet</code> per turret module and configures the boosters; Frontier also sets <code>customShaderData</code>. Effects add children, overlays and audio emitters later, on events. Both games share these code paths (<code>spaceObject.py</code>, <code>ship.py</code>, <code>turretSet.py</code>); the parts that differ say so."
+ },
+ {
+  "id": "frame",
+  "label": "Every frame",
+  "sub": "update, visibility, batches",
+  "flows": [
+   "object-update",
+   "draw-submission",
+   "rt-build"
+  ],
+  "subs": [
+   "Eve-Objects",
+   "Core-Render",
+   "Raytracing"
+  ],
+  "html": "The engine updates transforms, animation, overlays and children, merges the children's locator sets, picks the LOD, fills the per-object shader data, turns the mesh areas into render batches and, with ray tracing on, keeps an RT mesh up to date."
+ }
+]; /* end PIPE */
+</script>
+<script>
+'use strict';
+const REF = SHIPDATA.ref || 'v8.0.0';
+const gh = (f, l) => 'https://github.com/carbonengine/trinity/blob/' + REF + '/' + f + (l ? '#L' + l : '');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+document.getElementById('ver').textContent = REF; document.getElementById('ver').href = 'https://github.com/carbonengine/trinity/tree/' + REF;
+const byId = {}; (function walk(list, parent){ list.forEach(p => { p.parent = parent; byId[p.id] = p; if (p.children) walk(p.children, p); }); })(PARTS, null);
+// one data set per game (Frontier / EVE workspace); the switch picks one, each remembers its example
+const GAMES = SHIPDATA.games || []; let gameId = GAMES.length ? GAMES[0].id : null, exByGame = {}, sel = null, open = {};
+try { const s = JSON.parse(localStorage.getItem('shipcomp.state') || '{}'); if (GAMES.some(g => g.id === s.game)) gameId = s.game; exByGame = s.exByGame || {}; open = s.open || {}; } catch (e) {}
+function save(){ try { localStorage.setItem('shipcomp.state', JSON.stringify({ game: gameId, exByGame, open })); } catch (e) {} }
+const G = () => GAMES.find(g => g.id === gameId) || GAMES[0] || { examples: [] };
+const EXS = () => G().examples || [];
+const exIdx = () => Math.min(exByGame[gameId] || 0, Math.max(0, EXS().length - 1));
+const ex = () => EXS()[exIdx()];
+// a part that exists in one game only (`only: ['frontier']`) is absent in the other, with a tag saying where it exists
+const onlyElsewhere = p => p.only && !p.only.includes(gameId);
+const gameLabel = id => (GAMES.find(g => g.id === id) || { label: id }).label;
+// --- counts: how many of a part the selected example has (summed over its hulls) ---
+function countOf(p, e){ if (!p.count || !e) return null; const hs = e.hulls || []; const sum = f => hs.reduce((s, h) => s + (f(h) || 0), 0); const len = v => Array.isArray(v) ? v.length : 0;
+  const fn = typeof p.count === 'function' ? p.count : COUNTS[p.count]; if (!fn) return null; return fn({ e, hs, sum, len, f: e.faction || {}, r: e.race || {}, lay: e.layouts || [] }); }
+const sof6 = c => !!(c.hs[0] && c.hs[0].sof6);
+const COUNTS = {
+  hull: c => c.hs.length, faction: c => c.f ? 1 : 0, race: c => c.r ? 1 : 0, layout: c => c.lay.length,
+  rootClass: c => { const cmd = (c.e.commands || {}).class; const bc = (cmd && cmd[0]) || (c.hs[0] && c.hs[0].buildClass); return { ship: 'EveShip2', mobile: 'EveMobile', stationary: 'EveStation2', swarm: 'EveSwarm', extension: 'EveMobile' }[bc] || '?'; },   // EveSOF::CreateSpaceObject
+  areasAll: c => c.sum(h => ['opaque', 'decal', 'transparent', 'additive', 'distortion'].reduce((s, k) => s + c.len(h.areas[k]), 0)),
+  opaque: c => c.sum(h => c.len(h.areas.opaque)), decal: c => c.sum(h => c.len(h.areas.decal)), transparent: c => c.sum(h => c.len(h.areas.transparent)), additive: c => c.sum(h => c.len(h.areas.additive)), distortion: c => c.sum(h => c.len(h.areas.distortion)),
+  textures: c => c.sum(h => ['opaque', 'decal', 'transparent', 'additive', 'distortion'].reduce((s, k) => s + (h.areas[k] || []).reduce((t, a) => t + (a.textures || 0), 0), 0)),
+  decalSets: c => c.sum(h => c.len(h.decalSets)), decalItems: c => c.sum(h => (h.decalSets || []).reduce((s, x) => s + x.items, 0)),
+  locatorTurrets: c => c.sum(h => c.len(h.locatorTurrets)), locatorSets: c => c.sum(h => c.len(h.locatorSets)), locators: c => c.sum(h => (h.locatorSets || []).reduce((s, x) => s + x.locators, 0)),
+  spriteSets: c => c.sum(h => c.len(h.spriteSets)), sprites: c => c.sum(h => (h.spriteSets || []).reduce((s, x) => s + x.items, 0)),
+  spotlightSets: c => c.sum(h => c.len(h.spotlightSets)), spotlights: c => c.sum(h => (h.spotlightSets || []).reduce((s, x) => s + x.items, 0)),
+  planeSets: c => c.sum(h => c.len(h.planeSets)), planes: c => c.sum(h => (h.planeSets || []).reduce((s, x) => s + x.items, 0)),
+  spriteLineSets: c => c.sum(h => c.len(h.spriteLineSets)), spriteLines: c => c.sum(h => (h.spriteLineSets || []).reduce((s, x) => s + x.items, 0)),
+  hazeSets: c => c.sum(h => c.len(h.hazeSets)), hazes: c => c.sum(h => (h.hazeSets || []).reduce((s, x) => s + x.items, 0)),
+  // SOF5 or SOF6 lists, never both: EveSOFDNA::UsingSof6() is the first hull's sof6 flag (SetupAttachments, SetupEffects)
+  banners: c => c.sum(h => sof6(c) ? (h.bannerSets || []).reduce((s, x) => s + x.items, 0) : (h.banners || 0)),
+  lightSets: c => c.sum(h => c.len(h.lightSets)), lights: c => c.sum(h => (h.lightSets || []).reduce((s, x) => s + x.items, 0)),
+  boosterItems: c => c.sum(h => h.booster ? h.booster.items : 0), boosterSet: c => c.sum(h => h.booster ? 1 : 0), trails: c => c.sum(h => h.booster && h.booster.hasTrails ? 1 : 0),
+  soundEmitters: c => c.sum(h => c.len(h.soundEmitters)), controllers: c => c.sum(h => c.len(h.controllers)),
+  children: c => sof6(c) ? 0 : c.sum(h => c.len(h.children)), childSets: c => sof6(c) ? c.sum(h => c.len(h.childSets)) : 0,
+  childItems: c => c.sum(h => sof6(c) ? (h.childSets || []).reduce((s, x) => s + x.items.length, 0) : c.len(h.children)),
+  animations: c => sof6(c) ? 0 : c.sum(h => h.animations || 0), instancedMeshes: c => c.sum(h => c.len(h.instancedMeshes)),
+  modelCurves: c => c.sum(h => (h.modelRotationCurvePath ? 1 : 0) + (h.modelTranslationCurvePath ? 1 : 0)),
+  placements: c => c.lay.reduce((s, l) => s + l.placements.length, 0), placementHulls: c => new Set(c.lay.flatMap(l => l.placements.map(p => p.hull))).size,
+  instancedPlacements: c => c.lay.reduce((s, l) => s + l.placements.filter(p => p.isInstanced).length, 0),
+  impact: c => c.sum(h => h.impactEffectType ? 1 : 0), raceDamage: c => (c.r.damage || []).length, raceBooster: c => c.r.booster ? 1 : 0,
+  factionAreas: c => (c.f.areaTypes || []).length, factionMaterials: c => (c.f.areaTypes || []).reduce((s, a) => s + a.materials.length, 0), colorSet: c => c.f.colorSet || 0, logos: c => (c.f.logoSet || []).length, visibilityGroups: c => (c.f.visibilityGroups || []).length,
+  skinned: c => c.sum(h => h.isSkinned ? 1 : 0), geometry: c => c.sum(h => h.geometry ? 1 : 0), shaders: c => new Set(c.hs.flatMap(h => ['opaque', 'decal', 'transparent', 'additive', 'distortion'].flatMap(k => (h.areas[k] || []).map(a => a.shader)))).size,
+};
+// --- render ---
+function render(){ const e = ex(); const only = document.getElementById('onlyPresent').checked;
+  document.getElementById('summary').textContent = e ? (e.hullNames.join(';') + ' · faction ' + e.factionName + ' · race ' + e.raceName + (e.layouts.length ? ' · layout ' + e.layouts.map(l => l.name).join(';') : '') + ' · ' + (e.hulls[0] ? e.hulls[0].category + ', ' + e.hulls[0].buildClass : '')) : 'no example data';
+  const pipe = document.getElementById('pipe'); pipe.innerHTML = PIPE.map(s => '<div class="st" data-pipe="' + s.id + '"><b>' + esc(s.label) + '</b><span>' + esc(s.sub) + '</span></div>').join('');
+  pipe.querySelectorAll('.st').forEach(d => d.onclick = () => select('pipe:' + d.dataset.pipe));
+  const tree = document.getElementById('tree');
+  // a part is absent when its own count is 0 or an ancestor's is: a station without boosters has no booster glow either
+  function li(p, depth, parentAbsent){ const elsewhere = onlyElsewhere(p); const n = elsewhere ? null : countOf(p, e); const absent = parentAbsent || n === 0 || elsewhere; const has = p.children && p.children.length; const isOpen = open[p.id] !== undefined ? open[p.id] : depth < 1;
+    if (only && absent) return '';
+    const kids = has ? p.children.map(c => li(c, depth + 1, absent)).join('') : '';
+    return '<li><div class="node' + (sel === p.id ? ' sel' : '') + (absent ? ' dim' : '') + '" data-id="' + p.id + '"><span class="tw' + (has ? '' : ' leaf') + '">' + (has ? (isOpen ? '▾' : '▸') : '·') + '</span>' +
+      '<span class="org ' + p.origin + '" title="' + esc(ORIGIN[p.origin]) + '"></span><span class="lab">' + esc(p.label) + '</span>' + (p.cls ? '<span class="cls">' + esc(Array.isArray(p.cls) ? p.cls.join(' / ') : p.cls) + '</span>' : '') +
+      (p.only ? '<span class="only">' + esc(p.only.map(gameLabel).join(' / ')) + ' only</span>' : '') +
+      (n !== null ? '<span class="cnt' + (n === 0 ? ' zero' : '') + '"><b>' + esc(n) + '</b>' + unitOf(p, n) + '</span>' : '') + '</div>' + (has && isOpen ? '<ul>' + kids + '</ul>' : '') + '</li>'; }
+  tree.innerHTML = PARTS.map(p => li(p, 0, false)).join('');
+  tree.querySelectorAll('.node').forEach(d => { d.onclick = ev => { const id = d.dataset.id; if (ev.target.classList.contains('tw') && byId[id].children){ open[id] = !(open[id] !== undefined ? open[id] : d.parentElement.querySelector('ul') != null); save(); render(); return; } select(id); }; });
+  renderNote(); renderSurvey(); renderPanel(); }
+const ORIGIN = { sof: 'built by the factory from the SOF data', client: "attached by the client's Python after the build", engine: 'created by the engine at runtime', data: 'data the build reads' };
+function renderNote(){ const g = G(); document.getElementById('note').innerHTML = 'A ship is an <code>EveShip2</code> the space-object factory builds from a DNA string, then the client and the engine add to. The tree below is every part such an object can have, in the order the factory creates them; the number on the right is how many of that part the selected example has, read from ' + esc(g.label) + '\'s SOF data files (<code>' + esc(g.sof || '') + '</code> in the ' + esc(g.label) + ' workspace). ' + esc(g.label) + ' hulls point at ' + esc(g.geometry || 'their') + ' geometry. Dim rows are parts this example does not have; a part marked with one game exists only there.'; }
+function renderSurvey(){ const g = G(); const s = g.survey; const el = document.getElementById('survey'); if (!s){ el.innerHTML = ''; return; }
+  const total = s.hulls || 1; const rows = (SURVEY_ROWS || []).map(r => { const n = r.keys.reduce((a, k) => a + (s.sections[k] || 0), 0); return [r.label, n]; }).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+  el.innerHTML = '<h2>Across all ' + total + ' ' + esc(g.label) + ' hulls</h2><div class="pp">How many hull files carry each section — which parts are common and which are rare. ' + (s.sof6 || 0) + ' hulls use the SOF6 child-set format, ' + (s.skinned || 0) + ' are skinned; geometry ' + Object.entries(s.geometryExt || {}).map(([k, v]) => v + ' ' + esc(k)).join(', ') + '; ' + s.factions + ' factions, ' + s.races + ' races, ' + s.layouts + ' layouts, ' + s.materials + ' materials.</div>' +
+    rows.map(r => '<div class="bar"><span>' + esc(r[0]) + '</span><span class="b"><i style="width:' + (100 * r[1] / total).toFixed(1) + '%"></i></span><span class="n">' + r[1] + '</span></div>').join('') +
+    '<div class="pp" style="margin-top:8px">Categories: ' + Object.entries(s.categories || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => esc(k) + ' ' + v).join(' · ') + '. Build classes: ' + Object.entries(s.buildClasses || {}).map(([k, v]) => k + ' ' + v).join(' · ') + '.</div>'; }
+const SURVEY_ROWS = [ { label: 'opaque areas', keys: ['opaqueAreas'] }, { label: 'decal areas', keys: ['decalAreas'] }, { label: 'transparent areas', keys: ['transparentAreas'] }, { label: 'locator sets', keys: ['locatorSets'] }, { label: 'turret locators', keys: ['locatorTurrets'] },
+  { label: 'controllers', keys: ['controllers'] }, { label: 'sound emitters', keys: ['soundEmitters'] }, { label: 'impact effect type', keys: ['impactEffectType'] }, { label: 'boosters', keys: ['booster'] }, { label: 'sprite sets', keys: ['spriteSets'] }, { label: 'child sets (SOF6)', keys: ['childSets'] }, { label: 'children (SOF5)', keys: ['children'] },
+  { label: 'plane sets', keys: ['planeSets'] }, { label: 'spotlight sets', keys: ['spotlightSets'] }, { label: 'decal sets', keys: ['decalSets'] }, { label: 'light sets', keys: ['lightSets'] }, { label: 'sprite line sets', keys: ['spriteLineSets'] }, { label: 'model curves', keys: ['modelRotationCurvePath'] }, { label: 'banners', keys: ['banners', 'bannerSets'] }, { label: 'haze sets', keys: ['hazeSets'] }, { label: 'skinned', keys: ['isSkinned'] } ];
+function select(id){ sel = (sel === id) ? null : id; render(); }
+// "1 set", "2 sets": units are written plural; one of them reads singular
+function unitOf(p, n){ if (!p.unit || typeof n !== 'number') return ''; const u = n === 1 ? p.unit.replace(/children$/, 'child').replace(/(\w)s$/, '$1') : p.unit; return ' ' + esc(u); }
+function renderPanel(){ const el = document.getElementById('panel'); if (!sel){ el.style.display = 'none'; return; } el.style.display = '';
+  if (sel.startsWith('pipe:')){ const s = PIPE.find(x => x.id === sel.slice(5)); if (!s){ el.style.display = 'none'; return; }
+    el.innerHTML = '<button class="close" onclick="select(null)">×</button><h2>' + esc(s.label) + '</h2><div class="pp">' + s.html + '</div>' + links(s); return; }
+  const p = byId[sel]; if (!p){ el.style.display = 'none'; return; } const e = ex(); const n = onlyElsewhere(p) ? null : countOf(p, e);
+  let h = '<button class="close" onclick="select(null)">×</button><h2>' + esc(p.label) + '</h2><div><span class="tag ' + p.origin + '">' + esc(ORIGIN[p.origin]) + '</span>' + (p.only ? '<span class="tag">' + esc(p.only.map(gameLabel).join(' / ')) + ' only</span>' : '') +(p.cls ? (Array.isArray(p.cls) ? p.cls : [p.cls]).map(c => '<span class="tag"><a href="trinity-python-api.html#' + encodeURIComponent(c) + '" target="_blank" rel="noopener">' + esc(c) + ' ↗</a></span>').join('') : '') + '</div>';
+  if (p.attr) h += '<h3>Where it lives</h3><div class="pp"><code>' + esc(p.attr) + '</code></div>';
+  if (p.desc) h += '<h3>What it is</h3><div class="pp">' + p.desc + '</div>';
+  if (p.by) h += '<h3>Made by</h3><div class="pp"><code>' + esc(p.by) + '</code>' + (p.at ? ' — <a href="' + gh(p.file, p.line) + '" target="_blank" rel="noopener">' + esc((p.file || '').replace(/^trinity\//, '')) + ':' + p.line + ' ↗</a><br><code>' + esc(p.at) + '</code>' : '') + '</div>';
+  if (p.data) h += '<h3>Data it reads</h3><div class="pp">' + p.data + '</div>';
+  if (p.when) h += '<h3>When</h3><div class="pp">' + p.when + '</div>';
+  // what differs between the games for this part: the selected game's note first
+  if (p.games){ GAMES.map(g => g.id).sort((a, b) => (b === gameId) - (a === gameId)).forEach(id => { if (p.games[id]) h += '<h3>In ' + esc(gameLabel(id)) + '</h3><div class="pp"' + (id === gameId ? '' : ' style="color:var(--muted)"') + '>' + p.games[id] + '</div>'; }); }
+  if (e && n !== null){ h += '<h3>In the ' + esc(G().label) + ' examples</h3><ul>' + EXS().map((x, i) => '<li' + (i === exIdx() ? ' style="color:var(--fg)"' : '') + '>' + esc(x.hullNames.join(';')) + ': <b>' + esc(countOf(p, x)) + '</b>' + unitOf(p, countOf(p, x)) + '</li>').join('') + '</ul>'; }
+  h += links(p); el.innerHTML = h; }
+function links(p){ let h = ''; if (p.flows && p.flows.length) h += '<h3>Flows</h3><ul>' + p.flows.map(f => '<li><a href="trinity-controlflow-explorer.html#' + encodeURIComponent(f) + '" target="_blank" rel="noopener">' + esc(FLOW_TITLES[f] || f) + ' ↗</a></li>').join('') + '</ul>';
+  if (p.subs && p.subs.length) h += '<h3>Subsystems</h3><div>' + p.subs.map(s => '<span class="tag"><a href="trinity-architecture-explorer.html#' + encodeURIComponent(s) + '" target="_blank" rel="noopener">' + esc(s) + ' ↗</a></span>').join('') + '</div>';
+  if (p.notes) h += '<h3>Notes</h3><div class="pp">' + p.notes + '</div>'; return h; }
+const FLOW_TITLES = SHIPDATA.flowTitles || {};
+// --- controls ---
+const exSel = document.getElementById('exSel'), gameSeg = document.getElementById('gameSeg');
+function fillControls(){ gameSeg.innerHTML = GAMES.map(g => '<button data-game="' + g.id + '"' + (g.id === gameId ? ' class="on"' : '') + '>' + esc(g.label) + '</button>').join('');
+  gameSeg.querySelectorAll('button').forEach(b => b.onclick = () => { gameId = b.dataset.game; save(); fillControls(); render(); });
+  gameSeg.style.display = GAMES.length > 1 ? '' : 'none';
+  exSel.innerHTML = ''; EXS().forEach((e, i) => { const o = document.createElement('option'); o.value = i; o.textContent = e.dna; exSel.appendChild(o); }); exSel.value = exIdx(); }
+fillControls();
+exSel.onchange = () => { exByGame[gameId] = +exSel.value; save(); render(); };
+document.getElementById('onlyPresent').onchange = render;
+document.getElementById('expandAll').onclick = () => { Object.keys(byId).forEach(id => open[id] = true); save(); render(); };
+document.getElementById('collapseAll').onclick = () => { Object.keys(byId).forEach(id => open[id] = false); save(); render(); };
+if (location.hash && byId[decodeURIComponent(location.hash.slice(1))]){ sel = decodeURIComponent(location.hash.slice(1)); let p = byId[sel].parent; while (p){ open[p.id] = true; p = p.parent; } }
+render();
+</script>
+</body>
+</html>

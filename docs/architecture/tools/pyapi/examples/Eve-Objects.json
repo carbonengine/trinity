@@ -184,7 +184,7 @@
     {
      "why": null,
      "name": "RebuildTurretPositions",
-     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/dataist/medium/dataist_energy/base/tur_m_dataist_energy_base.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
     }
    ]
   },
@@ -216,7 +216,7 @@
     {
      "why": null,
      "name": "Build",
-     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.Build('bs1_t1', 'amarrbase', 'amarr')  # change: hull, faction, race\nprint(type(ship).__name__, ship.dna)"
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.Build('data_cr_heavy_01', 'dataist_generic', 'dataist')  # change: hull, faction, race\nprint(type(ship).__name__, ship.dna)"
     },
     {
      "why": null,
@@ -231,12 +231,12 @@
     {
      "why": null,
      "name": "SetupTurretMaterialFromDNA",
-     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')\nsof.SetupTurretMaterialFromDNA(turretSet, ship.dna)\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/dataist/medium/dataist_energy/base/tur_m_dataist_energy_base.red')\nsof.SetupTurretMaterialFromDNA(turretSet, ship.dna)\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
     },
     {
      "why": null,
      "name": "SetupTurretMaterialFromFaction",
-     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')\nsof.SetupTurretMaterialFromFaction(turretSet, 'amarrbase')  # change: faction whose colours the turret wears\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/dataist/medium/dataist_energy/base/tur_m_dataist_energy_base.red')\nsof.SetupTurretMaterialFromFaction(turretSet, 'amarrbase')  # change: faction whose colours the turret wears\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
     },
     {
      "why": null,
@@ -820,7 +820,7 @@
     {
      "why": null,
      "name": "RebuildBoosterSet",
-     "example": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\ndonor = sof.BuildFromDNA('bs1_t1:amarrbase:caldari')  # change: race whose engine look you want\nship.boosters = donor.boosters\nship.RebuildBoosterSet()"
+     "example": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\ndonor = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: race whose engine look you want\nship.boosters = donor.boosters\nship.RebuildBoosterSet()"
     }
    ]
   },
@@ -1190,7 +1190,7 @@
    ]
   },
   {
-   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/dataist/medium/dataist_energy/base/tur_m_dataist_energy_base.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()",
    "attributes": [
     {
      "name": "isOnline",

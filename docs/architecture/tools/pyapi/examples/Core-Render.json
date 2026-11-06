@@ -278,7 +278,7 @@
     {
      "why": null,
      "name": "Compress",
-     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nout = trinity.TriTextureRes()\nok = bmp.Compress(trinity.COMPRESSION_FORMAT.TR2DXT_COMPRESS_SQUISH_DXT5,  # change: target format\n                  trinity.COMPRESSION_SQUISH_QUALITY.TR2DXT_COMPRESS_SQ_CLUSTER_FIT, out)\nprint('%s format %d' % (ok, out.format))"
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nout = trinity.TriTextureRes()\nok = bmp.Compress(trinity.TR2DXT_COMPRESS_SQUISH_DXT5,  # change: target format\n                  trinity.TR2DXT_COMPRESS_SQ_CLUSTER_FIT, out)\nprint('%s format %d' % (ok, out.format))"
     },
     {
      "why": null,

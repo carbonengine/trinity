@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Finds where the exposed Python API is used in the Frontier Python code (a synced Perforce workspace, searched locally — no
-// p4 commands) and writes usages.json next to this script; scan-pyapi.js --write embeds it into the page.
+// Finds where the exposed Python API is used in one game's Python code (a synced Perforce workspace, searched locally — no
+// p4 commands) and writes usages-<game>.json next to this script; scan-pyapi.js --write embeds both games into the page.
 //
-//   node docs/architecture/tools/pyapi/scan-usages.js <workspace root> [--dirs eve,carbon,packages,platformtools,evemark]
+//   node docs/architecture/tools/pyapi/scan-usages.js <workspace root> --game=frontier|eve [--dirs=eve,carbon,packages,platformtools,evemark]
+//
+// Frontier: C:/Perforce/christophv-wfh_streams · EVE: C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE
 //
 // What counts as a usage (all by name, from the API data scan-pyapi.js --json produced next to this script):
 //   classes     `trinity.<Class>` (construction, isinstance, attribute access on the module)
@@ -18,7 +20,9 @@ const fs = require('fs'), path = require('path');
 const args = process.argv.slice(2); const root = args.find(a => !a.startsWith('--')); if (!root) { console.error('usage: scan-usages.js <workspace root> [--dirs a,b,c]'); process.exit(2); }
 const dirsArg = (args.find(a => a.startsWith('--dirs=')) || '--dirs=eve,carbon,packages,platformtools,evemark').slice(7).split(',');
 const api = JSON.parse(fs.readFileSync(path.join(__dirname, 'pyapi.json'), 'utf8'));
-const OUT = path.join(__dirname, 'usages.json');
+const GAME = (args.find(a => a.startsWith('--game=')) || '--game=frontier').slice(7);
+if (!/^(frontier|eve)$/.test(GAME)){ console.error('--game must be frontier or eve'); process.exit(2); }
+const OUT = path.join(__dirname, 'usages-' + GAME + '.json');
 const CAP = { classes: 8, functions: 8, methods: 6, attributes: 4, helpers: 6 }, CTX = { classes: 2, functions: 3, methods: 3, attributes: 1, helpers: 3 };
 
 // ---- name tables
@@ -51,7 +55,7 @@ for (const f of files){ const src = fs.readFileSync(f, 'utf8'); if (!/\btrinity\
       if (classNames.has(n)) add('classes', n, rel, i + 1, lines); else if (fnNames.has(n) && m[2]) add('functions', n, rel, i + 1, lines); else if (helperNames.has(n)) add('helpers', n, rel, i + 1, lines); }
     reDot.lastIndex = 0; while ((m = reDot.exec(code))){ const n = m[1]; if (/^__/.test(n)) continue; if (m[2]){ if (methodOwners[n]) add('methods', n, rel, i + 1, lines); } else if (attrUnique.has(n)) add('attributes', n, rel, i + 1, lines); } });
 }
-const out = { root: root.replace(/\\/g, '/'), dirs: dirsArg, generated: new Date().toISOString().slice(0, 10), files: files.length, trinityFiles: onlyTrinityFiles };
+const out = { game: GAME, root: root.replace(/\\/g, '/'), dirs: dirsArg, generated: new Date().toISOString().slice(0, 10), files: files.length, trinityFiles: onlyTrinityFiles };
 for (const k of Object.keys(hits)){ out[k] = {}; Object.entries(hits[k]).forEach(([n, h]) => { out[k][n] = { n: h.n, files: h.files.size, refs: h.refs, shared: k === 'methods' ? methodOwners[n].size > 1 : undefined, generic: k === 'methods' ? PY_BUILTIN_LIKE.has(n) : undefined }; }); }
 fs.writeFileSync(OUT, JSON.stringify(out));
 const cnt = k => Object.keys(out[k]).length;

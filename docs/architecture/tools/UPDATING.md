@@ -164,13 +164,19 @@ A fourth page: everything Trinity exposes to Python, grouped by subsystem — cl
 flags R / W / P persisted / N notify / H hidden / E enum, doc), properties, methods, mapped interfaces and the exposure
 inherited through `EXPOSURE_CHAINTO`, the module-level `MAP_FUNCTION`s, the registered enums, the
 `BLUE_DEFINE_EXCEPTION`s, the singletons and helpers of the `trinity` Python package (`trinity.device`, `trinity.Load` …),
-and for every entry a runnable example plus where the Frontier Python code uses it. Generated in three steps:
+and for every entry a runnable example plus where the game code uses it. A switch in the header picks the game:
+**Frontier** or **EVE**, each from its own Perforce workspace. Generated in four steps:
 
 ```
-node docs/architecture/tools/pyapi/scan-pyapi.js --json                                 # exposure macros → pyapi.json (input of the next step)
-node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophv-wfh_streams    # call sites in the Frontier Python workspace → usages.json
-node docs/architecture/tools/pyapi/scan-pyapi.js --write                                # splice `const API = …` (with usages.json) into the HTML
+node docs/architecture/tools/pyapi/scan-pyapi.js --json                     # exposure macros → pyapi.json (input of the next steps)
+node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophv-wfh_streams --game=frontier                                  # → usages-frontier.json
+node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE --game=eve      # → usages-eve.json
+node docs/architecture/tools/pyapi/scan-pyapi.js --write                    # splice `const API = …` (both games) into the HTML
 ```
+
+The workspaces default to those two paths (`--frontier`, `--eve` to override; a workspace not on disk is left out and the
+page shows one game). Frontier is the base game: its `packages/trinity` gives the singletons and helpers, and the
+hand-written examples are written for it.
 
 `scan-pyapi.js` reads every tracked .cpp for `EXPOSURE_BEGIN( Class, doc ) … EXPOSURE_END() / EXPOSURE_CHAINTO( Parent )`
 blocks and the `MAP_*` macros inside them (argument order per carbon-blueexposure's BlueExposureMacros.h /
@@ -190,20 +196,49 @@ Types are rendered the Python way (str / int / float / object, XPtr → X, enums
 of the right type or a constructed exposed class, the call, and the result; attributes and properties get a two-line
 read / write snippet. Every snippet has a copy button.
 
-**--workspace** (default `C:/Perforce/christophv-wfh_streams` when present) reads `packages/trinity/_singletons.py`,
-`__init__.py`, `_trinity.py`, `renderJobUtils.py` and `renderJob.py` for the singletons and helpers. **--stub** (default
-`<workspace>/packages/stubgen/stubs/_trinity_dx12_internal_stub.py`, a stub generated from the running module)
-cross-checks the scan; the page's overview reports what is present on one side only. At v8.0.0 the stub-side extras are
-the registered enums (listed as enums here), the five exception classes and one chooser-backed enum; `EveVolumeObject`
-is in the sources but not in the stub's build; the remaining member-level differences are platform guards (`#if
-__APPLE__` / `_WIN32`), `__init__` entries the stub omits, and attributes newer than that build.
+The base workspace's `packages/trinity/_singletons.py`, `__init__.py`, `_trinity.py`, `renderJobUtils.py` and
+`renderJob.py` give the singletons and helpers; its module stub (`packages/stubgen/stubs/_trinity_<api>_internal_stub.py`)
+only supplies attribute types the headers lack and the module-level instances (`trinity.settings`, `fontMan`,
+`textureAtlasMan`).
+
+**Build conditions.** Some exposures sit inside an `#if` in their `_Blue.cpp` and exist only in builds where it holds. The
+scanner records, per class, member, module function and enum, the condition of the enclosing `#if` / `#ifdef` / `#ifndef`
+/ `#elif` / `#else` branches (`condLines` in `scan-pyapi.js`; the `BLUE_WITH_PYTHON` guard around whole shims is left out),
+and the page tags each one: `only with WITH_GRANNY` (10 at v8.0.0: `SaveToGranny`, the `TriGrannyRes` track functions,
+`GrannyRayIntersection`, `GetGrannyProductVersion`), `macOS only` / `Windows only` (the `Tr2MainWindow` IME and message
+hooks, the remote-sync steps), `only with GSTATE_ENABLED` (three whole classes), `compiled out (#if 0)`
+(`DebugCountMipSkipOwners`) and two more flags. Each game's known build flags live in `examples/_games.json` under
+`flags` — only flags with evidence: `WITH_GRANNY` is on in EVE's build and off in Frontier's, `PY_MAJOR_VERSION` is 2 for
+EVE's client and 3 for Frontier's. A condition those flags make false gets `· not in <game>`, and an example that uses
+such an entry gets a note in that game. Platform conditions and unknown flags get no verdict.
+
+What a game's *build* exposes beyond that is not marked. Neither the module stubs nor the Trinity binaries in the
+workspaces describe it reliably: both stubs lag their binaries, the Frontier binaries are Windows builds (so every
+`__APPLE__` exposure is absent from them), and EVE's checked-in binaries are older than its Python — EVE runs the
+`eve-trinity` build its `carbon.json` pins, installed by `updateBinaries.py`, of which no copy is on disk. The scanner
+still prints, per game, whether the workspace's binaries contain every Trinity class that game's Python uses. To compare
+EVE's fork with these sources, scan the `eve-trinity` sources at the pinned commit with the same macro scanner.
+
+**Enums.** Most enums are registered with `BLUE_REGISTER_ENUM_EX( …, ENUM_REG_ENUM_OBJECT_ON_MODULE )` and are reached as
+`trinity.<Enum>.<VALUE>` (the chooser labels). Plain `BLUE_REGISTER_ENUM` uses `ENUM_REG_VALUES_ON_MODULE`: each value
+becomes a module constant, `trinity.RJ_DONE`, and there is no `trinity.RENDERJOB_STATUS` (carbon-blueexposure
+BlueRegistration.h, BlueRegistrationPython.cpp). The scanner records `onModule` / `asObject` per enum, spells values
+accordingly, and the validator rejects `trinity.<Enum>` for the 13 values-on-module enums.
+
+**Examples per game.** `examples/_games.json` lists, per game, exact text replacements that make a Frontier example use
+that game's ship (EVE: the Rifter `mf4_t1:minmatarbase:minmatar`), turret and resources (EVE's `.gr2` animations), and the
+resource paths the examples write or deliberately miss. After the replacements each example is checked against the game:
+`res:/` paths against the workspace's res mount (`carbon/client/res`, `carbon/common/res`, `eve/client/res`,
+`eve/common/res`; an `.fx` resolves to its compiled `graphics/effect.dx*/…/*.sm_*`, see `tools/pyapi/res-index.js`), DNA
+hulls / factions / races against its SOF data, and names against the build conditions above. What does not hold shows
+under the example as a note for that game.
 
 `scan-usages.js` walks the workspace's eve, carbon, packages, platformtools and evemark trees (vendor excluded; the
 workspace is Perforce and is read locally, never through p4) and records per name the count, the number of files and a
 few excerpts with the hit line: `trinity.<Class>` references, `trinity.<fn>(` calls, `.<method>(` calls (by name, so a
 name shared by several classes shows the same sites on each, flagged in the page), `.<attr>` reads for attribute names
-unique to one class and at least 6 characters long, and the package helpers. `usages.json` is kept next to the script so
-the page can be regenerated without the workspace. Excerpt links are `file:///` links into the workspace.
+unique to one class and at least 6 characters long, and the package helpers. `usages-<game>.json` is kept next to the
+script so the page can be regenerated without the workspaces. Excerpt links are `file:///` links into the workspace.
 
 **Example values.** Every line of an example is valid Python. Argument and attribute values are chosen by type: numbers
 and strings get literals, vectors `(0.0, 0.0, 0.0)`, quaternions / colours `(0.0, 0.0, 0.0, 1.0)`, matrices the 4×4
@@ -232,3 +267,57 @@ at most 14 lines, the method must be called (each item of a list is checked on i
 Python render-job wrappers (`renderJob.py`, `sceneRenderJobBase.py`, `sceneRenderJobSpace.py`, `renderjobs.py`:
 `ScheduleRecurring`, `GetSwapChain`, `FindByName` …) are accepted. The usage references ("N uses in M files") are a
 separate section and never stand in for an example.
+
+## Ship composition (`docs/architecture/trinity-ship-composition.html`, added 2026-11-06)
+
+A fifth page: what a ship is made of, as a tree of instances rather than classes. A strip at the top shows the build
+from DNA string to the per-frame engine work; the tree lists every part a space object can have, in the order
+`EveSOF::BuildFromDNA` creates them, then what the client's Python attaches and what the engine makes at runtime. Each
+part says which class it is, where it lives (the Python attribute), what makes it (with a GitHub link to the line), the
+flows and subsystems it belongs to, and any engine issue found while tracing it. A switch in the header picks the game:
+**Frontier** or **EVE** ship different SOF data from different Perforce workspaces. Counts are per example ship of the
+selected game, read from its SOF data; a survey at the bottom counts which hull sections are common across that game's
+hulls. Counts follow the factory: a hull uses either the SOF5 lists (`children`, `banners`, hull animations) or the SOF6
+ones (`childSets`, `bannerSets`), chosen by the first hull's `sof6` flag, never both — several EVE hulls carry both.
+
+Two kinds of data, maintained differently:
+
+- **`SHIPDATA`** (generated): per game, the example ships and the hull survey.
+  ```
+  node docs/architecture/tools/ship/scan-ship.js --write                  # both games, default workspaces and examples
+  node docs/architecture/tools/ship/scan-ship.js --frontier <workspace> --eve <workspace> --write    # other workspaces
+  node docs/architecture/tools/ship/scan-ship.js --dna "eve=<hull>:<faction>:<race>[:layout?<name>]" --write   # other examples for one game (repeat --dna)
+  ```
+  Default workspaces: Frontier `C:/Perforce/christophv-wfh_streams`, EVE
+  `C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE`; a workspace that is not on disk is skipped and the
+  page shows only the other game. In both, `scan-ship.js` parses the text `.red` files under
+  `eve/client/res/dx9/model/SpaceObjectFactory/` (`hulls/`, `factions/` including Frontier's `factions/corporations/`,
+  `races/`, `layouts/`, `generic.red`) with the small YAML-subset parser `tools/ship/redyaml.js` (it handles wrapped
+  quoted paths, nested lists across lines and `&ID` / `*ID` anchors, which some EVE hulls use); `data.red` is the bundle
+  the engine actually loads (`sofService.py`), built from the same files. Every file of both workspaces parses; the
+  audit warns when a hull no longer does. The defaults come from each workspace's graphic IDs export
+  (`eve/autobuild/staticData/Export/graphicIDs.yaml`: `sofHullName` / `sofFactionName` / `sofRaceName` / `sofLayout`; the
+  client writes a layout as `layout?<name>`): for Frontier a cruiser, a frigate and a station with a layout; for EVE the
+  Rifter, the Apocalypse and an Angel pirate outpost with a layout. Frontier hulls point at CMF `.cmf` geometry, EVE hulls
+  at Granny `.gr2` (EVE builds with `WITH_GRANNY`). The page's GitHub ref comes from the control-flow explorer's `REF`.
+- **`PARTS` and `PIPE`** (hand-curated in the HTML, like the control-flow explorer's flows): each part has an `origin`
+  (`data` / `sof` / `client` / `engine`), `cls`, `attr`, `desc`, `by`, an `at` anchor with `file` and `line`, `flows`,
+  `subs`, optional `notes`, a `count` key naming one of the page's `COUNTS` functions, and where the games differ
+  `games: { frontier, eve }` (a note per game) or `only: ['frontier']` (the part exists in that game only; the client's
+  `customShaderData`). The client parts were traced in Frontier and checked against the EVE client: the load, assemble,
+  turret and booster paths are the same; collision sparks, the cloak placeholder, `customShaderData` and the
+  microwarpdrive booster tweak are Frontier only. The traced sources were
+  `EveSOF.cpp` (every `Setup*` function, `CreatePlacement`, `BuildChild`), `EveSpaceObject2.cpp` (`Initialize`, the update,
+  visibility and batch paths), and the client's `spaceObject.py`, `ship.py`, `turretSet.py` and effect scripts.
+
+After engine changes run
+
+```
+node docs/architecture/tools/ship/audit.js
+```
+
+It checks that every `at` anchor is still on its recorded line (and names the new line when the code moved), that every
+class exists (exposed to Python, in the declaration map, or declared in the source, Blue interfaces included), that every
+flow and subsystem link resolves, that every `count` key and game id exists, and that no game's example data has a
+missing hull, faction, race or layout. When `BuildFromDNA` gains or loses a `Setup*` step, add or remove the part by
+hand; when the client code of one game changes, check the `games` / `only` notes of the client parts.

@@ -2,14 +2,18 @@
 // Enumerates Trinity's Python-facing surface from the Blue exposure macros and (with --write) splices it into
 // docs/architecture/trinity-python-api.html as `const API = {...}`.
 //
-//   node docs/architecture/tools/pyapi/scan-pyapi.js [--workspace <Frontier python workspace>] [--stub <stub.py>] [--json] [--write]
+//   node docs/architecture/tools/pyapi/scan-pyapi.js [--frontier <workspace>] [--eve <workspace>] [--json] [--write]
 //
-//   --workspace  a synced Frontier Python workspace (default C:/Perforce/christophv-wfh_streams when present): adds the singletons
-//                and helpers of packages/trinity (trinity.device, trinity.Load, …) and, when usages.json exists next to this
-//                script (made by scan-usages.js), the call sites of every class / method / function / attribute
-//   --stub       the generated module stub (default <workspace>/packages/stubgen/stubs/_trinity_dx12_internal_stub.py):
-//                cross-checks this scan against the live module (classes / functions / members only on one side)
-//   --json       also write pyapi.json next to this script (scan-usages.js reads it)
+//   Two games use Trinity from Python, each from its own synced Perforce workspace (read as files, never through p4):
+//   --frontier   default C:/Perforce/christophv-wfh_streams (also accepted as --workspace). Frontier is the base game of the
+//                page: the singletons and helpers of its packages/trinity (trinity.device, trinity.Load, …) and the attribute
+//                types of its module stub feed the page, and the hand-written examples are written for it.
+//   --eve        default C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE
+//   Per game: usages-<game>.json (made by scan-usages.js) gives the call sites; the game's known build flags
+//   (examples/_games.json `flags`) decide which #if-guarded exposures it lacks; the examples are adapted (examples/_games.json
+//   `replace`) and checked against the game's res folders, SOF data and those flags. EVE pins its own engine fork (carbon.json),
+//   which is not compared here. A workspace that is not on disk is left out; the page then shows one game.
+//   --json       also write pyapi.json next to this script (scan-usages.js and validate-examples.js read it)
 //   --write      splice the data into the HTML
 //
 // Every tracked .cpp is scanned for EXPOSURE_BEGIN( Class, doc ) … EXPOSURE_END() / EXPOSURE_CHAINTO( Parent ) blocks and the
@@ -28,11 +32,17 @@ const map = require('../subsystem-map');
 const ROOT = lib.ROOT;
 const HTML = path.join(ROOT, 'docs/architecture/trinity-python-api.html');
 const OUT_JSON = path.join(__dirname, 'pyapi.json');
-const USAGES = path.join(__dirname, 'usages.json');
 const argv = process.argv.slice(2); const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const WRITE = argv.includes('--write');
-let WORKSPACE = opt('--workspace') || 'C:/Perforce/christophv-wfh_streams'; if (!fs.existsSync(WORKSPACE)) WORKSPACE = null;
-const STUB = opt('--stub') || (WORKSPACE && path.join(WORKSPACE, 'packages/stubgen/stubs/_trinity_dx12_internal_stub.py'));
+// the module stub of a workspace: the newest graphics-API variant it has (dx12 before dx11)
+const findStub = ws => { const d = path.join(ws, 'packages/stubgen/stubs'); if (!fs.existsSync(d)) return null; const fs2 = fs.readdirSync(d).filter(f => /^_trinity_\w+_internal_stub\.py$/.test(f)).sort((a, b) => (/dx12/.test(b) - /dx12/.test(a)) || (a < b ? -1 : 1)); return fs2.length ? path.join(d, fs2[0]) : null; };
+const engineOf = ws => { try { const m = /"carbon_trinity"\s*:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ws, 'carbon.json'), 'utf8')); return m ? m[1] : null; } catch (e) { return null; } };
+const GAMES = [ { id: 'frontier', label: 'Frontier', workspace: opt('--frontier') || opt('--workspace') || 'C:/Perforce/christophv-wfh_streams' },
+                { id: 'eve', label: 'EVE', workspace: opt('--eve') || 'C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE' } ]
+  .filter(g => fs.existsSync(g.workspace)).map(g => ({ ...g, workspace: g.workspace.replace(/\\/g, '/'), stub: findStub(g.workspace), engine: engineOf(g.workspace), usages: path.join(__dirname, 'usages-' + g.id + '.json') }));
+const BASE = GAMES.find(g => g.id === 'frontier') || GAMES[0] || null;   // whose package, stub types and examples the page is built on
+const WORKSPACE = BASE ? BASE.workspace : null;
+const STUB = BASE ? BASE.stub : null;
 
 const data = lib.getData();
 const subs = data.SUBSYS.map(s => ({ id: s.id, label: s.label, layer: s.layer }));
@@ -121,7 +131,7 @@ function mergeDocSig(rec){ const d = docSig(rec.doc); if (!d) return; const s = 
 const PYVAL = t => /^bool$/.test(t) ? 'True' : /^(u?int\d*_t|int|long|unsigned|size_t|uint\d+|int\d+|short|char|unsigned int)$/.test(t) ? '0' : /^(float|double)$/.test(t) ? '1.0' : /string|char|BlueSharedString|str$/i.test(t) ? "'text'" : null;
 const enumByCpp = {};   // C++ enum type → registered Python name (filled after the scan)
 function pyType(t){ if (!t) return t; t = t.replace(/[*&]/g, '').replace(/\bconst\b/g, '').trim(); if (/^(char|wchar_t|std::string|std::wstring|BlueSharedString|BlueString|str)$/.test(t)) return 'str'; if (/^(u?int\d*_t|int|long|unsigned( int| long)?|size_t|uint\d+|int\d+|short|unsigned short)$/.test(t)) return 'int'; if (/^(float|double)$/.test(t)) return 'float'; if (t === 'BluePy' || t === 'PyObject') return 'object'; if (enumByCpp[t]) return 'trinity.' + enumByCpp[t]; return t.replace(/Ptr$/, ''); }
-function pyDefault(p){ if (!p.def) return null; const en = enumByCpp[(p.type || '').replace(/[*&]/g, '').trim()]; if (en) return p.def.replace(/\b([A-Z][A-Z0-9_]+)\b/g, 'trinity.' + en + '.$1'); if (/^(true|false)$/.test(p.def)) return p.def === 'true' ? 'True' : 'False'; if (/^nullptr|NULL$/.test(p.def)) return 'None'; if (/^[-\d.]+f?$/.test(p.def)) return p.def.replace(/f$/, ''); return p.def; }
+function pyDefault(p){ if (!p.def) return null; const en = enumByCpp[(p.type || '').replace(/[*&]/g, '').trim()]; if (en) return p.def.replace(/\b([A-Z][A-Z0-9_]+)\b/g, (m, v) => enumRef(en, v)); if (/^(true|false)$/.test(p.def)) return p.def === 'true' ? 'True' : 'False'; if (/^nullptr|NULL$/.test(p.def)) return 'None'; if (/^[-\d.]+f?$/.test(p.def)) return p.def.replace(/f$/, ''); return p.def; }
 function argList(params){ return params.map(p => (p.optional ? '[' : '') + (p.name || pyType(p.type).replace(/[.:]+/g, '_').toLowerCase()) + (p.optional ? ']' : '')).join(', ').replace(/\], \[/g, ', '); }
 function typeNote(params){ const t = params.filter(p => p.type && p.name).map(p => p.name + ': ' + pyType(p.type) + (p.def ? ' = ' + pyDefault(p) : '')); return t.length ? '  # ' + t.join(', ') : ''; }
 function snippetFor(recv, name, sig){ if (!sig || sig.unknown) return recv + '.' + name + '(...)' + (sig && sig.unknown ? '  # arguments not derivable from the binding' : '  # signature not found in the class header'); const call = recv + '.' + name + '(' + argList(sig.params) + ')';
@@ -130,7 +140,10 @@ function snippetFor(recv, name, sig){ if (!sig || sig.unknown) return recv + '.'
 // valid Python; a value that cannot be derived becomes None with a TODO comment rather than a placeholder
 const implementers = {};   // interface / abstract class → concrete exposed classes that map it or chain to it (filled after the scan)
 const MATH = { Vector3: '(0.0, 0.0, 0.0)', Vector4: '(0.0, 0.0, 0.0, 1.0)', Quaternion: '(0.0, 0.0, 0.0, 1.0)', Color: '(1.0, 1.0, 1.0, 1.0)', Vector2: '(0.0, 0.0)', 'Be::Time': '0', Matrix: '((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))' };
-function enumFirst(en){ const v = enumValues[en] || []; return v.length ? 'trinity.' + en + '.' + v[0] : null; }
+// a value as Python spells it: trinity.<Enum>.<VALUE> for an enum object, trinity.<VALUE> for an enum registered values-on-module
+const enumValuesOnly = new Set();   // filled once the enums are scanned
+const enumRef = (en, v) => enumValuesOnly.has(en) ? 'trinity.' + v : 'trinity.' + en + '.' + v;
+function enumFirst(en){ const v = enumValues[en] || []; return v.length ? enumRef(en, v[0]) : null; }
 function concreteFor(cls, classes, singletons){ cls = String(cls || '').replace(/Ptr$/, '').replace(/\|\s*None$/, '').trim(); if (singletons[cls]) return { code: 'trinity.' + singletons[cls], note: 'the ' + cls + ' singleton' }; const c = classes[cls];
   if (c && c.construct === 'concrete') return { code: 'trinity.' + cls + '()', note: null };
   const imps = implementers[cls] || []; if (imps.length) return { code: 'trinity.' + imps[0] + '()', note: 'a concrete ' + cls + (imps.length > 1 ? '; also ' + imps.slice(1, 4).join(', ') + (imps.length > 4 ? ' and ' + (imps.length - 4) + ' more' : '') : '') };
@@ -168,6 +181,19 @@ const allHeaders = files.filter(f => /\.(h|hpp)$/i.test(f));
 function sigAnywhere(fn, nearFile){ const dir = nearFile ? path.posix.dirname(nearFile.replace(/\\/g, '/')) : null; for (const h of allHeaders){ if (dir && !h.startsWith(dir + '/')) continue; const txt = hdrCache[h] = hdrCache[h] !== undefined ? hdrCache[h] : blankComments(fs.readFileSync(path.join(ROOT, h), 'utf8')); if (!txt.includes(fn + '(') && !txt.includes(fn + ' (')) continue; const s = sigFromDecl('', fn, txt); if (s){ s.file = h; return s; } } return null; }
 
 // ---- local helper macros of a shim: expand invocations textually (#param stringizes, ## pastes), drop the template block
+// The preprocessor condition every line of a file sits under: the active branch of each enclosing #if / #ifdef / #ifndef /
+// #elif / #else, outermost first, joined with ' && ' (an #else branch is the negation of the branches before it). A guard
+// around a whole shim (BLUE_WITH_PYTHON) is left out: it holds wherever the module exists at all.
+const WHOLE_FILE_GUARDS = /^(BLUE_WITH_PYTHON)$/;
+function condLines(text){ const out = [''], stack = [];
+  text.split('\n').forEach(l => { const m = /^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b\s*(.*?)\s*$/.exec(l);
+    if (m){ const k = m[1], e = m[2].replace(/\s+/g, ' ');
+      if (k === 'if') stack.push({ seen: [e], cur: e }); else if (k === 'ifdef') stack.push({ seen: [e], cur: e }); else if (k === 'ifndef') stack.push({ seen: ['!' + e], cur: '!' + e });
+      else if (k === 'elif' && stack.length){ const t = stack[stack.length - 1]; t.seen.push(e); t.cur = e; }
+      else if (k === 'else' && stack.length){ const t = stack[stack.length - 1]; t.cur = t.seen.length === 1 ? (/^!/.test(t.seen[0]) ? t.seen[0].slice(1) : '!(' + t.seen[0] + ')') : '!(' + t.seen.join(' || ') + ')'; }
+      else if (k === 'endif') stack.pop(); }
+    out.push(stack.map(t => t.cur).filter(c => !WHOLE_FILE_GUARDS.test(c)).join(' && ')); });
+  return out; }
 function expandLocalMacros(src){
   const defs = []; const re = /^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)\(([^)]*)\)/gm; let m;
   while ((m = re.exec(src))){ let k = m.index + m[0].length, body = ''; for (;;){ const nl = src.indexOf('\n', k); const line = src.slice(k, nl < 0 ? src.length : nl); const cont = /\\\s*$/.test(line); body += line.replace(/\\\s*$/, '') + '\n'; if (!cont || nl < 0) break; k = nl + 1; }
@@ -204,28 +230,32 @@ const MACROS = /\b(EXPOSURE_BEGIN|EXPOSURE_END|EXPOSURE_CHAINTO|MAP_ATTRIBUTE_WI
 const defineKind = {};
 for (const f of files){ if (!/\.cpp$/i.test(f)) continue;
   const raw = fs.readFileSync(path.join(ROOT, f), 'utf8'); if (!/EXPOSURE_BEGIN|MAP_FUNCTION|BLUE_REGISTER_ENUM|BLUE_DEFINE_INTERFACE|BLUE_DEFINE_EXCEPTION/.test(raw)) continue;
-  const src = expandLocalMacros(blankComments(raw)); const sub = classify(f); let cur = null, m;
+  const src = expandLocalMacros(blankComments(raw)); const condAt = condLines(src); const sub = classify(f); let cur = null, m;
   MACROS.lastIndex = 0;
   while ((m = MACROS.exec(src))){ const name = m[1]; const call = readCall(src, m.index + m[0].length - 1); if (!call) continue; const a = call.args; MACROS.lastIndex = call.end;
-    const line = src.slice(0, m.index).split('\n').length;
+    const line = src.slice(0, m.index).split('\n').length; const cond = condAt[line] || undefined;   // the #if it is exposed under, if any
     switch (name){
       case 'EXPOSURE_BEGIN': { const cls = a[0]; if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(cls) || /^_/.test(cls)){ cur = null; break; }
-        blocks++; cur = classes[cls] = classes[cls] || { name: cls, sub, file: f, line, doc: '', interfaces: [], chainTo: null, attributes: [], properties: [], methods: [], other: [] };
+        blocks++; cur = classes[cls] = classes[cls] || { name: cls, sub, file: f, line, cond, doc: '', interfaces: [], chainTo: null, attributes: [], properties: [], methods: [], other: [] };
         if (!cur.doc && strArg(a[1])) cur.doc = strArg(a[1]); break; }
       case 'EXPOSURE_END': cur = null; break;
       case 'EXPOSURE_CHAINTO': if (cur) cur.chainTo = a[0]; cur = null; break;
       case 'MAP_INTERFACE': if (cur) cur.interfaces.push(a[0]); interfaces.add(a[0]); break;
       case 'MAP_ATTRIBUTE': case 'MAP_ATTRIBUTE_WITH_CHOOSER': case 'MAP_ATTRIBUTE_AS_CUSTOM_BINARY_BLOCK': if (cur){ const an = strArg(a[0]) || chooserName(a[0], src, cur.name) || a[0]; if (cur.attributes.some(x => x.name === an)) break;
-        cur.attributes.push({ name: an, member: a[1], type: memberType(cur.name, a[1]), doc: strArg(a[2]) || '', flags: flagsOf(a[3]), chooser: name === 'MAP_ATTRIBUTE_WITH_CHOOSER' ? a[4] : undefined, line }); } break;
-      case 'MAP_PROPERTY': case 'MAP_PROPERTY_PERSISTED': if (cur){ const g = sigFromDecl(cur.name, a[1], src); cur.properties.push({ name: strArg(a[0]) || a[0], getter: a[1], setter: a[2], doc: strArg(a[3]) || '', readonly: false, line, cppType: g ? g.ret : null }); } break;
-      case 'MAP_PROPERTY_READONLY': if (cur){ const g = sigFromDecl(cur.name, a[1], src); cur.properties.push({ name: strArg(a[0]) || a[0], getter: a[1], doc: strArg(a[2]) || '', readonly: true, line, cppType: g ? g.ret : null }); } break;
+        cur.attributes.push({ name: an, member: a[1], type: memberType(cur.name, a[1]), doc: strArg(a[2]) || '', flags: flagsOf(a[3]), chooser: name === 'MAP_ATTRIBUTE_WITH_CHOOSER' ? a[4] : undefined, line, cond }); } break;
+      case 'MAP_PROPERTY': case 'MAP_PROPERTY_PERSISTED': if (cur){ const g = sigFromDecl(cur.name, a[1], src); cur.properties.push({ name: strArg(a[0]) || a[0], getter: a[1], setter: a[2], doc: strArg(a[3]) || '', readonly: false, line, cond, cppType: g ? g.ret : null }); } break;
+      case 'MAP_PROPERTY_READONLY': if (cur){ const g = sigFromDecl(cur.name, a[1], src); cur.properties.push({ name: strArg(a[0]) || a[0], getter: a[1], doc: strArg(a[2]) || '', readonly: true, line, cond, cppType: g ? g.ret : null }); } break;
       case 'MAP_METHOD': case 'MAP_METHOD_AND_WRAP': case 'MAP_METHOD_AS_METHOD': case 'MAP_METHOD_AND_WRAP_OPTIONAL_ARGS': if (cur){ const wrapped = name !== 'MAP_METHOD' && name !== 'MAP_METHOD_AS_METHOD'; const mn = strArg(a[0]) || a[0]; const o = name === 'MAP_METHOD_AND_WRAP_OPTIONAL_ARGS' ? (+a[2] || 0) : 0; const doc = strArg(name === 'MAP_METHOD_AND_WRAP_OPTIONAL_ARGS' ? a[3] : a[2]) || '';
         const sig = wrapped ? sigFromDecl(cur.name, a[1], src) : sigFromPyFn(src, a[1]); if (sig && o) sig.params.slice(-o).forEach(p => p.optional = true);
-        cur.methods.push({ name: mn, func: a[1], optional: o, doc, kind: wrapped ? 'wrapped' : 'raw', line, sig }); } break;
+        cur.methods.push({ name: mn, func: a[1], optional: o, doc, kind: wrapped ? 'wrapped' : 'raw', line, cond, sig }); } break;
       case 'MAP_FUNCTION': case 'MAP_FUNCTION_AND_WRAP': { const wrapped = name === 'MAP_FUNCTION_AND_WRAP'; const sig = wrapped ? sigFromDecl('', a[1], src) : sigFromPyFn(src, a[1]);
-        functions.push({ name: strArg(a[0]) || a[0], func: a[1], doc: strArg(a[2]) || '', sub, file: f, line, kind: wrapped ? 'wrapped' : 'raw', sig }); break; }
+        functions.push({ name: strArg(a[0]) || a[0], func: a[1], doc: strArg(a[2]) || '', sub, file: f, line, cond, kind: wrapped ? 'wrapped' : 'raw', sig }); break; }
       case 'MAP_SCREENSIZE': case 'MAP_ICACHEABLE_METHODS': if (cur) cur.other.push(name); break;
-      case 'BLUE_REGISTER_ENUM_EX': case 'BLUE_REGISTER_ENUM': enums.push({ name: strArg(a[0]) || a[0], type: a[1], chooser: a[2] && /Chooser$/.test(a[2]) ? a[2] : null, sub, file: f, line, src }); break;
+      // how Python reaches the values (carbon-blueexposure BlueRegistration.h / BlueRegistrationPython.cpp): plain BLUE_REGISTER_ENUM is
+      // ENUM_REG_VALUES_ON_MODULE — every value becomes a module constant, trinity.RJ_DONE, and there is no trinity.RENDERJOB_STATUS;
+      // ENUM_REG_ENUM_OBJECT_ON_MODULE (the _EX option almost all enums use) puts an enum object on the module, trinity.Tr2PickType.PICK_TYPE_PICKING
+      case 'BLUE_REGISTER_ENUM_EX': case 'BLUE_REGISTER_ENUM': { const opts = name === 'BLUE_REGISTER_ENUM' ? 'ENUM_REG_VALUES_ON_MODULE' : (a[3] || '');
+        enums.push({ name: strArg(a[0]) || a[0], type: a[1], chooser: a[2] && /Chooser$/.test(a[2]) ? a[2] : null, onModule: /VALUES_ON_MODULE/.test(opts), asObject: /ENUM_OBJECT_ON_MODULE/.test(opts), sub, file: f, line, cond, src }); break; }
       case 'BLUE_DEFINE_EXCEPTION': exceptions.push({ name: a[0], base: a[1], sub, file: f, line }); break;
       case 'BLUE_DEFINE_INTERFACE': interfaces.add(a[0]); defineKind[a[0]] = 'interface'; break;
       case 'BLUE_DEFINE': defineKind[a[0]] = defineKind[a[0]] || 'concrete'; break;
@@ -243,7 +273,7 @@ enums.forEach(e => { e.values = []; if (!e.chooser) return; let t = chooserTable
   if (t){ e.values = Object.values(t); e.enumerators = Object.keys(t); }   // the Python attribute names are the chooser LABELS ("CPU_READ"), not the C++ enumerators (USAGE_CPU_READ)
   if (!e.values.length && stubEnumValues[e.name]) e.values = stubEnumValues[e.name].slice();   // no chooser table: the stub lists the values
   enumValues[e.name] = e.values; delete e.src; });
-enums.forEach(e => { delete e.src; });
+enums.forEach(e => { delete e.src; if (e.onModule && !e.asObject) enumValuesOnly.add(e.name); });
 
 // ---- the Python package around the module: singletons + helpers (from the workspace)
 const singletons = {}, helpers = [], jobMethods = new Set();
@@ -271,13 +301,17 @@ if (WORKSPACE){ const pk = path.join(WORKSPACE, 'packages/trinity');
 // ---- post-passes (in this order): construct kinds → usages → implementers → signatures (base classes, interfaces, any header,
 //      docstrings) → snippets and examples
 Object.values(classes).forEach(c => { c.construct = defineKind[c.name] || 'unknown'; c.singleton = singletons[c.name] || null; });
-let usage = null; try { usage = JSON.parse(fs.readFileSync(USAGES, 'utf8')); } catch (e) {}
-if (usage){ Object.values(classes).forEach(c => { c.usage = usage.classes[c.name] || null; c.methods.forEach(m => { m.usage = usage.methods[m.name] || null; }); c.attributes.concat(c.properties).forEach(a => { a.usage = usage.attributes[a.name] || null; }); });
-  functions.forEach(f => { f.usage = usage.functions[f.name] || null; }); helpers.forEach(h => { h.usage = usage.helpers[h.name] || null; }); }
+// call sites per game: every entry's `usage` is { <game>: { n, files, refs … } | null }
+const usageByGame = {}; GAMES.forEach(g => { try { usageByGame[g.id] = JSON.parse(fs.readFileSync(g.usages, 'utf8')); } catch (e) { console.error(g.label + ': no ' + path.basename(g.usages) + ' (run scan-usages.js ' + g.workspace + ' --game=' + g.id + ')'); } });
+const usage = usageByGame[BASE && BASE.id] || null;
+const perGameUse = (kind, name) => { const o = {}; let any = false; for (const id in usageByGame){ const u = (usageByGame[id][kind] || {})[name] || null; o[id] = u; if (u) any = true; } return any ? o : null; };
+Object.values(classes).forEach(c => { c.usage = perGameUse('classes', c.name); c.methods.forEach(m => { m.usage = perGameUse('methods', m.name); }); c.attributes.concat(c.properties).forEach(a => { a.usage = perGameUse('attributes', a.name); }); });
+functions.forEach(f => { f.usage = perGameUse('functions', f.name); }); helpers.forEach(h => { h.usage = perGameUse('helpers', h.name); });
+const baseUse = x => (x && BASE && x[BASE.id]) || null;
 // implementers: a concrete class "is" every interface it maps and every class its exposure chains to; most-used first
 Object.values(classes).forEach(c => { if (c.construct !== 'concrete' || c.singleton) return; const isA = new Set(c.interfaces); let p = c.chainTo, n = 0; while (p && n++ < 12){ isA.add(p); (classes[p] || { interfaces: [] }).interfaces.forEach(i => isA.add(i)); p = (classes[p] || {}).chainTo; }
   isA.forEach(i => { if (i !== c.name) (implementers[i] = implementers[i] || []).push(c.name); }); });
-Object.keys(implementers).forEach(i => implementers[i].sort((a, b) => ((classes[b].usage || {}).files || 0) - ((classes[a].usage || {}).files || 0) || (a < b ? -1 : 1)));
+Object.keys(implementers).forEach(i => implementers[i].sort((a, b) => ((baseUse(classes[b].usage) || {}).files || 0) - ((baseUse(classes[a].usage) || {}).files || 0) || (a < b ? -1 : 1)));
 Object.values(classes).forEach(c => { c.methods.forEach(m => { if (m.sig || m.kind !== 'wrapped') return; const tried = new Set([c.name]); const cands = []; let p = c.chainTo; while (p && !tried.has(p) && cands.length < 10){ cands.push(p); tried.add(p); p = (classes[p] || {}).chainTo; } c.interfaces.forEach(i => { if (!tried.has(i)){ cands.push(i); tried.add(i); } });
   for (const cls of cands){ const sig = sigFromDecl(cls, m.func, null); if (sig){ m.sig = sig; m.sigFrom = cls; break; } }
   if (!m.sig){ const s = sigAnywhere(m.func, c.file); if (s){ m.sig = s; m.sigFrom = path.basename(s.file).replace(/\.[^.]+$/, ''); } }
@@ -285,7 +319,7 @@ Object.values(classes).forEach(c => { c.methods.forEach(m => { if (m.sig || m.ki
 Object.values(classes).forEach(c => {
   c.methods.forEach(m => { mergeDocSig(m); m.snippet = snippetFor('obj', m.name, m.sig); m.example = exampleFor('obj', m.name, m.sig, c.name, classes, singletons); });
   const st = n => stubTypeOf(c.name, n, classes);
-  c.attributes.forEach(a => { const t = a.type || ''; const tt = t.replace(/[*&]/g, '').trim(); const en = enumByCpp[tt]; a.pyType = en ? 'trinity.' + en : (t ? pyType(t) : (st(a.name) || ''));
+  c.attributes.forEach(a => { const t = a.type || ''; const tt = t.replace(/[*&]/g, '').trim(); const en = enumByCpp[tt]; a.pyType = en ? (enumValuesOnly.has(en) ? 'int (' + en + ' values, trinity.<VALUE>)' : 'trinity.' + en) : (t ? pyType(t) : (st(a.name) || ''));
     const [val, note] = valueFor({ type: t || st(a.name) || '', name: a.name }, classes, singletons);
     a.snippet = 'value = obj.' + a.name + (a.flags.includes('WRITE') ? '\nobj.' + a.name + ' = ' + val + (note ? '  # ' + note : '') : '  # read-only'); });
   c.properties.forEach(p => { p.type = p.cppType ? pyType(p.cppType) : (st(p.name) || null); const [val, note] = valueFor({ type: p.cppType || st(p.name) || '' }, classes, singletons);
@@ -304,7 +338,7 @@ const exList = x => Array.isArray(x) ? x.map(e => ({ title: e.title || '', code:
 const setEx = (t, x, field) => { t.examples = exList(x); t[field] = t.examples[0].code; t.exampleKind = 'hand'; handCount++; };
 Object.values(classes).forEach(c => { c.exampleKind = 'shape'; c.methods.forEach(m => { m.exampleKind = 'shape'; }); });
 functions.forEach(f => { f.exampleKind = 'shape'; }); helpers.forEach(h => { h.exampleKind = h.snippet ? 'shape' : 'none'; });
-if (fs.existsSync(EXDIR)) fs.readdirSync(EXDIR).filter(f => f.endsWith('.json')).forEach(f => { let o; try { o = JSON.parse(fs.readFileSync(path.join(EXDIR, f), 'utf8')); } catch (e) { console.error('examples/' + f + ': ' + e.message); return; }
+if (fs.existsSync(EXDIR)) fs.readdirSync(EXDIR).filter(f => f.endsWith('.json') && f !== '_games.json' /* the per-game config, not examples */).forEach(f => { let o; try { o = JSON.parse(fs.readFileSync(path.join(EXDIR, f), 'utf8')); } catch (e) { console.error('examples/' + f + ': ' + e.message); return; }
   (o.classes || []).forEach(ec => { const c = classes[ec.name]; if (!c) return; if (ec.usage) setEx(c, ec.usage, 'snippet');
     const ms = Object.fromEntries((ec.methods || []).map(m => [m.name, m])); c.methods.forEach(m => { const x = ms[m.name]; if (!x) return; if (x.example) setEx(m, x.example, 'example'); else { m.exampleKind = 'none'; m.why = x.why || ''; nullCount++; } });
     const as = Object.fromEntries((ec.attributes || []).map(a => [a.name, a])); c.attributes.concat(c.properties).forEach(a => { const x = as[a.name]; if (x && x.example) setEx(a, x.example, 'snippet'); }); });
@@ -312,17 +346,81 @@ if (fs.existsSync(EXDIR)) fs.readdirSync(EXDIR).filter(f => f.endsWith('.json'))
   const hm = Object.fromEntries((o.helpers || []).map(x => [x.name, x])); helpers.forEach(h => { const x = hm[h.name]; if (!x) return; if (x.example) setEx(h, x.example, 'snippet'); else { h.exampleKind = 'none'; h.why = x.why || ''; nullCount++; } }); });
 console.log('hand-written examples: ' + handCount + (nullCount ? ' · entries declared without a meaningful example: ' + nullCount : ''));
 
-// ---- cross-check against the generated module stub
-let check = null;
-if (STUB && fs.existsSync(STUB)){ const st = fs.readFileSync(STUB, 'utf8'); const sc = {}; let cur = null;
-  st.split('\n').forEach(l => { let m = /^class ([A-Za-z0-9_]+)\(([^)]*)\)/.exec(l); if (m){ cur = sc[m[1]] = { attrs: new Set(), methods: new Set() }; return; } if (!cur) return; m = /^    def ([A-Za-z0-9_]+)\(/.exec(l); if (m){ if (!/^__/.test(m[1])) cur.methods.add(m[1]); return; } m = /^    ([A-Za-z_][A-Za-z0-9_]*)\s*=\s*/.exec(l); if (m && !/^__/.test(m[1])) cur.attrs.add(m[1]); });
-  const sfn = [...st.matchAll(/^def ([A-Za-z0-9_]+)\(/gm)].map(m => m[1]); const en = new Set(enums.map(e => e.name)), ex = new Set(exceptions.map(e => e.name));
-  const onlyStub = Object.keys(sc).filter(n => !classes[n]); const onlyMine = Object.keys(classes).filter(n => !sc[n]);
-  const attrsOnlyMine = [], methodsOnlyMine = [];
-  Object.values(classes).forEach(c => { const s = sc[c.name]; if (!s) return; c.attributes.concat(c.properties).forEach(a => { if (!s.attrs.has(a.name)) attrsOnlyMine.push(c.name + '.' + a.name); }); c.methods.forEach(m => { if (!s.methods.has(m.name)) methodsOnlyMine.push(c.name + '.' + m.name); }); });
-  check = { stub: path.relative(WORKSPACE || path.dirname(STUB), STUB).replace(/\\/g, '/'), stubClasses: Object.keys(sc).length, stubFunctions: sfn.length,
-    onlyStub: { enums: onlyStub.filter(n => en.has(n)), exceptions: onlyStub.filter(n => ex.has(n)), other: onlyStub.filter(n => !en.has(n) && !ex.has(n)) }, onlyMine,
-    functionsOnlyStub: sfn.filter(f => !functions.some(x => x.name === f)), functionsOnlyMine: functions.filter(x => !sfn.includes(x.name)).map(x => x.name), attrsOnlyMine, methodsOnlyMine }; }
+// ---- per game: what its Trinity binaries expose, how the examples look and hold up there (details where the binaries are read below)
+// Frontier tracks carbonengine/trinity; EVE pins its own engine fork (carbon.json carbon_trinity).
+const resIndex = require('./res-index');
+const GCONF = (() => { try { return JSON.parse(fs.readFileSync(path.join(EXDIR, '_games.json'), 'utf8')); } catch (e) { return { games: {}, ignoreRes: [] }; } })();
+const enumNames = new Set(enums.map(e => e.name)), excNames = new Set(exceptions.map(e => e.name));
+const apiMethodNames = new Set(); const apiAttrNames = new Set(); Object.values(classes).forEach(c => { c.methods.forEach(m => apiMethodNames.add(m.name)); c.attributes.concat(c.properties).forEach(a => apiAttrNames.add(a.name)); });
+const valueEnum = {}; enums.forEach(e => { if (enumValuesOnly.has(e.name)) (e.values || []).forEach(v => { valueEnum[v] = e; }); });
+// Evaluate an exposure condition with a game's known build flags (examples/_games.json): true / false, or null when a flag in
+// it is not known for that game. Handles identifiers, numbers, !, ==, !=, &&, || and parentheses — what the shims use.
+function evalCond(cond, flags){ const toks = String(cond).match(/[A-Za-z_]\w*|\d+|==|!=|&&|\|\||[!()]/g) || []; let i = 0;
+  const prim = () => { const t = toks[i++]; if (t === '!'){ const v = prim(); return v === null ? null : !v; } if (t === '('){ const v = or(); i++; return v; }
+    const val = x => /^\d+$/.test(x) ? +x : (Object.prototype.hasOwnProperty.call(flags, x) ? +flags[x] : null);
+    let v = val(t); if (toks[i] === '==' || toks[i] === '!='){ const op = toks[i++]; const w = val(toks[i++]); if (v === null || w === null) return null; return op === '==' ? v === w : v !== w; }
+    return v === null ? null : !!v; };
+  const and = () => { let v = prim(); while (toks[i] === '&&'){ i++; const w = prim(); v = (v === false || w === false) ? false : (v === null || w === null) ? null : true; } return v; };
+  const or = () => { let v = and(); while (toks[i] === '||'){ i++; const w = and(); v = (v === true || w === true) ? true : (v === null || w === null) ? null : false; } return v; };
+  try { return or(); } catch (e) { return null; } }
+const offIn = (o, id) => (o.offIn = o.offIn || []).push(id);
+const games = [];
+for (const g of GAMES){ const info = { id: g.id, label: g.label, workspace: g.workspace, engine: g.engine, stub: g.stub ? path.relative(g.workspace, g.stub).replace(/\\/g, '/') : null };
+  const u = usageByGame[g.id]; info.usageMeta = u ? { root: u.root, dirs: u.dirs, generated: u.generated, files: u.files, trinityFiles: u.trinityFiles } : null;
+  info.note = ((GCONF.games || {})[g.id] || {}).note || null;
+  // what the package around the module defines in this workspace (helpers and Python-side singletons)
+  const pk = path.join(g.workspace, 'packages/trinity'); const pkSrc = fs.existsSync(pk) ? fs.readdirSync(pk).filter(f => f.endsWith('.py')).map(f => fs.readFileSync(path.join(pk, f), 'utf8')).join('\n') : '';
+  // Which Trinity this workspace ships: every _trinity_* module binary in eve/client/bin/x64. Exposed names are C string literals in
+  // the binary (EXPOSURE_BEGIN / MAP_* / BLUE_REGISTER_ENUM register them by name), so a name in none of the binaries is exposed by
+  // none of them. The module stub is not used for this: both workspaces' stubs lag their binaries (Frontier's lacks methods its
+  // internal binary has; EVE's lists classes no EVE binary has). The binaries are trusted only when they contain every Trinity class
+  // the game's own Python code uses; otherwise the game runs a Trinity fetched from elsewhere (EVE's updateBinaries.py installs the
+  // build carbon.json pins) and nothing on disk says what it exposes, so the page marks nothing for that game.
+  const binDir = path.join(g.workspace, 'eve/client/bin/x64');
+  const bins = fs.existsSync(binDir) ? fs.readdirSync(binDir).filter(f => /^_trinity_\w+\.(pyd|dll)$/i.test(f)) : [];
+  const B = new Set(); bins.forEach(f => { const buf = fs.readFileSync(path.join(binDir, f)); let st = -1;
+    for (let i = 0; i < buf.length; i++){ const c = buf[i]; if ((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95){ if (st < 0) st = i; continue; }
+      if (st >= 0 && c === 0 && i - st >= 1 && i - st <= 96) B.add(buf.toString('latin1', st, i)); st = -1; } });
+  const usedClasses = Object.keys((usageByGame[g.id] || {}).classes || {}).filter(n => classes[n]);
+  const stale = bins.length ? usedClasses.filter(n => !B.has(n)) : [];
+  const trusted = bins.length > 0 && stale.length === 0;
+  // the binaries are only compared for the console summary below: they lag or are Windows-only, the page uses the source conditions
+  const binInfo = bins.map(f => { const s = fs.statSync(path.join(binDir, f)); return { file: f, date: s.mtime.toISOString().slice(0, 10), mb: Math.round(s.size / 1048576) }; });
+  info.flags = ((GCONF.games || {})[g.id] || {}).flags || {};   // the build flags this game's Trinity is built with (examples/_games.json)
+  const offFor = x => x && x.cond && evalCond(x.cond, info.flags) === false;
+  Object.values(classes).forEach(c => { if (offFor(c)) offIn(c, g.id); c.attributes.concat(c.properties, c.methods).forEach(x => { if (offFor(x)) offIn(x, g.id); }); });
+  functions.forEach(f => { if (offFor(f)) offIn(f, g.id); }); enums.forEach(e => { if (offFor(e)) offIn(e, g.id); });
+  const isOff = x => !!(x && x.offIn && x.offIn.includes(g.id));
+  const methodOff = {}; Object.values(classes).forEach(c => c.methods.forEach(mm => { const off = isOff(c) || isOff(mm); methodOff[mm.name] = methodOff[mm.name] === undefined ? off : (methodOff[mm.name] && off); }));
+  helpers.forEach(h => { const def = h.kind === 'function' ? new RegExp('^def ' + h.name + '\\(', 'm') : new RegExp('^' + h.name + '\\s*=', 'm'); if (!/^trinity module/.test(h.file || '') && !def.test(pkSrc)) mark(h, g.id); });   /* module singletons (settings, fontMan …) are registered by the engine itself; the rest must be in this game's packages/trinity */
+  // the examples, adapted to this game and checked against it
+  const R = (((GCONF.games || {})[g.id] || {}).replace) || []; const ignore = new Set((GCONF.ignoreRes || []).map(s => s.toLowerCase()));
+  const RX = resIndex.build(g.workspace); const sofDir = 'res:/dx9/model/spaceobjectfactory/';
+  const sof = { hulls: RX.names(sofDir + 'hulls', '.red'), factions: RX.names(sofDir + 'factions', '.red'), races: RX.names(sofDir + 'races', '.red') };
+  const apply = code => R.reduce((s, [a, b]) => s.split(a).join(b), code);
+  const issuesOf = code => { const out = new Set(); let m; const L_ = g.label;
+    const reT = /\btrinity\.([A-Za-z_]\w*)/g; while ((m = reT.exec(code))){ const n = m[1];
+      const off = x => 'trinity.' + n + ' is exposed only when ' + x.cond + ', and ' + L_ + "'s Trinity is built without it";
+      if (classes[n] && isOff(classes[n])) out.add(off(classes[n]));
+      else if (enumNames.has(n) && enumValuesOnly.has(n)) out.add('trinity.' + n + ' does not exist: its values are module constants (trinity.<VALUE>)');
+      else if (enumNames.has(n) && enums.some(e => e.name === n && isOff(e))) out.add(off(enums.find(e => e.name === n)));
+      else if (functions.some(f => f.name === n && isOff(f))) out.add(off(functions.find(f => f.name === n)));
+      else if (helpers.some(h => h.name === n && (h.missingIn || []).includes(g.id))) out.add('trinity.' + n + ' is not defined by ' + L_ + "'s trinity package"); }
+    const reM = /\.([A-Za-z_]\w*)\s*\(/g; while ((m = reM.exec(code))){ const n = m[1]; if (methodOff[n] && !jobMethods.has(n)){ const owner = Object.values(classes).find(c => c.methods.some(mm => mm.name === n)); const mm = owner.methods.find(x => x.name === n); out.add('.' + n + '() is exposed only when ' + (mm.cond || owner.cond) + ', and ' + L_ + "'s Trinity is built without it"); } }
+    const reR = /res:\/[^'"\s)]+/g; while ((m = reR.exec(code))){ const p = m[0]; if (ignore.has(p.toLowerCase()) || p.endsWith('/')) continue; if (!RX.has(p)) out.add(p + ' is not shipped with ' + L_); }
+    const chk = (h, f, r) => { h.split(';').forEach(x => { if (!sof.hulls.has(x.toLowerCase())) out.add('the hull ' + x + ' is not in ' + L_ + "'s SOF data"); }); if (!sof.factions.has(f.toLowerCase())) out.add('the faction ' + f + ' is not in ' + L_ + "'s SOF data"); if (!sof.races.has(r.toLowerCase())) out.add('the race ' + r + ' is not in ' + L_ + "'s SOF data"); };
+    const reD = /'([a-z0-9_;]+):([a-z0-9_]+):([a-z0-9_]+)(?::[^']*)?'/gi; while ((m = reD.exec(code))) chk(m[1], m[2], m[3]);
+    const reB = /\.Build\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*\)/g; while ((m = reB.exec(code))) chk(m[1], m[2], m[3]);
+    return [...out]; };
+  let adapted = 0, withIssues = 0;
+  const visit = o => { (o.examples || []).forEach(x => { const code = apply(x.code); const iss = issuesOf(code); if (code === x.code && !iss.length) return; x.games = x.games || {}; x.games[g.id] = {}; if (code !== x.code){ x.games[g.id].code = code; adapted++; } if (iss.length){ x.games[g.id].issues = iss; withIssues++; } }); };
+  Object.values(classes).forEach(c => { visit(c); c.methods.forEach(visit); c.attributes.concat(c.properties).forEach(visit); }); functions.forEach(visit); helpers.forEach(visit);
+  info.examples = { adapted, withIssues };
+  info.off = { classes: Object.values(classes).filter(isOff).length, members: Object.values(classes).reduce((n, c) => n + c.attributes.concat(c.properties, c.methods).filter(isOff).length, 0), functions: functions.filter(isOff).length, enums: enums.filter(isOff).length };
+  games.push(info);
+  console.log(g.label + ': engine ' + (g.engine || '?') + ' · flags ' + JSON.stringify(info.flags) + ' · switched off by them: ' + info.off.classes + ' classes, ' + info.off.members + ' members, ' + info.off.functions + ' functions, ' + info.off.enums + ' enums · ' + bins.length + ' Trinity binaries in the workspace' + (bins.length ? (trusted ? ', consistent with its Python' : ', OLDER than its Python (' + stale.length + ' used classes in none of them, e.g. ' + stale.slice(0, 3).join(', ') + ')') : '') + ' · examples adapted ' + adapted + ', with notes ' + withIssues + (info.usageMeta ? ' · usages from ' + info.usageMeta.trinityFiles + ' python files' : ' · no usages'));
+}
+const check = (games.find(x => BASE && x.id === BASE.id) || {}).check || null;
 
 // ---- output
 const list = Object.values(classes).sort((x, y) => x.name < y.name ? -1 : 1);
@@ -332,15 +430,14 @@ const out = {
   repo: ref ? ref[1] : 'carbonengine/trinity', ref: ref ? ref[2] : '', generated: new Date().toISOString().slice(0, 10),
   layers: Object.keys(data.LAYERS).map(id => ({ id, label: data.LAYERS[id].label, color: data.LAYERS[id].color })),
   subsystems: subs, perSub, classes: list, functions: functions.sort((x, y) => x.name < y.name ? -1 : 1), enums: enums.sort((x, y) => x.name < y.name ? -1 : 1), exceptions, interfaces: [...interfaces].sort(), helpers, singletons, jobMethods: [...jobMethods].sort(),
-  usageMeta: usage ? { root: usage.root, dirs: usage.dirs, generated: usage.generated, files: usage.files, trinityFiles: usage.trinityFiles } : null, check,
+  games, baseGame: BASE ? BASE.id : null,
   totals: { classes: list.length, blocks, attributes: list.reduce((s, c) => s + c.attributes.length, 0), properties: list.reduce((s, c) => s + c.properties.length, 0), methods: list.reduce((s, c) => s + c.methods.length, 0), functions: functions.length, enums: enums.length, exceptions: exceptions.length, helpers: helpers.length,
     typed: list.reduce((s, c) => s + c.attributes.filter(a => a.type).length, 0), sigs: list.reduce((s, c) => s + c.methods.filter(m => m.sig && !m.sig.unknown).length, 0),
     handExamples: handCount, noExample: nullCount, methodsWithExample: list.reduce((s, c) => s + c.methods.filter(m => m.exampleKind === 'hand').length, 0) },
 };
 if (argv.includes('--json')) fs.writeFileSync(OUT_JSON, JSON.stringify(out, null, 1));
 const T = out.totals;
-console.log(`exposed classes ${T.classes} (${T.blocks} blocks) · attributes ${T.attributes} (${T.typed} typed) · properties ${T.properties} · methods ${T.methods} (${T.sigs} with a signature) · module functions ${T.functions} · enums ${T.enums} · exceptions ${T.exceptions} · package helpers ${T.helpers}${usage ? ' · usages from ' + usage.trinityFiles + ' python files' : ' · no usages.json (run scan-usages.js)'}`);
-if (check) console.log(`stub check: ${check.stubClasses} classes in the stub — only in stub: ${check.onlyStub.enums.length} enums, ${check.onlyStub.exceptions.length} exceptions, other: ${check.onlyStub.other.join(', ') || '(none)'}; only in this scan: ${check.onlyMine.join(', ') || '(none)'}; functions only in stub: ${check.functionsOnlyStub.join(', ') || '(none)'}; members only in this scan: ${check.attrsOnlyMine.length} attributes, ${check.methodsOnlyMine.length} methods`);
+console.log(`exposed classes ${T.classes} (${T.blocks} blocks) · attributes ${T.attributes} (${T.typed} typed) · properties ${T.properties} · methods ${T.methods} (${T.sigs} with a signature) · module functions ${T.functions} · enums ${T.enums} · exceptions ${T.exceptions} · package helpers ${T.helpers}${usage ? ' · usages from ' + usage.trinityFiles + ' python files' : ' · no usages for the base game (run scan-usages.js)'}`);
 const unclassified = list.filter(c => !c.sub); if (unclassified.length) console.log('unclassified classes: ' + unclassified.map(c => c.name + ' (' + c.file + ')').join(', '));
 if (WRITE){ let html = fs.readFileSync(HTML, 'utf8'); const m = /const API = [\s\S]*?;\n\/\* end API \*\//.exec(html); if (!m) throw new Error('API block not found in ' + HTML);
   html = html.replace(m[0], 'const API = ' + JSON.stringify(out) + ';\n/* end API */'); fs.writeFileSync(HTML, html); console.log('wrote API into ' + path.relative(ROOT, HTML)); }

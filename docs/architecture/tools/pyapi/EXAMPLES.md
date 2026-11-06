@@ -30,7 +30,12 @@ standard they follow and the way to add or change one.
      `trinity.WaitForResourceLoads()`.
    - enum values: `trinity.<Enum>.<VALUE>` with the Python names (the chooser labels, e.g.
      `trinity.BUFFER_USAGE_FLAGS.CPU_WRITE`, not the C++ enumerator); a label that is not an identifier is reached with
-     `getattr(trinity.TaaDebug, 'Motion Vectors')`.
+     `getattr(trinity.TaaDebug, 'Motion Vectors')`. Exception: the 13 enums registered with plain `BLUE_REGISTER_ENUM`
+     put their values straight on the module and have no enum object — write `trinity.RJ_DONE`,
+     `trinity.TRIPASS_MAIN_RENDER`, `trinity.TR2_SBM_BLEND`, never `trinity.RENDERJOB_STATUS.RJ_DONE`. The page's enum
+     list says which are which; the validator rejects the wrong form.
+   - write for Frontier, the base game. Use only the ship, turret and resources `examples/_games.json` knows how to swap
+     for EVE (or add the swap there), so the EVE view stays runnable; the scanner flags what still does not hold in EVE.
    - vectors are tuples `(x, y, z)`, quaternions / colours `(x, y, z, w)`, matrices 4×4 nested tuples.
 4. **Only names that exist**; a method's arguments follow its signature (optional ones may be omitted). Abstract and
    interface classes are never constructed: use a concrete class that chains to them or obtain the object from a real

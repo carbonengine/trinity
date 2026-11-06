@@ -31,7 +31,7 @@
    "methods": []
   },
   {
-   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\narc = trinity.Tr2Sprite2dArc()\narc.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\narc.displayX, arc.displayY, arc.radius, arc.lineWidth = 200, 200, 50, 6\narc.startAngle, arc.endAngle = 0.0, 4.71  # change: the angles (radians) the arc covers\nscene2d.children.append(arc)",
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\narc = trinity.Tr2Sprite2dArc()\narc.spriteEffect = trinity.TR2_SFX_FILL\narc.displayX, arc.displayY, arc.radius, arc.lineWidth = 200, 200, 50, 6\narc.startAngle, arc.endAngle = 0.0, 4.71  # change: the angles (radians) the arc covers\nscene2d.children.append(arc)",
    "attributes": [],
    "name": "Tr2Sprite2dArc",
    "methods": []
@@ -55,19 +55,19 @@
    "methods": []
   },
   {
-   "usage": "import trinity\nlayer = trinity.Tr2Sprite2dLayer()\nlayer.displayWidth, layer.displayHeight = 256, 256\nlayer.clearBackground = True\nlayer.backgroundColor = (0.0, 0.0, 0.0, 0.5)  # change: the colour the layer is cleared to\nlayer.blendMode = trinity.Tr2SpriteObjectBlendMode.TR2_SBM_BLEND\nlayer.children.append(trinity.Tr2Sprite2d())\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(layer)",
+   "usage": "import trinity\nlayer = trinity.Tr2Sprite2dLayer()\nlayer.displayWidth, layer.displayHeight = 256, 256\nlayer.clearBackground = True\nlayer.backgroundColor = (0.0, 0.0, 0.0, 0.5)  # change: the colour the layer is cleared to\nlayer.blendMode = trinity.TR2_SBM_BLEND\nlayer.children.append(trinity.Tr2Sprite2d())\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(layer)",
    "attributes": [],
    "name": "Tr2Sprite2dLayer",
    "methods": []
   },
   {
-   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\nline = trinity.Tr2Sprite2dLine()\nline.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\nline.translationFrom, line.translationTo = (100, 100), (400, 250)  # change: end points in pixels\nline.widthFrom, line.widthTo = 2, 8\nscene2d.children.append(line)",
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\nline = trinity.Tr2Sprite2dLine()\nline.spriteEffect = trinity.TR2_SFX_FILL\nline.translationFrom, line.translationTo = (100, 100), (400, 250)  # change: end points in pixels\nline.widthFrom, line.widthTo = 2, 8\nscene2d.children.append(line)",
    "attributes": [],
    "name": "Tr2Sprite2dLine",
    "methods": []
   },
   {
-   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\ntrace = trinity.Tr2Sprite2dLineTrace()\ntrace.spriteEffect, trace.lineWidth = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL, 3\ntrace.AppendVertices([(100, 300), (200, 250), (300, 320), (400, 260)], None, (0.2, 0.8, 1.0, 1.0))\ntrace.end = 0.5  # change: 1.0 draws the whole trace\nscene2d.children.append(trace)",
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\ntrace = trinity.Tr2Sprite2dLineTrace()\ntrace.spriteEffect, trace.lineWidth = trinity.TR2_SFX_FILL, 3\ntrace.AppendVertices([(100, 300), (200, 250), (300, 320), (400, 260)], None, (0.2, 0.8, 1.0, 1.0))\ntrace.end = 0.5  # change: 1.0 draws the whole trace\nscene2d.children.append(trace)",
    "attributes": [],
    "name": "Tr2Sprite2dLineTrace",
    "methods": [
@@ -96,7 +96,7 @@
    "methods": []
   },
   {
-   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\npoly = trinity.Tr2Sprite2dPolygon()\npoly.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\npoly.AppendVertices([(500, 100), (650, 100), (575, 220)], None, [(1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1)])\npoly.AppendTriangles([(0, 1, 2)])  # change: add (0, 2, 3) after a fourth vertex for a quad\nscene2d.children.append(poly)",
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\npoly = trinity.Tr2Sprite2dPolygon()\npoly.spriteEffect = trinity.TR2_SFX_FILL\npoly.AppendVertices([(500, 100), (650, 100), (575, 220)], None, [(1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1)])\npoly.AppendTriangles([(0, 1, 2)])  # change: add (0, 2, 3) after a fourth vertex for a quad\nscene2d.children.append(poly)",
    "attributes": [],
    "name": "Tr2Sprite2dPolygon",
    "methods": [
@@ -195,7 +195,7 @@
    ]
   },
   {
-   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()  # a concrete Tr2SpriteObject\nsprite.displayWidth, sprite.displayHeight = 64, 64\nsprite.color = (1.0, 0.4, 0.0, 1.0)\nsprite.blendMode = trinity.Tr2SpriteObjectBlendMode.TR2_SBM_ADD  # change: TR2_SBM_BLEND for normal alpha\nsprite.glowFactor, sprite.glowExpand = 1.5, 2.0\nprint(sprite.color, sprite.blendMode)",
+   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()  # a concrete Tr2SpriteObject\nsprite.displayWidth, sprite.displayHeight = 64, 64\nsprite.color = (1.0, 0.4, 0.0, 1.0)\nsprite.blendMode = trinity.TR2_SBM_ADD  # change: TR2_SBM_BLEND for normal alpha\nsprite.glowFactor, sprite.glowExpand = 1.5, 2.0\nprint(sprite.color, sprite.blendMode)",
    "attributes": [],
    "name": "Tr2SpriteObject",
    "methods": []

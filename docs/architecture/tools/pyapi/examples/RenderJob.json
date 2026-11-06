@@ -26,7 +26,7 @@
     },
     {
      "name": "status",
-     "example": "import trinity\njob = trinity.CreateRenderJob('OneShot')\njob.steps.append(trinity.TriStepClear((0.0, 0.0, 0.0, 1.0), 1.0, None))\njob.status = trinity.RENDERJOB_STATUS.RJ_INIT  # the job helper ScheduleOnce resets this the same way\ntrinity.renderJobs.once.append(job)\nprint(job.status)  # read again next frame: RJ_DONE or RJ_FAILED"
+     "example": "import trinity\njob = trinity.CreateRenderJob('OneShot')\njob.steps.append(trinity.TriStepClear((0.0, 0.0, 0.0, 1.0), 1.0, None))\njob.status = trinity.RJ_INIT  # the job helper ScheduleOnce resets this the same way\ntrinity.renderJobs.once.append(job)\nprint(job.status)  # read again next frame: RJ_DONE or RJ_FAILED"
     }
    ],
    "name": "TriRenderJob",
@@ -92,14 +92,14 @@
    ]
   },
   {
-   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\nfiltered = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, filtered)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_TYPE.TRIVISIBILITY_FILTER_EXCLUDE_OBJECTS_IN_LIST\njob = trinity.CreateRenderJob('FilterVisibility')\njob.steps.append(step)\nprint(filtered.GetNumVisibilityEvents())",
+   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\nfiltered = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, filtered)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_EXCLUDE_OBJECTS_IN_LIST\njob = trinity.CreateRenderJob('FilterVisibility')\njob.steps.append(step)\nprint(filtered.GetNumVisibilityEvents())",
    "attributes": [],
    "name": "TriStepFilterVisibilityResults",
    "methods": [
     {
      "why": null,
      "name": "__init__",
-     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nonlyThese = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, onlyThese)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_TYPE.TRIVISIBILITY_FILTER_ONLY_OBJECTS_IN_LIST  # change: EXCLUDE_OBJECTS_IN_LIST\nprint('%d objects in the filter list' % len(step.objects))"
+     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nonlyThese = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, onlyThese)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_ONLY_OBJECTS_IN_LIST  # change: EXCLUDE_OBJECTS_IN_LIST\nprint('%d objects in the filter list' % len(step.objects))"
     }
    ]
   },
@@ -321,7 +321,7 @@
    ]
   },
   {
-   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'  # change: your .fx\nstates = trinity.TriStepSetStdRndStates()\nstates.renderingMode = trinity.RENDERING_MODE.RM_FULLSCREEN\njob = trinity.CreateRenderJob('Fullscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(states)\njob.steps.append(trinity.TriStepRenderEffect(effect))\njob.steps.append(trinity.TriStepPopRenderTarget())",
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'  # change: your .fx\nstates = trinity.TriStepSetStdRndStates()\nstates.renderingMode = trinity.RM_FULLSCREEN\njob = trinity.CreateRenderJob('Fullscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(states)\njob.steps.append(trinity.TriStepRenderEffect(effect))\njob.steps.append(trinity.TriStepPopRenderTarget())",
    "attributes": [],
    "name": "TriStepRenderEffect",
    "methods": [
@@ -363,14 +363,14 @@
    ]
   },
   {
-   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\npasses = trinity.MULTI_PASS_SCENE_PASS\njob = trinity.CreateRenderJob('InteriorPasses')\nfor p in (passes.RP_BEGIN_RENDER, passes.RP_MAIN_RENDER, passes.RP_END_RENDER):\n    job.steps.append(trinity.TriStepRenderPass(scene, p))\nprint([s.passType for s in job.steps])",
+   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\njob = trinity.CreateRenderJob('InteriorPasses')\nfor p in (trinity.TRIPASS_BEGIN_RENDER, trinity.TRIPASS_MAIN_RENDER, trinity.TRIPASS_END_RENDER):  # module constants (MULTI_PASS_SCENE_PASS values)\n    job.steps.append(trinity.TriStepRenderPass(scene, p))\nprint([s.passType for s in job.steps])",
    "attributes": [],
    "name": "TriStepRenderPass",
    "methods": [
     {
      "why": null,
      "name": "__init__",
-     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nstep = trinity.TriStepRenderPass(scene, trinity.MULTI_PASS_SCENE_PASS.TRIPASS_DEPTH_PASS)  # change: the pass\nprint(step.passType)\njob = trinity.CreateRenderJob('DepthPass')\njob.steps.append(step)"
+     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nstep = trinity.TriStepRenderPass(scene, trinity.TRIPASS_DEPTH_PASS)  # change: the pass\nprint(step.passType)\njob = trinity.CreateRenderJob('DepthPass')\njob.steps.append(step)"
     }
    ]
   },
@@ -507,14 +507,14 @@
    ]
   },
   {
-   "usage": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RENDERING_MODE.RM_ALPHA  # change: RM_FULLSCREEN, RM_SPRITE2D\njob = trinity.CreateRenderJob('AlphaStates')\njob.steps.append(step)\nprint(step.renderingMode)",
+   "usage": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RM_ALPHA  # change: RM_FULLSCREEN, RM_SPRITE2D\njob = trinity.CreateRenderJob('AlphaStates')\njob.steps.append(step)\nprint(step.renderingMode)",
    "attributes": [],
    "name": "TriStepSetStdRndStates",
    "methods": [
     {
      "why": null,
      "name": "__init__",
-     "example": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RENDERING_MODE.RM_FULLSCREEN  # states for a fullscreen effect pass\njob = trinity.CreateRenderJob('FullscreenStates')\njob.steps.append(step)\nprint(job.steps[0].renderingMode)"
+     "example": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RM_FULLSCREEN  # states for a fullscreen effect pass\njob = trinity.CreateRenderJob('FullscreenStates')\njob.steps.append(step)\nprint(job.steps[0].renderingMode)"
     }
    ]
   },
