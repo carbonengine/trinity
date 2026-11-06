@@ -1,0 +1,473 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\neffect = ship.mesh.opaqueAreas[0].effect  # change: area whose shader to inspect\ntrinity.WaitForResourceLoads()\nprint(effect.effectFilePath, effect.effectResource)",
+   "name": "Tr2EffectRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetPermutationDescription",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\neffect = ship.mesh.opaqueAreas[0].effect  # change: area whose shader to inspect\ntrinity.WaitForResourceLoads()  # raises ValueError while the effect is not prepared\nfor perm in effect.effectResource.GetPermutationDescription():\n    print(perm['name'], perm['options'], perm['default'])"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nhit = granny.RayIntersection((0.0, 0.0, 5000.0), (0.0, 0.0, -1.0), -1, -1)  # change: ray origin / direction (model space)\nif hit and hit.hasPosition:\n    print(hit.position, hit.normal, hit.meshIndex, hit.areaIndex)",
+   "name": "Tr2GrannyIntersectionResult",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/Gstate/Female_CharacterSheet.gsf'  # change: Male_CharacterSheet.gsf\ntrinity.WaitForResourceLoads()  # the .gsf is loaded as a Tr2GrannyStateRes behind the animation\nprint(anim.IsFullyLoaded(), anim.GetTopLevelStateNodeNames())",
+   "name": "Tr2GrannyStateRes",
+   "methods": []
+  },
+  {
+   "usage": "import blue\nimg = blue.resMan.GetResource('res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png', 'raw')  # 'raw' gives a Tr2ImageRes\nblue.resMan.Wait()\nprint(img.width, img.height)",
+   "name": "Tr2ImageRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "IsPixelOpaque",
+     "example": "import blue\nimg = blue.resMan.GetResource('res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png', 'raw')  # 'raw' gives a Tr2ImageRes\nblue.resMan.Wait()\nstep = 4  # change: sample every n-th pixel\nsamples = [(x, y) for x in range(0, img.width, step) for y in range(0, img.height, step)]\nopaque = sum(1 for x, y in samples if img.IsPixelOpaque(x, y))\nprint('%d of %d sampled pixels are opaque' % (opaque, len(samples)))"
+    },
+    {
+     "why": null,
+     "name": "GetPixelColor",
+     "example": "import blue\nimg = blue.resMan.GetResource('res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png', 'raw')  # 'raw' gives a Tr2ImageRes\nblue.resMan.Wait()\nx, y = img.width // 2, img.height // 2  # change: pixel to read\nprint(img.GetPixelColor(x, y))  # (r, g, b, a)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\nfor light in ship.lights:\n    print(light.name, light.lightProfilePath, light.lightProfile)",
+   "name": "Tr2LightProfileRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetThumbnail",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\nprofiles = [light.lightProfile for light in ship.lights if light.lightProfile]\nif profiles:\n    bmp = profiles[0].GetThumbnail(128, 128)  # change: thumbnail size\n    print(bmp.width, bmp.height, bmp.format)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\narea = trinity.Tr2MaterialArea()\narea.metatype = 'DefaultStatic'  # change: meta shader, e.g. DefaultPlaceable\narea.material = trinity.Tr2MaterialParameterStore()  # holds the area's shader parameters\nprint(area.metatype, len(area.material.parameters))",
+   "name": "Tr2MaterialArea",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nmeshMaterial = trinity.Tr2MaterialMesh()\nfor areaIx in range(geo.GetMeshAreaCount(0)):  # change: mesh index\n    area = trinity.Tr2MaterialArea()\n    area.metatype = 'DefaultStatic'\n    area.material = trinity.Tr2MaterialParameterStore()\n    meshMaterial.areas[geo.GetMeshAreaName(0, areaIx)] = area\nprint(list(meshMaterial.areas.keys()))",
+   "name": "Tr2MaterialMesh",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nmaterialRes = trinity.Tr2MaterialRes()\nfor meshIx in range(geo.GetMeshCount()):\n    materialRes.meshes[geo.GetMeshName(meshIx)] = trinity.Tr2MaterialMesh()  # one material block per mesh\nprint(list(materialRes.meshes.keys()))",
+   "name": "Tr2MaterialRes",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.PrepareRayCaster()  # builds the geometry's Tr2RaycastGeometryRes (CPU BVH) in the background\ntrinity.WaitForResourceLoads()\nprint(geo.IsRayCasterReady(), geo.HasRayCasterPreparationFailed())\ngeo.ResetRayCaster()  # releases it again; one Reset per Prepare",
+   "name": "Tr2RaycastGeometryRes",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nmgr = trinity.GetTextureLodManager()\nmgr.useLowResVtaFiles = True  # change: False streams full-resolution volume textures\nprint(len(mgr.GetManagedTextures()), mgr.useLowResVtaFiles)",
+   "name": "Tr2TextureLodManager",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetManagedTextures",
+     "example": "import trinity\ntextures = trinity.GetTextureLodManager().GetManagedTextures()\nprint('%d textures under LOD management' % len(textures))\nfor tex in textures[:10]:  # change: how many to list\n    print(tex.name, tex.width, tex.height, tex.gpuMip, tex.cpuMip)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\npack = trinity.Tr2TexturePipelineStepPack()\npack.r.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npack.r.channel = 2  # RED of the input (BLUE=0, GREEN=1, RED=2, ALPHA=3)\npack.a.fill = 255  # change: constant alpha used because a.path is empty\nprint(pack.r.path, pack.r.channel, pack.a.fill)",
+   "name": "Tr2TexturePackChannel",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npipe = trinity.Tr2TexturePipeline()\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npipe.steps.append(load)\nprint(pipe.pipelineType, len(pipe.steps))",
+   "name": "Tr2TexturePipeline",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetResourceDependencies",
+     "example": "import trinity\npipe = trinity.Tr2TexturePipeline()\npack = trinity.Tr2TexturePipelineStepPack()\npack.r.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npack.g.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetCaldari_colormap.png'  # change: input per channel\npipe.steps.append(pack)\nprint(pipe.GetResourceDependencies())  # every res path the pipeline reads"
+    },
+    {
+     "why": null,
+     "name": "Execute",
+     "example": "import trinity\npipe = trinity.Tr2TexturePipeline()\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npipe.steps.append(load)\npipe.steps.append(trinity.Tr2TexturePipelineStepGenerateMips())\nbmp = pipe.Execute(256, 256)  # change: maximum output width / height\nprint(bmp.width, bmp.height, bmp.mipCount)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\npipe = trinity.Tr2TexturePipeline()\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\ncompress = trinity.Tr2TexturePipelineStepCompress()\ncompress.format = trinity.PIXEL_FORMAT.BC1_UNORM  # change: e.g. BC3_UNORM to keep alpha\npipe.steps.extend([load, compress])\nbmp = pipe.Execute(512, 512)\nprint(bmp.format, bmp.IsCompressed())",
+   "name": "Tr2TexturePipelineStepCompress",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npipe = trinity.Tr2TexturePipeline()\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npipe.steps.extend([load, trinity.Tr2TexturePipelineStepGenerateMips()])  # change: drop the mip step to compare\nprint(pipe.Execute(512, 512).mipCount)",
+   "name": "Tr2TexturePipelineStepGenerateMips",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npipe = trinity.Tr2TexturePipeline()\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\nlimit = trinity.Tr2TexturePipelineStepLimitSize()\nlimit.maxWidth, limit.maxHeight = 64, 64  # change: 0 means no limit on that axis\npipe.steps.extend([load, limit])\nbmp = pipe.Execute(0, 0)\nprint(bmp.width, bmp.height)",
+   "name": "Tr2TexturePipelineStepLimitSize",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nload = trinity.Tr2TexturePipelineStepLoad()\nload.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'  # change: res path of the input image\npipe = trinity.Tr2TexturePipeline()\npipe.steps.append(load)\nbmp = pipe.Execute(0, 0)\nprint(bmp.width, bmp.height)",
+   "name": "Tr2TexturePipelineStepLoad",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npack = trinity.Tr2TexturePipelineStepPack()  # output stays B8G8R8A8_UNORM (default)\npack.r.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png'\npack.g.path = 'res:/UI/Texture/classes/EmpireSelection/Ships/fleetCaldari_colormap.png'\npack.a.fill = 255  # change: constant alpha\npipe = trinity.Tr2TexturePipeline()\npipe.steps.append(pack)\nbmp = pipe.Execute(256, 256)\nprint(bmp.width, bmp.height, bmp.format)",
+   "name": "Tr2TexturePipelineStepPack",
+   "methods": []
+  },
+  {
+   "usage": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nprint(geo.meshCount, geo.GetMeshName(0), geo.GetMeshAreaCount(0))",
+   "attributes": [
+    {
+     "name": "forceLod",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.forceLod = True\ngeo.forcedLodIndex = 2  # change: LOD to show; set forceLod = False to go back"
+    }
+   ],
+   "name": "TriGeometryRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetMeshCount",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nfor meshIx in range(geo.GetMeshCount()):\n    print(meshIx, geo.GetMeshName(meshIx))"
+    },
+    {
+     "why": null,
+     "name": "GetMeshName",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nprint(geo.GetMeshName(ship.mesh.meshIndex))  # change: any index below geo.GetMeshCount()"
+    },
+    {
+     "why": null,
+     "name": "GetMeshAreaCount",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nprint('%d areas in mesh 0' % geo.GetMeshAreaCount(0))  # change: mesh index"
+    },
+    {
+     "why": null,
+     "name": "GetMeshAreaName",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nmeshIx = 0  # change: mesh index\nfor areaIx in range(geo.GetMeshAreaCount(meshIx)):\n    print(areaIx, geo.GetMeshAreaName(meshIx, areaIx))"
+    },
+    {
+     "why": null,
+     "name": "GetAreaBoundingBox",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nmeshIx = 0  # change: mesh index\nfor areaIx in range(geo.GetMeshAreaCount(meshIx)):\n    bbMin, bbMax = geo.GetAreaBoundingBox(meshIx, areaIx)\n    print(geo.GetMeshAreaName(meshIx, areaIx), bbMin, bbMax)"
+    },
+    {
+     "why": null,
+     "name": "GetBoundingBox",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nbbMin, bbMax = geo.GetBoundingBox(0)  # change: mesh index\nprint('size', [hi - lo for lo, hi in zip(bbMin, bbMax)])"
+    },
+    {
+     "why": null,
+     "name": "GetBoundingSphere",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ncenter, radius = geo.GetBoundingSphere(0)  # change: mesh index\nprint(center, radius, ship.boundingSphereRadius)"
+    },
+    {
+     "why": null,
+     "name": "CalculateBoundingBoxFromTransform",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ns = 2.0  # change: scale applied before measuring\ntransform = ((s, 0, 0, 0), (0, s, 0, 0), (0, 0, s, 0), (0, 0, 0, 1))\nbbMin, bbMax = geo.CalculateBoundingBoxFromTransform(0, transform)\nprint(bbMin, bbMax)"
+    },
+    {
+     "why": null,
+     "name": "RecalculateBoundingSphere",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nprint('before', geo.GetBoundingSphere(0))\ngeo.RecalculateBoundingSphere()  # rebuild from the vertices\nprint('after', geo.GetBoundingSphere(0))"
+    },
+    {
+     "why": null,
+     "name": "Reload",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.Reload()  # re-reads the file, e.g. after re-exporting the hull\ntrinity.WaitForResourceLoads()\nprint(geo.GetMeshCount(), geo.GetBoundingBox(0))"
+    },
+    {
+     "why": null,
+     "name": "PrepareRayCaster",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.PrepareRayCaster()  # loads the raycast data asynchronously\ntrinity.WaitForResourceLoads()\nif geo.IsRayCasterReady():\n    print(geo.GetIntersectionPointNormalBone((0.0, 0.0, 5000.0), (0.0, 0.0, -1.0)))\ngeo.ResetRayCaster()  # exactly one Reset per Prepare"
+    },
+    {
+     "why": null,
+     "name": "ResetRayCaster",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.PrepareRayCaster()\ntrinity.WaitForResourceLoads()\nprint(geo.IsRayCasterReady())\ngeo.ResetRayCaster()  # unloads the raycast data again"
+    },
+    {
+     "why": null,
+     "name": "IsRayCasterReady",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.PrepareRayCaster()\ntrinity.WaitForResourceLoads()\nprint('ready' if geo.IsRayCasterReady() else 'still loading')\ngeo.ResetRayCaster()"
+    },
+    {
+     "why": null,
+     "name": "HasRayCasterPreparationFailed",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\ngeo.PrepareRayCaster()\ntrinity.WaitForResourceLoads()\nif geo.HasRayCasterPreparationFailed():\n    print('no raycast data for', ship.mesh.geometryResPath)\ngeo.ResetRayCaster()"
+    },
+    {
+     "why": null,
+     "name": "GetIntersectionPointNormalBone",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\norigin, direction = (0.0, 0.0, 5000.0), (0.0, 0.0, -1.0)  # change: ray in model space\nhit, (bone, (position, normal)) = geo.GetIntersectionPointNormalBone(origin, direction)\nprint(hit, position, normal, bone)"
+    },
+    {
+     "why": null,
+     "name": "GetAreaIntersectionPointNormalBone",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\norigin, direction = (0.0, 0.0, 5000.0), (0.0, 0.0, -1.0)\nareaIx = -1  # change: area index, -1 tests every area\nhit, (bone, (position, normal)) = geo.GetAreaIntersectionPointNormalBone(origin, direction, areaIx)\nprint(hit, position, normal)"
+    },
+    {
+     "why": null,
+     "name": "GetIntersectionPointNormalBoneColor",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\norigin, direction = (0.0, 5000.0, 0.0), (0.0, -1.0, 0.0)  # change: ray in model space\nhit, (bone, (position, (normal, (firstColor, color)))) = geo.GetIntersectionPointNormalBoneColor(origin, direction)\nprint(hit, position, color)  # color is the interpolated vertex color"
+    },
+    {
+     "why": null,
+     "name": "GetAreaIntersectionPointNormalBoneColor",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\norigin, direction = (0.0, 5000.0, 0.0), (0.0, -1.0, 0.0)\nareaIx = 0  # change: area index, -1 tests every area\nhit, (bone, (position, (normal, (firstColor, color)))) = geo.GetAreaIntersectionPointNormalBoneColor(origin, direction, areaIx)\nprint(hit, position, firstColor, color)"
+    },
+    {
+     "why": null,
+     "name": "GetMeshVertexElements",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\nfor usage, usageIndex in geo.GetMeshVertexElements(0):  # change: mesh index\n    print(usage, usageIndex)  # usage 5 is TEXCOORD"
+    },
+    {
+     "why": null,
+     "name": "SaveMesh",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngeo = ship.mesh.geometry  # the hull's TriGeometryRes\npath = 'C:/temp/%s.gr2' % geo.GetMeshName(0)  # change: destination file on disk\nprint(geo.SaveMesh(path, 0), path)"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint(granny.modelCount, granny.meshCount, granny.animationCount)",
+   "name": "TriGrannyRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "CreateGeometryRes",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\ngeo = granny.CreateGeometryRes()  # a TriGeometryRes built from the raw data\nprint(geo.GetMeshCount(), geo.GetMeshName(0))"
+    },
+    {
+     "why": null,
+     "name": "BakeBlendshape",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\ngeo = granny.CreateGeometryRes()\nweights = [0.0] * granny.GetMeshMorphCount(0)\nif weights:\n    weights[0] = 1.0  # change: weight of each morph target\n    granny.BakeBlendshape(0, weights, geo)\n    ship.mesh.SetGeometryRes(geo)  # show the baked vertices"
+    },
+    {
+     "why": null,
+     "name": "GetModelName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor ix in range(granny.modelCount):\n    print(ix, granny.GetModelName(ix))"
+    },
+    {
+     "why": null,
+     "name": "GetMeshCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint('%d meshes' % granny.GetMeshCount())"
+    },
+    {
+     "why": null,
+     "name": "GetMeshAreaCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor meshIx in range(granny.GetMeshCount()):\n    print(granny.GetMeshName(meshIx), granny.GetMeshAreaCount(meshIx))"
+    },
+    {
+     "why": null,
+     "name": "GetMeshName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint(granny.GetMeshName(0))  # change: mesh index"
+    },
+    {
+     "why": null,
+     "name": "GetMeshBoneBindings",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nbones = granny.GetMeshBoneBindings(0)  # change: mesh index\nprint('%d bones:' % len(bones), bones)"
+    },
+    {
+     "why": null,
+     "name": "GetMeshVertexElements",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nuvSets = [ix for usage, ix in granny.GetMeshVertexElements(0) if usage == 5]  # 5 = TEXCOORD\nprint('uv sets', uvSets)"
+    },
+    {
+     "why": null,
+     "name": "GetMeshTriangleCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\ntotal = sum(granny.GetMeshTriangleCount(i) for i in range(granny.GetMeshCount()))\nprint('%d triangles' % total)"
+    },
+    {
+     "why": null,
+     "name": "GetMeshMorphCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint('%d morph targets on mesh 0' % granny.GetMeshMorphCount(0))  # change: mesh index"
+    },
+    {
+     "why": null,
+     "name": "GetMeshMorphName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor morphIx in range(granny.GetMeshMorphCount(0)):\n    print(morphIx, granny.GetMeshMorphName(0, morphIx))"
+    },
+    {
+     "why": null,
+     "name": "GetAllMeshMorphNamesNoDigits",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint(granny.GetAllMeshMorphNamesNoDigits(0))  # lowercase, digits stripped"
+    },
+    {
+     "why": null,
+     "name": "GetAnimationName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor ix in range(granny.animationCount):\n    print(ix, granny.GetAnimationName(ix))"
+    },
+    {
+     "why": null,
+     "name": "GetAnimationDuration",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor ix in range(granny.animationCount):\n    print('%s: %.2f s' % (granny.GetAnimationName(ix), granny.GetAnimationDuration(ix)))"
+    },
+    {
+     "why": null,
+     "name": "GetTrackGroupCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nprint('%d track groups' % granny.GetTrackGroupCount())"
+    },
+    {
+     "why": null,
+     "name": "GetTrackGroupName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor groupIx in range(granny.GetTrackGroupCount()):\n    print(groupIx, granny.GetTrackGroupName(groupIx))"
+    },
+    {
+     "why": null,
+     "name": "GetVectorTrackCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor groupIx in range(granny.GetTrackGroupCount()):\n    print(granny.GetTrackGroupName(groupIx), granny.GetVectorTrackCount(groupIx))"
+    },
+    {
+     "why": null,
+     "name": "GetVectorTrackName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\ngroupIx = 0  # change: track group index\nfor trackIx in range(granny.GetVectorTrackCount(groupIx)):\n    print(trackIx, granny.GetVectorTrackName(groupIx, trackIx))"
+    },
+    {
+     "why": null,
+     "name": "GetEventTrackCount",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nfor groupIx in range(granny.GetTrackGroupCount()):\n    print(granny.GetTrackGroupName(groupIx), granny.GetEventTrackCount(groupIx))"
+    },
+    {
+     "why": null,
+     "name": "GetEventTrackName",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\ngroupIx = 0  # change: track group index\nfor trackIx in range(granny.GetEventTrackCount(groupIx)):\n    print(trackIx, granny.GetEventTrackName(groupIx, trackIx))"
+    },
+    {
+     "why": null,
+     "name": "RayIntersection",
+     "example": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = blue.resMan.GetResource(ship.mesh.geometryResPath, 'raw')  # 'raw' gives a TriGrannyRes\nblue.resMan.Wait()\nhit = granny.RayIntersection((0.0, 0.0, 5000.0), (0.0, 0.0, -1.0), -1, -1)  # change: mesh / area index, -1 = all\nprint(hit.position if hit else 'missed')"
+    },
+    {
+     "why": null,
+     "name": "LoadForTools",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ngranny = trinity.TriGrannyRes()\nok = granny.LoadForTools(ship.mesh.geometryResPath)  # change: any .gr2 / .cmf path; blocks, tools only\nprint(ok, granny.GetMeshCount(), granny.GetModelName(0))"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\nparam = ship.mesh.opaqueAreas[0].effect.resources[0]  # change: the TriTextureParameter to replace\nparam.SetResource(tex)\nprint(param.name, tex.width, tex.height)",
+   "name": "TriTextureRes",
+   "methods": [
+    {
+     "why": null,
+     "name": "SaveAsync",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\ntex.SaveAsync('C:/temp/noise.png')  # change: file on disk; extension picks the format\ntex.WaitForSave()\nprint(tex.IsSaveSucceeded())"
+    },
+    {
+     "why": null,
+     "name": "Save",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\nprint(tex.Save('C:/temp/noise.png'))  # change: file on disk; extension picks the format"
+    },
+    {
+     "why": null,
+     "name": "PrepareResources",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\nprint(tex.PrepareResources())  # starts a reload from disk and returns immediately\nblue.resMan.Wait()\nprint(tex.IsGood(), tex.width, tex.height)"
+    },
+    {
+     "why": null,
+     "name": "IsPrepared",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')\nprint('requested', tex.IsPrepared())\nblue.resMan.Wait()\nprint('after Wait', tex.IsPrepared())"
+    },
+    {
+     "why": null,
+     "name": "IsLoading",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: texture to watch\nprint(tex.IsLoading())\nblue.resMan.Wait()\nprint(tex.IsLoading())"
+    },
+    {
+     "why": null,
+     "name": "IsGood",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/missing.dds')  # change: a path that exists\nblue.resMan.Wait()\nprint('loaded' if tex.IsGood() else 'failed to load')"
+    },
+    {
+     "why": null,
+     "name": "IsSaving",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\ntex.SaveAsync('C:/temp/noise.png')\nprint(tex.IsSaving())\ntex.WaitForSave()\nprint(tex.IsSaving())"
+    },
+    {
+     "why": null,
+     "name": "IsSaveCompleted",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\ntex.SaveAsync('C:/temp/noise.png')\nprint(tex.IsSaveCompleted())  # poll this instead of blocking in WaitForSave"
+    },
+    {
+     "why": null,
+     "name": "IsSaveSucceeded",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\ntex.SaveAsync('C:/temp/noise.dds')  # change: target file\ntex.WaitForSave()\nprint('saved' if tex.IsSaveSucceeded() else 'save failed')"
+    },
+    {
+     "why": null,
+     "name": "WaitForSave",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\ntex.SaveAsync('C:/temp/noise.png')\ntex.WaitForSave()  # blocks until the async save finished\nprint(tex.IsSaveCompleted(), tex.IsSaveSucceeded())"
+    },
+    {
+     "why": "Not exposed: its MAP_METHOD_AND_WRAP in TriTextureRes_Blue.cpp sits inside #if 0.",
+     "name": "DebugCountMipSkipOwners",
+     "example": null
+    },
+    {
+     "why": null,
+     "name": "SetFromRenderTarget",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(512, 512, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # keep rt alive\ntex = trinity.TriTextureRes()\ntex.SetFromRenderTarget(rt)  # a live view: whatever is rendered into rt shows through tex\nparam = trinity.TriTextureParameter()\nparam.name = 'DiffuseMap'  # change: the effect's texture slot\nparam.SetResource(tex)\nprint(tex.width, tex.height, tex.wrappedRenderTarget)"
+    },
+    {
+     "why": null,
+     "name": "CreateAndCopyFromRenderTarget",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size / format\ntex = trinity.TriTextureRes()\nprint(tex.CreateAndCopyFromRenderTarget(rt))  # a snapshot copy; rt may be released afterwards\nprint(tex.width, tex.height, tex.format)"
+    },
+    {
+     "why": null,
+     "name": "CreateEmptyTexture",
+     "example": "import trinity\ntex = trinity.TriTextureRes()\ntex.CreateEmptyTexture(1024, 512, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size / mips / format\nprint(tex.width, tex.height, tex.mipCount)"
+    },
+    {
+     "why": null,
+     "name": "CreateFromHostBitmap",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/EmpireSelection/Ships/fleetAmarr_colormap.png')  # change: any image res path\ntex = trinity.TriTextureRes()\ntex.CreateFromHostBitmap(bmp)  # uploads the CPU bitmap to a GPU texture\nprint(tex.width, tex.height, tex.format)"
+    },
+    {
+     "why": null,
+     "name": "CreateFromTexture",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\nimport trinity\ncopy = trinity.TriTextureRes()\ncopy.CreateFromTexture(tex)  # independent copy of the loaded texture\nprint(copy.width, copy.height, copy.format == tex.format)"
+    },
+    {
+     "why": "Debug helper that needs an AL object id from trinity.GetLiveALResources(), whose per-entry dict keys are not documented anywhere I could verify.",
+     "name": "HasALObject",
+     "example": null
+    },
+    {
+     "why": null,
+     "name": "__init__",
+     "example": [
+      {
+       "title": "A new texture of a given size",
+       "code": "import trinity\ntex = trinity.TriTextureRes(256, 256, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # change: width, height, mips, format\nprint(tex.width, tex.height, tex.mipCount, tex.format)"
+      },
+      {
+       "title": "Wrap a render target to sample it from an effect",
+       "code": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntarget = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: the target your render job draws into\ntexture = trinity.TriTextureParameter()\ntexture.name = 'DiffuseMap'\ntexture.SetResource(trinity.TriTextureRes(target))  # the parameter now samples the render target\neffect.resources.append(texture)\nprint(texture.resource.width, texture.resource.height)"
+      }
+     ]
+    },
+    {
+     "why": null,
+     "name": "GetPipeline",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\npipe = tex.GetPipeline()  # None unless the texture was produced by a Tr2TexturePipeline\nprint(pipe.pipelineType if pipe else 'no pipeline')"
+    },
+    {
+     "why": null,
+     "name": "GetOriginalMemoryUsage",
+     "example": "import blue\ntex = blue.resMan.GetResource('res:/texture/global/noise.dds')  # change: any texture res path\nblue.resMan.Wait()\nprint('%d bytes at full resolution' % tex.GetOriginalMemoryUsage())\nprint('gpu mip', tex.gpuMip, 'lod enabled', tex.lodEnabled)"
+    }
+   ]
+  }
+ ],
+ "sub": "Resources"
+}

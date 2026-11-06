@@ -1,0 +1,178 @@
+{
+ "sub": "UI",
+ "classes": [
+  {
+   "name": "Tr2MainWindow",
+   "usage": "import trinity\nwindow = trinity.mainWindow\nprint('%dx%d, focused: %s' % (window.width, window.height, window.HasFocus()))\nwindow.SetWindowTitle('EVE - debugging')  # change: the title bar text",
+   "methods": [
+    {
+     "name": "SetWindowState",
+     "example": "import trinity\nwindow = trinity.mainWindow\nstate = window.GetWindowState()\nstate.windowMode = trinity.Tr2WindowMode.WINDOWED\nstate.width, state.height = 1600, 900  # change: client size in pixels\nwindow.SetWindowState(state)\nprint(window.width, window.height)",
+     "why": null
+    },
+    {
+     "name": "GetWindowState",
+     "example": "import trinity\nwindow = trinity.mainWindow\nstate = window.GetWindowState()\nprint(state.windowMode, state.adapter, state.width, state.height, state.presentInterval)",
+     "why": null
+    },
+    {
+     "name": "SanitizeState",
+     "example": "import trinity\nwindow = trinity.mainWindow\nstate = window.GetWindowState()\nstate.width, state.height = 100000, 100000  # change: an impossible size\nwindow.SanitizeState(state)  # clamps to what the hardware allows, in place\nprint(state.width, state.height)",
+     "why": null
+    },
+    {
+     "name": "GetDefaultState",
+     "example": "import trinity\nwindow = trinity.mainWindow\nstate = window.GetDefaultState(trinity.Tr2WindowMode.FULL_SCREEN)  # change: WINDOWED or FIXED_WINDOW\nprint(str(state))",
+     "why": null
+    },
+    {
+     "name": "HasFocus",
+     "example": "import trinity\nwindow = trinity.mainWindow\nif not window.HasFocus():\n    print('the game window is in the background')",
+     "why": null
+    },
+    {
+     "name": "IsActive",
+     "example": "import trinity\nwindow = trinity.mainWindow\nprint(window.IsActive())  # deprecated: same as window.HasFocus()",
+     "why": null
+    },
+    {
+     "name": "SetMinimumSize",
+     "example": "import trinity\nwindow = trinity.mainWindow\nwindow.SetMinimumSize(1024, 768)  # change: smallest client size the user can drag to\nprint(window.width, window.height)",
+     "why": null
+    },
+    {
+     "name": "GetWindowTitle",
+     "example": "import trinity\nwindow = trinity.mainWindow\nprint(window.GetWindowTitle())",
+     "why": null
+    },
+    {
+     "name": "SetWindowTitle",
+     "example": "import trinity\nwindow = trinity.mainWindow\nwindow.SetWindowTitle('%s [%dx%d]' % (window.GetWindowTitle(), window.width, window.height))  # change: any text",
+     "why": null
+    },
+    {
+     "name": "GetBackBufferFormat",
+     "example": "import trinity\nwindow = trinity.mainWindow\nadapter = window.GetWindowState().adapter\nprint(window.GetBackBufferFormat(adapter))  # a pixel format value",
+     "why": null
+    },
+    {
+     "name": "GetWindowSizeOptions",
+     "example": "import trinity\nwindow = trinity.mainWindow\nadapter = window.GetWindowState().adapter\nfor width, height in window.GetWindowSizeOptions(adapter, trinity.Tr2WindowMode.FULL_SCREEN):  # change: window mode\n    print('%dx%d' % (width, height))",
+     "why": null
+    },
+    {
+     "name": "StoreStateSettings",
+     "example": "import trinity\nwindow = trinity.mainWindow\nstate = window.GetDefaultState(trinity.Tr2WindowMode.FULL_SCREEN)\nstate.presentInterval = 1  # change: settings to use when the OS switches to this mode\nwindow.StoreStateSettings(state)",
+     "why": null
+    },
+    {
+     "name": "IsHidden",
+     "example": "import trinity\nwindow = trinity.mainWindow\nif window.IsHidden():\n    print('minimized: skip expensive work')",
+     "why": null
+    },
+    {
+     "name": "GetCursorPos",
+     "example": "import trinity\nwindow = trinity.mainWindow\nx, y = window.GetCursorPos()  # window client pixels, same space as trinity.device.viewport\nprint('cursor at %d, %d of %dx%d' % (x, y, window.width, window.height))",
+     "why": null
+    },
+    {
+     "name": "SetCursorPos",
+     "example": "import trinity\nwindow = trinity.mainWindow\nwindow.SetCursorPos(window.width // 2, window.height // 2)  # change: target in client pixels\nprint(window.GetCursorPos())",
+     "why": null
+    },
+    {
+     "name": "ClipCursor",
+     "example": "import trinity\nwindow = trinity.mainWindow\nwindow.ClipCursor(0, 0, window.width // 2, window.height)  # change: keep the cursor in the left half\nprint(window.GetCursorPos())",
+     "why": null
+    },
+    {
+     "name": "UnclipCursor",
+     "example": "import trinity\nwindow = trinity.mainWindow\nwindow.ClipCursor(0, 0, 200, 200)\nwindow.UnclipCursor()  # the cursor can leave the area again",
+     "why": null
+    },
+    {
+     "name": "Key",
+     "example": "import trinity\nwindow = trinity.mainWindow\nVK_SHIFT = 0x10  # change: any Windows virtual key code\nif window.Key(VK_SHIFT):\n    print('Shift is held down')",
+     "why": null
+    },
+    {
+     "name": "IsKeyToggled",
+     "example": "import trinity\nwindow = trinity.mainWindow\nVK_CAPITAL = 0x14  # change: 0x90 is Num Lock\nprint('Caps Lock on: %s' % window.IsKeyToggled(VK_CAPITAL))",
+     "why": null
+    },
+    {
+     "name": "GetKeyNameText",
+     "example": "import trinity\nwindow = trinity.mainWindow\nfor key in (0x10, 0x20, 0x41):  # change: virtual key codes\n    print('%#x: %s' % (key, window.GetKeyNameText(key)))",
+     "why": null
+    },
+    {
+     "name": "ProcessMessages",
+     "example": null,
+     "why": "Only for standalone Trinity hosts; inside the EVE client / Graphite (exefile) the message loop already runs and the docs say not to call it there."
+    },
+    {
+     "name": "GetHwndAsLong",
+     "example": "import trinity\nwindow = trinity.mainWindow\nprint('HWND 0x%x' % window.GetHwndAsLong())",
+     "why": null
+    },
+    {
+     "name": "GetWindowsMessageFilter",
+     "example": "import trinity\nwindow = trinity.mainWindow\nenabled, messages = window.GetWindowsMessageFilter()\nprint(enabled, list(messages))",
+     "why": null
+    },
+    {
+     "name": "SetWindowsMessageFilter",
+     "example": "import trinity\nwindow = trinity.mainWindow\ndef OnMessage(*args):\n    print(args)\nwindow.onWindowsMessage = OnMessage\nwindow.SetWindowsMessageFilter(True, [0x0100])  # change: message ids; 0x0100 is WM_KEYDOWN\nprint(window.GetWindowsMessageFilter())",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "onMouseDown",
+     "example": "import trinity\nwindow = trinity.mainWindow\ndef OnMouseDown(button, left, top):\n    print('button %d at %d, %d' % (button, left, top))\nwindow.onMouseDown = OnMouseDown  # change: None removes the callback"
+    },
+    {
+     "name": "mouseCursor",
+     "example": "import trinity\nwindow = trinity.mainWindow\nbitmap = trinity.Tr2HostBitmap()\nbitmap.CreateFromFile('res:/UI/cursor/cursor01.png')\nwindow.mouseCursor = trinity.Tr2MouseCursor(bitmap, 0, 0)  # change: hotspot x / y"
+    }
+   ]
+  },
+  {
+   "name": "Tr2MainWindowState",
+   "usage": "import trinity\nstate = trinity.Tr2MainWindowState()\nstate.windowMode = trinity.Tr2WindowMode.WINDOWED\nstate.width, state.height = 1280, 720  # change: client size\ntrinity.mainWindow.SanitizeState(state)\nprint(str(state))",
+   "methods": [
+    {
+     "name": "__str__",
+     "example": "import trinity\nstate = trinity.mainWindow.GetWindowState()\ntext = state.__str__()  # what str(state) and print(state) show\nprint(text)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "Tr2MouseCursor",
+   "usage": "import trinity\nbitmap = trinity.Tr2HostBitmap()\nbitmap.CreateFromFile('res:/UI/cursor/cursor03.png')  # change: any cursor image\ncursor = trinity.Tr2MouseCursor(bitmap, 0, 0)\ntrinity.mainWindow.mouseCursor = cursor\nprint(cursor.isValid)",
+   "methods": [
+    {
+     "name": "__init__",
+     "example": "import trinity\nbitmap = trinity.Tr2HostBitmap()\nbitmap.CreateFromFile('res:/UI/cursor/cursor07.png')\ncursor = trinity.Tr2MouseCursor(bitmap, 8, 8)  # change: hotspot offset in pixels\ntrinity.mainWindow.mouseCursor = cursor",
+     "why": null
+    },
+    {
+     "name": "Create",
+     "example": "import trinity\ncursor = trinity.mainWindow.mouseCursor\nbitmap = trinity.Tr2HostBitmap()\nbitmap.CreateFromFile('res:/UI/cursor/cursor01.png')  # change: the new image\nprint(cursor.Create(bitmap, 0, 0))  # replaces the image of the existing cursor",
+     "why": null
+    },
+    {
+     "name": "IsValid",
+     "example": "import trinity\ncursor = trinity.mainWindow.mouseCursor\nprint(cursor is not None and cursor.IsValid())",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "Tr2PresentParameters",
+   "usage": "import trinity\nparams = trinity.Tr2PresentParameters()\nparams.windowed = True\nparams.backBufferWidth, params.backBufferHeight = 1280, 720  # change: back buffer size\nprint(params.windowed, params.backBufferWidth, params.backBufferHeight)",
+   "methods": []
+  }
+ ]
+}

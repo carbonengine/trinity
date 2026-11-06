@@ -1,0 +1,1317 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nbannerSet = [a for a in ship.attachments if isinstance(a, trinity.EveBannerSet)][0]\nprint('%s: %d banners, key %d' % (bannerSet.name, len(bannerSet.banners), bannerSet.key))",
+   "name": "EveBannerSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nbannerSet = [a for a in ship.attachments if isinstance(a, trinity.EveBannerSet)][0]\nbannerSet.isPickable = False  # change: True makes the banners pickable again\nbannerSet.Rebuild()\nprint('rebuilt %d banners' % len(bannerSet.banners))"
+    },
+    {
+     "why": null,
+     "name": "GetReference",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nbannerSet = [a for a in ship.attachments if isinstance(a, trinity.EveBannerSet)][0]\nfor i in range(len(bannerSet.banners)):\n    print('banner %d comes from SOF hull banner %d' % (i, bannerSet.GetReference(i)))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nboosters = ship.boosters\nboosters.alwaysOn = True\nboosters.alwaysOnIntensity = 1.0  # change: 0.0 dims the engines, 1.0 is full thrust\nboosters.glowColor = (1.0, 0.4, 0.1, 1.0)  # change: RGBA of the engine glow\nprint('%d booster instances' % len(boosters.instances))",
+   "name": "EveBoosterSet2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor renderable in ship.boosters.instances:\n    print('intensity %.2f, trails visible %s' % (renderable.overallIntensity, renderable.trailsVisible))",
+   "name": "EveBoosterSet2Renderable",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor mask in ship.customMasks:\n    print(mask.position, mask.scaling, mask.isMirrored)\n    mask.clampU = True  # change: False lets the mask texture repeat along U",
+   "name": "EveCustomMask",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\noverlay.SetDamageState(1.0, 0.4, 0.9, True)  # change: shield, armor, hull left (0..1)\nprint(overlay.GetLastDamageState())",
+   "name": "EveDamageOverlay",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetDamageState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\noverlay.SetDamageState(0.0, 0.25, 0.75, True)  # change: shield, armor, hull left (0..1)\nprint('damage state now %s' % (overlay.GetLastDamageState(),))"
+    },
+    {
+     "why": null,
+     "name": "Clear",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\noverlay.Clear()  # removes every armor hole: the ship looks healed\nprint('impact goal count %d' % overlay.armorImpactGoalCount)"
+    },
+    {
+     "why": null,
+     "name": "ToggleEffect",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\noverlay.ToggleEffect('armorrepair', True, 5.0)  # change: armorhardening, armorrepair or hullrepair; seconds"
+    },
+    {
+     "why": null,
+     "name": "CreateImpact",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\ncount = ship.GetDamageLocatorCount()\nfor i in range(min(count, 5)):  # change: number of holes\n    print('impact %d' % overlay.CreateImpact(i, 4.0, True))  # change: hole size"
+    },
+    {
+     "why": null,
+     "name": "GetArmorImpactLifeTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\nprint('armor impacts play for %.1f s' % overlay.GetArmorImpactLifeTime())"
+    },
+    {
+     "why": null,
+     "name": "GetLastDamageState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\noverlay = ship.impactOverlay.damageOverlay\nshield, armor, hull = overlay.GetLastDamageState()\nprint('shield %.0f%% armor %.0f%% hull %.0f%%' % (shield * 100, armor * 100, hull * 100))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nentities = [a for a in ship.attachments if isinstance(a, trinity.EveEntity)]\nprint('%d of %d attachments are EveEntity based' % (len(entities), len(ship.attachments)))",
+   "name": "EveEntity",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ncontainer = trinity.EveFiringEffectElementContainer()\ncontainer.source = (0.0, 0.0, 0.0)\ncontainer.destination = (0.0, 0.0, 5000.0)  # change: firing target position\ncontainer.displayDestination = False  # change: True shows the impact end of the effect\nprint(container.active)",
+   "name": "EveFiringEffectElementContainer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nhazeSet = [a for a in ship.attachments if isinstance(a, trinity.EveHazeSet)][0]\nprint('%s: %d hazes' % (hazeSet.name, len(hazeSet.hazes)))",
+   "name": "EveHazeSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nhazeSet = [a for a in ship.attachments if isinstance(a, trinity.EveHazeSet)][0]\nfor haze in hazeSet.hazes:\n    haze.color = (0.2, 0.6, 1.0, 1.0)  # change: RGBA of the haze\nhazeSet.Rebuild()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nhazeSet = [a for a in ship.attachments if isinstance(a, trinity.EveHazeSet)][0]\nfor haze in hazeSet.hazes:\n    print(haze.name, haze.position, haze.boneIndex)",
+   "name": "EveHazeSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimpactOverlay = ship.impactOverlay\nimpactOverlay.shieldImpactColorFade = 0.5  # change: how fast shield hits fade\nprint(impactOverlay.name, impactOverlay.shieldIsEllipsoid)",
+   "name": "EveImpactOverlay",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetArmorImpactLifeTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('armor impacts last %.1f s' % ship.impactOverlay.GetArmorImpactLifeTime())"
+    },
+    {
+     "why": null,
+     "name": "GetLastDamageState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.SetImpactDamageState(1.0, 0.5, 1.0, False)\nprint(ship.impactOverlay.GetLastDamageState())  # (shield, armor, hull)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ncurve = trinity.EveLocalPositionCurve(trinity.EveLocalPositionBehavior.damageLocator)  # change: behavior\ncurve.parent = ship\ncurve.damageLocatorIndex = 0  # change: which damage locator to follow\nprint(curve.value)  # position of the locator, updated every frame",
+   "name": "EveLocalPositionCurve",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ncurve = trinity.EveLocalPositionCurve(trinity.EveLocalPositionBehavior.damageLocator)  # change: behavior\ncurve.parent = ship\ncurve.damageLocatorIndex = 0  # change: which damage locator to follow\nprint(curve.behavior)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor locator in ship.locators:\n    print(locator.name)",
+   "name": "EveLocator2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor locatorSet in ship.locatorSets:\n    print('%s: %d locators' % (locatorSet.name, len(locatorSet.locators)))",
+   "name": "EveLocatorSets",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor overlay in ship.overlayEffects:\n    print(overlay.name, overlay.display)\n    overlay.display = False  # change: True shows the overlay again",
+   "name": "EveMeshOverlayEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nscene.objects.append(missile)\nprint('%d warheads' % len(missile.warheads))",
+   "name": "EveMissile",
+   "methods": [
+    {
+     "why": null,
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nscene.objects.append(missile)\nmissile.Start((0.0, 0.0, 0.0), 3.0)  # change: launcher velocity, seconds to target"
+    },
+    {
+     "why": null,
+     "name": "RebuildMissileBoundingSphere",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nscene.objects.append(missile)\nmissile.RebuildMissileBoundingSphere()\nprint(missile.boundingSphereRadius)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nwarhead = missile.warheads[0]\nprint(warhead.warheadLength, warhead.impactSize)",
+   "name": "EveMissileWarhead",
+   "methods": [
+    {
+     "why": null,
+     "name": "PrepareLaunch",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nwarhead = missile.warheads[0]\nwarhead.PrepareLaunch()\nprint(warhead.startDataValid)"
+    },
+    {
+     "why": null,
+     "name": "Launch",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nmissile = blue.resMan.LoadObject('res:/dx9/model/turret/launcher/heavy/heavy_missile.red')  # change: another missile .red\nmissile.target = ship\nwarhead = missile.warheads[0]\nscene.objects.append(missile)\nwarhead.Launch(((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 500, 1)))  # change: start transform"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nmobile = [o for o in scene.objects if isinstance(o, trinity.EveMobile)][0]  # ships are EveMobile too\nprint('%d turret sets, %d active' % (len(mobile.turretSets), mobile.ActiveTurretCount))",
+   "name": "EveMobile",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetTurretLocatorIndex",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nmobile = [o for o in scene.objects if isinstance(o, trinity.EveMobile)][0]  # ships are EveMobile too\nprint(mobile.GetTurretLocatorIndex(0, 0))  # change: turret set index, slot index"
+    },
+    {
+     "why": null,
+     "name": "GetTurretLocatorCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nmobile = [o for o in scene.objects if isinstance(o, trinity.EveMobile)][0]  # ships are EveMobile too\nprint('%d turret slots' % mobile.GetTurretLocatorCount())"
+    },
+    {
+     "why": null,
+     "name": "RebuildTurretPositions",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nplaneSet = [a for a in ship.attachments if isinstance(a, trinity.EvePlaneSet)][0]\nprint('%s: %d planes' % (planeSet.name, len(planeSet.planes)))",
+   "name": "EvePlaneSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nplaneSet = [a for a in ship.attachments if isinstance(a, trinity.EvePlaneSet)][0]\nfor plane in planeSet.planes:\n    plane.color = (0.0, 1.0, 0.5, 1.0)  # change: RGBA of the planes\nplaneSet.Rebuild()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nplaneSet = [a for a in ship.attachments if isinstance(a, trinity.EvePlaneSet)][0]\nfor plane in planeSet.planes:\n    print(plane.name, plane.position, plane.scaling)",
+   "name": "EvePlaneSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ncurve = trinity.EveRemotePositionCurve()\ncurve.startPositionCurve = ship.translationCurve\ncurve.offsetDir1 = (0.0, 500.0, 0.0)  # change: sweep offset\ncurve.sweepTime = 2.0  # change: seconds per sweep\nprint(curve.value)",
+   "name": "EveRemotePositionCurve",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\nprint(ship.dna, ship.boundingSphereRadius)",
+   "name": "EveSOF",
+   "methods": [
+    {
+     "why": null,
+     "name": "Build",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.Build('bs1_t1', 'amarrbase', 'amarr')  # change: hull, faction, race\nprint(type(ship).__name__, ship.dna)"
+    },
+    {
+     "why": null,
+     "name": "BuildFromDNA",
+     "example": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\nprint('built %s, radius %.0f m' % (ship.dna, ship.boundingSphereRadius))"
+    },
+    {
+     "why": null,
+     "name": "ValidateDNA",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nprint(sof.ValidateDNA('data_cr_heavy_01:dataist_generic:dataist'))  # change: DNA to check (slow, offline use)"
+    },
+    {
+     "why": null,
+     "name": "SetupTurretMaterialFromDNA",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')\nsof.SetupTurretMaterialFromDNA(turretSet, ship.dna)\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+    },
+    {
+     "why": null,
+     "name": "SetupTurretMaterialFromFaction",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')\nsof.SetupTurretMaterialFromFaction(turretSet, 'amarrbase')  # change: faction whose colours the turret wears\nturretSet.slotNumber = 1\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()"
+    },
+    {
+     "why": null,
+     "name": "SetupChildTurretMaterialFromFaction",
+     "example": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\nfor child in ship.effectChildren:\n    if isinstance(child, trinity.EveChildTurret):\n        sof.SetupChildTurretMaterialFromFaction(child, 'amarrbase')  # change: faction"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndna = trinity.EveSOFDNA()\nprint(type(dna).__name__)  # exposes no attributes or methods to Python",
+   "name": "EveSOFDNA",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nlayout = [l for l in data.layout if len(l.placements)][0]\nfor placement in layout.placements:\n    d = placement.descriptor\n    print('%s:%s:%s' % (d.hull, d.faction, d.race))",
+   "name": "EveSOFDNADescriptor",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nprint('%d hulls, %d factions, %d races' % (len(data.hull), len(data.faction), len(data.race)))\nprint(sorted(h.name for h in data.hull)[:10])  # change: slice shows more hull names",
+   "name": "EveSOFData",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if f.name == 'amarrbase'][0]  # change: faction name\nprimary = faction.areaTypes.Primary\nprint(primary.material1, primary.material2, primary.material3, primary.material4)",
+   "name": "EveSOFDataArea",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor faction in data.faction[:5]:  # change: slice\n    glass = faction.areaTypes.Glass\n    print(faction.name, glass.material1, glass.colorType)",
+   "name": "EveSOFDataAreaMaterial",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nblink = trinity.EveSOFDataBlink()\nprint(type(blink).__name__)  # exposes no attributes or methods to Python",
+   "name": "EveSOFDataBlink",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.planeSets)][0]\nfor item in hull.planeSets[0].items:\n    print(item.blinkMode == trinity.EveSOFDataBlinkType.Blink, item.blinkRate)",
+   "name": "EveSOFDataBlinkType",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor race in data.race:\n    print(race.name, race.booster.glowColor, race.booster.glowScale)",
+   "name": "EveSOFDataBooster",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nrace = [r for r in data.race if r.name == 'amarr'][0]  # change: race name\nshape = race.booster.shape0\nprint(shape.color, shape.noiseSpeed, shape.noiseFrequency)",
+   "name": "EveSOFDataBoosterShape",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.decalSets)][0]  # change: filter picks another hull\nitem = [i for s in hull.decalSets for i in s.items if len(i.indexBuffers)][0]\nprint('%d index buffers on decal %s' % (len(item.indexBuffers), item.name))",
+   "name": "EveSOFDataDecalIndexBuffer",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetIndices",
+     "example": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.decalSets)][0]  # change: filter picks another hull\nitem = [i for s in hull.decalSets for i in s.items if len(i.indexBuffers)][0]\nprint(len(item.indexBuffers[0].GetIndices()), 'indices')"
+    },
+    {
+     "why": null,
+     "name": "AddIndex",
+     "example": "import trinity\nbuf = trinity.EveSOFDataDecalIndexBuffer()\nfor index in (0, 1, 2):  # change: triangle indices the decal covers\n    buf.AddIndex(index)\nprint(buf.GetIndices())"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor layout in data.layout:\n    for counter in layout.depletionCounters:\n        print(layout.name, counter.name, counter.value)",
+   "name": "EveSOFDataDistributionDepletionCounter",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor faction in data.faction[:10]:  # change: slice\n    print(faction.name, faction.defaultPatternName)",
+   "name": "EveSOFDataFaction",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if len(f.children)][0]\nfor child in faction.children:\n    print(faction.name, child.name, child.groupIndex, child.isVisible)",
+   "name": "EveSOFDataFactionChild",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if f.name == 'amarrbase'][0]  # change: faction name\ncolors = faction.colorSet\nprint('primary %s, booster %s' % (colors.Primary, colors.Booster))",
+   "name": "EveSOFDataFactionColorSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\narea = trinity.EveSOFDataFactionHullArea()\narea.name = 'Primary'  # change: hull area this faction override targets\nprint(area.name, len(area.parameters))",
+   "name": "EveSOFDataFactionHullArea",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor faction in data.faction:\n    for planeSet in faction.planeSets:\n        print(faction.name, planeSet.groupIndex, planeSet.color)",
+   "name": "EveSOFDataFactionPlaneSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor faction in data.faction[:5]:  # change: slice\n    for spot in faction.spotlightSets:\n        print(faction.name, spot.groupIndex, spot.coneColor)",
+   "name": "EveSOFDataFactionSpotlightSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor faction in data.faction:\n    if faction.visibilityGroupSet:\n        print(faction.name, len(faction.visibilityGroupSet.visibilityGroups))",
+   "name": "EveSOFDataFactionVisibilityGroupSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\ngeneric = data.generic\nprint(generic.areaShaderLocation, generic.shaderPrefixAnimated)",
+   "name": "EveSOFDataGeneric",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\ndamage = data.generic.damage\nprint(damage.armorShader, damage.shieldShaderEllipsoid, damage.armorParticleRate)",
+   "name": "EveSOFDataGenericDamage",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor decalShader in data.generic.decalShaders:\n    print(decalShader.shader, decalShader.additive)",
+   "name": "EveSOFDataGenericDecalShader",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor category in data.generic.hullCategoriesData:\n    print(category.name, category.reflectionMode)",
+   "name": "EveSOFDataGenericHullCategory",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhullDamage = data.generic.hullDamage\nprint(hullDamage.hullParticleRate, hullDamage.hullParticleColor0)",
+   "name": "EveSOFDataGenericHullDamage",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor shader in data.generic.areaShaders:\n    print(shader.shader, [p.str for p in shader.parameters])",
+   "name": "EveSOFDataGenericShader",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nprint([s.str for s in data.generic.materialPrefixes])",
+   "name": "EveSOFDataGenericString",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nswarm = data.generic.swarm\nprint(swarm.speed0, swarm.separationDistance, swarm.weightCohesion)",
+   "name": "EveSOFDataGenericSwarm",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor variant in data.generic.variants:\n    print(variant.name, variant.isTransparent)",
+   "name": "EveSOFDataGenericVariant",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor hull in data.hull[:10]:  # change: slice\n    print(hull.name, hull.category, hull.geometryResFilePath)",
+   "name": "EveSOFDataHull",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor hull in data.hull:\n    for anim in hull.animations:\n        print(hull.name, anim.name, anim.startRate, anim.endRate)",
+   "name": "EveSOFDataHullAnimation",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.opaqueAreas)][0]  # change: filter picks another hull\nfor area in hull.opaqueAreas:\n    print(area.name, area.shader, area.index, area.count)",
+   "name": "EveSOFDataHullArea",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.banners)][0]  # change: filter picks another hull\nfor banner in hull.banners:\n    print(banner.name, banner.position, banner.scaling)",
+   "name": "EveSOFDataHullBanner",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.banners)][0]  # change: filter picks another hull\nlight = hull.banners[0].lightOverride\nprint(light.brightness, light.radiusMultiplier, light.saturation)",
+   "name": "EveSOFDataHullBannerLight",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.bannerSets)][0]  # change: filter picks another hull\nfor bannerSet in hull.bannerSets:\n    print(bannerSet.name, bannerSet.visibilityGroup, len(bannerSet.banners))",
+   "name": "EveSOFDataHullBannerSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.bannerSets)][0]  # change: filter picks another hull\nfor item in hull.bannerSets[0].banners:\n    print(item.name, item.usage, item.position)",
+   "name": "EveSOFDataHullBannerSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if h.booster and len(h.booster.items)][0]\nprint(hull.name, len(hull.booster.items), hull.booster.alwaysOn)",
+   "name": "EveSOFDataHullBooster",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if h.booster and len(h.booster.items)][0]\nfor item in hull.booster.items:\n    print(item.transform, item.hasTrail)",
+   "name": "EveSOFDataHullBoosterItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.children)][0]  # change: filter picks another hull\nfor child in hull.children:\n    print(child.name, child.redFilePath, child.translation)",
+   "name": "EveSOFDataHullChild",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.childSets)][0]  # change: filter picks another hull\nfor childSet in hull.childSets:\n    print(childSet.name, childSet.visibilityGroup, len(childSet.items))",
+   "name": "EveSOFDataHullChildSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.childSets)][0]  # change: filter picks another hull\nfor item in hull.childSets[0].items:\n    print(item.name, item.redFilePath, item.scaling)",
+   "name": "EveSOFDataHullChildSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.controllers)][0]  # change: filter picks another hull\nfor controller in hull.controllers:\n    print(controller.name, controller.path)",
+   "name": "EveSOFDataHullController",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.decalSets)][0]  # change: filter picks another hull\nfor decalSet in hull.decalSets:\n    print(decalSet.name, decalSet.visibilityGroup, len(decalSet.items))",
+   "name": "EveSOFDataHullDecalSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.decalSets)][0]  # change: filter picks another hull\nfor item in hull.decalSets[0].items:\n    print(item.name, item.usage, item.position, item.scaling)",
+   "name": "EveSOFDataHullDecalSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nbucket = trinity.EveSOFDataHullExtensionBucket()\nbucket.name = 'docks'  # change: bucket name\nbucket.placements.append(trinity.EveSOFDataHullExtensionPlacement())\nprint(bucket.name, len(bucket.placements))",
+   "name": "EveSOFDataHullExtensionBucket",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nlayout = [l for l in data.layout if len(l.placements)][0]  # change: filter picks another layout\nfor placement in layout.placements:\n    print(placement.name, placement.locatorSetName, placement.isInstanced)",
+   "name": "EveSOFDataHullExtensionPlacement",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ncondition = trinity.EveSOFDataHullExtensionPlacementDistributionDepletionCounter()\ncondition.name = 'oneDockOnly'  # change: condition name\nplacement = trinity.EveSOFDataHullExtensionPlacement()\nplacement.distributionConditions.append(condition)\nprint(len(placement.distributionConditions))",
+   "name": "EveSOFDataHullExtensionPlacementDistributionDepletionCounter",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor layout in data.layout:\n    for placement in layout.placements:\n        for c in placement.distributionConditions:\n            if isinstance(c, trinity.EveSOFDataHullExtensionPlacementDistributionMapGraphicSettings):\n                print(layout.name, placement.name, c.displayFilter)",
+   "name": "EveSOFDataHullExtensionPlacementDistributionMapGraphicSettings",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor layout in data.layout:\n    for placement in layout.placements:\n        for c in placement.distributionConditions:\n            if isinstance(c, trinity.EveSOFDataHullExtensionPlacementDistributionParentMatch):\n                print(placement.name, c.parentDescriptor.hull)",
+   "name": "EveSOFDataHullExtensionPlacementDistributionParentMatch",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nlayout = [l for l in data.layout if len(l.placements)][0]  # change: filter picks another layout\nfor placement in layout.placements:\n    dist = placement.distribution\n    print(placement.name, dist.completeness, dist.cap, dist.randomScaleMin, dist.randomScaleMax)",
+   "name": "EveSOFDataHullExtensionPlacementDistributionPlacement",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nlayout = [l for l in data.layout if len(l.placements)][0]  # change: filter picks another layout\nimport trinity\nchance = trinity.EveSOFDataHullExtensionPlacementDistributionRandomChance()\nchance.chanceOfUsage = 0.5  # change: probability the placement is used\nlayout.placements[0].distributionConditions.append(chance)\nprint(len(layout.placements[0].distributionConditions))",
+   "name": "EveSOFDataHullExtensionPlacementDistributionRandomChance",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngroup = trinity.EveSOFDataHullExtensionPlacementGroup()\ngroup.name = 'antennas'  # change: group name\ngroup.placements.append(trinity.EveSOFDataHullExtensionPlacement())\nprint(group.name, group.enabled, len(group.placements))",
+   "name": "EveSOFDataHullExtensionPlacementGroup",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.hazeSets)][0]  # change: filter picks another hull\nfor hazeSet in hull.hazeSets:\n    print(hazeSet.name, hazeSet.hazeType, len(hazeSet.items))",
+   "name": "EveSOFDataHullHazeSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.hazeSets)][0]  # change: filter picks another hull\nfor item in hull.hazeSets[0].items:\n    print(item.position, item.hazeBrightness, item.colorType)",
+   "name": "EveSOFDataHullHazeSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.lightSets)][0]  # change: filter picks another hull\nfor lightSet in hull.lightSets:\n    print(lightSet.name, len(lightSet.items))",
+   "name": "EveSOFDataHullLightSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.lightSets)][0]  # change: filter picks another hull\nfor item in hull.lightSets[0].items:\n    if isinstance(item, trinity.EveSOFDataHullLightSetItem):\n        print(item.name, item.radius, item.brightness)",
+   "name": "EveSOFDataHullLightSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor hull in data.hull:\n    for lightSet in hull.lightSets:\n        for item in lightSet.items:\n            if isinstance(item, trinity.EveSOFDataHullLightSetSpotLight):\n                print(hull.name, item.name, item.innerAngle, item.outerAngle)",
+   "name": "EveSOFDataHullLightSetSpotLight",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor hull in data.hull:\n    for lightSet in hull.lightSets:\n        for item in lightSet.items:\n            if isinstance(item, trinity.EveSOFDataHullLightSetTexturedPointLight):\n                print(hull.name, item.name, item.texturePath)",
+   "name": "EveSOFDataHullLightSetTexturedPointLight",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.locatorTurrets)][0]  # change: filter picks another hull\nfor locator in hull.locatorTurrets:\n    print(locator.name, locator.transform)",
+   "name": "EveSOFDataHullLocator",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.locatorSets)][0]  # change: filter picks another hull\nfor locatorSet in hull.locatorSets:\n    print(locatorSet.name, len(locatorSet.locators))",
+   "name": "EveSOFDataHullLocatorSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngroup = trinity.EveSOFDataHullLocatorSetGroup()\ngroup.name = 'damage'  # change: group name\ngroup.locatorSets.append(trinity.EveSOFDataHullLocatorSet())\nprint(group.name, len(group.locatorSets))",
+   "name": "EveSOFDataHullLocatorSetGroup",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.planeSets)][0]  # change: filter picks another hull\nfor planeSet in hull.planeSets:\n    print(planeSet.name, planeSet.layer1MapResPath, len(planeSet.items))",
+   "name": "EveSOFDataHullPlaneSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.planeSets)][0]  # change: filter picks another hull\nfor item in hull.planeSets[0].items:\n    print(item.position, item.color, item.blinkRate)",
+   "name": "EveSOFDataHullPlaneSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.soundEmitters)][0]  # change: filter picks another hull\nfor emitter in hull.soundEmitters:\n    print(emitter.name, emitter.prefix, emitter.position)",
+   "name": "EveSOFDataHullSoundEmitter",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spotlightSets)][0]  # change: filter picks another hull\nfor spotlightSet in hull.spotlightSets:\n    print(spotlightSet.name, spotlightSet.coneTextureResPath, len(spotlightSet.items))",
+   "name": "EveSOFDataHullSpotlightSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spotlightSets)][0]  # change: filter picks another hull\nfor item in hull.spotlightSets[0].items:\n    print(item.coneIntensity, item.flareIntensity, item.colorType)",
+   "name": "EveSOFDataHullSpotlightSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spriteLineSets)][0]  # change: filter picks another hull\nfor lineSet in hull.spriteLineSets:\n    print(lineSet.name, len(lineSet.items))",
+   "name": "EveSOFDataHullSpriteLineSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spriteLineSets)][0]  # change: filter picks another hull\nfor item in hull.spriteLineSets[0].items:\n    print(item.position, item.spacing, item.isCircle)",
+   "name": "EveSOFDataHullSpriteLineSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spriteSets)][0]  # change: filter picks another hull\nfor spriteSet in hull.spriteSets:\n    print(spriteSet.name, spriteSet.visibilityGroup, len(spriteSet.items))",
+   "name": "EveSOFDataHullSpriteSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spriteSets)][0]  # change: filter picks another hull\nfor item in hull.spriteSets[0].items:\n    print(item.position, item.blinkRate, item.maxScale)",
+   "name": "EveSOFDataHullSpriteSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor hull in data.hull:\n    for mesh in hull.instancedMeshes:\n        print(hull.name, mesh.name, mesh.geometryResPath, mesh.shader)",
+   "name": "EveSOFDataInstancedMesh",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor layout in data.layout[:10]:  # change: slice\n    print(layout.name, layout.seed, len(layout.placements))",
+   "name": "EveSOFDataLayout",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if f.logoSet][0]\nfor texture in faction.logoSet.Primary.textures:\n    print(texture.name, texture.resFilePath)",
+   "name": "EveSOFDataLogo",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if f.logoSet][0]\nlogos = faction.logoSet\nprint(faction.name, len(logos.Primary.textures), len(logos.Marking_01.textures))",
+   "name": "EveSOFDataLogoSet",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor material in data.material[:10]:  # change: slice\n    print(material.name, [p.name for p in material.parameters])",
+   "name": "EveSOFDataMaterial",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nmgr = sof.dataMgr\nprint(mgr.HasHullData('bs1_t1'), mgr.HasFactionData('amarrbase'))  # change: names to look up",
+   "name": "EveSOFDataMgr",
+   "methods": [
+    {
+     "why": null,
+     "name": "LoadData",
+     "example": "import trinity\nsof = trinity.EveSOF()\nok = sof.dataMgr.LoadData('res:/dx9/model/spaceobjectfactory/data.red')\nprint('SOF data loaded: %s' % ok)"
+    },
+    {
+     "why": null,
+     "name": "SetData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nok = sof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nprint('SOF data set: %s' % ok)"
+    },
+    {
+     "why": null,
+     "name": "UpdateHull",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if h.name == 'bs1_t1'][0]  # change: hull name\nhull.castShadow = False  # change: the edit you want to try\nprint(sof.dataMgr.UpdateHull(hull.name, hull))"
+    },
+    {
+     "why": null,
+     "name": "UpdateFaction",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfaction = [f for f in data.faction if f.name == 'amarrbase'][0]  # change: faction name\nfaction.colorSet.Primary = (1.0, 0.0, 0.0, 1.0)  # change: the edit you want to try\nprint(sof.dataMgr.UpdateFaction(faction.name, faction))"
+    },
+    {
+     "why": null,
+     "name": "UpdateRace",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nrace = [r for r in data.race if r.name == 'amarr'][0]  # change: race name\nrace.booster.glowScale = 2.0  # change: the edit you want to try\nprint(sof.dataMgr.UpdateRace(race.name, race))"
+    },
+    {
+     "why": null,
+     "name": "UpdateGeneric",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\ndata.generic.decalMinScreenSizeLOGO = 0.0  # change: the edit you want to try\nprint(sof.dataMgr.UpdateGeneric(data.generic))"
+    },
+    {
+     "why": null,
+     "name": "UpdateMaterial",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nmaterial = data.material[0]  # change: index picks another material\nprint(material.name, sof.dataMgr.UpdateMaterial(material.name, material))"
+    },
+    {
+     "why": null,
+     "name": "UpdatePattern",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\npattern = data.pattern[0]  # change: index picks another pattern\nprint(pattern.name, sof.dataMgr.UpdatePattern(pattern.name, pattern))"
+    },
+    {
+     "why": null,
+     "name": "UpdateLayout",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nlayout = data.layout[0]  # change: index picks another layout\nlayout.seed = 42  # change: a new seed reshuffles the placements\nprint(layout.name, sof.dataMgr.UpdateLayout(layout.name, layout))"
+    },
+    {
+     "why": null,
+     "name": "HasFactionData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nprint(sof.dataMgr.HasFactionData('amarrbase'))  # change: faction name"
+    },
+    {
+     "why": null,
+     "name": "HasHullData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nprint(sof.dataMgr.HasHullData('bs1_t1'))  # change: hull name"
+    },
+    {
+     "why": null,
+     "name": "HasRaceData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nprint(sof.dataMgr.HasRaceData('amarr'))  # change: race name"
+    },
+    {
+     "why": null,
+     "name": "HasMaterialData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nprint(sof.dataMgr.HasMaterialData(data.material[0].name))  # change: material name"
+    },
+    {
+     "why": null,
+     "name": "HasPatternData",
+     "example": "import trinity\nimport blue\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nprint(sof.dataMgr.HasPatternData(data.pattern[0].name))  # change: pattern name"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.decalSets)][0]  # change: filter picks another hull\nfor item in hull.decalSets[0].items:\n    for multi in item.multiHullIndexBuffers:\n        print(item.name, multi.combinedGeometryResPath, len(multi.indexBuffers))",
+   "name": "EveSOFDataMultiHullDecalIndexBuffers",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nmaterial = data.material[0]  # change: index picks another material\nfor param in material.parameters:\n    print(param.name, param.value)",
+   "name": "EveSOFDataParameter",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterBool()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = True  # change: True or False\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterBool",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterColor()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = (1.0, 0.5, 0.0, 1.0)  # change: RGBA\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterColor",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterFloat()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = 2.5  # change: a float\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterFloat",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterInt()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = 3  # change: an int\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterInt",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterVector2()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = (0.5, 1.0)  # change: (x, y)\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterVector2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparam = trinity.EveSOFDataParameterVector3()\nparam.name = 'Intensity'  # change: the shader parameter name\nparam.value = (0.0, 1.0, 0.0)  # change: (x, y, z)\nprint(param.name, param.value)",
+   "name": "EveSOFDataParameterVector3",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor pattern in data.pattern[:10]:  # change: slice\n    print(pattern.name, [p.name for p in pattern.projections])  # hulls it projects onto",
+   "name": "EveSOFDataPattern",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor pattern in data.pattern:\n    for group in pattern.applicationGroups:\n        print(pattern.name, group.name, len(group.projections))",
+   "name": "EveSOFDataPatternApplicationGroup",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\npattern = data.pattern[0]  # change: index picks another pattern\nlayer = pattern.layer1\nprint(layer.textureName, layer.textureResFilePath, layer.isTargetMtl1)",
+   "name": "EveSOFDataPatternLayer",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor pattern in data.pattern:\n    for group in pattern.applicationGroups:\n        props = group.layer1Properties\n        print(pattern.name, group.name, props.Primary, props.Glass)",
+   "name": "EveSOFDataPatternLayerProperties",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\noverride = trinity.EveSOFDataPatternMaterialOverride()\noverride.isTargetMtl2 = True  # change: which of the four materials the pattern goes onto\nprint(override.isTargetMtl1, override.isTargetMtl2)",
+   "name": "EveSOFDataPatternMaterialOverride",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\npattern = [p for p in data.pattern if len(p.projections)][0]\nfor projection in pattern.projections:\n    print(projection.name, projection.transformLayer1.scaling)",
+   "name": "EveSOFDataPatternPerHull",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\npattern = [p for p in data.pattern if len(p.projections)][0]\nt = pattern.projections[0].transformLayer1\nprint(t.position, t.rotation, t.scaling, t.isMirrored)",
+   "name": "EveSOFDataPatternTransform",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.bannerSets)][0]  # change: filter picks another hull\nfor item in hull.bannerSets[0].banners:\n    if item.light:\n        print(item.name, item.light.intensity, item.light.lightProfilePath)",
+   "name": "EveSOFDataPointLightAttachment",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor race in data.race:\n    print(race.name, race.hullPrimaryHeatColorType)",
+   "name": "EveSOFDataRace",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor race in data.race:\n    if race.damage:\n        print(race.name, len(race.damage.armorImpactParameters), len(race.damage.shieldImpactTextures))",
+   "name": "EveSOFDataRaceDamage",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.spotlightSets)][0]  # change: filter picks another hull\nfor item in hull.spotlightSets[0].items:\n    if item.light:\n        print(item.light.intensity, item.light.outerAngleMultiplier)",
+   "name": "EveSOFDataSpotLightAttachment",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.opaqueAreas)][0]  # change: filter picks another hull\nfor texture in hull.opaqueAreas[0].textures:\n    print(texture.name, texture.resFilePath)",
+   "name": "EveSOFDataTexture",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nhull = [h for h in data.hull if len(h.locatorSets)][0]  # change: filter picks another hull\nlocatorSet = hull.locatorSets[0]\nfor t in locatorSet.locators[:5]:  # change: slice\n    print(locatorSet.name, t.position, t.boneIndex)",
+   "name": "EveSOFDataTransform",
+   "methods": []
+  },
+  {
+   "usage": "import blue\ndata = blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red')\nfor group in data.generic.visibilityGroups:\n    print(group.name, group.description)",
+   "name": "EveSOFDataVisibilityGroup",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\nprint('%s: %d turret slots' % (ship.dna, ship.GetTurretLocatorCount()))",
+   "attributes": [
+    {
+     "name": "boosters",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.boosters.alwaysOn = True  # change: False lets the engines follow the ship speed"
+    }
+   ],
+   "name": "EveShip2",
+   "methods": [
+    {
+     "why": null,
+     "name": "RebuildBoosterSet",
+     "example": "import trinity\nimport blue\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: any hull:faction:race DNA\nscene.objects.append(ship)\ndonor = sof.BuildFromDNA('bs1_t1:amarrbase:caldari')  # change: race whose engine look you want\nship.boosters = donor.boosters\nship.RebuildBoosterSet()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint(ship.name, ship.dna, ship.boundingSphereRadius)\nship.display = False  # change: True shows the object again",
+   "attributes": [
+    {
+     "name": "modelScale",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.modelScale = 0.5  # change: scale factor\nship.RebuildBoundingSphereInformation()"
+    }
+   ],
+   "name": "EveSpaceObject2",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetBoneCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('%d bones' % ship.GetBoneCount())"
+    },
+    {
+     "why": null,
+     "name": "GetBoundingSphereRadius",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('radius %.1f m' % ship.GetBoundingSphereRadius())"
+    },
+    {
+     "why": null,
+     "name": "GetBoundingSphereCenter",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('local bounding sphere center %s' % (ship.GetBoundingSphereCenter(),))"
+    },
+    {
+     "why": null,
+     "name": "CalculateSkinnedBoundingSphere",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nx, y, z, radius = ship.CalculateSkinnedBoundingSphere()\nprint('skinned sphere at (%.1f, %.1f, %.1f) r=%.1f' % (x, y, z, radius))"
+    },
+    {
+     "why": null,
+     "name": "CalculateSkinnedBoundingBoxFromTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ntransform = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))  # change: e.g. a view-projection matrix\nbbMin, bbMax = ship.CalculateSkinnedBoundingBoxFromTransform(transform)\nprint(bbMin, bbMax)"
+    },
+    {
+     "why": null,
+     "name": "RebuildBoundingSphereInformation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.modelScale = 2.0  # change: scale factor\nship.RebuildBoundingSphereInformation()\nprint(ship.boundingSphereRadius)"
+    },
+    {
+     "why": null,
+     "name": "GetLocalBoundingBox",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nbbMin, bbMax = ship.GetLocalBoundingBox()\nprint('size %s' % ([bbMax[i] - bbMin[i] for i in range(3)],))"
+    },
+    {
+     "why": null,
+     "name": "PlayAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.PlayAnimation('NormalLoop')  # change: an animation name of the model"
+    },
+    {
+     "why": null,
+     "name": "PlayAnimationEx",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.PlayAnimationEx('NormalLoop', 0, 0.0, 2.0)  # change: name, loops (0 = forever), delay, speed"
+    },
+    {
+     "why": null,
+     "name": "ChainAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.ChainAnimation('NormalLoop')  # starts when the current animation finishes"
+    },
+    {
+     "why": null,
+     "name": "ChainAnimationEx",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.ChainAnimationEx('NormalLoop', 0, 0.0, 1.0)  # change: name, loops, delay, speed"
+    },
+    {
+     "why": null,
+     "name": "EndAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.EndAnimation()  # stops after the current loop iteration"
+    },
+    {
+     "why": null,
+     "name": "ClearAnimations",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.ClearAnimations()  # stops every animation immediately"
+    },
+    {
+     "why": null,
+     "name": "FreezeHighDetailMesh",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.FreezeHighDetailMesh()  # keeps LOD 0 regardless of distance\nprint(ship.GetLastUsedMeshLod())"
+    },
+    {
+     "why": null,
+     "name": "GetDamageLocatorCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('%d damage locators' % ship.GetDamageLocatorCount())"
+    },
+    {
+     "why": null,
+     "name": "GetLocatorCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint(ship.GetLocatorCount('damage'))  # change: locator set name"
+    },
+    {
+     "why": null,
+     "name": "GetDamageLocator",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor i in range(ship.GetDamageLocatorCount()):\n    print(i, ship.GetDamageLocator(i))"
+    },
+    {
+     "why": null,
+     "name": "GetDamageLocatorDirection",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor i in range(ship.GetDamageLocatorCount()):\n    print(i, ship.GetDamageLocatorDirection(i))"
+    },
+    {
+     "why": null,
+     "name": "GetTransformedDamageLocator",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor i in range(ship.GetDamageLocatorCount()):\n    print(i, ship.GetTransformedDamageLocator(i))"
+    },
+    {
+     "why": null,
+     "name": "RunDamageLocatorFilter",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.RunDamageLocatorFilter()  # hides locators occluded by the hull\nprint(ship.damageLocatorAutoFilterEnabled)"
+    },
+    {
+     "why": null,
+     "name": "SetImpactDamageState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.SetImpactDamageState(0.0, 0.3, 0.8, True)  # change: shield, armor, hull left (0..1); True adds armor holes"
+    },
+    {
+     "why": null,
+     "name": "SetImpactAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.SetImpactAnimation('shieldhardening', True, 5.0)  # change: effect name, on/off, seconds"
+    },
+    {
+     "why": null,
+     "name": "GetGoodLocatorIndex",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nindex = ship.GetGoodLocatorIndex((0.0, 0.0, 5000.0), 'damage')  # change: target position, locator set\nprint(index, ship.GetLocatorPositionFromSet(index, True, 'damage'))"
+    },
+    {
+     "why": null,
+     "name": "GetCloseLocatorIndex",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nindex = ship.GetCloseLocatorIndex((0.0, 0.0, 5000.0), 'damage')  # change: target position, locator set\nprint(index)"
+    },
+    {
+     "why": null,
+     "name": "GetLocatorPositionFromSet",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor i in range(ship.GetLocatorCount('damage')):\n    print(ship.GetLocatorPositionFromSet(i, True, 'damage'))  # change: False gives local space"
+    },
+    {
+     "why": null,
+     "name": "GetLocatorRotationFromSet",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint(ship.GetLocatorRotationFromSet(0, True, 'damage'))  # change: index, world space, locator set"
+    },
+    {
+     "why": null,
+     "name": "ClearImpactDamage",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.ClearImpactDamage()  # removes all impact and damage effects"
+    },
+    {
+     "why": null,
+     "name": "CreateImpact",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint(ship.CreateImpact(0, (0.0, 0.0, -1.0), 3.0, 10.0))  # change: locator, direction, seconds, size"
+    },
+    {
+     "why": null,
+     "name": "CreateImpactFromPosition",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nsource = (0.0, 0.0, 5000.0)  # change: where the shot comes from\nprint(ship.CreateImpactFromPosition(source, (0.0, 0.0, -1.0), 3.0, 10.0))"
+    },
+    {
+     "why": null,
+     "name": "IsImpostor",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('impostor mode: %s' % ship.IsImpostor())"
+    },
+    {
+     "why": null,
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.SetControllerVariable('IsWarping', 1.0)  # change: variable name, value"
+    },
+    {
+     "why": null,
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.HandleControllerEvent('Undock')  # change: an event the object's controllers listen to"
+    },
+    {
+     "why": null,
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.StartControllers()\nprint(ship.GetControllerVariables())"
+    },
+    {
+     "why": null,
+     "name": "GetControllerVariables",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor name, value in ship.GetControllerVariables().items():\n    print(name, value)"
+    },
+    {
+     "why": null,
+     "name": "GetLocatorTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nlocator = ship.locators[0]  # change: index picks another locator\nprint(locator.name, ship.GetLocatorTransform(locator.name))"
+    },
+    {
+     "why": null,
+     "name": "GetLastUsedMeshLod",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nprint('mesh LOD %d' % ship.GetLastUsedMeshLod())"
+    },
+    {
+     "why": null,
+     "name": "SetProceduralContainerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nship.SetProceduralContainerVariable('seed', 12345.0)  # change: a variable your procedural containers use"
+    },
+    {
+     "why": null,
+     "name": "TransformLocators",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ndamage = [s for s in ship.locatorSets if s.name == 'damage'][0]  # change: locator set name\nfor position, rotation in [(l[0], l[1]) for l in ship.TransformLocators(damage.locators)]:\n    print(position, rotation)"
+    },
+    {
+     "why": null,
+     "name": "GetTransformedLocatorsFromSet",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor position, rotation, bone in ship.GetTransformedLocatorsFromSet('damage'):  # change: set name\n    print(position, bone)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor decal in ship.decals:\n    print(decal.name, decal.minScreenSize)\n    decal.display = False  # change: True shows the decal again",
+   "name": "EveSpaceObjectDecal",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDecalPrimitiveCounts",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor decal in ship.decals:\n    print(decal.name, decal.GetDecalPrimitiveCounts())"
+    },
+    {
+     "why": null,
+     "name": "GetStaticIndexBuffers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nfor decal in ship.decals:\n    if decal.hasStaticIndexBuffers:\n        print(decal.name, [len(b) for b in decal.GetStaticIndexBuffers()])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspotlightSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpotlightSet)][0]\nspotlightSet.intensity = 3.0  # change: brightness of every spotlight\nprint(spotlightSet.name, len(spotlightSet.spotlightItems))",
+   "name": "EveSpotlightSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspotlightSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpotlightSet)][0]\nfor item in spotlightSet.spotlightItems:\n    item.coneColor = (1.0, 0.2, 0.2, 1.0)  # change: RGBA of the cones\nspotlightSet.Rebuild()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspotlightSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpotlightSet)][0]\nfor item in spotlightSet.spotlightItems:\n    print(item.name, item.coneColor, item.spriteScale)",
+   "name": "EveSpotlightSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nlineSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteLineSet)][0]\nprint(lineSet.name, len(lineSet.spriteLines))",
+   "name": "EveSpriteLineSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nlineSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteLineSet)][0]\nfor line in lineSet.spriteLines:\n    line.spacing = line.spacing * 2  # change: distance between sprites\nlineSet.Rebuild()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nlineSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteLineSet)][0]\nfor line in lineSet.spriteLines:\n    print(line.name, line.position, line.spacing, line.isCircle)",
+   "name": "EveSpriteLineSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspriteSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteSet)][0]\nspriteSet.intensity = 2.0  # change: brightness of all sprites\nprint(spriteSet.name, len(spriteSet.sprites))",
+   "name": "EveSpriteSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspriteSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteSet)][0]\nfor sprite in spriteSet.sprites:\n    sprite.color = (1.0, 0.0, 0.0, 1.0)  # change: RGBA of the sprites\nspriteSet.Rebuild()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nspriteSet = [a for a in ship.attachments if isinstance(a, trinity.EveSpriteSet)][0]\nfor sprite in spriteSet.sprites:\n    print(sprite.name, sprite.position, sprite.blinkRate, sprite.color)",
+   "name": "EveSpriteSetItem",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor station in [o for o in scene.objects if isinstance(o, trinity.EveStation2)]:\n    print(station.name, station.dna, station.boundingSphereRadius)",
+   "name": "EveStation2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor stretch in [o for o in scene.objects if isinstance(o, trinity.EveStretch)]:\n    print(stretch.name, stretch.length.value, stretch.moving)",
+   "name": "EveStretch",
+   "methods": [
+    {
+     "why": null,
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nstretch = [o for o in scene.objects if isinstance(o, trinity.EveStretch)][0]\nstretch.Start()  # moves moveObject along the stretch\nprint(stretch.moving)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nfor element in turretSet.firingEffect.stretch:\n    if isinstance(element, trinity.EveStretch2):\n        print(element.name, element.quadCount, element.boundingRadius)",
+   "name": "EveStretch2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nstretch = [o for o in scene.objects if isinstance(o, trinity.EveStretch3)][0]\nprint(stretch.name, stretch.sourcePosition, stretch.destinationPosition)",
+   "name": "EveStretch3",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartFiring",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nstretch = [o for o in scene.objects if isinstance(o, trinity.EveStretch3)][0]\nstretch.StartFiring(0.5)  # change: delay in seconds"
+    },
+    {
+     "why": null,
+     "name": "StopFiring",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nstretch = [o for o in scene.objects if isinstance(o, trinity.EveStretch3)][0]\nstretch.StopFiring()"
+    },
+    {
+     "why": null,
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nstretch = [o for o in scene.objects if isinstance(o, trinity.EveStretch3)][0]\nstretch.SetControllerVariable('IsFiring', 1.0)  # change: a variable its controllers use"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nprint('%d swarmers, swarming %s' % (swarm.count, swarm.swarmingEnabled))",
+   "name": "EveSwarm",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddSwarmer",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nswarm.AddSwarmer()\nprint(swarm.count)"
+    },
+    {
+     "why": null,
+     "name": "RemoveSwarmer",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nprint('removed swarmer at %s' % (swarm.RemoveSwarmer(),))"
+    },
+    {
+     "why": null,
+     "name": "SetCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nswarm.SetCount(12)  # change: number of fighters\nprint(swarm.count)"
+    },
+    {
+     "why": null,
+     "name": "EnableSwarming",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nswarm.EnableSwarming(False)  # change: True lets the fighters swarm again"
+    },
+    {
+     "why": null,
+     "name": "PickFiringOrigin",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nswarm.PickFiringOrigin()  # chooses which swarmer the next shot comes from"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nswarm = [o for o in scene.objects if isinstance(o, trinity.EveSwarm)][0]\nprint(isinstance(swarm, trinity.EveSwarm), swarm.count)  # its renderables are internal, not exposed",
+   "name": "EveSwarmRenderable",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\ntrails = ship.boosters.trails\ntrails.fadeSpeed = 0.5  # change: how fast the trails fade\nprint(trails.geometryResPath, trails.display)",
+   "name": "EveTrailsSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nfiringFX = turretSet.firingEffect\nprint(firingFX.name, firingFX.firingDuration, firingFX.isLoopFiring)",
+   "name": "EveTurretFiringFX",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetPerMuzzleEffectCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nfiringFX = turretSet.firingEffect\nprint('%d muzzles' % firingFX.GetPerMuzzleEffectCount())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nimport blue\nturretSet = blue.resMan.LoadObject('res:/dx9/model/turret/energy/beam/l/beam_heavydual_t1.red')  # change: another turret .red\nturretSet.slotNumber = 1  # change: turret slot\nship.turretSets.append(turretSet)\nship.RebuildTurretPositions()",
+   "attributes": [
+    {
+     "name": "isOnline",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.isOnline = False  # change: True puts the turret online\nturretSet.EnterStateDeactive()"
+    }
+   ],
+   "name": "EveTurretSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "RebuildBoundingSphere",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.RebuildBoundingSphere()\nprint(turretSet.boundingSphere)"
+    },
+    {
+     "why": null,
+     "name": "FreezeHighDetailLOD",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.FreezeHighDetailLOD()  # keeps the high detail turret model loaded"
+    },
+    {
+     "why": null,
+     "name": "EnterStateDeactive",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.EnterStateDeactive()  # turrets retract into the hull"
+    },
+    {
+     "why": null,
+     "name": "EnterStateIdle",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.EnterStateIdle()  # turrets face forward"
+    },
+    {
+     "why": null,
+     "name": "EnterStateTargeting",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = [o for o in scene.objects if isinstance(o, trinity.EveShip2) and o is not ship][0]\nturretSet.targetObject = target\nturretSet.EnterStateTargeting()  # turrets turn towards the target"
+    },
+    {
+     "why": null,
+     "name": "EnterStateFiring",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = [o for o in scene.objects if isinstance(o, trinity.EveShip2) and o is not ship][0]\nturretSet.targetObject = target\nturretSet.EnterStateFiring()"
+    },
+    {
+     "why": null,
+     "name": "EnterStateReloading",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.EnterStateReloading()  # plays the reload animation, then idles"
+    },
+    {
+     "why": null,
+     "name": "ForceStateDeactive",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.ForceStateDeactive()  # no animation, just flips the state\nprint(turretSet.state)"
+    },
+    {
+     "why": null,
+     "name": "ForceStateTargeting",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.ForceStateTargeting()\nprint(turretSet.state)"
+    },
+    {
+     "why": null,
+     "name": "SetShotMissed",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.SetShotMissed(True)  # change: False makes the next shot hit\nturretSet.EnterStateFiring()"
+    },
+    {
+     "why": null,
+     "name": "GetLastShotTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nprint(turretSet.GetLastShotTime())"
+    },
+    {
+     "why": null,
+     "name": "GetShotTimeVariance",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nprint('%.3f s' % turretSet.GetShotTimeVariance())"
+    },
+    {
+     "why": null,
+     "name": "MissQueueSize",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.SetShotMissed(True)\nprint(turretSet.MissQueueSize())"
+    },
+    {
+     "why": null,
+     "name": "GetFiringBoneWorldTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nm = turretSet.GetFiringBoneWorldTransform(0)  # change: muzzle index\nprint('muzzle at %s' % (m[3][:3],))"
+    },
+    {
+     "why": null,
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.SetControllerVariable('IsFiring', 1.0)  # change: a variable its controllers use"
+    },
+    {
+     "why": null,
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.HandleControllerEvent('Fire')  # change: an event its controllers listen to"
+    },
+    {
+     "why": null,
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\nturretSet.StartControllers()"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = turretSet.target\nprint(target.locator, target.targetPosition)",
+   "name": "EveTurretTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetShotMissed",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = turretSet.target\ntarget.SetShotMissed(True)  # change: False queues a hit\nprint(target.MissQueueSize())"
+    },
+    {
+     "why": null,
+     "name": "GetLastShotTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = turretSet.target\nprint(target.GetLastShotTime())"
+    },
+    {
+     "why": null,
+     "name": "GetShotTimeVariance",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = turretSet.target\nprint(target.GetShotTimeVariance())"
+    },
+    {
+     "why": null,
+     "name": "MissQueueSize",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if isinstance(o, trinity.EveShip2)][0]  # change: index picks another ship\nturretSet = ship.turretSets[0]  # change: index picks another turret set\ntarget = turretSet.target\nprint('%d queued hit/miss entries' % target.MissQueueSize())"
+    }
+   ]
+  }
+ ],
+ "sub": "Eve-Objects"
+}

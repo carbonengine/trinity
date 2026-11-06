@@ -1,0 +1,907 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\ntex = atlas.CreateTexture(128, 32)  # change: size of the new slot\nprint('%dx%d at (%d, %d) in a %dx%d atlas' % (tex.width, tex.height, tex.x, tex.y, tex.atlasWidth, tex.atlasHeight))",
+   "attributes": [
+    {
+     "name": "textureRes",
+     "example": "import trinity\nres = trinity.TriTextureRes()\nres.CreateEmptyTexture(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size\ntex = trinity.Tr2AtlasTexture()\ntex.textureRes = res  # wraps a texture that lives outside any atlas\nprint(tex.isStandAlone)"
+    }
+   ],
+   "name": "Tr2AtlasTexture",
+   "methods": [
+    {
+     "why": null,
+     "name": "LockBuffer",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\ntex = atlas.CreateTexture(128, 32)  # change: size of the new slot\ndata, width, height, pitch = tex.LockBuffer()\ntry:\n    print('locked %dx%d, %d bytes per row' % (width, height, pitch))\nfinally:\n    tex.UnlockBuffer()"
+    },
+    {
+     "why": null,
+     "name": "LockBufferAndMargin",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\ntex = atlas.CreateTexture(64, 64)  # change: size of the new slot\ndata, width, height, pitch, margin = tex.LockBufferAndMargin()\ntry:\n    print('%dx%d including a %d texel margin' % (width, height, margin))\nfinally:\n    tex.UnlockBuffer()"
+    },
+    {
+     "why": null,
+     "name": "UnlockBuffer",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\ntex = atlas.CreateTexture(32, 32)\ndata, width, height, pitch = tex.LockBuffer()\ntex.UnlockBuffer()  # always pair with LockBuffer, or the atlas stays locked\nprint('unlocked %s (%dx%d)' % (tex.name, width, height))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nprint(scene.debugRenderer.GetDefaultOptions())",
+   "name": "Tr2DebugRenderer",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetSelectedObjects",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\nscene.debugRenderer.SetSelectedObjects([(ship, 0)])  # (object, sub-object id) pairs drawn as selected\nprint('selected %s' % ship.name)"
+    },
+    {
+     "why": null,
+     "name": "GetOptions",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\nprint('%s: %s' % (ship.name, scene.debugRenderer.GetOptions(ship)))"
+    },
+    {
+     "why": null,
+     "name": "SetOptions",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\noptions = trinity.GetDebugRenderOptions(ship)\nprint(options)\nscene.debugRenderer.SetOptions(ship, options[:1])  # change: which options to draw for this object"
+    },
+    {
+     "why": null,
+     "name": "GetDefaultOptions",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is not None:\n    print('drawn for every object: %s' % scene.debugRenderer.GetDefaultOptions())"
+    },
+    {
+     "why": null,
+     "name": "SetDefaultOptions",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\noptions = trinity.GetDebugRenderOptions(ship)\nscene.debugRenderer.SetDefaultOptions(options[:1])  # change: options drawn for objects without their own\nprint(scene.debugRenderer.GetDefaultOptions())"
+    },
+    {
+     "why": null,
+     "name": "GetColorForOption",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\nfor option in trinity.GetDebugRenderOptions(ship):\n    print('%s -> %s' % (option, scene.debugRenderer.GetColorForOption(option)))"
+    },
+    {
+     "why": null,
+     "name": "SetColorForOption",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.debugRenderer is None:\n    scene.debugRenderer = trinity.Tr2DebugRenderer()\nship = scene.objects[0]  # change: index of the object to inspect\noption = trinity.GetDebugRenderOptions(ship)[0]\nscene.debugRenderer.SetColorForOption(option, (1.0, 0.5, 0.0, 1.0))  # change: RGBA, 0..1\nscene.debugRenderer.SetOptions(ship, [option])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nshadowMap = scene.cascadedShadowMap\nif shadowMap is not None and shadowMap.denoiser is not None:\n    shadowMap.denoiser.bypass = True  # change: False denoises the shadows again\n    print(shadowMap.denoiser.depthWeight, shadowMap.denoiser.normalWeight)",
+   "name": "Tr2Denoiser",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nds = trinity.Tr2DepthStencil()\nds.Create(1024, 1024, trinity.DEPTH_STENCIL_FORMAT.D24S8, 1, 0)  # change: size / format\nprint('%dx%d valid=%s readable=%s' % (ds.width, ds.height, ds.isValid, ds.isReadable))",
+   "name": "Tr2DepthStencil",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nw, h = trinity.device.width, trinity.device.height\nds = trinity.Tr2DepthStencil(w, h, trinity.DEPTH_STENCIL_FORMAT.D24S8)  # change: format\nprint('%dx%d valid=%s' % (ds.width, ds.height, ds.isValid))"
+    },
+    {
+     "why": null,
+     "name": "Create",
+     "example": "import trinity\nds = trinity.Tr2DepthStencil()\nds.Create(1280, 720, trinity.DEPTH_STENCIL_FORMAT.D32F, 4, 0)  # change: 4 = MSAA sample count\nprint('samples=%d valid=%s' % (ds.multiSampleType, ds.isValid))"
+    },
+    {
+     "why": null,
+     "name": "sharedHandle",
+     "example": "import trinity\nds = trinity.Tr2DepthStencil(512, 512, trinity.DEPTH_STENCIL_FORMAT.D24S8, 1, 0,\n                            trinity.EX_FLAG.CREATE_SHARED)\nprint('shared handle 0x%x' % ds.sharedHandle())  # hand this to another process / device"
+    },
+    {
+     "why": "needs an AL object id taken from trinity.GetLiveALResources(), whose per-resource fields the data does not describe",
+     "name": "HasALObject",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nmode = adapters.GetCurrentDisplayMode(idx)\nhz = float(mode.refreshRateNumerator) / max(1, mode.refreshRateDenominator)\nprint('%dx%d @ %.2f Hz' % (mode.width, mode.height, hz))",
+   "name": "Tr2DisplayMode",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nbuf = trinity.Tr2GpuBuffer(1024, trinity.PIXEL_FORMAT.R32_FLOAT, trinity.Tr2GpuBufferFlags.GPU_WRITABLE)\nprint('count=%d valid=%s' % (buf.count, buf.isValid))",
+   "name": "Tr2GpuBuffer",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nbuf = trinity.Tr2GpuBuffer(4096, trinity.PIXEL_FORMAT.R32G32B32A32_FLOAT,  # change: element count / format\n                           trinity.Tr2GpuBufferFlags.GPU_WRITABLE)\nprint(buf.isValid)"
+    },
+    {
+     "why": null,
+     "name": "DebugGetData",
+     "example": "import trinity\nbuf = trinity.Tr2GpuBuffer(16, trinity.PIXEL_FORMAT.R32_UINT, trinity.Tr2GpuBufferFlags.CPU_WRITABLE)\ndata = buf.DebugGetData()  # slow: debugging only\nprint('%d bytes' % len(data))"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\nprofiler = trinity.GetGpuProfiler()\nprofiler.Capture()\nwhile not profiler.IsReportReady():  # the GPU timings arrive a few frames later\n    blue.synchro.Yield()\nowner, label, stats, children = profiler.GetFrameReport()\nprint('%s: %s, %d child zones' % (label, stats, len(children)))",
+   "name": "Tr2GpuProfiler",
+   "methods": [
+    {
+     "why": null,
+     "name": "Capture",
+     "example": "import blue\nimport trinity\nprofiler = trinity.GetGpuProfiler()\nprofiler.Capture()  # records the next frame\nwhile not profiler.IsReportReady():  # the GPU timings arrive a few frames later\n    blue.synchro.Yield()\nprint(profiler.GetFrameReport()[2])"
+    },
+    {
+     "why": null,
+     "name": "GetFrameReport",
+     "example": "import blue\nimport trinity\nprofiler = trinity.GetGpuProfiler()\nprofiler.Capture()\nwhile not profiler.IsReportReady():  # the GPU timings arrive a few frames later\n    blue.synchro.Yield()\nowner, label, stats, children = profiler.GetFrameReport()\nfor childOwner, childLabel, childStats, grandChildren in children:\n    print('%s %s' % (childLabel, childStats))"
+    },
+    {
+     "why": null,
+     "name": "IsReportReady",
+     "example": "import trinity\nprofiler = trinity.GetGpuProfiler()\nprint('report ready: %s' % profiler.IsReportReady())"
+    },
+    {
+     "why": null,
+     "name": "ClearData",
+     "example": "import trinity\nprofiler = trinity.GetGpuProfiler()\nprofiler.ClearData()  # drops the captured report\nprint(profiler.IsReportReady())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbuf = trinity.Tr2GpuStructuredBuffer(256, 16, trinity.Tr2GpuBufferFlags.CPU_WRITABLE)\nprint('%d elements of %d bytes, valid=%s' % (buf.count, buf.stride, buf.isValid))",
+   "name": "Tr2GpuStructuredBuffer",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nbuf = trinity.Tr2GpuStructuredBuffer(1024, 32, trinity.Tr2GpuBufferFlags.GPU_WRITABLE)  # change: count / stride\nprint(buf.isValid)"
+    },
+    {
+     "why": null,
+     "name": "DebugGetData",
+     "example": "import trinity\nbuf = trinity.Tr2GpuStructuredBuffer(8, 16, trinity.Tr2GpuBufferFlags.CPU_WRITABLE)\nprint('%d bytes' % len(buf.DebugGetData()))  # slow: debugging only"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbmp = trinity.Tr2HostBitmap(256, 128, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size / format\nprint('%dx%d mips=%d valid=%s' % (bmp.width, bmp.height, bmp.mipCount, bmp.isValid))",
+   "name": "Tr2HostBitmap",
+   "methods": [
+    {
+     "why": null,
+     "name": "IsValid",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nprint(bmp.IsValid())  # False: nothing allocated yet\nbmp.Create(64, 64, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nprint(bmp.IsValid())"
+    },
+    {
+     "why": null,
+     "name": "IsCompressed",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')  # change: any image path\nprint('format %d compressed=%s' % (bmp.format, bmp.IsCompressed()))"
+    },
+    {
+     "why": null,
+     "name": "Create",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nok = bmp.Create(512, 256, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # change: width, height, mips, format\nprint('%s %dx%d' % (ok, bmp.width, bmp.height))"
+    },
+    {
+     "why": null,
+     "name": "CreateCube",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateCube(128, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # change: face size\nprint('type %d, %dx%d per face' % (bmp.imageType, bmp.width, bmp.height))"
+    },
+    {
+     "why": null,
+     "name": "CreateVolume",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateVolume(32, 32, 32, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # change: width, height, depth\nprint('type %d valid=%s' % (bmp.imageType, bmp.isValid))"
+    },
+    {
+     "why": null,
+     "name": "CopyFromRenderTarget",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable.width, readable.height, 1, readable.format)\nprint('copied: %s' % bmp.CopyFromRenderTarget(readable))"
+    },
+    {
+     "why": null,
+     "name": "CopyFromRenderTargetRegion",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(256, 256, 1, readable.format)\nbmp.CopyFromRenderTargetRegion(readable, 0, 0, 256, 256, 0, 0)  # change: source rect, then target x, y\nbmp.Save('C:/temp/corner.png')  # change: OS path"
+    },
+    {
+     "why": null,
+     "name": "CopyFaceFromRenderTarget",
+     "example": "import trinity\nface = trinity.Tr2RenderTarget(128, 128, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\ncube = trinity.Tr2HostBitmap()\ncube.CreateCube(128, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nfor i in range(6):\n    print('face %d: %s' % (i, cube.CopyFaceFromRenderTarget(i, face)))  # same size / format as the cube"
+    },
+    {
+     "why": null,
+     "name": "CopyFromTextureRes",
+     "example": "import blue\nimport trinity\ntex = blue.resMan.GetResource('res:/UI/Texture/classes/Window/resize_handle_corner.png')  # change: any 2D texture\nblue.resMan.Wait()\nbmp = trinity.Tr2HostBitmap(tex.width, tex.height, tex.mipCount, tex.format)\nprint('copied: %s' % bmp.CopyFromTextureRes(tex))"
+    },
+    {
+     "why": null,
+     "name": "CreateFromHeightData",
+     "example": "import trinity\nheights = [0.0, 0.5, 1.0, 0.5,\n           0.5, 1.0, 0.5, 0.0]  # 4x2 samples in 0..1\nbmp = trinity.Tr2HostBitmap(256, 128, 1, trinity.PIXEL_FORMAT.R8_UNORM)\nprint(bmp.CreateFromHeightData(heights, 4, 2))  # scaled up to fill the bitmap\nbmp.Save('C:/temp/heights.png')  # change: OS path"
+    },
+    {
+     "why": null,
+     "name": "GetRawData",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(64, 32, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\ndata, width, height, pitch = bmp.GetRawData()\nprint('%dx%d, %d bytes per row' % (width, height, pitch))"
+    },
+    {
+     "why": null,
+     "name": "GetMipRawData",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(256, 256, 0, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # 0 mips = full chain\nfor level in range(bmp.mipCount):\n    data, width, height, pitch = bmp.GetMipRawData(level)\n    print('mip %d: %dx%d' % (level, width, height))"
+    },
+    {
+     "why": null,
+     "name": "SetMipRawData",
+     "example": "import trinity\nwidth = 4\npixels = bytearray([255, 0, 0, 255] * width)  # change: one RGBA row, red\nbmp = trinity.Tr2HostBitmap()\nbmp.Create(width, 1, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nbmp.SetMipRawData(0, pixels)\nprint(bmp.GetPixel(0, 0))"
+    },
+    {
+     "why": null,
+     "name": "PopulateMargin",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nprint(bmp.PopulateMargin(2))  # change: border width, smaller than half the size"
+    },
+    {
+     "why": null,
+     "name": "__init__",
+     "example": [
+      {
+       "title": "Copy the pixels of a texture or render target",
+       "code": "import blue\nimport trinity\ntex = blue.resMan.GetResource('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nblue.resMan.Wait()\nbmp = trinity.Tr2HostBitmap(tex)  # a Tr2RenderTarget or Tr2AtlasTexture works the same way\nprint('%dx%d' % (bmp.width, bmp.height))"
+      },
+      {
+       "title": "A new empty bitmap of a given size",
+       "code": "import trinity\nbmp = trinity.Tr2HostBitmap(256, 128, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: width, height, mip count, format\nbmp.SetPixel(0, 0, (1.0, 0.0, 0.0, 1.0))\nprint('%dx%d mips=%d' % (bmp.width, bmp.height, bmp.mipCount))"
+      }
+     ]
+    },
+    {
+     "why": null,
+     "name": "Save",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nif bmp.format == trinity.PIXEL_FORMAT.B8G8R8A8_UNORM:\n    bmp.ChangeFormat(trinity.PIXEL_FORMAT.B8G8R8X8_UNORM)  # drop the back buffer alpha\nprint(bmp.Save('C:/temp/screenshot.png'))  # change: OS path; the extension picks the format"
+    },
+    {
+     "why": null,
+     "name": "SaveAsync",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nbmp.SaveAsync('C:/temp/screenshot.png')  # change: OS path\nbmp.WaitForSave()\nprint('saved: %s' % bmp.IsSaveSucceeded())"
+    },
+    {
+     "why": null,
+     "name": "CountPixelsOfValue",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nblack = bmp.CountPixelsOfValue('rgb', 0)  # change: channels and value\nprint('%d of %d pixels are black' % (black, bmp.width * bmp.height))"
+    },
+    {
+     "why": null,
+     "name": "IsMonochrome",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')  # change: image to test\nprint('greyscale: %s' % bmp.IsMonochrome())"
+    },
+    {
+     "why": null,
+     "name": "CreateFromFile",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')  # change: res path or OS path\nprint('%dx%d format %d' % (bmp.width, bmp.height, bmp.format))"
+    },
+    {
+     "why": null,
+     "name": "Compress",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nout = trinity.TriTextureRes()\nok = bmp.Compress(trinity.COMPRESSION_FORMAT.TR2DXT_COMPRESS_SQUISH_DXT5,  # change: target format\n                  trinity.COMPRESSION_SQUISH_QUALITY.TR2DXT_COMPRESS_SQ_CLUSTER_FIT, out)\nprint('%s format %d' % (ok, out.format))"
+    },
+    {
+     "why": null,
+     "name": "Downsample2x2",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nbmp.Crop(0, 0, bmp.width // 2 * 2, bmp.height // 2 * 2)  # Downsample2x2 needs even sizes\nbmp.Downsample2x2()\nprint('%dx%d' % (bmp.width, bmp.height))"
+    },
+    {
+     "why": null,
+     "name": "Crop",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nbmp.Crop(0, 0, 512, 256)  # change: left, top, right, bottom\nprint('%dx%d' % (bmp.width, bmp.height))"
+    },
+    {
+     "why": null,
+     "name": "ConvertToVolume",
+     "example": "import trinity\nsize = 32  # change: edge length of the volume\nbmp = trinity.Tr2HostBitmap(size * size, size, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # slices side by side\nprint(bmp.ConvertToVolume())\nprint('type %d' % bmp.imageType)"
+    },
+    {
+     "why": null,
+     "name": "SetPixel",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(16, 16, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nbmp.SetPixel(8, 8, 0xFFFF0000)  # change: x, y, ARGB value (deprecated API)\nprint('%08x' % bmp.GetPixel(8, 8))"
+    },
+    {
+     "why": null,
+     "name": "GetPixel",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap()\nbmp.CreateFromFile('res:/UI/Texture/classes/Window/resize_handle_corner.png')\nprint('%08x' % bmp.GetPixel(0, 0))  # change: x, y (deprecated API)"
+    },
+    {
+     "why": null,
+     "name": "IsSaving",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(1024, 1024, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nbmp.SaveAsync('C:/temp/big.png')  # change: OS path\nprint('still writing: %s' % bmp.IsSaving())"
+    },
+    {
+     "why": null,
+     "name": "IsSaveCompleted",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(1024, 1024, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nbmp.SaveAsync('C:/temp/big.png')  # change: OS path\nprint('right away: %s' % bmp.IsSaveCompleted())\nbmp.WaitForSave()\nprint('after waiting: %s' % bmp.IsSaveCompleted())"
+    },
+    {
+     "why": null,
+     "name": "IsSaveSucceeded",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(256, 256, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nbmp.SaveAsync('C:/temp/out.png')  # change: OS path\nbmp.WaitForSave()\nprint('succeeded: %s' % bmp.IsSaveSucceeded())"
+    },
+    {
+     "why": null,
+     "name": "WaitForSave",
+     "example": "import trinity\nbmp = trinity.Tr2HostBitmap(256, 256, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)\nbmp.SaveAsync('C:/temp/out.png')  # change: OS path\nbmp.WaitForSave()  # blocks until the file is written\nprint(bmp.IsSaving())"
+    },
+    {
+     "why": null,
+     "name": "ChangeFormat",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nbmp = trinity.Tr2HostBitmap(readable)\nif bmp.format == trinity.PIXEL_FORMAT.B8G8R8A8_UNORM:\n    bmp.ChangeFormat(trinity.PIXEL_FORMAT.B8G8R8X8_UNORM)  # same bytes, alpha ignored\nprint(bmp.format)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.impostorManager is None:\n    scene.impostorManager = trinity.Tr2ImpostorManager()\nprint('%d impostors in a %dx%d atlas' % (scene.impostorManager.count, scene.impostorManager.width, scene.impostorManager.height))",
+   "name": "Tr2ImpostorManager",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nscene.impostorManager = trinity.Tr2ImpostorManager(2048, 2048, 32, 32)  # change: atlas size, billboard size\nprint(scene.impostorManager.itemWidth)"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'frameTime'  # change: the blue.statistics value to plot\ngraph.color = (1.0, 0.8, 0.0, 1.0)\nblue.statistics.SetAccumulator(graph.name, graph)  # the graph now collects a sample every frame\nprint('%s %s' % (graph.name, graph.color))",
+   "name": "Tr2LineGraph",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddMarker",
+     "example": "import blue\nimport trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'frameTime'  # change: the blue.statistics value to plot\nblue.statistics.SetAccumulator(graph.name, graph)\ngraph.AddMarker('loading done')  # change: label of the vertical line at the current sample\nprint(graph.name)"
+    },
+    {
+     "why": null,
+     "name": "SetSize",
+     "example": "import blue\nimport trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'frameTime'  # change: the blue.statistics value to plot\ngraph.SetSize(600)  # change: number of samples kept\nblue.statistics.SetAccumulator(graph.name, graph)\nprint(len(graph.GetStatsHistory()))"
+    },
+    {
+     "why": null,
+     "name": "GetStatsHistory",
+     "example": "import blue\nimport trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'frameTime'  # change: the blue.statistics value to plot\nblue.statistics.SetAccumulator(graph.name, graph)\nfor frame in range(30):  # let some frames pass\n    blue.synchro.Yield()\nprint('last samples: %s' % graph.GetStatsHistory()[-5:])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntool = trinity.Tr2TranslationTool()  # Tr2RotationTool / Tr2ScalingTool work the same\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\nprint(tool.worldTransform)",
+   "name": "Tr2ManipulationTool",
+   "methods": [
+    {
+     "why": null,
+     "name": "Init",
+     "example": "import trinity\ntool = trinity.Tr2TranslationTool()  # Tr2RotationTool / Tr2ScalingTool work the same\nstart = ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0),\n         (100.0, 0.0, 50.0, 1.0))  # change: where the gizmo starts\ntool.Init(start)\nprint(tool.translation)"
+    },
+    {
+     "why": null,
+     "name": "SelectAxis",
+     "example": "import trinity\ntool = trinity.Tr2TranslationTool()  # Tr2RotationTool / Tr2ScalingTool work the same\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\ntool.SelectAxis('x')  # change: 'x', 'y', 'z' or 'w' (all axes)\ntool.captured = True"
+    },
+    {
+     "why": null,
+     "name": "Move",
+     "example": "import trinity\ntool = trinity.Tr2TranslationTool()  # Tr2RotationTool / Tr2ScalingTool work the same\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\ntool.SelectAxis('x')\ntool.captured = True\nx, y = trinity.mainWindow.GetCursorPos()\ntool.Move(x, y, 10, 0, trinity.device.viewport, trinity.GetViewTransform(), trinity.GetProjectionTransform())  # change: dx, dy\nprint(tool.translation)"
+    },
+    {
+     "why": null,
+     "name": "SetMoveCallback",
+     "example": "import trinity\ntool = trinity.Tr2TranslationTool()  # Tr2RotationTool / Tr2ScalingTool work the same\ndef OnMove(current, nextTransform):\n    print('moving to %s' % (nextTransform[3],))\n    return True  # change: False rejects the move\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\ntool.SetMoveCallback(OnMove)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncontext = trinity.device.GetRenderContext()\nbackBuffer = context.GetDefaultBackBuffer()\nprint('%dx%d format %d' % (backBuffer.width, backBuffer.height, backBuffer.format))",
+   "name": "Tr2PrimaryRenderContext",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDefaultBackBuffer",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nprint('%dx%d readable=%s' % (rt.width, rt.height, rt.isReadable))"
+    },
+    {
+     "why": null,
+     "name": "GetBackBufferFormat",
+     "example": "import trinity\nfmt = trinity.device.GetRenderContext().GetBackBufferFormat()\nrt = trinity.Tr2RenderTarget(512, 512, 1, fmt)  # an offscreen target matching the screen\nprint(fmt, rt.isValid)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nquads = scene.quadRenderer\nprint('instance buffer %d / data %d' % (quads.instanceBufferSize, quads.instanceDataSize))",
+   "name": "Tr2QuadRenderer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.reflectionProbe is None:\n    scene.reflectionProbe = trinity.Tr2ReflectionProbe()\nscene.reflectionProbe.renderFrequency = trinity.ReflectionProbeRenderFrequency.AllSidesPerFrame  # change\nprint(scene.reflectionProbe.reflectionSize)",
+   "name": "Tr2ReflectionProbe",
+   "methods": [
+    {
+     "why": null,
+     "name": "RunFilter",
+     "example": "import blue\nimport trinity\nprobe = trinity.Tr2ReflectionProbe()\nprobe.hdrOutput = False\nprobe.customSourceTexture = blue.resMan.GetResource('res:/Texture/Global/GenericReflection_cube.dds')  # change\nblue.resMan.Wait()\nprobe.RunFilter()  # prefilters the cube map into reflectionTexture\nprint(probe.reflectionTexture.width)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncontext = trinity.device.GetRenderContext()  # the device's main render context\nprint(type(context).__name__)",
+   "name": "Tr2RenderContext",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nnode = trinity.Tr2RenderNodeEffect()\nnode.effect = trinity.Tr2Effect()\nnode.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'  # change: the full-screen effect\nnode.viewport = trinity.device.viewport\nprint(node.effect.effectFilePath)",
+   "name": "Tr2RenderNodeEffect",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddSource",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\ndriver = trinity.EveSpaceSceneRenderDriver()\ndriver.scene = sceneutils.FindScene()\nnode = trinity.Tr2RenderNodeEffect()\nnode.effect = trinity.Tr2Effect()\nnode.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'\nnode.AddSource('BlitSource', driver)  # change: effect parameter that receives the driver output\nprint(len(node.inputNodes))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget()\nrt.Create(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size / format\nprint('%dx%d valid=%s readable=%s' % (rt.width, rt.height, rt.isValid, rt.isReadable))",
+   "name": "Tr2RenderTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(trinity.device.width, trinity.device.height, 1,\n                            trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT)  # change: format\nprint(rt.isValid, rt.format)"
+    },
+    {
+     "why": null,
+     "name": "Create",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget()\nrt.Create(1024, 1024, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM, 4)  # change: 4 = MSAA samples\nprint('samples=%d readable=%s' % (rt.multiSampleType, rt.isReadable))"
+    },
+    {
+     "why": "the binding maps CreateArray onto Create (Tr2RenderTarget_Blue.cpp), so it takes no array size and builds a plain render target; use Create",
+     "name": "CreateArray",
+     "example": null
+    },
+    {
+     "why": null,
+     "name": "GenerateMipMaps",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(512, 512, 0, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # 0 = full mip chain\nrt.GenerateMipMaps()  # rebuilds the lower mips from level 0\nprint('%d mips' % rt.mipCount)"
+    },
+    {
+     "why": null,
+     "name": "Resolve",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)  # MSAA / non-readable -> plain copy the CPU can read\nprint(readable.isReadable)"
+    },
+    {
+     "why": null,
+     "name": "sharedHandle",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM, 1, 0,\n                            trinity.EX_FLAG.CREATE_SHARED)\nprint('shared handle 0x%x' % rt.sharedHandle())  # e.g. for trinity.OpenSharedTexture"
+    },
+    {
+     "why": "needs an AL object id taken from trinity.GetLiveALResources(), whose per-resource fields the data does not describe",
+     "name": "HasALObject",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\n# Tr2RingBuffer is engine-internal: not exposed, so a script can neither create nor reach one\nprint(hasattr(trinity, 'Tr2RingBuffer'))",
+   "name": "Tr2RingBuffer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ntool = trinity.Tr2RotationTool()\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\ntool.precision = 15.0  # change: snapping step\nprint(tool.rotation)",
+   "name": "Tr2RotationTool",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\n# Tr2RuntimeGpuBuffer is engine-internal: not exposed, so a script can neither create nor reach one\nprint(hasattr(trinity, 'Tr2RuntimeGpuBuffer'))",
+   "name": "Tr2RuntimeGpuBuffer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nssao = trinity.Tr2SSAO()  # assign to an EveSpaceSceneRenderDriver's SSAO attribute\nssao.enabled = True\nssao.radius = 2.0  # change: occlusion radius\nssao.shadowMultiplier = 0.8\nprint(ssao.quality, ssao.radius)",
+   "name": "Tr2SSAO",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsss = scene.subSurfaceScattering\nsss.subSurfaceScatteringWidth = 0.02  # change: scattering width\nprint(sss.enabled, sss.hasSSSSSInScene)",
+   "name": "Tr2SSSSS",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ntool = trinity.Tr2ScalingTool()\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\nprint(tool.scale)",
+   "name": "Tr2ScalingTool",
+   "methods": [
+    {
+     "why": null,
+     "name": "ResetPrimitives",
+     "example": "import trinity\ntool = trinity.Tr2ScalingTool()\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\ntool.ResetPrimitives()  # rebuilds the gizmo geometry\nprint(len(tool.primitives))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.shLightingManager is None:\n    scene.shLightingManager = trinity.Tr2ShLightingManager()\nscene.shLightingManager.primaryIntensity = 1.5  # change: brightness of the SH lighting\nprint(len(scene.shLightingManager.lights))",
+   "name": "Tr2ShLightingManager",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nshadowMap = scene.cascadedShadowMap\nif shadowMap is not None:\n    shadowMap.debugColorSplit = True  # change: False hides the cascade colours\n    print('size %d, %d cascades' % (shadowMap.size, shadowMap.splitCount))",
+   "name": "Tr2ShadowMap",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nsaver = trinity.StartStreamingBitmap(u'C:/temp/big.tga', readable.width, readable.height, readable.format)\nsaver.StartBatch(readable.height)\nsaver.CopyFromRenderTargetRegion(readable, 0, 0, readable.width, readable.height, 0, 0)\nsaver.FlushBatch()\nsaver.EndSaving()",
+   "name": "Tr2StreamingBitmapSaver",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartBatch",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nsaver = trinity.StartStreamingBitmap(u'C:/temp/tall.tga', readable.width, readable.height * 2, readable.format)\nfor tile in range(2):  # change: number of stacked tiles\n    saver.StartBatch(readable.height)  # next band of rows\n    saver.CopyFromRenderTargetRegion(readable, 0, 0, readable.width, readable.height, 0, 0)\n    saver.FlushBatch()\nsaver.EndSaving()"
+    },
+    {
+     "why": null,
+     "name": "CopyFromRenderTargetRegion",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nhalf = readable.width // 2\nsaver = trinity.StartStreamingBitmap(u'C:/temp/left.tga', half, readable.height, readable.format)\nsaver.StartBatch(readable.height)\nsaver.CopyFromRenderTargetRegion(readable, 0, 0, half, readable.height, 0, 0)  # change: source rect\nsaver.FlushBatch()\nsaver.EndSaving()"
+    },
+    {
+     "why": null,
+     "name": "FlushBatch",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nsaver = trinity.StartStreamingBitmap(u'C:/temp/shot.tga', readable.width, readable.height, readable.format)\nsaver.StartBatch(readable.height)\nsaver.CopyFromRenderTargetRegion(readable, 0, 0, readable.width, readable.height, 0, 0)\nsaver.FlushBatch()  # writes this band to disk and frees it\nsaver.EndSaving()"
+    },
+    {
+     "why": null,
+     "name": "EndSaving",
+     "example": "import trinity\nrt = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nreadable = trinity.Tr2RenderTarget(rt.width, rt.height, 1, rt.format)\nrt.Resolve(readable)\nsaver = trinity.StartStreamingBitmap(u'C:/temp/shot.tga', readable.width, readable.height, readable.format)\nsaver.StartBatch(readable.height)\nsaver.CopyFromRenderTargetRegion(readable, 0, 0, readable.width, readable.height, 0, 0)\nsaver.FlushBatch()\nprint(saver.EndSaving())  # finishes and closes the TGA file"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nfrom platformtools.compatibility.pycompat.PySide import QtWidgets\nwidget = QtWidgets.QWidget()  # Graphite: any Qt widget can host a swap chain\nhwnd = QtWidgets.QWidget.winId(widget)  # the widget's native window handle\nchain = trinity.Tr2SwapChain()\nchain.CreateForWindow(hwnd)\nprint('%dx%d valid=%s' % (chain.width, chain.height, chain.backBuffer.isValid))",
+   "name": "Tr2SwapChain",
+   "methods": [
+    {
+     "why": null,
+     "name": "CreateForWindow",
+     "example": "import trinity\nfrom platformtools.compatibility.pycompat.PySide import QtWidgets\nwidget = QtWidgets.QWidget()  # Graphite: any Qt widget can host a swap chain\nhwnd = QtWidgets.QWidget.winId(widget)  # the widget's native window handle\nchain = trinity.Tr2SwapChain()\nif not chain.CreateForWindow(hwnd):\n    raise RuntimeError('could not create a swap chain')\nprint(chain.backBuffer.width, chain.depthStencilBuffer)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\narray = trinity.Tr2TextureArray()  # engine-owned arrays (e.g. light profiles) are not reachable from Python\nprint('%dx%d x %d, %d mips' % (array.width, array.height, array.arraySize, array.mipCount))",
+   "name": "Tr2TextureArray",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nprint('%dx%d, %d inside, %d outside, %.1f%% free' % (atlas.width, atlas.height, atlas.texturesInAtlasCount,\n      atlas.texturesOutsideAtlasCount, atlas.GetFreeTexelPercentage()))",
+   "name": "Tr2TextureAtlas",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetFreeTexels",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nprint('%d free texels' % atlas.GetFreeTexels())"
+    },
+    {
+     "why": null,
+     "name": "GetFreeTexelPercentage",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nprint('%.1f%% of the atlas is unused' % atlas.GetFreeTexelPercentage())"
+    },
+    {
+     "why": null,
+     "name": "CollapseFreeAreas",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nbefore = atlas.GetFreeMaxWidth(), atlas.GetFreeMaxHeight()\natlas.CollapseFreeAreas()\nprint('largest free area %s -> %s' % (before, (atlas.GetFreeMaxWidth(), atlas.GetFreeMaxHeight())))"
+    },
+    {
+     "why": null,
+     "name": "ConsolidateFreeAreas",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\natlas.ConsolidateFreeAreas()  # makes free regions squarer\nprint(atlas.GetFreeMaxWidth(), atlas.GetFreeMaxHeight())"
+    },
+    {
+     "why": null,
+     "name": "PullInOutsiders",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nprint('outside before: %d' % atlas.texturesOutsideAtlasCount)\natlas.PullInOutsiders(True)  # change: True = optimise placement\nprint('outside after: %d' % atlas.texturesOutsideAtlasCount)"
+    },
+    {
+     "why": null,
+     "name": "GetFreeMaxWidth",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nw, h = atlas.GetFreeMaxWidth(), atlas.GetFreeMaxHeight()\nprint('a %dx%d texture still fits' % (w, h))"
+    },
+    {
+     "why": null,
+     "name": "GetFreeMaxHeight",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nh = atlas.GetFreeMaxHeight()\ntex = atlas.CreateTexture(16, min(h, 64))  # change: stay within the free height\nprint(tex.y)"
+    },
+    {
+     "why": null,
+     "name": "EjectAllTextures",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\ntextureAtlasMan.AddAtlas(trinity.PIXEL_FORMAT.R8G8B8A8_UNORM, 512, 512)  # a private atlas to play with\natlas = [a for a in textureAtlasMan.atlases if a.format == trinity.PIXEL_FORMAT.R8G8B8A8_UNORM][0]\ntex = atlas.CreateTexture(64, 64)\natlas.EjectAllTextures()\nprint(atlas.texturesInAtlasCount, atlas.texturesOutsideAtlasCount)"
+    },
+    {
+     "why": null,
+     "name": "CreateTexture",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\ntex = atlas.CreateTexture(200, 40)  # change: width, height\nprint('%dx%d at (%d, %d)' % (tex.width, tex.height, tex.x, tex.y))"
+    },
+    {
+     "why": null,
+     "name": "GetTexturesOutsideAtlas",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\natlas = textureAtlasMan.atlases[0]  # the UI atlas the client creates\nfor tex in atlas.GetTexturesOutsideAtlas():\n    print('%s %dx%d' % (tex.name, tex.width, tex.height))"
+    },
+    {
+     "why": "needs an AL object id taken from trinity.GetLiveALResources(), whose per-resource fields the data does not describe",
+     "name": "HasALObject",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan  # the global atlas manager\nfor atlas in textureAtlasMan.atlases:\n    print('format %d %dx%d' % (atlas.format, atlas.width, atlas.height))",
+   "name": "Tr2TextureAtlasMan",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddAtlas",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\ntextureAtlasMan.AddAtlas(trinity.PIXEL_FORMAT.R8G8B8A8_UNORM, 1024, 1024)  # change: format, size\nprint(len(textureAtlasMan.atlases))"
+    },
+    {
+     "why": null,
+     "name": "RemoveAtlas",
+     "example": "import trinity\ntextureAtlasMan = trinity.textureAtlasMan\ntextureAtlasMan.AddAtlas(trinity.PIXEL_FORMAT.R8G8B8A8_UNORM, 256, 256)\ntextureAtlasMan.RemoveAtlas(trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # atlases are keyed by format\nprint(len(textureAtlasMan.atlases))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndef ListDriverTextures(driver):\n    # driver: the EveSpaceSceneRenderDriver of the running space render job\n    for tex in driver.GetAllTempTextures():\n        print('%s %dx%d format %d' % (tex.name, tex.width, tex.height, tex.format))",
+   "name": "Tr2TextureReference",
+   "methods": [
+    {
+     "why": null,
+     "name": "Save",
+     "example": "import trinity\ndef SaveDriverTexture(driver, name, path):\n    # driver: the EveSpaceSceneRenderDriver of the running space render job\n    for tex in driver.GetAllTempTextures():\n        if tex.name == name:  # e.g. 'depthBuffer' or 'velocityMap'\n            return tex.Save(path)  # path: res path of the file to write"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nref = trinity.Tr2TransientTextureReference()  # a texture provider the engine fills while rendering\nprint(type(ref).__name__)",
+   "name": "Tr2TransientTextureReference",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ntool = trinity.Tr2TranslationTool()\ntool.Init(((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)))\nprint(tool.translation)",
+   "name": "Tr2TranslationTool",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ninfo = trinity.adapters.GetAdapterInfo(trinity.adapters.DEFAULT_ADAPTER)\nprint('%s (vendor 0x%x, device 0x%x)' % (info.description, info.vendorID, info.deviceID))",
+   "name": "Tr2VideoAdapter",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDriverInfo",
+     "example": "import trinity\ninfo = trinity.adapters.GetAdapterInfo(trinity.device.adapter)\ndriver = info.GetDriverInfo()\nprint('%s %s (%s)' % (driver.driverVendor, driver.driverVersionString, driver.driverDate))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nadapters = trinity.adapters\nfor i in range(adapters.GetAdapterCount()):\n    print('%d: %s' % (i, adapters.GetAdapterInfo(i).description))",
+   "name": "Tr2VideoAdapters",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetAdapterCount",
+     "example": "import trinity\nprint('%d video adapters' % trinity.adapters.GetAdapterCount())"
+    },
+    {
+     "why": null,
+     "name": "GetAdapterInfo",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\ninfo = adapters.GetAdapterInfo(idx)  # change: adapter index\nprint('%s, driver %s' % (info.description, info.driver))"
+    },
+    {
+     "why": null,
+     "name": "GetCurrentDisplayMode",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nmode = adapters.GetCurrentDisplayMode(idx)\nprint('desktop is %dx%d' % (mode.width, mode.height))"
+    },
+    {
+     "why": null,
+     "name": "GetDisplayModeCount",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nfmt = trinity.PIXEL_FORMAT.B8G8R8A8_UNORM  # change: back buffer format\nprint('%d display modes' % adapters.GetDisplayModeCount(idx, fmt))"
+    },
+    {
+     "why": null,
+     "name": "GetDisplayMode",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nfmt = trinity.PIXEL_FORMAT.B8G8R8A8_UNORM\nfor i in range(adapters.GetDisplayModeCount(idx, fmt)):\n    mode = adapters.GetDisplayMode(idx, fmt, i)\n    print('%dx%d' % (mode.width, mode.height))"
+    },
+    {
+     "why": null,
+     "name": "SupportsBackBufferFormat",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nfmt = trinity.PIXEL_FORMAT.R10G10B10A2_UNORM  # change: format to test\nprint('10-bit back buffer: %s' % adapters.SupportsBackBufferFormat(idx, fmt))"
+    },
+    {
+     "why": null,
+     "name": "SupportsRenderTargetFormat",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nfor fmt in (trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT, trinity.PIXEL_FORMAT.R11G11B10_FLOAT):\n    print('%d: %s' % (fmt, adapters.SupportsRenderTargetFormat(idx, fmt)))"
+    },
+    {
+     "why": null,
+     "name": "GetMaxTextureSize",
+     "example": "import trinity\nadapters = trinity.adapters\nidx = trinity.device.adapter\nprint('largest texture edge: %d' % adapters.GetMaxTextureSize(idx))"
+    },
+    {
+     "why": null,
+     "name": "Refresh",
+     "example": "import trinity\ntrinity.adapters.Refresh()  # re-reads the adapter list, e.g. after a GPU was added\nprint(trinity.adapters.GetAdapterCount())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndriver = trinity.adapters.GetAdapterInfo(trinity.device.adapter).GetDriverInfo()\nprint('%s %s, optimus=%s' % (driver.driverVendor, driver.driverVersionString, driver.isOptimus))",
+   "name": "Tr2VideoDriver",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif isinstance(scene, trinity.Tr2InteriorScene):\n    results = scene.visibilityResults\n    print('%d visibility events' % results.GetNumVisibilityEvents())",
+   "name": "Tr2VisibilityResults",
+   "methods": [
+    {
+     "why": null,
+     "name": "Clear",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif isinstance(scene, trinity.Tr2InteriorScene):\n    scene.visibilityResults.Clear()  # forget the events gathered so far\n    print(scene.visibilityResults.GetNumVisibilityEvents())"
+    },
+    {
+     "why": null,
+     "name": "GetNumVisibilityEvents",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif isinstance(scene, trinity.Tr2InteriorScene):\n    print(scene.visibilityResults.GetNumVisibilityEvents())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvolumetrics = scene.volumetricsRenderer\nvolumetrics.quality = trinity.Tr2VolumerticQuality.High  # change: Low / Medium / High / Ultra\nvolumetrics.godRayNoiseIntensity = 0.5\nprint(volumetrics.quality, volumetrics.castShadows)",
+   "name": "Tr2VolumetricsRenderer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ndev = trinity.device\nprint('%dx%d on adapter %d, scene %s' % (dev.width, dev.height, dev.adapter, dev.scene))",
+   "attributes": [
+    {
+     "name": "scene",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrinity.device.scene = scene  # the scene the device renders by default"
+    }
+   ],
+   "name": "TriDevice",
+   "methods": [
+    {
+     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "name": "CreateWindowedDevice",
+     "example": null
+    },
+    {
+     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "name": "CreateFullScreenDevice",
+     "example": null
+    },
+    {
+     "why": "creates the device itself; in the EVE client and Graphite trinity.device already exists and calling this would replace it",
+     "name": "CreateWindowlessDevice",
+     "example": null
+    },
+    {
+     "why": null,
+     "name": "Render",
+     "example": "import trinity\ntrinity.device.Render()  # draws one frame right now\ntrinity.SaveRenderTarget('C:/temp/frame.png')  # change: OS path; saves the back buffer"
+    },
+    {
+     "why": null,
+     "name": "RegisterResource",
+     "example": "import trinity\nclass GpuCache(object):\n    def OnInvalidate(self):\n        print('device lost: drop GPU objects')\n    def OnCreate(self, device):\n        print('device (re)created: %dx%d' % (device.width, device.height))\ncache = GpuCache()  # keep a reference; it unregisters when garbage-collected\ntrinity.device.RegisterResource(cache)"
+    },
+    {
+     "why": null,
+     "name": "GetPickRayFromViewport",
+     "example": "import trinity\nx, y = trinity.mainWindow.GetCursorPos()\ndirection, start = trinity.device.GetPickRayFromViewport(x, y, trinity.device.viewport,\n                                                         trinity.GetViewTransform(), trinity.GetProjectionTransform())\nprint('ray from %s towards %s' % (start, direction))"
+    },
+    {
+     "why": null,
+     "name": "DoesD3DDeviceExist",
+     "example": "import trinity\nprint('device ready: %s' % trinity.device.DoesD3DDeviceExist())"
+    },
+    {
+     "why": null,
+     "name": "RefreshDeviceResources",
+     "example": "import trinity\ntrinity.device.RefreshDeviceResources()  # releases and recreates every GPU resource\nprint(trinity.device.DoesD3DDeviceExist())"
+    },
+    {
+     "why": null,
+     "name": "GetRenderContext",
+     "example": "import trinity\nbackBuffer = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nprint('%dx%d' % (backBuffer.width, backBuffer.height))"
+    },
+    {
+     "why": null,
+     "name": "GetRenderingPlatformID",
+     "example": "import trinity\nprint('%s (id %d)' % (trinity.platformInfo.platformName, trinity.device.GetRenderingPlatformID()))"
+    },
+    {
+     "why": null,
+     "name": "SetRenderJobs",
+     "example": "import trinity\ntrinity.device.SetRenderJobs(trinity.renderJobs)  # what the trinity package does at start-up\nprint('%d recurring jobs' % len(trinity.renderJobs.recurring))"
+    },
+    {
+     "why": null,
+     "name": "SupportsRenderTargetFormat",
+     "example": "import trinity\nfor name in ('R16G16B16A16_FLOAT', 'R11G11B10_FLOAT', 'R32G32B32A32_FLOAT'):  # change\n    fmt = getattr(trinity.PIXEL_FORMAT, name)\n    print('%s: %s' % (name, trinity.device.SupportsRenderTargetFormat(fmt)))"
+    },
+    {
+     "why": null,
+     "name": "IsVariableRefreshRateSupported",
+     "example": "import trinity\nprint('G-Sync / FreeSync: %s' % trinity.device.IsVariableRefreshRateSupported())"
+    },
+    {
+     "why": null,
+     "name": "SetUpscaling",
+     "example": "import trinity\ntrinity.device.SetUpscaling(trinity.UPSCALING_TECHNIQUE.FSR3,  # change: technique\n                            trinity.UPSCALING_SETTING.QUALITY, False)\nprint(trinity.device.upscalingTechnique, trinity.device.upscalingSetting)"
+    },
+    {
+     "why": null,
+     "name": "CreateUpscalingContext",
+     "example": "import trinity\ndev = trinity.device\nctx = dev.CreateUpscalingContext(dev.width, dev.height, trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT,\n                                 trinity.DEPTH_STENCIL_FORMAT.D24S8, False)\nprint('render at %s for a %dx%d display' % (dev.GetRenderResolution(ctx), dev.width, dev.height))\ndev.DeleteUpscalingContext(ctx)"
+    },
+    {
+     "why": null,
+     "name": "DeleteUpscalingContext",
+     "example": "import trinity\ndev = trinity.device\nctx = dev.CreateUpscalingContext(1920, 1080, trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT,\n                                 trinity.DEPTH_STENCIL_FORMAT.D24S8, False)\ndev.DeleteUpscalingContext(ctx)  # release it once the render job is gone"
+    },
+    {
+     "why": null,
+     "name": "UpdateAvailableUpscalingTechniques",
+     "example": "import trinity\ntrinity.device.UpdateAvailableUpscalingTechniques()\nprint('%d techniques available' % len(trinity.device.supportedUpscalingTechniques))"
+    },
+    {
+     "why": null,
+     "name": "GetUpscalingInfo",
+     "example": "import trinity\ninfo = trinity.device.GetUpscalingInfo()\nprint('technique %s, frame generation %s' % (info['technique'], info['frameGeneration']))"
+    },
+    {
+     "why": null,
+     "name": "GetRenderResolution",
+     "example": "import trinity\ndev = trinity.device\nctx = dev.CreateUpscalingContext(3840, 2160, trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT,  # change: display size\n                                 trinity.DEPTH_STENCIL_FORMAT.D24S8, False)\nprint('internal resolution: %s' % (dev.GetRenderResolution(ctx),))\ndev.DeleteUpscalingContext(ctx)"
+    },
+    {
+     "why": null,
+     "name": "SupportsRaytracing",
+     "example": "import trinity\nprint('ray tracing: %s' % trinity.device.SupportsRaytracing())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrect = trinity.TriRect(0, 0, 256, 128)  # left, top, right, bottom\nprint('%dx%d' % (rect.right - rect.left, rect.bottom - rect.top))",
+   "name": "TriRect",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrect = trinity.TriRect(10, 20, 330, 260)  # change: left, top, right, bottom\nprint(rect.left, rect.top, rect.right, rect.bottom)"
+    },
+    {
+     "why": null,
+     "name": "SetRect",
+     "example": "import trinity\nrect = trinity.TriRect()\nrect.SetRect(0, 0, trinity.device.width // 2, trinity.device.height)  # change: left half of the screen\nprint(rect.right, rect.bottom)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nsettings = trinity.settings  # the engine-wide TriSettings instance\nprint(settings.GetValue('eveSpaceObjectTrailsEnabled'))",
+   "name": "TriSettings",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValue",
+     "example": "import trinity\nsettings = trinity.settings\nprint(settings.GetValue('eveSpaceSceneGammaBrightness'))  # change: setting name"
+    },
+    {
+     "why": null,
+     "name": "SetValue",
+     "example": "import trinity\nsettings = trinity.settings\nsettings.SetValue('eveSpaceObjectTrailsEnabled', False)  # change: True brings the trails back\nprint(settings.GetValue('eveSpaceObjectTrailsEnabled'))"
+    },
+    {
+     "why": "called by Python for repr(settings); there is nothing to call directly",
+     "name": "__repr__",
+     "example": null
+    }
+   ]
+  }
+ ],
+ "sub": "Core-Render"
+}

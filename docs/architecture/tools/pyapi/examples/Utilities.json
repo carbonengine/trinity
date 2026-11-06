@@ -1,0 +1,11 @@
+{
+ "sub": "Utilities",
+ "classes": [
+  {
+   "name": "Range",
+   "usage": "import trinity\nr = trinity.Range()  # every property is read-only from Python; C++ owners fill it in\nprint('center %s, range %s..%s, uniform %s' % (r.centerPoint, r.minRangePoint, r.maxRangePoint, r.isUniform))",
+   "methods": [],
+   "attributes": []
+  }
+ ]
+}

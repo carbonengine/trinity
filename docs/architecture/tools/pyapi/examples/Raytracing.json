@@ -1,0 +1,15 @@
+{
+ "classes": [
+  {
+   "usage": "import trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\n# Tr2RaytracingGeometry is built by the engine per mesh once the scene has a raytracing manager;\n# scripts never create or read it directly, so check the manager instead\nprint(scene.raytracingManager is not None)",
+   "name": "Tr2RaytracingGeometry",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.raytracingManager is None:\n    scene.raytracingManager = trinity.Tr2RaytracingManager()\nrt = scene.raytracingManager\nrt.sunAngle = 0.02  # change: penumbra width of raytraced sun shadows\nrt.applyDenoiser = True\nprint(rt.sunAngle, rt.denoiser)",
+   "name": "Tr2RaytracingManager",
+   "methods": []
+  }
+ ],
+ "sub": "Raytracing"
+}

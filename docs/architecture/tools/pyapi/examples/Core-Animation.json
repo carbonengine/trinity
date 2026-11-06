@@ -1,0 +1,458 @@
+{
+ "sub": "Core-Animation",
+ "classes": [
+  {
+   "name": "GrannyBoneOffset",
+   "usage": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\noffset = anim.boneOffset  # every Tr2GrannyAnimation owns one\noffset.SetOffset('Head', 0.0, 0.05, 0.0)\nprint(offset)",
+   "methods": [
+    {
+     "name": "SetOffset",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\n# move the jaw joint 1 cm down, applied after the animation pose\nanim.boneOffset.SetOffset('fj_jaw', 0.0, -0.01, 0.0)  # change: x, y, z offset\nprint('jaw offset set on %s' % anim.resPath)",
+     "why": null
+    },
+    {
+     "name": "SetRotation",
+     "example": "import math\nimport trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nangle = math.radians(20.0)  # change: tilt angle in degrees\n# quaternion components in x, y, z, w order: 20 degrees about the x axis\nanim.boneOffset.SetRotation('Head', math.sin(angle / 2), 0.0, 0.0, math.cos(angle / 2))\nprint('Head tilted by %.1f degrees' % math.degrees(angle))",
+     "why": null
+    },
+    {
+     "name": "ClearTransforms",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.boneOffset.SetOffset('Head', 0.0, 0.05, 0.0)\nanim.boneOffset.ClearTransforms()  # drops every offset and rotation again\nprint('bone offsets cleared')",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2BindingVector3",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\ndelta = ship.positionDelta  # a Tr2BindingVector3 the ship updates every frame\nprint(delta.value)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2DynamicBinding",
+   "usage": "import trinity\neffect = trinity.EveMultiEffect()\ncs = trinity.TriCurveSet()\ncs.name = 'play_start'\neffect.curveSets.append(cs)\nbinding = trinity.Tr2DynamicBinding()\nbinding.sourceObjectPath = 'play_start'  # paths are resolved inside the owning EveMultiEffect\nbinding.sourceObjectAttribute = 'scale'\neffect.bindings.append(binding)\neffect.Rebind()\nprint(binding.isSourceValid, binding.isDestinationValid)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2ExpressionTermInfo",
+   "usage": "import trinity\nexpression = trinity.Tr2CurveScalarExpression()\nfor term in expression.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)",
+   "methods": [
+    {
+     "name": "GetArguments",
+     "example": "import trinity\nexpression = trinity.Tr2CurveScalarExpression()\nfor term in expression.GetExpressionTermInfo():\n    # a function term lists the argument names it takes\n    print('%s(%s)' % (term.name, ', '.join(term.GetArguments())))",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2ExternalParameter",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nfor param in ship.externalParameters:\n    print(param.name, param.destinationAttribute, param.valid)",
+   "methods": [
+    {
+     "name": "GetValue",
+     "example": "import trinity\nlight = trinity.Tr2PointLight()\nlight.brightness = 3.0\nparam = trinity.Tr2ExternalParameter()\nparam.destinationObject = light\nparam.destinationAttribute = 'brightness'\nprint(param.valid, param.GetValue())",
+     "why": null
+    },
+    {
+     "name": "SetValue",
+     "example": "import trinity\nlight = trinity.Tr2PointLight()\nparam = trinity.Tr2ExternalParameter()\nparam.name = 'LightBrightness'\nparam.destinationObject = light\nparam.destinationAttribute = 'brightness'\nparam.SetValue(4.0)  # change: written straight into light.brightness\nprint(light.brightness)",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "destinationAttribute",
+     "example": "import trinity\nlight = trinity.Tr2PointLight()\nparam = trinity.Tr2ExternalParameter()\nparam.destinationObject = light\nparam.destinationAttribute = 'color.r'  # '.x/.y/.z/.w' or '.r/.g/.b/.a' targets one component\nparam.SetValue(0.25)\nprint(light.color)"
+    }
+   ]
+  },
+  {
+   "name": "Tr2GStateAnimation",
+   "usage": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(anim.GetTopLevelStateNodeNames())\nprint(anim.GetTopLevelParameterNodeNames())",
+   "methods": [
+    {
+     "name": "TogglePauseAnimations",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.TogglePauseAnimations(True)  # change: False resumes playback\nprint('paused at %.2f' % anim.GetAnimationTime())",
+     "why": null
+    },
+    {
+     "name": "LoadModelFromGstate",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.LoadModelFromGstate()  # loads the model the .gsf names; a no-op once resPath is set\nprint(anim.resPath)",
+     "why": null
+    },
+    {
+     "name": "GetGStateAnimFileRefPaths",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor path in anim.GetGStateAnimFileRefPaths():\n    print(path)",
+     "why": null
+    },
+    {
+     "name": "GetTopLevelNodeNames",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(anim.GetTopLevelNodeNames())",
+     "why": null
+    },
+    {
+     "name": "GetTopLevelParameterNodeNames",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor node in anim.GetTopLevelParameterNodeNames():\n    print(node, anim.GetParameters(node))",
+     "why": null
+    },
+    {
+     "name": "GetTopLevelStateNodeNames",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(anim.GetTopLevelStateNodeNames())",
+     "why": null
+    },
+    {
+     "name": "GetParameters",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(anim.GetParameters('Controls'))  # change: another parameter node name",
+     "why": null
+    },
+    {
+     "name": "GetParameterRange",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nlow, high = anim.GetParameterRange('Controls', 'HeadYaw')\nprint('HeadYaw goes from %s to %s' % (low, high))",
+     "why": null
+    },
+    {
+     "name": "GetActiveMachineElementName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint('active: %s' % anim.GetActiveMachineElementName())",
+     "why": null
+    },
+    {
+     "name": "GetStartStateIdx",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nstates = anim.GetTopLevelStateNodeNames()\nprint('starts in %s' % states[anim.GetStartStateIdx()])",
+     "why": null
+    },
+    {
+     "name": "SetStartStateIdx",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.SetStartStateIdx(0)  # change: index into GetTopLevelStateNodeNames()\nprint(anim.GetStartStateIdx())",
+     "why": null
+    },
+    {
+     "name": "SetStartStateByName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nstate = anim.GetTopLevelStateNodeNames()[0]  # change: pick another state\nanim.SetStartStateByName(state)\nprint(anim.GetStartStateIdx())",
+     "why": null
+    },
+    {
+     "name": "RequestChangeToState",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nstate = anim.GetTopLevelStateNodeNames()[-1]  # change: target state\nprint('will change: %s' % anim.RequestChangeToState(state))",
+     "why": null
+    },
+    {
+     "name": "ForceChangeToState",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nstate = anim.GetTopLevelStateNodeNames()[-1]  # change: target state\nanim.ForceChangeToState(state)\nprint(anim.GetActiveMachineElementName())",
+     "why": null
+    },
+    {
+     "name": "StartTransitionByName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nok = anim.StartTransitionByName('ToCloseup')  # change: a transition name in the .gsf\nprint('transition started: %s' % ok)",
+     "why": null
+    },
+    {
+     "name": "GetParameter",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nindex = anim.GetParameterIndexByName('Controls', 'HeadYaw')\nprint(anim.GetParameter('Controls', index))",
+     "why": null
+    },
+    {
+     "name": "SetParameter",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nindex = anim.GetParameterIndexByName('Controls', 'HeadYaw')\nanim.SetParameter('Controls', index, 0.8)  # change: snaps to this value\nprint(anim.GetParameter('Controls', index))",
+     "why": null
+    },
+    {
+     "name": "RequestParameter",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nindex = anim.GetParameterIndexByName('Controls', 'HeadPitch')\nanim.RequestParameter('Controls', index, 0.2)  # change: blends towards this value",
+     "why": null
+    },
+    {
+     "name": "RequestParameterByName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.RequestParameterByName('Controls', 'HeadYaw', 0.3)  # change: target value\nprint(anim.GetParameterByName('Controls', 'HeadYaw'))",
+     "why": null
+    },
+    {
+     "name": "GetParameterByName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor name in ('HeadYaw', 'HeadPitch', 'CloseupToggle'):\n    print(name, anim.GetParameterByName('Controls', name))",
+     "why": null
+    },
+    {
+     "name": "GetParameterIndexByName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(anim.GetParameterIndexByName('Controls', 'CloseupToggle'))",
+     "why": null
+    },
+    {
+     "name": "IsFullyLoaded",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nprint('ready to instantiate: %s' % anim.IsFullyLoaded())",
+     "why": null
+    },
+    {
+     "name": "InstantiateCharacter",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()  # binds the state machine; call before any state or parameter query\nprint('%d parameters' % len(anim.parameters))",
+     "why": null
+    },
+    {
+     "name": "ResetParamsToDefault",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.SetParameter('Controls', anim.GetParameterIndexByName('Controls', 'HeadYaw'), 1.0)\nanim.ResetParamsToDefault()\nprint(anim.GetParameterByName('Controls', 'HeadYaw'))",
+     "why": null
+    },
+    {
+     "name": "GetAnimationTime",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint('state machine time: %.3f' % anim.GetAnimationTime())",
+     "why": null
+    },
+    {
+     "name": "StartScrub",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()  # freezes playback at scrub offset 0\nanim.SetScrubOffset(500.0)\nprint(anim.GetScrubOffset())",
+     "why": null
+    },
+    {
+     "name": "ClearScrub",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()\nanim.SetScrubOffset(250.0)\nanim.ClearScrub()  # back to normal playback",
+     "why": null
+    },
+    {
+     "name": "PlayFromScrub",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()\nanim.SetScrubOffset(1000.0)  # change: start point in ms\nanim.PlayFromScrub()",
+     "why": null
+    },
+    {
+     "name": "StopPlayFromScrub",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()\nanim.PlayFromScrub()\nanim.StopPlayFromScrub()  # holds at the current scrub time\nprint(anim.GetScrubOffset())",
+     "why": null
+    },
+    {
+     "name": "GetScrubOffset",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()\nanim.SetScrubOffset(750.0)\nprint('scrubbed to %.0f ms' % anim.GetScrubOffset())",
+     "why": null
+    },
+    {
+     "name": "SetScrubOffset",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nanim.StartScrub()\nanim.SetScrubOffset(1500.0)  # change: time in milliseconds",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "gStateResPath",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'  # change: Male instead of Female\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nprint(anim.resPath)  # filled in from the model named in the .gsf"
+    }
+   ]
+  },
+  {
+   "name": "Tr2GStateParameter",
+   "usage": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor param in anim.parameters:\n    print(param.nodename, param.name, param.value)",
+   "methods": [
+    {
+     "name": "SetName",
+     "example": "import trinity\nparam = trinity.Tr2GStateParameter()\nparam.SetNodeName('Controls')\nparam.SetName('HeadYaw')  # change: a parameter on that node\nprint(param.GetNodeName(), param.GetName())",
+     "why": null
+    },
+    {
+     "name": "SetValue",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor param in anim.parameters:\n    if param.GetNodeName() == 'Controls' and param.GetName() == 'HeadYaw':\n        param.SetValue(0.75)  # change: new head yaw",
+     "why": null
+    },
+    {
+     "name": "GetName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint([param.GetName() for param in anim.parameters])",
+     "why": null
+    },
+    {
+     "name": "GetValue",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nfor param in anim.parameters:\n    print('%s = %.3f' % (param.GetName(), param.GetValue()))",
+     "why": null
+    },
+    {
+     "name": "SetNodeName",
+     "example": "import trinity\nparam = trinity.Tr2GStateParameter()\nparam.SetNodeName('Controls')  # change: parameter node in the .gsf\nparam.SetName('CloseupToggle')\nprint(param.GetNodeName())",
+     "why": null
+    },
+    {
+     "name": "GetNodeName",
+     "example": "import blue\nimport trinity\nanim = trinity.Tr2GStateAnimation()\nanim.gStateResPath = 'res:/Animation/CharacterCreatorV2/GState/CharacterCreator_Gstate_Female_Master.gsf'\nwhile not anim.IsFullyLoaded():\n    blue.synchro.Yield()\nanim.InstantiateCharacter()\nprint(sorted(set(param.GetNodeName() for param in anim.parameters)))",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2GrannyAnimation",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nanim = ship.animationUpdater  # every space object owns one\nprint(anim.GetAnimationNames())",
+   "methods": [
+    {
+     "name": "PlayAnimation",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nnames = ship.animationUpdater.GetAnimationNames()\nprint(names)  # empty for hulls without animation\nif names:\n    ship.animationUpdater.PlayAnimation(names[0])  # change: another clip name",
+     "why": null
+    },
+    {
+     "name": "PlayAnimationEx",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nnames = ship.animationUpdater.GetAnimationNames()\nif names:\n    # loop forever (0), start after 0.5 s, at double speed\n    ship.animationUpdater.PlayAnimationEx(names[0], 0, 0.5, 2.0)  # change: loops, delay, speed",
+     "why": null
+    },
+    {
+     "name": "ChainAnimation",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nnames = ship.animationUpdater.GetAnimationNames()\nif len(names) > 1:\n    ship.animationUpdater.PlayAnimationEx(names[0], 1, 0.0, 1.0)\n    ship.animationUpdater.ChainAnimation(names[1])  # starts when names[0] has finished",
+     "why": null
+    },
+    {
+     "name": "ChainAnimationEx",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nanim = ship.animationUpdater\nif 'NormalLoop' in anim.GetAnimationNames():\n    anim.ChainAnimationEx('NormalLoop', 0, 0.0, 1.0)  # change: loops (0 = forever), delay, speed",
+     "why": null
+    },
+    {
+     "name": "TogglePauseAnimations",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.animationUpdater.TogglePauseAnimations(True)  # change: False resumes\nprint('animations paused on %s' % ship.name)",
+     "why": null
+    },
+    {
+     "name": "EndAnimation",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.animationUpdater.EndAnimation()  # stops at the end of the current loop\nprint('ending animation on %s' % ship.name)",
+     "why": null
+    },
+    {
+     "name": "ClearAnimations",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.animationUpdater.ClearAnimations()  # stops everything immediately\nprint('animations cleared on %s' % ship.name)",
+     "why": null
+    },
+    {
+     "name": "StopAnimations",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.animationUpdater.StopAnimations(2.0)  # change: seconds until playing and queued clips stop\nprint('stopping in 2 s')",
+     "why": null
+    },
+    {
+     "name": "PlayLayerAnimation",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nanim.AddSecondaryResPath('res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Idle_Additive_FullBody.cmf')\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('idle', 1.0)\nanim.AddAnimationLayerAllBones('idle')\nclip = anim.GetSecondaryAnimationName('res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Idle_Additive_FullBody.cmf', 0)\nok = anim.PlayLayerAnimation('idle', clip, True, 0, 0.0, 1.0, False)  # change: speed\nprint('playing %s on layer idle: %s' % (clip, ok))",
+     "why": null
+    },
+    {
+     "name": "AddAnimationLayer",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('face', 0.5)  # change: blend weight of the new layer\nprint(anim.GetLayerWeight('face'))",
+     "why": null
+    },
+    {
+     "name": "AddAnimationLayerBone",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('face', 1.0)\nfor bone in ('fj_jaw', 'fj_lip_cornerLeft', 'fj_lip_cornerRight'):  # change: joints this layer drives\n    anim.AddAnimationLayerBone('face', bone)",
+     "why": null
+    },
+    {
+     "name": "AddAnimationLayerAllBones",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('body', 1.0)\nanim.AddAnimationLayerAllBones('body')  # the layer drives the whole skeleton\nprint(anim.GetLayerWeight('body'))",
+     "why": null
+    },
+    {
+     "name": "GetLayerWeight",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('idle', 0.25)\nprint('idle layer weight: %.2f' % anim.GetLayerWeight('idle'))",
+     "why": null
+    },
+    {
+     "name": "SetLayerWeight",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('idle', 1.0)\nanim.SetLayerWeight('idle', 0.0)  # change: 0.0 mutes the layer, 1.0 full strength\nprint(anim.GetLayerWeight('idle'))",
+     "why": null
+    },
+    {
+     "name": "SetLayerControlParam",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nanim.AddSecondaryResPath('res:/Animation/PortraitCreator/Female/Common/Util_BrowLeftUp.cmf')\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('brow', 1.0)\nanim.AddAnimationLayerAllBones('brow')\nanim.PlayLayerAnimation('brow', anim.GetSecondaryAnimationName('res:/Animation/PortraitCreator/Female/Common/Util_BrowLeftUp.cmf', 0), True, 0, 0.0, 0.0, False)\nanim.SetLayerControlParam('brow', 0.8)  # change: 0.0 = first frame, 1.0 = last frame of the pose clip",
+     "why": null
+    },
+    {
+     "name": "SetLayerControlParamSkewRate",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('brow', 1.0)\nanim.SetLayerControlParamSkewRate('brow', 0.5)  # change: control units per second; 0 jumps instantly\nanim.SetLayerControlParam('brow', 1.0)  # now eases towards 1.0 over two seconds",
+     "why": null
+    },
+    {
+     "name": "AimBone",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\n# point the head's +z axis at a world-space target\nanim.AimBone('Head', 0.0, 1.6, 2.0, 0.0, 0.0, 1.0)  # change: target x, y, z\nprint('aiming Head')",
+     "why": null
+    },
+    {
+     "name": "DisableAimBone",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AimBone('Head', 0.0, 1.6, 2.0, 0.0, 0.0, 1.0)\nanim.DisableAimBone()  # the head follows the animation again",
+     "why": null
+    },
+    {
+     "name": "SetAdditiveBlendMode",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nanim.SetAdditiveBlendMode(True)  # change: False averages the layer poses instead\nprint(anim.GetAdditiveBlendMode())",
+     "why": null
+    },
+    {
+     "name": "GetAdditiveBlendMode",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nprint('layers are added: %s' % anim.GetAdditiveBlendMode())",
+     "why": null
+    },
+    {
+     "name": "RemoveAnimationLayerBone",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('body', 1.0)\nanim.AddAnimationLayerAllBones('body')\nfor bone in ('Head', 'Neck'):  # change: joints another layer should own\n    anim.RemoveAnimationLayerBone('body', bone)",
+     "why": null
+    },
+    {
+     "name": "ClearAnimationLayers",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nanim.AddAnimationLayer('face', 1.0)\nanim.ClearAnimationLayers()  # removes every layer added with AddAnimationLayer\nprint('layers cleared')",
+     "why": null
+    },
+    {
+     "name": "AddSecondaryResPath",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nanim.AddSecondaryResPath('res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Idle_Additive_FullBody.cmf')  # change: another clip file with the same joint names\ntrinity.WaitForResourceLoads()\nprint(anim.GetSecondaryAnimationName('res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Idle_Additive_FullBody.cmf', 0))",
+     "why": null
+    },
+    {
+     "name": "GetSecondaryAnimationName",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\nanim.AddSecondaryResPath('res:/Animation/PortraitCreator/Female/Common/Util_BrowLeftUp.cmf')\ntrinity.WaitForResourceLoads()\nprint(anim.GetSecondaryAnimationName('res:/Animation/PortraitCreator/Female/Common/Util_BrowLeftUp.cmf', 0))  # change: index of the clip in that file",
+     "why": null
+    },
+    {
+     "name": "GetAnimationNames",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nfor name in ship.animationUpdater.GetAnimationNames():\n    print(name)",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "animationEnabled",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.animationUpdater.animationEnabled = False  # change: True resumes the animation update"
+    },
+    {
+     "name": "resPath",
+     "example": "import trinity\nanim = trinity.Tr2GrannyAnimation()\nanim.resPath = 'res:/Animation/PortraitCreator/Female/CharacterCreation/Portrait_Pose_Base1.cmf'\ntrinity.WaitForResourceLoads()\nprint(anim.GetAnimationNames())  # change resPath to another .cmf clip file"
+    }
+   ]
+  },
+  {
+   "name": "Tr2PyValueBinding",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nclass Readout(object):\n    value = 0.0\nreadout = Readout()\ncurve = trinity.TriPerlinCurve()\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\nbinding = trinity.CreatePythonBinding(cs, curve, 'value', readout, 'value')  # a Tr2PyValueBinding\nsceneutils.FindScene().curveSets.append(cs)\ncs.Play()\nprint(binding.isValid, readout.value)  # read readout.value again a few frames later",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2TextureAnimation",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nfor obj in sceneutils.FindScene().objects:\n    for child in getattr(obj, 'effectChildren', []):\n        if isinstance(child, trinity.EveChildCloud2) and child.animation:\n            print(child.name, child.animation.resPath, child.animation.fps)",
+   "methods": [
+    {
+     "name": "RestartAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nfor obj in sceneutils.FindScene().objects:\n    for child in getattr(obj, 'effectChildren', []):\n        if isinstance(child, trinity.EveChildCloud2) and child.animation:\n            child.animation.RestartAnimation()  # back to frame 0\n            print('restarted %s' % child.name)",
+     "why": null
+    },
+    {
+     "name": "GetChannelNames",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nfor obj in sceneutils.FindScene().objects:\n    for child in getattr(obj, 'effectChildren', []):\n        if isinstance(child, trinity.EveChildCloud2) and child.animation:\n            # these names go into a Tr2TextureAnimationParameter's channel attribute\n            print(child.name, child.animation.GetChannelNames())",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "TriObserverLocal",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nobserver = trinity.TriObserverLocal()\nobserver.name = 'nose'\nobserver.position = (0.0, 0.0, 200.0)  # change: local position the audio follows\nship.observers.append(observer)  # set observer.observer to an audio emitter to hear it",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "TriValueBinding",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nlight = trinity.Tr2PointLight()\nlight.radius = 400.0\ncurve = trinity.TriPerlinCurve()  # change: any curve with a value\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\nbinding = trinity.CreateBinding(cs, curve, 'value', light, 'brightness')  # a TriValueBinding\nsceneutils.FindScene().curveSets.append(cs)\ncs.Play()\nprint(binding.isValid)  # light.brightness now flickers with the noise curve",
+   "methods": [],
+   "attributes": [
+    {
+     "name": "scale",
+     "example": "import trinity\ncurve = trinity.TriPerlinCurve()\nlight = trinity.Tr2PointLight()\nbinding = trinity.CreateBinding(None, curve, 'value', light, 'brightness')\nbinding.scale = 10.0  # change: the bound value is multiplied by this before it is written\nprint(binding.isValid)"
+    }
+   ]
+  }
+ ]
+}

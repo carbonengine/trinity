@@ -1,0 +1,150 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.bloom is None:\n    pp.bloom = trinity.Tr2PPBloomEffect()\npp.bloom.brightness = 2.0  # change: bloom strength\npp.bloom.luminanceThreshold = 0.8  # change: luminance threshold for bloom\nprint('steps=%d sizeScale=%.2f' % (pp.bloom.steps, pp.bloom.sizeScale))",
+   "attributes": [
+    {
+     "name": "step1Tint",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nbloom = sceneutils.FindScene().postprocess.bloom\nbloom.step1Tint = (1.0, 0.6, 0.3)  # change: tint of the tightest bloom step (RGB)\nprint([bloom.step1Size, bloom.step2Size, bloom.step3Size])"
+    }
+   ],
+   "name": "Tr2PPBloomEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.colorCorrection is None:\n    pp.colorCorrection = trinity.Tr2PPColorCorrectionEffect()\ncc = pp.colorCorrection\ncc.colorSaturation = 1.3  # change: 1.0 leaves saturation unchanged\ncc.whiteTemperature = 5500.0  # change: white-balance temperature\ncc.colorGain = (1.0, 0.95, 0.9)\nprint(cc.colorContrast)",
+   "attributes": [],
+   "name": "Tr2PPColorCorrectionEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.depthOfField is None:\n    pp.depthOfField = trinity.Tr2PPDepthOfFieldEffect()\ndof = pp.depthOfField\ndof.focalDistance = 5000.0  # change: distance kept in focus\ndof.bokehShape = trinity.BokehShapeType.Hexagon  # change: Disk, Triangle, Heart\nprint('focal length %.1f, scale %.2f' % (dof.focalLength, dof.scale))",
+   "attributes": [],
+   "name": "Tr2PPDepthOfFieldEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.desaturate is None:\n    pp.desaturate = trinity.Tr2PPDesaturateEffect()\npp.desaturate.intensity = 0.8  # change: strength of the desaturation\npp.desaturate.display = True\nprint(pp.desaturate.intensity)",
+   "attributes": [],
+   "name": "Tr2PPDesaturateEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nexposure = pp.dynamicExposure\nif exposure is not None:\n    exposure.adjustment = 0.5  # change: exposure offset (Graphite's exposure slider sets this)\n    exposure.minExposure, exposure.maxExposure = -2.0, 2.0\n    print('influence %.2f, speed up %.2f' % (exposure.influence, exposure.increaseSpeed))",
+   "attributes": [
+    {
+     "name": "debug",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nexposure = sceneutils.FindScene().postprocess.dynamicExposure\nexposure.debug = True  # change: False hides the exposure debug output"
+    }
+   ],
+   "name": "Tr2PPDynamicExposureEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nfor name in ('bloom', 'fog', 'vignette', 'filmGrain', 'taa', 'tonemapping'):\n    effect = getattr(pp, name)  # every member effect is a Tr2PPEffect\n    if effect is not None:\n        print('%s display=%s active=%s' % (name, effect.display, effect.active))",
+   "attributes": [
+    {
+     "name": "display",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess\npp.filmGrain.display = False  # change: any effect of the post process; True shows it again"
+    }
+   ],
+   "name": "Tr2PPEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.fade is None:\n    pp.fade = trinity.Tr2PPFadeEffect()\npp.fade.color = (0.0, 0.0, 0.0, 1.0)  # change: fade colour\npp.fade.intensity = 0.5  # change: fade strength\nprint(pp.fade.intensity)",
+   "attributes": [],
+   "name": "Tr2PPFadeEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.filmGrain is None:\n    pp.filmGrain = trinity.Tr2PPFilmGrainEffect()\ngrain = pp.filmGrain\ngrain.intensity = 0.3  # change: grain strength\ngrain.grainSize = 1.5\ngrain.colored = True\nprint('density %.2f contrast %.2f' % (grain.grainDensity, grain.grainContrast))",
+   "attributes": [],
+   "name": "Tr2PPFilmGrainEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.fog is None:\n    pp.fog = trinity.Tr2PPFogEffect()\npp.fog.color = (0.4, 0.5, 0.7, 1.0)  # change: fog colour\npp.fog.intensity = 0.6\npp.fog.display = True\nprint('blend distances %.0f %.0f %.0f' % (pp.fog.blendDistance0, pp.fog.blendDistance1, pp.fog.blendDistance2))",
+   "attributes": [
+    {
+     "name": "backgroundOcclusion",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nfog = sceneutils.FindScene().postprocess.fog\nprint(fog.backgroundOcclusion)\nfog.backgroundOcclusion = 0.0  # change: background occlusion amount"
+    }
+   ],
+   "name": "Tr2PPFogEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.genericEffect is None:\n    pp.genericEffect = trinity.Tr2PPGenericEffect()\ngeneric = pp.genericEffect\ngeneric.effect = trinity.Tr2Effect()\ngeneric.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/PostProcess/ColorDownFilter4.fx'  # change: your .fx\ngeneric.executionSlot = trinity.Tr2PostProcessExecutionSlot.AFTER_TONEMAP  # change: BEFORE_UPSCALING\nprint(generic.quality)",
+   "attributes": [],
+   "name": "Tr2PPGenericEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.godRays is None:\n    pp.godRays = trinity.Tr2PPGodRaysEffect()\npp.godRays.godRayColor = (1.0, 0.9, 0.7, 1.0)  # change: ray colour\npp.godRays.intensity = 1.5\nprint(pp.godRays.noiseTexturePath)",
+   "attributes": [],
+   "name": "Tr2PPGodRaysEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.lut is None:\n    pp.lut = trinity.Tr2PPLutEffect()\npp.lut.influence = 0.5  # change: LUT influence\nprint('%s, %d extra LUTs' % (pp.lut.path, len(pp.luts)))",
+   "attributes": [],
+   "name": "Tr2PPLutEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.signalLoss is None:\n    pp.signalLoss = trinity.Tr2PPSignalLossEffect()\npp.signalLoss.strength = 0.7  # change: signal-loss strength\npp.signalLoss.display = True\nprint(pp.signalLoss.strength)",
+   "attributes": [],
+   "name": "Tr2PPSignalLossEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.taa is None:\n    pp.taa = trinity.Tr2PPTaaEffect()\npp.taa.quality = trinity.TaaQuality.High  # change: TAA_LOW, TAA_MEDIUM\npp.taa.debug = getattr(trinity.TaaDebug, 'Motion Vectors')  # change: TAA_DEBUG_OFF hides the overlay\nprint(pp.taa.earlyOutThreshold)",
+   "attributes": [],
+   "name": "Tr2PPTaaEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.tonemapping is None:\n    pp.tonemapping = trinity.Tr2PPTonemappingEffect()\ntm = pp.tonemapping\ntm.toe = 0.6  # change: shape of the dark end of the curve\ntm.shoulder = 0.25  # change: shape of the bright end\nprint('method %d, white clip %.2f' % (tm.method, tm.whiteClip))",
+   "attributes": [],
+   "name": "Tr2PPTonemappingEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp.vignette is None:\n    pp.vignette = trinity.Tr2PPVignetteEffect()\npp.vignette.color = (0.0, 0.0, 0.0, 1.0)\npp.vignette.intensity = 0.8  # change: darkening at the screen edge\npp.vignette.opacity = 1.0\nprint(pp.vignette.shapePath)",
+   "attributes": [],
+   "name": "Tr2PPVignetteEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npp = trinity.Tr2PostProcess()  # the older stage-list post process\nstage = trinity.Tr2Effect()\nstage.effectFilePath = 'res:/Graphics/Effect/Managed/Space/PostProcess/ColorDownFilter4.fx'  # change: your .fx\npp.stages.append(stage)\nprint('%d stages' % len(pp.stages))",
+   "attributes": [],
+   "name": "Tr2PostProcess",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\npp = sceneutils.FindScene().postprocess  # the space scene's Tr2PostProcess2\nif pp is None:\n    pp = sceneutils.FindScene().postprocess = trinity.Tr2PostProcess2()\npp.sharpeningStrength = 0.5  # change: sharpening strength\nprint([n for n in ('bloom', 'fog', 'lut', 'vignette', 'taa') if getattr(pp, n) is not None])",
+   "attributes": [],
+   "name": "Tr2PostProcess2",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nattrs = trinity.Tr2PostProcessAttributes()\nattrs.saturationEnabled = True  # switch the saturation override on\nattrs.saturation = 0.2  # change: the target saturation inside the volume\nattrs.priority = trinity.Tr2PostProcessPriority.High\nvolume = trinity.EveChildPostProcessVolume()\nvolume.postProcessAttributes = attrs\nprint(volume.postProcessAttributes.saturation)",
+   "attributes": [
+    {
+     "name": "intensity",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\ncombined = sceneutils.FindScene().combinedPostProcessAttributes  # the blended attributes the scene uses now\nprint('intensity %.2f saturation %.2f' % (combined.intensity, combined.saturation))"
+    }
+   ],
+   "name": "Tr2PostProcessAttributes",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nrenderer = trinity.Tr2PostProcessRenderer()\nrenderer.quality = trinity.PostProcessQuality.Medium  # change: LOW, HIGH\ndriver = trinity.EveSpaceSceneRenderDriver()\ndriver.postProcess = renderer  # the driver's post-process renderer\nprint('%s %s' % (renderer.quality, renderer.useNewBloom))",
+   "attributes": [],
+   "name": "Tr2PostProcessRenderer",
+   "methods": []
+  }
+ ],
+ "sub": "PostProcess"
+}

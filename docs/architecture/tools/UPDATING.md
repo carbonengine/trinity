@@ -157,3 +157,78 @@ consecutive sequence message between steps of different subsystems counts one ha
 flows into the control-flow explorer and lists the flows through a subsystem. `tools/controlflow/audit.js` is therefore a
 module too (exports FLOWS / resolve / loadFiles; the report still runs when executed directly). Unclassified files (a dozen flat `trinity/*` helpers: StdAfx, version, resource.h, …) and unresolved
 includes (vendor / generated headers) are listed in the page's start panel, not drawn.
+
+## Python API surface (`docs/architecture/trinity-python-api.html`, added 2026-11-05)
+
+A fourth page: everything Trinity exposes to Python, grouped by subsystem — classes with their attributes (member, type,
+flags R / W / P persisted / N notify / H hidden / E enum, doc), properties, methods, mapped interfaces and the exposure
+inherited through `EXPOSURE_CHAINTO`, the module-level `MAP_FUNCTION`s, the registered enums, the
+`BLUE_DEFINE_EXCEPTION`s, the singletons and helpers of the `trinity` Python package (`trinity.device`, `trinity.Load` …),
+and for every entry a runnable example plus where the EVE Python code uses it. Generated in three steps:
+
+```
+node docs/architecture/tools/pyapi/scan-pyapi.js --json                                 # exposure macros → pyapi.json (input of the next step)
+node docs/architecture/tools/pyapi/scan-usages.js C:/Perforce/christophv-wfh_streams    # call sites in the EVE Python workspace → usages.json
+node docs/architecture/tools/pyapi/scan-pyapi.js --write                                # splice `const API = …` (with usages.json) into the HTML
+```
+
+`scan-pyapi.js` reads every tracked .cpp for `EXPOSURE_BEGIN( Class, doc ) … EXPOSURE_END() / EXPOSURE_CHAINTO( Parent )`
+blocks and the `MAP_*` macros inside them (argument order per carbon-blueexposure's BlueExposureMacros.h /
+BlueExposureMacrosPython.h / BlueRegistration.h), blanking comments but keeping and concatenating string literals. Local
+helper macros of a shim (`SOCKET_PARAM_EXPOSE_TO_BLUE`, `VOLUME_ATTRIBUTE_DEFINE`, `COLOR_DEFINE` …) are expanded
+textually with `#param` stringizing and `##` pasting, and their template bodies blanked; attribute names taken from a
+chooser table (`XChooser[TYPE_Y].mKey`) are resolved to that table entry's label. Classes are placed with the architecture
+explorer's classifier (`X_Blue.cpp` → X's subsystem).
+
+**Signatures** for the snippets come from the C++ declaration of the wrapped function (own header, then the chained-to
+classes' and mapped interfaces' headers; `Be::OptionalWithDefaultValue<T, v>` and `= default` mark optionals), from the
+`PyArg_ParseTuple` format string for raw `PyObject*` functions, and from the docstrings' `:param` / `:type` / `:rtype`
+lines — which is what the live module itself reports as the signature, so docstring names win when the counts agree.
+Types are rendered the Python way (str / int / float / object, XPtr → X, enums as `trinity.<Enum>` with defaults as
+`trinity.<Enum>.<VALUE>`). Each method and function gets a runnable **example**: imports, how to obtain the receiver
+(`trinity.X()`, a package singleton such as `trinity.device`, or an existing instance), one line per argument with a value
+of the right type or a constructed exposed class, the call, and the result; attributes and properties get a two-line
+read / write snippet. Every snippet has a copy button.
+
+**--workspace** (default `C:/Perforce/christophv-wfh_streams` when present) reads `packages/trinity/_singletons.py`,
+`__init__.py`, `_trinity.py`, `renderJobUtils.py` and `renderJob.py` for the singletons and helpers. **--stub** (default
+`<workspace>/packages/stubgen/stubs/_trinity_dx12_internal_stub.py`, a stub generated from the running module)
+cross-checks the scan; the page's overview reports what is present on one side only. At v8.0.0 the stub-side extras are
+the registered enums (listed as enums here), the five exception classes and one chooser-backed enum; `EveVolumeObject`
+is in the sources but not in the stub's build; the remaining member-level differences are platform guards (`#if
+__APPLE__` / `_WIN32`), `__init__` entries the stub omits, and attributes newer than that build.
+
+`scan-usages.js` walks the workspace's eve, carbon, packages, platformtools and evemark trees (vendor excluded; the
+workspace is Perforce and is read locally, never through p4) and records per name the count, the number of files and a
+few excerpts with the hit line: `trinity.<Class>` references, `trinity.<fn>(` calls, `.<method>(` calls (by name, so a
+name shared by several classes shows the same sites on each, flagged in the page), `.<attr>` reads for attribute names
+unique to one class and at least 6 characters long, and the package helpers. `usages.json` is kept next to the script so
+the page can be regenerated without the workspace. Excerpt links are `file:///` links into the workspace.
+
+**Example values.** Every line of an example is valid Python. Argument and attribute values are chosen by type: numbers
+and strings get literals, vectors `(0.0, 0.0, 0.0)`, quaternions / colours `(0.0, 0.0, 0.0, 1.0)`, matrices the 4×4
+identity tuple, lists `[]`, callbacks `lambda *args: None`, enums their first enumerator (from the chooser table named
+in `BLUE_REGISTER_ENUM_EX`, else from the stub's enum class), exposed concrete classes `trinity.X()`, singletons
+`trinity.device` etc., and an interface or abstract class the most-used concrete class that maps it or chains to it (the
+comment lists alternatives). Attribute types missing from the header come from the stub (own class, then the chained
+classes and interfaces). Only when nothing can be derived does a value become `None` with a `TODO` comment (about 4 % of
+the 6600 snippets at v8.0.0, mostly raw `PyObject*` arguments); a method with no findable declaration gets a call with
+no arguments and a TODO pointing at the real uses below it.
+
+**Hand-written examples.** The page shows, per class, method, module function and package helper, a short worked example
+in the style of Unity's script reference: one meaningful action on the objects a user has (the current scene through
+`trinutils.sceneutils.FindScene()`, `trinity.device`, `trinity.mainWindow`, a ship built with `trinity.EveSOF`), with
+its effect visible and a `# change: …` comment on the line meant to be edited. They live in
+`docs/architecture/tools/pyapi/examples/<Subsystem>.json` (`classes[].usage`, `classes[].methods[].example` or `null` +
+`why`, optional `attributes[].example`, and `functions[]` / `helpers[]` in `_module.json`); `scan-pyapi.js --write`
+merges them, and whatever has no hand-written example is shown as a **call shape** (generated from the signature) and
+labelled as such, never as an example. An `example` / `usage` may also be a list of `{"title", "code"}` when each item
+has its own reader — the client vs the Graphite console (the `EveSpaceScene` picks, `EveSpaceSceneRenderDriver`), or a
+constructor's documented overloads (`Tr2HostBitmap`, `TriTextureRes`) — and the page then shows one titled block per item
+(the rules are in `tools/pyapi/EXAMPLES.md`). Check them with
+`node docs/architecture/tools/pyapi/validate-examples.js` (after `scan-pyapi.js --json`): names must exist, no
+placeholders, no f-strings, no explicit `__init__` calls, no construction of abstract / interface / singleton classes,
+at most 14 lines, the method must be called (each item of a list is checked on its own and needs a title). Calls on the
+Python render-job wrappers (`renderJob.py`, `sceneRenderJobBase.py`, `sceneRenderJobSpace.py`, `renderjobs.py`:
+`ScheduleRecurring`, `GetSwapChain`, `FindByName` …) are accepted. The usage references ("N uses in M files") are a
+separate section and never stand in for an example.

@@ -1,0 +1,125 @@
+{
+ "sub": "Interior",
+ "classes": [
+  {
+   "name": "Tr2IntSkinnedObject",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nfor avatar in scene.dynamics:\n    if isinstance(avatar, trinity.Tr2IntSkinnedObject):\n        print(avatar.name, avatar.translation, avatar.boundingSphereRadius)",
+   "methods": []
+  },
+  {
+   "name": "Tr2InteriorLightSource",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nlight = trinity.Tr2InteriorLightSource()\nlight.position = (0.0, 2.5, -1.0)  # change: position in metres\nlight.radius = 6.0\nlight.color = (1.0, 0.85, 0.7, 1.0)\nscene.AddLightSource(light)\nprint(len(scene.lights))",
+   "methods": [
+    {
+     "name": "IsSpotLight",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nlight = trinity.Tr2InteriorLightSource()\nlight.coneDirection = (0.0, -1.0, 0.0)\nlight.coneAlphaOuter = 30.0  # change: 90 or more makes it a point light\nscene.AddLightSource(light)\nprint(light.IsSpotLight())",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "Tr2InteriorPlaceable",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nprint(placeable.name, placeable.placeableResPath, placeable.translation)",
+   "methods": [
+    {
+     "name": "GetBoundingBoxInLocalSpace",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nboundsMin, boundsMax = placeable.GetBoundingBoxInLocalSpace()\nprint('size: %.2f x %.2f x %.2f' % tuple(b - a for a, b in zip(boundsMin, boundsMax)))",
+     "why": null
+    },
+    {
+     "name": "GetBoundingBoxInWorldSpace",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nplaceable.translation = (1.0, 0.0, 0.0)  # change: move it and compare\nprint(placeable.GetBoundingBoxInWorldSpace())",
+     "why": null
+    },
+    {
+     "name": "BoundingBoxReset",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nplaceable.BoundingBoxOverride((-1.0, 0.0, -1.0), (1.0, 2.0, 1.0))\nplaceable.BoundingBoxReset()  # back to the bounds of the geometry\nprint(placeable.GetBoundingBoxInLocalSpace())",
+     "why": null
+    },
+    {
+     "name": "BoundingBoxOverride",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nplaceable.BoundingBoxOverride((-0.4, -0.1, -0.1), (0.4, 1.95, 0.1))  # change: min / max corner in local space\nprint(placeable.GetBoundingBoxInLocalSpace())",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "translation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nx, y, z = placeable.translation\nplaceable.translation = (x, y + 0.5, z)  # change: lift by 0.5 m"
+    }
+   ]
+  },
+  {
+   "name": "Tr2InteriorScene",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nprint('%d dynamics, %d lights' % (len(scene.dynamics), len(scene.lights)))\nscene.ambientColor = (0.2, 0.2, 0.25, 1.0)  # change: ambient light colour",
+   "methods": [
+    {
+     "name": "Pick",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 1.6, -2.5), (0.0, 1.2, 0.0), (0.0, 1.0, 0.0))  # change: eye, target, up\nproj = trinity.TriProjection()\nproj.PerspectiveFov(0.8, trinity.device.viewport.GetAspectRatio(), 0.1, 100.0)\nvp = trinity.device.viewport\nx, y = vp.width // 2, vp.height // 2  # the pixel straight ahead of this camera\ncomponents = trinity.Tr2PickComponent.PICK_OBJECT | trinity.Tr2PickComponent.PICK_POSITION  # change: add PICK_UV / PICK_AREA\nresult = scene.Pick(x, y, proj, view, vp, components)\nprint(result)  # {component: value}, empty when nothing was hit",
+     "why": null
+    },
+    {
+     "name": "PickObjectAndArea",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 1.6, -2.5), (0.0, 1.2, 0.0), (0.0, 1.0, 0.0))  # change: eye, target, up\nproj = trinity.TriProjection()\nproj.PerspectiveFov(0.8, trinity.device.viewport.GetAspectRatio(), 0.1, 100.0)\nvp = trinity.device.viewport\nx, y = vp.width // 2, vp.height // 2  # the pixel straight ahead of this camera\nresult = scene.PickObjectAndArea(x, y, proj, view, vp)\nprint(result)  # (object, (meshIndex, areaIndex)), None when nothing was hit",
+     "why": null
+    },
+    {
+     "name": "PickPointAndObject",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 1.6, -2.5), (0.0, 1.2, 0.0), (0.0, 1.0, 0.0))  # change: eye, target, up\nproj = trinity.TriProjection()\nproj.PerspectiveFov(0.8, trinity.device.viewport.GetAspectRatio(), 0.1, 100.0)\nvp = trinity.device.viewport\nx, y = vp.width // 2, vp.height // 2  # the pixel straight ahead of this camera\nresult = scene.PickPointAndObject(x, y, proj, view, vp)\nprint(result)  # (object, (x, y, z) world hit point), None when nothing was hit",
+     "why": null
+    },
+    {
+     "name": "PickObject",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 1.6, -2.5), (0.0, 1.2, 0.0), (0.0, 1.0, 0.0))  # change: eye, target, up\nproj = trinity.TriProjection()\nproj.PerspectiveFov(0.8, trinity.device.viewport.GetAspectRatio(), 0.1, 100.0)\nvp = trinity.device.viewport\nx, y = vp.width // 2, vp.height // 2  # the pixel straight ahead of this camera\nhit = scene.PickObject(x, y, proj, view, vp)\nprint('Hit: %s' % getattr(hit, 'name', hit))  # None when nothing is straight ahead",
+     "why": null
+    },
+    {
+     "name": "PickObjectUV",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 1.6, -2.5), (0.0, 1.2, 0.0), (0.0, 1.0, 0.0))  # change: eye, target, up\nproj = trinity.TriProjection()\nproj.PerspectiveFov(0.8, trinity.device.viewport.GetAspectRatio(), 0.1, 100.0)\nvp = trinity.device.viewport\nx, y = vp.width // 2, vp.height // 2  # the pixel straight ahead of this camera\nu, v = scene.PickObjectUV(x, y, proj, view, vp)\nprint('texel uv: %.3f, %.3f' % (u, v))",
+     "why": null
+    },
+    {
+     "name": "RebuildSceneData",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nplaceable.translation = (0.0, 0.0, 2.0)  # change: move a static placeable\nscene.RebuildSceneData()  # rebuilds the internal cell data\nprint(len(scene.dynamics))",
+     "why": null
+    },
+    {
+     "name": "AddLightSource",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nlight = trinity.Tr2InteriorLightSource()\nlight.position = (0.0, 2.0, -2.0)  # change: position in metres\nlight.radius = 5.0\nscene.AddLightSource(light)\nprint(len(scene.lights))",
+     "why": null
+    },
+    {
+     "name": "RemoveLightSource",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nfor light in list(scene.lights):  # change: filter which lights to remove\n    scene.RemoveLightSource(light)\nprint(len(scene.lights))",
+     "why": null
+    },
+    {
+     "name": "AddDynamic",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\ncopy = trinity.Tr2InteriorPlaceable()\ncopy.placeableResPath = placeable.placeableResPath\ncopy.translation = (1.5, 0.0, 0.0)  # change: where the copy stands\nscene.AddDynamic(copy)\nprint(len(scene.dynamics))",
+     "why": null
+    },
+    {
+     "name": "RemoveDynamic",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nplaceable = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2InteriorPlaceable))\nscene.RemoveDynamic(placeable)\nprint(placeable in scene.dynamics)",
+     "why": null
+    },
+    {
+     "name": "UpdateScene",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nnow = blue.os.GetSimTime()\nscene.UpdateScene(now)  # Blue sim time; animations and curves advance to it\nprint(len(scene.dynamics))",
+     "why": null
+    },
+    {
+     "name": "SetupShadowMaps",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nscene.shadowCount = 2  # change: number of shadow-casting lights\nscene.shadowSize = 1024\nscene.SetupShadowMaps()\nprint(len(scene.lightRenderTargets))",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "visualizeMethod",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene(False, trinity.Tr2InteriorScene)  # the interior scene a render job draws\nscene.visualizeMethod = trinity.Tr2InteriorVisualizerMethod.VM_NORMALMAP  # change: VM_NONE restores normal shading"
+    }
+   ]
+  }
+ ]
+}

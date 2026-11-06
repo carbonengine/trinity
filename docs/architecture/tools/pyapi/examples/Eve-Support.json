@@ -1,0 +1,769 @@
+{
+ "sub": "Eve-Support",
+ "classes": [
+  {
+   "name": "AudioGameObject",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsound = trinity.AudioGameObject()\nsound.name = 'beacon'\nsound.SetEmitterName('beacon')\nsound.translation = (0.0, 0.0, 5000.0)  # change: where in space the sound comes from\nscene.objects.append(sound)\nprint(sound.PlayAudioEvent('ui_icc_button_mouse_over_play'))",
+   "methods": [
+    {
+     "name": "GetAudioEmitter",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsound = trinity.AudioGameObject()\nsound.SetEmitterName('mySound')\nscene.objects.append(sound)\nemitter = sound.GetAudioEmitter()\nprint(emitter)",
+     "why": null
+    },
+    {
+     "name": "SetEmitterName",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsound = trinity.AudioGameObject()\nsound.SetEmitterName('mySound')\nscene.objects.append(sound)\nsound.SetEmitterName('engineHum')  # change: the name the audio tools show for this emitter\nprint(sound.audioEmitter)",
+     "why": null
+    },
+    {
+     "name": "PlayAudioEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsound = trinity.AudioGameObject()\nsound.SetEmitterName('mySound')\nscene.objects.append(sound)\nsound.translation = (0.0, 0.0, 2000.0)\nplayingID = sound.PlayAudioEvent('ui_icc_button_mouse_over_play')  # change: any Wwise event name\nprint('playing id %s' % playingID)",
+     "why": null
+    },
+    {
+     "name": "__init__",
+     "example": "import trinity\nsound = trinity.AudioGameObject()  # creates the audio emitter as well\nprint(sound.audioEmitter)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveBoxVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrigger = trinity.EveTriggerVolume()\ntrigger.name = 'gate'\nbox = trinity.EveBoxVolume()\nbox.scaling = (2000.0, 2000.0, 2000.0)  # change: box size in metres\ntrigger.volumes.append(box)\nscene.objects.append(trigger)\nprint(len(trigger.volumes))",
+   "methods": []
+  },
+  {
+   "name": "EveCamera",
+   "usage": "import trinity\ncam = trinity.EveCamera()\ncam.fieldOfView = 0.8  # change: vertical field of view in radians\ncam.SetOrbit(0.5, 0.2)\nprint(cam.yaw, cam.pitch)",
+   "methods": [
+    {
+     "name": "SetRotationOnOrbit",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.SetRotationOnOrbit(0.0, 0.1)  # change: yaw / pitch in radians away from the parent look-at\nprint(cam.rotationOfInterest)",
+     "why": null
+    },
+    {
+     "name": "SetOrbit",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.SetOrbit(3.14, 0.3)  # change: yaw / pitch in radians around the parent\nprint('yaw %.2f pitch %.2f' % (cam.yaw, cam.pitch))",
+     "why": null
+    },
+    {
+     "name": "OrbitParent",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.maxSpeed = 0.01\ncam.OrbitParent(25.0, 0.0)  # change: like dragging the mouse 25 px to the right\nprint(cam.yaw)  # the camera eases towards the new yaw while it updates",
+     "why": null
+    },
+    {
+     "name": "RotateOnOrbit",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.RotateOnOrbit(0.0, -10.0)  # change: horizontal / vertical drag; turns the view, not the orbit\nprint(cam.rotationOfInterest)",
+     "why": null
+    },
+    {
+     "name": "Dolly",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.Dolly(-500.0)  # change: metres to move towards (-) or away from (+) the parent\nprint(cam.translationFromParent)",
+     "why": null
+    },
+    {
+     "name": "Zoom",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.zoomCurve = trinity.Tr2CurveScalar()\nfor t, dist in ((0.0, 500.0), (1.0, 2000.0), (2.0, 8000.0)):\n    cam.zoomCurve.AddKey(t, dist)\ncam.Zoom(1)  # change: zoom key index; Zoom() steps to the next key\nprint(cam.zoomCurve.GetValueAt(1.0))",
+     "why": null
+    },
+    {
+     "name": "ResetStartTime",
+     "example": "import trinity\ncam = trinity.EveCamera()\ncam.noise = True\ncam.noiseCurve = trinity.Tr2CurveScalar()\ncam.ResetStartTime()  # noise curves start again from time 0\nprint(cam.noise)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveComponentRegistry",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nregistry = scene.componentRegistry\nprint(registry.GetComponentInfo())",
+   "methods": [
+    {
+     "name": "GetComponentInfo",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor name, count in scene.componentRegistry.GetComponentInfo():\n    print('%s: %d' % (name, count))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveConnector",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ncontainer = trinity.EveLineContainer()\ncontainer.lineSet = trinity.EveCurveLineSet()\nline = trinity.EveConnector()\nline.sourcePosition = (0.0, 0.0, 0.0)\nline.destPosition = (0.0, 0.0, 20000.0)  # change: end point in metres\nline.color = (0.0, 1.0, 0.0, 1.0)\ncontainer.connectors.append(line)\nscene.objects.append(container)",
+   "methods": []
+  },
+  {
+   "name": "EveCurveLineSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveCurveLineSet()\ntex = trinity.TriTextureParameter()\ntex.name = 'TexMap'\ntex.resourcePath = 'res:/texture/global/lineSolid.dds'\nlines.lineEffect.resources.append(tex)\nlines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 0.0, 20000.0), (1.0, 1.0, 0.0, 1.0), 5.0)  # change: ends, colours, width\nlines.SubmitChanges()\nscene.objects.append(lines)",
+   "methods": []
+  },
+  {
+   "name": "EveDistanceField",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = trinity.EveDistanceField()\nfield.SetupDynamicDistanceField(10000.0, 2.0, 2.0)\nscene.distanceFields.append(field)\nprint(field.distance)",
+   "methods": [
+    {
+     "name": "SetupDynamicDistanceField",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = trinity.EveDistanceField()\nfield.SetupDynamicDistanceField(10000.0, 2.0, 2.0)  # change: threshold in metres, fade-out / fade-in seconds\nscene.distanceFields.append(field)\nprint(field.distanceThreshold)",
+     "why": null
+    },
+    {
+     "name": "SetupStaticDistanceField",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = trinity.EveDistanceField()\nfield.SetupStaticDistanceField((50000.0, 20000.0, 50000.0), (0.0, 0.0, 0.0), 10000.0, 2.0, 2.0)  # change: size, centre\nscene.distanceFields.append(field)\nprint(field.dimensions, field.midpoint)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveEffectRoot2",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nfx.name = 'myEffect'\nfx.curveSets.append(trinity.TriCurveSet())\nscene.objects.append(fx)\nfx.Start()\nprint(fx.curveSets[0].isPlaying)",
+   "methods": [
+    {
+     "name": "GetBoundingSphereRadius",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nprint('%s: %.1f m' % (fx.name, fx.GetBoundingSphereRadius()))",
+     "why": null
+    },
+    {
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.Start()  # plays every top-level curve set\nprint([cs.isPlaying for cs in fx.curveSets])",
+     "why": null
+    },
+    {
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.Stop()\nprint([cs.isPlaying for cs in fx.curveSets])",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.StartControllers()\nvar = fx.controllers[0].variables[0]  # change: the controller variable to drive\nfx.SetControllerVariable(var.name, 1.0)\nprint(var.name, var.value)",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.StartControllers()\nevent = fx.controllers[0].eventHandlers[0].name  # change: the event to send\nfx.HandleControllerEvent(event)\nprint('sent %s' % event)",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.StartControllers()\nprint(len(fx.controllers))",
+     "why": null
+    },
+    {
+     "name": "FreezeHighDetailMesh",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\nfx.FreezeHighDetailMesh()  # keep the highest LOD regardless of screen size\nprint(fx.lodLevel)",
+     "why": null
+    },
+    {
+     "name": "SetProceduralContainerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfx = next(o for o in scene.objects if isinstance(o, trinity.EveEffectRoot2))\ncontainer = next(c for c in fx.effectChildren if isinstance(c, trinity.EveChildProceduralContainer))\nname = container.GetMethodVariableName()\nfx.SetProceduralContainerVariable(name, 1.0)  # change: the value that selects a variant\nprint(name, container.selectedObject)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveEllipseDefinition",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nellipses.AddEllipse((0.0, 0.0, 0.0), 8000.0, 5000.0, (0.0, 1.0, 0.0), 0.0)\nfor e in ellipses.ellipses:\n    print(e.center, e.semiMajor, e.semiMinor)",
+   "methods": []
+  },
+  {
+   "name": "EveEllipseSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nellipses.AddEllipse((0.0, 0.0, 0.0), 8000.0, 5000.0, (0.0, 1.0, 0.0), 30.0)  # change: centre, radii, plane normal, rotation\nprint(len(ellipses.ellipses))",
+   "methods": [
+    {
+     "name": "ClearEllipses",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nellipses.AddEllipse((0.0, 0.0, 0.0), 8000.0, 5000.0, (0.0, 1.0, 0.0), 0.0)\nellipses.ClearEllipses()\nprint(len(ellipses.ellipses))",
+     "why": null
+    },
+    {
+     "name": "AddEllipse",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nok = ellipses.AddEllipse((0.0, 0.0, 0.0), 12000.0, 12000.0, (0.0, 1.0, 0.0), 0.0)  # change: equal radii give a circle\nprint(ok)",
+     "why": null
+    },
+    {
+     "name": "__init__",
+     "example": "import trinity\nellipses = trinity.EveEllipseSet()\nprint(ellipses.ribbonSegmentCount)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nprint(ellipses.GetParent())  # the parent child in the hierarchy, None directly under the root",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nfx = trinity.EveEffectRoot2()\nellipses = trinity.EveEllipseSet()\nfx.effectChildren.append(ellipses)\nscene.objects.append(fx)\nprint(ellipses.GetOwner() is fx)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveEllipsoidVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrigger = trinity.EveTriggerVolume()\ntrigger.name = 'gate'\nvolume = trinity.EveEllipsoidVolume()\nvolume.shape = (3000.0, 1000.0, 3000.0)  # change: radii along x, y, z\ntrigger.volumes.append(volume)\nscene.objects.append(trigger)\nprint(trigger.isInside)",
+   "methods": []
+  },
+  {
+   "name": "EveLensflare",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor flare in scene.lensflares:\n    print(flare.name, flare.display)",
+   "methods": [
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nflare = scene.lensflares[0]\nflare.StartControllers()\nvar = flare.controllers[0].variables[0]  # change: the controller variable to drive\nflare.SetControllerVariable(var.name, 0.5)\nprint(var.name, var.value)",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nflare = scene.lensflares[0]\nflare.StartControllers()\nprint(len(flare.controllers))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveLineContainer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ncontainer = trinity.EveLineContainer()\ncontainer.lineSet = trinity.EveCurveLineSet()\nline = trinity.EveConnector()\nline.destPosition = (10000.0, 0.0, 0.0)  # change: end point in metres\ncontainer.connectors.append(line)\nscene.objects.append(container)\nprint(len(container.connectors))",
+   "methods": []
+  },
+  {
+   "name": "EveLineSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (0.0, 0.0, 1.0, 1.0))\nlines.SubmitChanges()",
+   "methods": [
+    {
+     "name": "AddLine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlineID = lines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0))  # change: ends and colours\nlines.SubmitChanges()\nprint(lineID)",
+     "why": null
+    },
+    {
+     "name": "RemoveLine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlineID = lines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.RemoveLine(lineID)\nprint(lines.SubmitChanges())",
+     "why": null
+    },
+    {
+     "name": "ChangeLine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlineID = lines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.ChangeLine(lineID, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (0.0, 0.0, 10000.0), (0.0, 1.0, 0.0, 1.0))\nlines.SubmitChanges()",
+     "why": null
+    },
+    {
+     "name": "ChangeLineColor",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlineID = lines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.ChangeLineColor(lineID, (1.0, 0.0, 0.0, 1.0), (1.0, 0.5, 0.0, 1.0))  # change: start / end colour\nlines.SubmitChanges()",
+     "why": null
+    },
+    {
+     "name": "ChangeLinePosition",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlineID = lines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.ChangeLinePosition(lineID, (0.0, -5000.0, 0.0), (0.0, 5000.0, 0.0))  # change: new start / end\nlines.SubmitChanges()",
+     "why": null
+    },
+    {
+     "name": "ClearLines",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (10000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.ClearLines()\nprint(lines.SubmitChanges())",
+     "why": null
+    },
+    {
+     "name": "SubmitChanges",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nlines = trinity.EveLineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/Lines.fx'\nscene.objects.append(lines)\nfor i in range(10):  # change: number of lines\n    lines.AddLine((i * 1000.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (i * 1000.0, 3000.0, 0.0), (0.0, 1.0, 1.0, 1.0))\nprint(lines.SubmitChanges())  # nothing shows until this uploads the lines",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveMultiEffect",
+   "usage": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\nprint([p.name for p in effect.parameters])",
+   "methods": [
+    {
+     "name": "SetParameter",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = next(o for o in scene.objects if isinstance(o, trinity.EveShip2))  # change: any object of the scene\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\nprint(effect.SetParameter('ship', ship), param.object is ship)",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\ncontroller = trinity.Tr2Controller()\neffect.controllers.append(controller)\neffect.StartControllers()\neffect.SetControllerVariable('Build', 1.0)  # change: a variable your controllers read ('Build' drives EVE's ship ejector)\nprint([v.name for v in controller.variables])",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\ncontroller = trinity.Tr2Controller()\neffect.controllers.append(controller)\neffect.StartControllers()\neffect.HandleControllerEvent('Activated')  # change: an event your controllers' eventHandlers listen to\nprint(controller.isPlaying)",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\neffect.StartControllers()\nprint(len(effect.controllers))",
+     "why": null
+    },
+    {
+     "name": "Rebind",
+     "example": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\nparam.object = trinity.EveEffectRoot2()\neffect.Rebind(True)  # change: False also re-resolves controller references\nprint(param.isValid)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveMultiEffectParameter",
+   "usage": "import trinity\neffect = trinity.EveMultiEffect()\nparam = trinity.EveMultiEffectParameter()\nparam.name = 'ship'\neffect.parameters.append(param)\nparam.object = trinity.EveEffectRoot2()\nprint(param.name, param.type, param.isValid)",
+   "methods": []
+  },
+  {
+   "name": "EveOccluder",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nflare = scene.lensflares[0]\nfor occluder in flare.occluders:\n    print(occluder.name, len(occluder.sprites))",
+   "methods": []
+  },
+  {
+   "name": "EveParticleDirectForce",
+   "usage": "import trinity\nsystem = trinity.Tr2ParticleSystem()\ngravity = trinity.EveParticleDirectForce()\ngravity.force = (0.0, -9.8, 0.0)  # change: constant acceleration\nsystem.forces.append(gravity)\nprint(len(system.forces))",
+   "methods": []
+  },
+  {
+   "name": "EveParticleDragForce",
+   "usage": "import trinity\nsystem = trinity.Tr2ParticleSystem()\ndrag = trinity.EveParticleDragForce()\ndrag.drag = 0.5  # change: higher slows particles faster\nsystem.forces.append(drag)\nprint(len(system.forces))",
+   "methods": []
+  },
+  {
+   "name": "EveParticleSpring",
+   "usage": "import trinity\nsystem = trinity.Tr2ParticleSystem()\nspring = trinity.EveParticleSpring()\nspring.position = (0.0, 0.0, 0.0)  # change: point the particles are pulled to\nspring.springConstant = 2.0\nsystem.forces.append(spring)\nprint(len(system.forces))",
+   "methods": []
+  },
+  {
+   "name": "EvePickingContext",
+   "usage": [
+    {
+     "title": "In the client, under the cursor",
+     "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())  # keep one context and reuse it every call\nhit = scene.PickAsyncObject(ctx, x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nprint('Hovering: %s' % getattr(hit, 'name', hit))"
+    },
+    {
+     "title": "In the Graphite console, at the panel centre",
+     "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())  # keep one context and reuse it every call\nhit = scene.PickAsyncObject(ctx, x, y, driver.projection, driver.view, viewport)\nprint('Hovering: %s' % getattr(hit, 'name', hit))"
+    }
+   ],
+   "methods": []
+  },
+  {
+   "name": "EvePlanet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor planet in scene.planets:\n    print(planet.name, planet.radius, planet.estimatedPixelDiameter)",
+   "methods": []
+  },
+  {
+   "name": "EveProjectBracket",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nbracket = trinity.EveProjectBracket()\nbracket.trackPosition = (0.0, 0.0, 10000.0)  # change: world position to follow\ncurveSet = trinity.TriCurveSet()\ncurveSet.curves.append(bracket)  # brackets update as curves\nscene.curveSets.append(curveSet)\ncurveSet.Play()\nprint(bracket.projectedPosition, bracket.isVisible)  # filled in from the next frame on",
+   "methods": []
+  },
+  {
+   "name": "EveRootTransform",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nroot = trinity.EveRootTransform()\nroot.name = 'myRoot'\nroot.translation = (0.0, 0.0, 5000.0)  # change: position in metres\nscene.objects.append(root)\nprint(root.GetBoundingSphereRadius())",
+   "methods": [
+    {
+     "name": "GetBoundingSphereRadius",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor obj in scene.objects:\n    if isinstance(obj, trinity.EveRootTransform):\n        print(obj.name, obj.GetBoundingSphereRadius())",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSceneStaticParticles",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor field in scene.staticParticles:\n    print(field.maxParticleCount, field.visible)",
+   "methods": [
+    {
+     "name": "AddCluster",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = scene.staticParticles[0]\nfield.AddCluster((0.0, 0.0, 30000.0), 5000.0, (0.6, 0.5, 0.4, 1.0), (0.3, 0.3, 0.3, 1.0), 7)  # change: centre, radius, colours, seed\nfield.Rebuild()",
+     "why": null
+    },
+    {
+     "name": "ClearClusters",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = scene.staticParticles[0]\nfield.ClearClusters()\nfield.Rebuild()\nprint(field.visible)",
+     "why": null
+    },
+    {
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfield = scene.staticParticles[0]\nfield.clusterParticleDensity = 2.0  # change: particles per cluster volume\nfield.Rebuild()  # rebuilds the buffers after clusters or settings changed\nprint(field.clusterParticleDensityAdjust)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSpaceScene",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nprint('%s: %d objects, %d planets' % (scene.name, len(scene.objects), len(scene.planets)))",
+   "methods": [
+    {
+     "name": "PickObject",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nhit = scene.PickObject(x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nprint('Hit: %s' % getattr(hit, 'name', hit))  # None when nothing pickable is under the cursor"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nhit = scene.PickObject(x, y, driver.projection, driver.view, viewport)\nprint('Hit: %s' % getattr(hit, 'name', hit))  # None when nothing pickable is under the cursor"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "PickObjectAndAreaID",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nresult = scene.PickObjectAndAreaID(x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)  # deprecated: use PickObjectAndExtraData\nif result:\n    print('Hit %s, area %d' % (getattr(result[0], 'name', result[0]), result[1]))"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nresult = scene.PickObjectAndAreaID(x, y, driver.projection, driver.view, viewport)  # deprecated: use PickObjectAndExtraData\nif result:\n    print('Hit %s, area %d' % (getattr(result[0], 'name', result[0]), result[1]))"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "PickObjectAndExtraData",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nflags = trinity.Tr2PickType.PICK_TYPE_PICKING | trinity.Tr2PickType.PICK_TYPE_OPAQUE  # change: add PICK_TYPE_TRANSPARENT\nresult = scene.PickObjectAndExtraData(x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport, flags)\nif result:\n    hit, extra1, extra2 = result\n    print(getattr(hit, 'name', hit), extra1, extra2)"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nflags = trinity.Tr2PickType.PICK_TYPE_PICKING | trinity.Tr2PickType.PICK_TYPE_OPAQUE  # change: add PICK_TYPE_TRANSPARENT\nresult = scene.PickObjectAndExtraData(x, y, driver.projection, driver.view, viewport, flags)\nif result:\n    hit, extra1, extra2 = result\n    print(getattr(hit, 'name', hit), extra1, extra2)"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "PickAsyncObject",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())  # reuse the same context on every call\nhit = scene.PickAsyncObject(ctx, x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nprint('Hovering: %s' % getattr(hit, 'name', hit))  # result is 1-2 calls old"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())  # reuse the same context on every call\nhit = scene.PickAsyncObject(ctx, x, y, driver.projection, driver.view, viewport)\nprint('Hovering: %s' % getattr(hit, 'name', hit))  # result is 1-2 calls old"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "PickAsyncObjectAndExtraData",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())\nresult = scene.PickAsyncObjectAndExtraData(ctx, x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nif result:\n    print(result)  # (object, extra1, extra2), 1-2 calls old"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nctx = globals().setdefault('pickContext', trinity.EvePickingContext())\nresult = scene.PickAsyncObjectAndExtraData(ctx, x, y, driver.projection, driver.view, viewport)\nif result:\n    print(result)  # (object, extra1, extra2), 1-2 calls old"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "UpdateScene",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nscene.UpdateScene(scene.updateTime + 10000000)  # change: step; Blue time is in 100 ns ticks, 10000000 = 1 s\nprint(ship.worldPosition)",
+     "why": null
+    },
+    {
+     "name": "PickInfinity",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # client only: PickInfinity maps x, y through the device viewport, so it cannot take the Graphite panel's size; pick with PickObject there\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\ndirection = scene.PickInfinity(x, y, camera.projectionMatrix.transform, camera.viewMatrix.transform)\nprint('World direction under the cursor: (%.2f, %.2f, %.2f)' % direction)",
+     "why": null
+    },
+    {
+     "name": "GetPostProcessDebug",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ninfo = scene.GetPostProcessDebug()\nfor key in sorted(info):\n    print(key, info[key])",
+     "why": null
+    },
+    {
+     "name": "ReregisterEntities",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nscene.shadowsInReflections = True  # change: a setting that needs the objects registered again\nscene.ReregisterEntities()\nprint(len(scene.objects))",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "visualizeMethod",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nscene.visualizeMethod = trinity.EveVisualizeMethod.Wireframe  # change: VM_NONE restores normal shading"
+    }
+   ]
+  },
+  {
+   "name": "EveSpaceSceneRenderDriver",
+   "usage": [
+    {
+     "title": "In the client",
+     "code": "import blue\nrj = sm.GetService('sceneManager').GetFisRenderJob()  # the client's space scene render job\ndriver = blue.FindInterface(rj, 'EveSpaceSceneRenderDriver')[0]\nprint(driver.scene, driver.camera)  # the client renders through driver.camera; projection / view stay None"
+    },
+    {
+     "title": "In the Graphite console",
+     "code": "import trinity\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver\nprint(driver.scene, driver.projection, driver.view)  # the panel camera writes view / projection here every frame"
+    }
+   ],
+   "methods": [
+    {
+     "name": "GetAllTempTextures",
+     "example": [
+      {
+       "title": "In the client",
+       "code": "import blue\nrj = sm.GetService('sceneManager').GetFisRenderJob()  # the client's space scene render job\ndriver = blue.FindInterface(rj, 'EveSpaceSceneRenderDriver')[0]\nfor texture in driver.GetAllTempTextures():\n    print(texture.name)"
+      },
+      {
+       "title": "In the Graphite console",
+       "code": "import trinity\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver\nfor texture in driver.GetAllTempTextures():\n    print(texture.name)"
+      }
+     ],
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSpherePin",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\npin = trinity.EveSpherePin()\npin.centerNormal = (0.0, 1.0, 0.0)  # change: where on the sphere the pin sits\npin.pinRadius = 0.05\npin.pinColor = (1.0, 0.3, 0.0, 1.0)\nprint(pin.primitiveCount)",
+   "methods": []
+  },
+  {
+   "name": "EveSphereVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrigger = trinity.EveTriggerVolume()\ntrigger.name = 'gate'\nsphere = trinity.EveSphereVolume()\nsphere.radius = 5000.0  # change: radius in metres\nsphere.innerRadius = 4000.0\ntrigger.volumes.append(sphere)\nscene.objects.append(trigger)\nprint(trigger.intensity)",
+   "methods": []
+  },
+  {
+   "name": "EveStarfield",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.starfield is not None:\n    scene.starfield.numStars = 2000  # change: star count\n    print(scene.starfield.numStars, scene.starfield.display)",
+   "methods": []
+  },
+  {
+   "name": "EveTacticalOverlay",
+   "usage": "import trinity\noverlay = trinity.EveTacticalOverlay()\noverlay.activeRange = 50000.0  # change: range in metres\ntarget = trinity.EveTacticalOverlayTrackObject()\ntarget.radius = 500.0\noverlay.trackObjects.append(target)\nprint(len(overlay.trackObjects))",
+   "methods": []
+  },
+  {
+   "name": "EveTacticalOverlayTrackObject",
+   "usage": "import trinity\noverlay = trinity.EveTacticalOverlay()\ntarget = trinity.EveTacticalOverlayTrackObject()\ntarget.position = (10000.0, 0.0, 0.0)  # change: tracked position\ntarget.isAggressive = True\noverlay.trackObjects.append(target)\nprint(target.position, target.isAggressive)",
+   "methods": []
+  },
+  {
+   "name": "EveTacticalTrails",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.translationCurve = trinity.Tr2TranslationAdapter()\ntrails = trinity.EveTacticalTrails()\ntrails.fadeOutTime = 10.0  # change: seconds a trail stays visible\ntrails.RegisterObject(ship.translationCurve)  # the ship leaves trails while it moves",
+   "methods": [
+    {
+     "name": "RegisterObject",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.translationCurve = trinity.Tr2TranslationAdapter()\ntrails = trinity.EveTacticalTrails()\ntrails.RegisterObject(ship.translationCurve)  # the ship leaves a trail as it moves",
+     "why": null
+    },
+    {
+     "name": "UnregisterObject",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nship.translationCurve = trinity.Tr2TranslationAdapter()\ntrails = trinity.EveTacticalTrails()\ntrails.RegisterObject(ship.translationCurve)\ntrails.UnregisterObject(ship.translationCurve)  # the old trail fades out",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveTransform",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nroot = trinity.EveTransform()\nroot.name = 'markers'\nchild = trinity.EveTransform()\nchild.translation = (0.0, 2000.0, 0.0)  # change: offset from the parent\nroot.children.append(child)\nscene.objects.append(root)\nprint(len(root.children))",
+   "methods": []
+  },
+  {
+   "name": "EveTriggerVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrigger = trinity.EveTriggerVolume()\ntrigger.name = 'gate'\nsphere = trinity.EveSphereVolume()\nsphere.radius = 5000.0\ntrigger.volumes.append(sphere)\nscene.objects.append(trigger)\nprint(trigger.isInside)",
+   "methods": [
+    {
+     "name": "SetCallback",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\ntrigger = trinity.EveTriggerVolume()\ntrigger.name = 'gate'\nsphere = trinity.EveSphereVolume()\nsphere.radius = 5000.0  # change: trigger radius in metres\ntrigger.volumes.append(sphere)\ndef OnTrigger(name, entered):\n    print('%s %s' % (name, 'entered' if entered else 'left'))\ntrigger.SetCallback(OnTrigger)\nscene.objects.append(trigger)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveUiObject",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor obj in scene.uiObjects:\n    print(obj.name, obj.usePerspectiveScale)",
+   "methods": [
+    {
+     "name": "GetNameForPickingAreaID",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nresult = scene.PickObjectAndAreaID(x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nif result and isinstance(result[0], trinity.EveUiObject):\n    print(result[0].GetNameForPickingAreaID(result[1]))"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nresult = scene.PickObjectAndAreaID(x, y, driver.projection, driver.view, viewport)\nif result and isinstance(result[0], trinity.EveUiObject):\n    print(result[0].GetNameForPickingAreaID(result[1]))"
+      }
+     ],
+     "why": null
+    },
+    {
+     "name": "SetVisibilityForArea",
+     "example": [
+      {
+       "title": "In the client, under the cursor",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncamera = sm.GetService('sceneManager').GetActiveCamera()  # the camera the client renders with\nx, y = trinity.mainWindow.GetCursorPos()  # cursor in window client pixels\nresult = scene.PickObjectAndAreaID(x, y, camera.projectionMatrix, camera.viewMatrix, trinity.device.viewport)\nif result and isinstance(result[0], trinity.EveUiObject):\n    area = result[0].GetNameForPickingAreaID(result[1])\n    result[0].SetVisibilityForArea(area, False)  # change: True shows the area again"
+      },
+      {
+       "title": "In the Graphite console, at the panel centre",
+       "code": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.renderJobs.FindByName('TrinityRenderWindow')  # the Trinity Panel's render job\ndriver = job.renderDriver  # the panel camera writes its view / projection into it every frame\nswapChain = job.GetSwapChain()\nviewport = trinity.TriViewport(0, 0, swapChain.width, swapChain.height, 0.0, 1.0)  # the panel's size\nx, y = viewport.width // 2, viewport.height // 2  # change: the panel pixel to pick\nresult = scene.PickObjectAndAreaID(x, y, driver.projection, driver.view, viewport)\nif result and isinstance(result[0], trinity.EveUiObject):\n    area = result[0].GetNameForPickingAreaID(result[1])\n    result[0].SetVisibilityForArea(area, False)  # change: True shows the area again"
+      }
+     ],
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveVirtualCamera",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nfor cam in vcs.cameras:\n    print(cam.name, cam.position, cam.fov, cam.running)",
+   "methods": [
+    {
+     "name": "GetViewMatrix",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()\nview = trinity.TriView()\nview.transform = cam.GetViewMatrix()\nprint(view.transform)",
+     "why": null
+    },
+    {
+     "name": "GetProjectionMatrix",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()\nproj = cam.GetProjectionMatrix(trinity.device.viewport.GetAspectRatio(), 1.0, 1000000.0)  # change: near / far clip\nprint(proj)",
+     "why": null
+    },
+    {
+     "name": "UpdateExternal",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.externalCamera\ncam.UpdateExternal((0.0, 1000.0, -5000.0), (0.0, 0.0, 0.0), 0.8, 0.0)  # change: position, look-at, fov, roll\nprint(cam.position, cam.pointOfInterest)",
+     "why": null
+    },
+    {
+     "name": "Play",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.cameras[0]  # change: the camera to play\ncam.Play()\nprint(cam.running)",
+     "why": null
+    },
+    {
+     "name": "Pause",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()\ncam.Pause()\nprint(cam.running, cam.localElapsedTime)",
+     "why": null
+    },
+    {
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()\ncam.Stop()\nprint(cam.running)",
+     "why": null
+    },
+    {
+     "name": "UpdateToLocalTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()\ncam.UpdateToLocalTime(0.5 * cam.animationTimelineLength)  # change: seconds into the camera's timeline\nprint(cam.position)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveVirtualCameraBehaviourFloatAdd",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourFloatAdd()\nb.value = 0.2  # change: radians added to the field of view\ncam.fovBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourFloatDamping",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourFloatDamping()\nb.dampingFactor = 0.9  # change: smoothing of the behaviours above\ncam.fovBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourFloatNoise",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourFloatNoise()\nb.magnitude = 0.05  # change: roll shake in radians\ncam.rollBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourFloatSet",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourFloatSet()\nb.value = 0.6  # change: field of view in radians\ncam.fovBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Damping",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3Damping()\nb.m_dampingRatio = 0.8  # change: damping ratio\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Inertia",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3Inertia()\nb.inertiaFactor = 0.5  # change: more weight, slower response\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3MoveBetween",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3MoveBetween()\nb.start = (0.0, 0.0, -5000.0)\nb.end = (0.0, 2000.0, -3000.0)  # change: end position\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3MoveForward",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3MoveForward()\nb.value = 500.0  # change: metres to dolly forward\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3MoveRight",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3MoveRight()\nb.value = 300.0  # change: metres to truck right\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3MoveUp",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3MoveUp()\nb.value = 200.0  # change: metres to pedestal up\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Offset",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3Offset()\nb.offset = (0.0, 100.0, 0.0)  # change: offset of the point of interest\ncam.pointOfInterestBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Orbit",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3Orbit()\nb.start = 0.0\nb.end = 3.14  # change: orbit angle at the end, in radians\nb.distance = 3000.0\ncam.positionBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Shake",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\nb = trinity.EveVirtualCameraBehaviourVector3Shake()\nb.magnitude = (5.0, 5.0, 0.0)  # change: shake in metres per axis\ncam.pointOfInterestBehaviours.append(b)\nprint(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourFloatBase",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\ncam.fovBehaviours.append(trinity.EveVirtualCameraBehaviourFloatSet())\nfor b in cam.fovBehaviours:  # every float behaviour shares name / active\n    b.active = False  # change: True re-enables it\n    print(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraBehaviourVector3Base",
+   "usage": "import trinity\ncam = trinity.EveVirtualCamera()\ncam.positionBehaviours.append(trinity.EveVirtualCameraBehaviourVector3MoveForward())\nfor b in cam.positionBehaviours:  # every vector behaviour shares name / active\n    b.active = False  # change: True re-enables it\n    print(b.name, b.active)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraSystem",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = trinity.EveVirtualCameraSystem()\ncam = trinity.EveVirtualCamera()\ncam.name = 'intro'\nvcs.cameras.append(cam)\nscene.virtualCameraSystem = vcs\nprint([c.name for c in vcs.cameras])",
+   "methods": [
+    {
+     "name": "GetCurrentCamera",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCurrentCamera()  # includes a temporary transition camera\nprint(cam.name, cam.position)",
+     "why": null
+    },
+    {
+     "name": "GetMainCamera",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nprint(vcs.GetMainCamera().name)",
+     "why": null
+    },
+    {
+     "name": "CutToCamera",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.cameras[-1]  # change: the camera to cut to\nvcs.CutToCamera(cam)\nprint(vcs.GetCurrentCamera().name)",
+     "why": null
+    },
+    {
+     "name": "LerpToCamera",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.cameras[-1]  # change: the camera to blend to\nvcs.LerpToCamera(cam, 2.5)  # change: blend time in seconds\nprint(vcs.GetMainCamera().name)",
+     "why": null
+    },
+    {
+     "name": "IsExternallyControlled",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nprint(vcs.IsExternallyControlled())",
+     "why": null
+    },
+    {
+     "name": "GetCameraByName",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\ncam = vcs.GetCameraByName('intro')  # change: the name of one of vcs.cameras\nprint(cam)  # None when no camera has that name",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveVirtualCameraTransitionBase",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nprint(vcs.transition)  # an EveVirtualCameraTransitionCut or EveVirtualCameraTransitionLerp while switching cameras",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraTransitionCut",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nif isinstance(vcs.transition, trinity.EveVirtualCameraTransitionCut):\n    print('cutting to', vcs.GetMainCamera().name)",
+   "methods": []
+  },
+  {
+   "name": "EveVirtualCameraTransitionLerp",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nvcs = scene.virtualCameraSystem  # None when the scene has no virtual cameras\nvcs.LerpToCamera(vcs.cameras[-1], 3.0)\nif isinstance(vcs.transition, trinity.EveVirtualCameraTransitionLerp):\n    print(vcs.transition.tansitionTime)",
+   "methods": []
+  },
+  {
+   "name": "EveVolumeObject",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.GetOrCreateScene()\nvolumeObject = trinity.EveVolumeObject()\nvolumeObject.boxVolume = trinity.EveBoxVolume()\nvolumeObject.boxVolume.scaling = (5000.0, 5000.0, 5000.0)  # change: box size\nvolumeObject.enabled = True\nscene.objects.append(volumeObject)\nprint(volumeObject.consumer)",
+   "methods": []
+  }
+ ]
+}

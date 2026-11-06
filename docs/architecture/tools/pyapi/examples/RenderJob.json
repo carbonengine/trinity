@@ -1,0 +1,613 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nfor job in trinity.renderJobs.recurring:  # the Tr2RenderJobs the device runs each frame\n    print('%s enabled=%s steps=%d' % (job.name, job.enabled, len(job.steps)))\nprint('once=%d chained=%d update=%d' % (len(trinity.renderJobs.once), len(trinity.renderJobs.chained), len(trinity.renderJobs.updateRecurring)))",
+   "attributes": [
+    {
+     "name": "recurring",
+     "example": "import trinity\njob = trinity.CreateRenderJob('MyOverlay')\ntrinity.renderJobs.recurring.append(job)  # runs every frame, after the jobs already in the list\nprint([j.name for j in trinity.renderJobs.recurring])\ntrinity.renderJobs.recurring.remove(job)  # change: delete this line to keep it scheduled"
+    }
+   ],
+   "name": "Tr2RenderJobs",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\ndriver = trinity.EveSpaceSceneRenderDriver()  # a render node that draws a whole space scene\ndriver.scene = sceneutils.FindScene()\nstep = trinity.Tr2StepExecuteRenderNode()\nstep.node = driver\nstep.destinationTarget = trinity.device.GetRenderContext().GetDefaultBackBuffer()  # change: an offscreen Tr2RenderTarget\njob = trinity.CreateRenderJob('DriverJob')\njob.steps.append(step)\nprint('%dx%d' % (step.destinationTarget.width, step.destinationTarget.height))",
+   "attributes": [],
+   "name": "Tr2StepExecuteRenderNode",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('UpdateMyScene')  # a TriRenderJob; trinity.TriRenderJob() works too\njob.steps.append(trinity.TriStepUpdate(sceneutils.FindScene()))\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)\nprint('%s: %d steps, status %s' % (job.name, len(job.steps), job.status))",
+   "attributes": [
+    {
+     "name": "enabled",
+     "example": "import trinity\nfor job in trinity.renderJobs.recurring:\n    print('%s enabled=%s' % (job.name, job.enabled))\ntrinity.renderJobs.recurring[-1].enabled = False  # change: the job to switch off; True turns it back on"
+    },
+    {
+     "name": "status",
+     "example": "import trinity\njob = trinity.CreateRenderJob('OneShot')\njob.steps.append(trinity.TriStepClear((0.0, 0.0, 0.0, 1.0), 1.0, None))\njob.status = trinity.RENDERJOB_STATUS.RJ_INIT  # the job helper ScheduleOnce resets this the same way\ntrinity.renderJobs.once.append(job)\nprint(job.status)  # read again next frame: RJ_DONE or RJ_FAILED"
+    }
+   ],
+   "name": "TriRenderJob",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nfor job in trinity.renderJobs.recurring:\n    for step in job.steps:  # every TriStep* is a TriRenderStep\n        print('%s / %s enabled=%s' % (job.name, step.name, step.enabled))",
+   "attributes": [
+    {
+     "name": "debugCaptureGpuTime",
+     "example": "import trinity\njob = trinity.renderJobs.recurring[0]  # change: the job to profile\nfor step in job.steps:\n    step.debugCaptureGpuTime = True\nprint([(step.name, step.gpuTime) for step in job.steps])  # run again a frame later for the timings"
+    }
+   ],
+   "name": "TriRenderStep",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('ClearOffscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepClear((0.0, 0.2, 0.6, 1.0), None, None))  # change: the fill colour\njob.steps.append(trinity.TriStepPopRenderTarget())\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepClear",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepClear((0.0, 0.0, 0.0, 1.0), 1.0, None)  # change: None skips that buffer\nprint('color=%s depth=%s stencil=%s' % (step.isColorCleared, step.isDepthCleared, step.isStencilCleared))\njob = trinity.CreateRenderJob('ClearJob')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbuf = trinity.Tr2GpuBuffer(1024, trinity.PIXEL_FORMAT.R32_UINT, trinity.Tr2GpuBufferFlags.GPU_WRITABLE)\nstep = trinity.TriStepClearUav(buf, (0, 0, 0, 0))\njob = trinity.CreateRenderJob('ResetCounters')\njob.steps.append(step)\nprint('float clear: %s' % step.clearWithFloat)",
+   "attributes": [],
+   "name": "TriStepClearUav",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nbuf = trinity.Tr2GpuBuffer(256, trinity.PIXEL_FORMAT.R32_FLOAT, trinity.Tr2GpuBufferFlags.GPU_WRITABLE)\nstep = trinity.TriStepClearUav(buf, (1.0, 1.0, 1.0, 1.0))  # change: an int 4-tuple for integer clears\nprint('%s %s' % (step.clearWithFloat, step.floatValue))\njob = trinity.CreateRenderJob('ClearUav')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbackBuffer = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nstep = trinity.TriStepCopyRenderTarget(rt, backBuffer, None, trinity.TriViewport(0, 0, 256, 256))\njob = trinity.CreateRenderJob('GrabCorner')\njob.steps.append(step)\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)\nprint('%d <- %d' % (step.Destination.width, step.Source.width))",
+   "attributes": [],
+   "name": "TriStepCopyRenderTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nbackBuffer = trinity.device.GetRenderContext().GetDefaultBackBuffer()\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\ncorner = trinity.TriViewport(0, 0, 256, 256)  # change: the screen rectangle to copy\njob = trinity.CreateRenderJob('CopyCorner')\njob.steps.append(trinity.TriStepCopyRenderTarget(rt, backBuffer, None, corner))\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Wireframe')\njob.steps.append(trinity.TriStepEnableWireframeMode(True))\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepEnableWireframeMode(False))  # switch back for later jobs\nprint(job.steps[0].enableWireframe)",
+   "attributes": [],
+   "name": "TriStepEnableWireframeMode",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepEnableWireframeMode(True)  # change: False restores solid rendering\nprint(step.enableWireframe)\njob = trinity.CreateRenderJob('WireOn')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\nfiltered = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, filtered)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_TYPE.TRIVISIBILITY_FILTER_EXCLUDE_OBJECTS_IN_LIST\njob = trinity.CreateRenderJob('FilterVisibility')\njob.steps.append(step)\nprint(filtered.GetNumVisibilityEvents())",
+   "attributes": [],
+   "name": "TriStepFilterVisibilityResults",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nonlyThese = trinity.Tr2VisibilityResults()\nstep = trinity.TriStepFilterVisibilityResults(scene.visibilityResults, onlyThese)\nstep.filterType = trinity.TRIVISIBILITY_FILTER_TYPE.TRIVISIBILITY_FILTER_ONLY_OBJECTS_IN_LIST  # change: EXCLUDE_OBJECTS_IN_LIST\nprint('%d objects in the filter list' % len(step.objects))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(512, 512, 10, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('MipChain')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepClear((1.0, 0.0, 0.0, 1.0), None, None))\njob.steps.append(trinity.TriStepPopRenderTarget())\njob.steps.append(trinity.TriStepGenerateMipMaps(rt))  # fills the smaller mips from mip 0\nprint(rt.mipCount)",
+   "attributes": [],
+   "name": "TriStepGenerateMipMaps",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 9, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)  # change: size and mip count\nstep = trinity.TriStepGenerateMipMaps(rt)\nprint('%d px, %d mips' % (step.renderTarget.width, step.renderTarget.mipCount))\njob = trinity.CreateRenderJob('GenMips')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('Offscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepPushDepthStencil(None))  # change: a Tr2DepthStencil for depth testing\njob.steps.append(trinity.TriStepClear((0.5, 0.5, 0.5, 1.0), None, None))\njob.steps.append(trinity.TriStepPopDepthStencil())\njob.steps.append(trinity.TriStepPopRenderTarget())  # restores what was bound before\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepPopDepthStencil",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('Offscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepPushDepthStencil(None))  # change: a Tr2DepthStencil for depth testing\njob.steps.append(trinity.TriStepClear((0.5, 0.5, 0.5, 1.0), None, None))\njob.steps.append(trinity.TriStepPopDepthStencil())\njob.steps.append(trinity.TriStepPopRenderTarget())  # restores what was bound before\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepPopRenderTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('SecondTarget')\njob.steps.append(trinity.TriStepPushRenderTarget(rt, 1))  # bind rt to slot 1\njob.steps.append(trinity.TriStepPopRenderTarget(1))  # change: the slot must match the push\nprint(job.steps[1].slot)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPopProjection",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPopViewTransform",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPopViewport",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPushProjection",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPushViewTransform",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepPushViewport())  # remember the current viewport\njob.steps.append(trinity.TriStepPushViewTransform())\njob.steps.append(trinity.TriStepPushProjection())\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 320, 180)))  # change: the inset rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\njob.steps.append(trinity.TriStepPopProjection())\njob.steps.append(trinity.TriStepPopViewTransform())\njob.steps.append(trinity.TriStepPopViewport())  # restore for the following jobs\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepPushViewport",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nfor job in trinity.renderJobs.recurring:\n    for step in job.steps:\n        if isinstance(step, trinity.TriStepPresentSwapChain) and step.swapChain:\n            print('%s presents %dx%d' % (job.name, step.swapChain.width, step.swapChain.height))",
+   "attributes": [],
+   "name": "TriStepPresentSwapChain",
+   "methods": [
+    {
+     "why": "Needs a Tr2SwapChain created for the native handle of a separate tool window (Tr2SwapChain.CreateForWindow(hwnd)); a generic client or console snippet has no such window.",
+     "name": "__init__",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nds = trinity.Tr2DepthStencil(256, 256, trinity.DEPTH_STENCIL_FORMAT.D24S8)\njob = trinity.CreateRenderJob('OffscreenWithDepth')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepPushDepthStencil(ds))\njob.steps.append(trinity.TriStepClear((0.0, 0.0, 0.0, 1.0), 1.0, 0))\njob.steps.append(trinity.TriStepPopDepthStencil())\njob.steps.append(trinity.TriStepPopRenderTarget())",
+   "attributes": [],
+   "name": "TriStepPushDepthStencil",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nds = trinity.Tr2DepthStencil(512, 512, trinity.DEPTH_STENCIL_FORMAT.D32F)  # change: size / format\nstep = trinity.TriStepPushDepthStencil(ds)  # None binds no depth buffer (fullscreen passes)\nprint('%dx%d' % (step.depthStencil.width, step.depthStencil.height))\njob = trinity.CreateRenderJob('WithDepth')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('Offscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(trinity.TriStepPushDepthStencil(None))  # change: a Tr2DepthStencil for depth testing\njob.steps.append(trinity.TriStepClear((0.5, 0.5, 0.5, 1.0), None, None))\njob.steps.append(trinity.TriStepPopDepthStencil())\njob.steps.append(trinity.TriStepPopRenderTarget())  # restores what was bound before\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepPushRenderTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(1024, 512, 1, trinity.PIXEL_FORMAT.R16G16B16A16_FLOAT)  # change: size / format\nstep = trinity.TriStepPushRenderTarget(rt, 0)\nprint('slot %d -> %dx%d' % (step.slot, step.renderTarget.width, step.renderTarget.height))\njob = trinity.CreateRenderJob('HdrTarget')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nframes = [0]\ndef OnFrame():\n    frames[0] += 1\njob = trinity.CreateRenderJob('FrameCounter')\njob.steps.append(trinity.TriStepPythonCB(OnFrame))\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)\nprint(frames[0])  # run this line again later: it grows by one per frame",
+   "attributes": [],
+   "name": "TriStepPythonCB",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\ndef PrintCursor():\n    print(trinity.mainWindow.GetCursorPos())  # change: whatever you need once per frame\nstep = trinity.TriStepPythonCB(PrintCursor)\njob = trinity.CreateRenderJob('CursorLogger')\njob.steps.append(step)\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)"
+    },
+    {
+     "why": null,
+     "name": "SetCallback",
+     "example": "import trinity\ndef PrintFrame():\n    print(trinity.GetCurrentFrameCounter())\nstep = trinity.TriStepPythonCB()\nstep.SetCallback(PrintFrame)  # change: swap in another callable without rebuilding the job\njob = trinity.CreateRenderJob('FramePrinter')\njob.steps.append(step)\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('RemoteDriven')\njob.steps.append(trinity.TriStepRemoteSync(0))  # syncs each frame with an external process (e.g. Maya)\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\nprint(len(job.steps))",
+   "attributes": [],
+   "name": "TriStepRemoteSync",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepRemoteSync(1)  # change: id appended to the event names; -1 for none\njob = trinity.CreateRenderJob('RemoteSync')\njob.steps.append(step)\nprint(job.steps[0] is step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nview = trinity.TriView()\nprojection = trinity.TriProjection()\nviewport = trinity.TriViewport(0, 0, 1280, 720)\njob = trinity.CreateRenderJob('RemoteCamera')\njob.steps.append(trinity.TriStepRemoteUpdate(view, projection, viewport))\njob.steps.append(trinity.TriStepSetView(view))  # view/projection now follow the remote process\njob.steps.append(trinity.TriStepSetProjection(projection))",
+   "attributes": [],
+   "name": "TriStepRemoteUpdate",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nview = trinity.TriView()\nprojection = trinity.TriProjection()\nviewport = trinity.TriViewport(0, 0, 1920, 1080)\nstep = trinity.TriStepRemoteUpdate(view, projection, viewport, 2)  # change: id of the shared-memory block\njob = trinity.CreateRenderJob('RemoteUpdate')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\natlas = trinity.textureAtlasMan.atlases[0]  # change: which of the live texture atlases to show\nstep = trinity.TriStepRenderAtlas(atlas)\nstep.showFree = True  # outline the unused areas with freeColour\njob = trinity.CreateRenderJob('AtlasView')\njob.steps.append(step)\nprint('%s %s' % (step.showUsed, str(step.borderColour)))",
+   "attributes": [],
+   "name": "TriStepRenderAtlas",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\natlas = trinity.textureAtlasMan.atlases[0]\nstep = trinity.TriStepRenderAtlas(atlas, None)  # change: a Tr2AtlasTexture to highlight with focusColour\nstep.tlTexCoord = (0.0, 0.0)\nstep.brTexCoord = (0.5, 0.5)  # change: show only the top-left quarter\njob = trinity.CreateRenderJob('AtlasQuarter')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawLine((0.0, 0.0, 0.0), 0xFFFF0000, (5000.0, 0.0, 0.0), 0xFF0000FF)  # red fading to blue",
+   "attributes": [
+    {
+     "name": "autoClear",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = True  # change: False keeps shapes until Clear(); True drops them after each frame\nprint(dbg.autoClear)"
+    }
+   ],
+   "name": "TriStepRenderDebug",
+   "methods": [
+    {
+     "why": null,
+     "name": "Print2D",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.Print2D(20, 40, 0xFF00FF00, 'Hello from Trinity')  # change: x, y, ARGB colour, text"
+    },
+    {
+     "why": null,
+     "name": "Print2Df",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.Print2Df(20, 60, 300, 40, 0, 0xFFFFFF00, 'Boxed text')  # change: the rectangle and format flags"
+    },
+    {
+     "why": null,
+     "name": "Print3D",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.Print3D((0.0, 0.0, 0.0), 0xFFFFFFFF, 'origin')  # change: the world position"
+    },
+    {
+     "why": null,
+     "name": "DrawSphere",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawSphere((0.0, 0.0, 0.0), 1000.0, 16, 0xFFFF0000)  # change: centre, radius, segments, colour"
+    },
+    {
+     "why": null,
+     "name": "DrawBox",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawBox((-500.0, -500.0, -500.0), (500.0, 500.0, 500.0), 0xFF00FFFF)  # change: min / max corner"
+    },
+    {
+     "why": null,
+     "name": "DrawCapsule",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawCapsule((0.0, 0.0, 0.0), (0.0, 2000.0, 0.0), 300.0, 12, 0xFFFF00FF)  # change: start, end, radius"
+    },
+    {
+     "why": null,
+     "name": "DrawCylinder",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawCylinder((0.0, 0.0, 0.0), (2000.0, 0.0, 0.0), 300.0, 12, 0xFF00FF00)  # change: start, end, radius"
+    },
+    {
+     "why": null,
+     "name": "DrawCone",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawCone((0.0, 0.0, 0.0), (0.0, 0.0, 2000.0), 500.0, 12, 0xFFFFFF00)  # change: origin, end, radius"
+    },
+    {
+     "why": null,
+     "name": "DrawLine",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawLine((0.0, 0.0, 0.0), 0xFFFF0000, (5000.0, 0.0, 0.0), 0xFF0000FF)  # red fading to blue"
+    },
+    {
+     "why": null,
+     "name": "Clear",
+     "example": "import trinity\ndbg = trinity.TriStepRenderDebug()\ndbg.autoClear = False  # keep the shapes instead of clearing them each frame\njob = trinity.CreateRenderJob('DebugDraw')\njob.steps.append(dbg)\ntrinity.renderJobs.recurring.append(job)\ndbg.DrawSphere((0.0, 0.0, 0.0), 1000.0, 16, 0xFFFF0000)\ndbg.Clear()  # removes everything drawn so far"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'  # change: your .fx\nstates = trinity.TriStepSetStdRndStates()\nstates.renderingMode = trinity.RENDERING_MODE.RM_FULLSCREEN\njob = trinity.CreateRenderJob('Fullscreen')\njob.steps.append(trinity.TriStepPushRenderTarget(rt))\njob.steps.append(states)\njob.steps.append(trinity.TriStepRenderEffect(effect))\njob.steps.append(trinity.TriStepPopRenderTarget())",
+   "attributes": [],
+   "name": "TriStepRenderEffect",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/system/Blit.fx'  # change: your .fx\nstep = trinity.TriStepRenderEffect(effect)\nstep.brTexCoord = (0.5, 0.5)  # change: the UV rectangle drawn\nprint(step.effect.effectFilePath)\njob = trinity.CreateRenderJob('Effect')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\njob = trinity.CreateRenderJob('MyFps')\nfps = trinity.TriStepRenderFps()\nfps.alignRight = True  # change: corner of the screen\nfps.displayY = 40\njob.steps.append(fps)\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepRenderFps",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'myStatistic'\nstep = trinity.TriStepRenderLineGraph()\nstep.lineGraphs.append(graph)\nstep.showLegend = False  # change: True draws the value legend\njob = trinity.CreateRenderJob('Graphs')\njob.steps.append(step)",
+   "attributes": [],
+   "name": "TriStepRenderLineGraph",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\ngraph = trinity.Tr2LineGraph()\ngraph.name = 'myStatistic'\nstep = trinity.TriStepRenderLineGraph([graph], 1000.0, 1.0, True)  # change: legendScale, scale, autoScale\nprint('%d graphs, autoScale=%s' % (len(step.lineGraphs), step.autoScale))\njob = trinity.CreateRenderJob('LineGraph')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: the DNA\nstep = trinity.TriStepRenderObject(ship)\nstep.renderTransparent = False  # change: skip / include the transparent batches\njob = trinity.CreateRenderJob('JustTheShip')\njob.steps.append(step)\nprint(step.renderOpaque)",
+   "attributes": [],
+   "name": "TriStepRenderObject",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import blue\nimport trinity\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: the DNA\nstep = trinity.TriStepRenderObject(ship)\nstep.renderAdditive = False\nprint('%s %s' % (step.renderable.name, step.renderOpaque))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\npasses = trinity.MULTI_PASS_SCENE_PASS\njob = trinity.CreateRenderJob('InteriorPasses')\nfor p in (passes.RP_BEGIN_RENDER, passes.RP_MAIN_RENDER, passes.RP_END_RENDER):\n    job.steps.append(trinity.TriStepRenderPass(scene, p))\nprint([s.passType for s in job.steps])",
+   "attributes": [],
+   "name": "TriStepRenderPass",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nstep = trinity.TriStepRenderPass(scene, trinity.MULTI_PASS_SCENE_PASS.TRIPASS_DEPTH_PASS)  # change: the pass\nprint(step.passType)\njob = trinity.CreateRenderJob('DepthPass')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.CreateRenderJob('SceneCopy')\njob.steps.append(trinity.TriStepUpdate(scene))\njob.steps.append(trinity.TriStepRenderScene(scene))\nprint(job.steps[-1].scene.name)",
+   "attributes": [],
+   "name": "TriStepRenderScene",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nstep = trinity.TriStepRenderScene(sceneutils.FindScene())  # change: any ITr2Scene, e.g. a Tr2Sprite2dScene\nprint(step.scene.name)\njob = trinity.CreateRenderJob('RenderScene')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.CreateRenderJob('SceneDebug')\njob.steps.append(trinity.TriStepRenderSceneDebug(scene))  # renders the scene with debug rendering\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepRenderSceneDebug",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nstep = trinity.TriStepRenderSceneDebug(sceneutils.FindScene())\nprint(step.scene.name)\njob = trinity.CreateRenderJob('DebugOnly')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\ntex = blue.resMan.GetResource('res:/UI/Texture/classes/Monetization/vignette.png')  # change: any texture\njob = trinity.CreateRenderJob('ShowTexture')\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(0, 0, 256, 256)))\njob.steps.append(trinity.TriStepRenderTexture(tex))\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepRenderTexture",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nstep = trinity.TriStepRenderTexture(rt)  # show an offscreen render target on screen\nstep.tlTexCoord = (0.25, 0.25)\nstep.brTexCoord = (0.75, 0.75)  # change: zoom into the centre\njob = trinity.CreateRenderJob('ShowRT')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbackBuffer = trinity.device.GetRenderContext().GetDefaultBackBuffer()\ncopy = trinity.Tr2RenderTarget(backBuffer.width, backBuffer.height, 1, backBuffer.format)\njob = trinity.CreateRenderJob('ResolveBackBuffer')\njob.steps.append(trinity.TriStepResolve(copy, backBuffer))  # destination first, then source\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)\nprint('%dx%d' % (copy.width, copy.height))",
+   "attributes": [],
+   "name": "TriStepResolve",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nmsaa = trinity.Tr2RenderTarget(512, 512, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM, 4, 0)  # change: sample count\nplain = trinity.Tr2RenderTarget(512, 512, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nstep = trinity.TriStepResolve(plain, msaa)  # destination first, then source\nstep.generateMipmap = False\njob = trinity.CreateRenderJob('ResolveMsaa')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/graphics/effect/managed/space/system/crash.fx'  # change: your compute .fx\nstep = trinity.TriStepRunComputeShader(effect, 8, 8, 1)\njob = trinity.CreateRenderJob('Compute')\njob.steps.append(step)\nprint('%d x %d x %d groups' % (step.groupDimX, step.groupDimY, step.groupDimZ))",
+   "attributes": [],
+   "name": "TriStepRunComputeShader",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/graphics/effect/managed/space/system/crash.fx'  # change: your compute .fx\nstep = trinity.TriStepRunComputeShader(effect, 64, 1, 1)  # change: thread-group counts\njob = trinity.CreateRenderJob('Dispatch')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\ninner = trinity.CreateRenderJob('Inner')\ninner.steps.append(trinity.TriStepUpdate(sceneutils.FindScene()))\nouter = trinity.CreateRenderJob('Outer')\nouter.steps.append(trinity.TriStepRunJob(inner))  # runs every step of inner at this point\nprint('%s -> %s' % (outer.name, outer.steps[0].job.name))",
+   "attributes": [],
+   "name": "TriStepRunJob",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nsub = trinity.CreateRenderJob('SubJob')\nstep = trinity.TriStepRunJob(sub)\ntrinity.renderJobs.recurring[0].steps.append(step)  # change: the host job to extend\nprint(step.job.name)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndbg = trinity.TriStepRenderDebug()\njob = trinity.CreateRenderJob('RouteDebug')\njob.steps.append(trinity.TriStepSetDebugRenderer(dbg))  # sets dbg as the debug renderer\njob.steps.append(dbg)\nprint(job.steps[0].renderer is not None)",
+   "attributes": [],
+   "name": "TriStepSetDebugRenderer",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepSetDebugRenderer(trinity.GetDebugRenderer())  # change: a TriStepRenderDebug\njob = trinity.CreateRenderJob('SetDebugRenderer')\njob.steps.append(step)\nprint(step.renderer)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nds = trinity.Tr2DepthStencil(256, 256, trinity.DEPTH_STENCIL_FORMAT.D24S8)\njob = trinity.CreateRenderJob('UseDepth')\njob.steps.append(trinity.TriStepSetDepthStencil(ds))  # replaces the bound depth buffer (no push/pop)\njob.steps.append(trinity.TriStepClear(None, 1.0, 0))\nprint(job.steps[0].depthStencil.width)",
+   "attributes": [],
+   "name": "TriStepSetDepthStencil",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nds = trinity.Tr2DepthStencil(1024, 1024, trinity.DEPTH_STENCIL_FORMAT.D32F)  # change: size / format\nstep = trinity.TriStepSetDepthStencil(ds)\nprint(step.depthStencil.format)\njob = trinity.CreateRenderJob('SetDepth')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nproj = trinity.TriProjection()\nproj.PerspectiveFov(1.0, trinity.GetAspectRatio(), 1.0, 1000000.0)  # change: field of view in radians\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 2000.0, -8000.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))  # change: eye position\njob = trinity.CreateRenderJob('FixedCamera')\njob.steps.append(trinity.TriStepSetProjection(proj))\njob.steps.append(trinity.TriStepSetView(view))\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))",
+   "attributes": [],
+   "name": "TriStepSetProjection",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nproj = trinity.TriProjection()\nproj.PerspectiveFov(1.0, trinity.GetAspectRatio(), 1.0, 1000000.0)  # change: field of view in radians\nstep = trinity.TriStepSetProjection(proj)\nprint(step.projection.transform)\njob = trinity.CreateRenderJob('SetProjection')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nfor job in trinity.renderJobs.recurring:\n    for step in job.steps:\n        if isinstance(step, trinity.TriStepSetRenderState):\n            print('%s: state %s = %s' % (job.name, step.state, step.value))",
+   "attributes": [],
+   "name": "TriStepSetRenderState",
+   "methods": [
+    {
+     "why": "Takes raw D3D render-state numbers; no trinity enum exposes valid state/value pairs, so any numbers here would be invented.",
+     "name": "__init__",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('DrawIntoRT')\njob.steps.append(trinity.TriStepSetRenderTarget(rt))  # replaces the bound target (no push/pop)\njob.steps.append(trinity.TriStepClear((0.0, 1.0, 0.0, 1.0), None, None))\nprint(job.steps[0].renderTarget.width)",
+   "attributes": [],
+   "name": "TriStepSetRenderTarget",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nrt = trinity.Tr2RenderTarget(512, 256, 1, trinity.PIXEL_FORMAT.R8G8B8A8_UNORM)  # change: size / format\nstep = trinity.TriStepSetRenderTarget(rt)\nprint('%dx%d' % (step.renderTarget.width, step.renderTarget.height))\njob = trinity.CreateRenderJob('SetRT')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RENDERING_MODE.RM_ALPHA  # change: RM_FULLSCREEN, RM_SPRITE2D\njob = trinity.CreateRenderJob('AlphaStates')\njob.steps.append(step)\nprint(step.renderingMode)",
+   "attributes": [],
+   "name": "TriStepSetStdRndStates",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepSetStdRndStates()\nstep.renderingMode = trinity.RENDERING_MODE.RM_FULLSCREEN  # states for a fullscreen effect pass\njob = trinity.CreateRenderJob('FullscreenStates')\njob.steps.append(step)\nprint(job.steps[0].renderingMode)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nw, h = trinity.device.width, trinity.device.height\nctx = trinity.device.CreateUpscalingContext(w, h, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM, trinity.DEPTH_STENCIL_FORMAT.D24S8, False)\njob = trinity.CreateRenderJob('Upscaled')\njob.steps.append(trinity.TriStepSetUpscalingContextID(ctx))\nprint('render at %s for %dx%d' % (str(trinity.device.GetRenderResolution(ctx)), w, h))",
+   "attributes": [],
+   "name": "TriStepSetUpscalingContextID",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nw, h = trinity.device.width, trinity.device.height\nctx = trinity.device.CreateUpscalingContext(w, h, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM, trinity.DEPTH_STENCIL_FORMAT.D24S8, False)\nstep = trinity.TriStepSetUpscalingContextID(ctx)  # later steps of the job can look the context up\nprint(step.upscalingContextID)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nrt = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\njob = trinity.CreateRenderJob('BindBlit')\njob.steps.append(trinity.TriStepSetVariableStore('BlitCurrent', rt))  # effects reading BlitCurrent now see rt\nprint(job.steps[0].variableName)",
+   "attributes": [],
+   "name": "TriStepSetVariableStore",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nstep = trinity.TriStepSetVariableStore('g_texelSize', (1.0 / 1920, 1.0 / 1080, 1920.0, 1080.0))  # change: name / value\nprint('%s = %s' % (step.variableName, str(step.value)))\njob = trinity.CreateRenderJob('SetVar')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 2000.0, -8000.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))  # change: eye position\njob = trinity.CreateRenderJob('FixedView')\njob.steps.append(trinity.TriStepSetView(view))\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\nprint(view.transform)",
+   "attributes": [],
+   "name": "TriStepSetView",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 2000.0, -8000.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))  # change: eye position\nstep = trinity.TriStepSetView(view)  # or TriStepSetView(None, camera) with an EveCamera\nprint(step.view.transform)\njob = trinity.CreateRenderJob('SetView')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\njob = trinity.CreateRenderJob('Inset')\njob.steps.append(trinity.TriStepSetViewport(trinity.TriViewport(20, 20, 400, 225)))  # change: the rectangle\njob.steps.append(trinity.TriStepRenderScene(sceneutils.FindScene()))\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepSetViewport",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nvp = trinity.TriViewport(0, 0, trinity.device.width // 2, trinity.device.height)  # left half of the screen\nstep = trinity.TriStepSetViewport(vp)\nprint('aspect %.2f' % step.viewport.GetAspectRatio())\njob = trinity.CreateRenderJob('LeftHalf')\njob.steps.append(step)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nstep = trinity.TriStepSetVisualizationMode()\nstep.mode = 0  # change: the visualization mode for step.object\njob = trinity.CreateRenderJob('Visualize')\njob.steps.append(step)\nprint(step.object)",
+   "attributes": [],
+   "name": "TriStepSetVisualizationMode",
+   "methods": [
+    {
+     "why": "No exposed concrete class implements ITr2VisualizationModeRenderer, so there is no object to pass.",
+     "name": "__init__",
+     "example": null
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nstep = trinity.TriStepTestBlocking()\njob = trinity.CreateRenderJob('BlockingTest')\njob.steps.append(step)\nprint(step.inProgress)",
+   "attributes": [],
+   "name": "TriStepTestBlocking",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene = trinity.Tr2InteriorScene()\njob = trinity.CreateRenderJob('Cubemap')\njob.steps.append(trinity.TriStepToggleCubemap(True, scene))\nprint(job.steps[0].m_showCubemap)",
+   "attributes": [],
+   "name": "TriStepToggleCubemap",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nscene = trinity.Tr2InteriorScene()\nstep = trinity.TriStepToggleCubemap(False, scene)  # change: True shows the cubemap\nprint(step.m_showCubemap)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\njob = trinity.CreateRenderJob('UpdateOnly')\njob.steps.append(trinity.TriStepUpdate(scene))  # ticks the scene's curves and animation\ntrinity.renderJobs.recurring.append(job)  # remove again: trinity.renderJobs.recurring.remove(job)",
+   "attributes": [],
+   "name": "TriStepUpdate",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\ncurveSet = trinity.TriCurveSet()\nstep = trinity.TriStepUpdate(curveSet)  # change: any ITr2Updateable (scene, curve set)\njob = trinity.CreateRenderJob('TickCurves')\njob.steps.append(step)\nprint(step.object)"
+    }
+   ]
+  }
+ ],
+ "sub": "RenderJob"
+}

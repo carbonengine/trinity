@@ -1,0 +1,126 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nprint('%d glyphs cached, %d bytes of %d' % (trinity.fontMan.numGlyphsCached, trinity.fontMan.totalGlyphsCachedSize, trinity.fontMan.glyphCacheBudget))",
+   "attributes": [],
+   "name": "Tr2FontManager",
+   "methods": [
+    {
+     "why": null,
+     "name": "LookupGlyphIndex",
+     "example": "import trinity\nfaceID, glyph = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'A'))  # change: font and character\nprint(faceID, glyph)"
+    },
+    {
+     "why": null,
+     "name": "LookupKerningXP",
+     "example": "import trinity\nfaceID, a = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'A'))\nv = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'V'))[1]\nprint('A-V kerning: %d px' % trinity.fontMan.LookupKerningXP(faceID, a, v))"
+    },
+    {
+     "why": null,
+     "name": "LookupSBit",
+     "example": "import trinity\nfaceID, glyph = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'g'))\nsbit = trinity.fontMan.LookupSBit(faceID, 24, 24, glyph)  # change: pixel size\nprint(sbit.width, sbit.height, sbit.xadvance)"
+    },
+    {
+     "why": null,
+     "name": "LookupMetrics",
+     "example": "import trinity\nfaceID = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u' '))[0]\nascender, descender = trinity.fontMan.LookupMetrics(faceID, 18, 18)  # change: pixel size\nprint('line height %d px' % (ascender - descender))"
+    },
+    {
+     "why": null,
+     "name": "ClearBuffer",
+     "example": "import trinity\nwidth, height = 64, 16\nbuf = bytearray(b'\\xff' * (width * height * 4))  # RGBA pixels\ntrinity.fontMan.ClearBuffer(buf, width, height, width * 4)\nprint(sum(buf))  # 0"
+    },
+    {
+     "why": null,
+     "name": "ClearCachedGlyphs",
+     "example": "import trinity\nprint(trinity.fontMan.numGlyphsCached)\ntrinity.fontMan.ClearCachedGlyphs()\nprint(trinity.fontMan.numGlyphsCached, trinity.fontMan.numGlyphsInUse)"
+    },
+    {
+     "why": null,
+     "name": "TrimGlyphCache",
+     "example": "import trinity\ntrinity.fontMan.TrimGlyphCache(1024 * 1024)  # change: bytes to keep, least recently used go first\nprint(trinity.fontMan.totalGlyphsCachedSize)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Warp drive active')  # change: the text\nprint('%d x %d px' % (fm.cursorX, fm.ascender - fm.descender))",
+   "attributes": [],
+   "name": "Tr2FontMeasurer",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddText",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.limit = 100  # change: max width in pixels\nn = fm.AddText(u'Jump through the gate to Jita')\nprint('%d characters fit' % n)"
+    },
+    {
+     "why": null,
+     "name": "CommitText",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Shields 100%')\nfm.CommitText(0, fm.ascender)  # shift so the baseline sits at ascender\nprint(fm.HasCommittedText())"
+    },
+    {
+     "why": null,
+     "name": "CancelLastText",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Docking')\nfm.AddText(u' request denied')\nfm.CancelLastText()  # undo the last AddText\nprint(fm.cursorX)"
+    },
+    {
+     "why": null,
+     "name": "HasCommittedText",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Locked')\nprint(fm.HasCommittedText())  # False\nfm.CommitText(0, fm.ascender)\nprint(fm.HasCommittedText())  # True"
+    },
+    {
+     "why": null,
+     "name": "HasUncommittedText",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Target')\nprint(fm.HasUncommittedText())  # True until CommitText or CancelLastText"
+    },
+    {
+     "why": null,
+     "name": "Reset",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'First line')\nfm.Reset()  # drop all text, cursor back to 0\nfm.AddText(u'Second')\nprint(fm.cursorX)"
+    },
+    {
+     "why": null,
+     "name": "DrawToAtlasTexture",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Overview')  # change: the text\nfm.CommitText(0, fm.ascender)\natlas = trinity.textureAtlasMan.atlases[0]  # the UI atlas carbonui creates at startup\ntex = atlas.CreateTexture(fm.cursorX, fm.ascender - fm.descender)\nfm.DrawToAtlasTexture(tex)\nprint(tex.x, tex.y, tex.width, tex.height)  # where the text landed in the atlas"
+    },
+    {
+     "why": null,
+     "name": "DrawToTexture",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Hello New Eden')  # change: the text\nfm.CommitText(0, fm.ascender)\ntex = trinity.TriTextureRes(fm.cursorX, fm.ascender - fm.descender, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM, trinity.BUFFER_USAGE_FLAGS.CPU_WRITE)\nfm.DrawToTexture(tex)  # the texture must be CPU-writable with 4 bytes per pixel\nprint(tex.width, tex.height)"
+    },
+    {
+     "why": null,
+     "name": "DrawToHostBitmap",
+     "example": "import os\nimport trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Hello New Eden')\nfm.CommitText(0, fm.ascender)\nbmp = trinity.Tr2HostBitmap(fm.cursorX, fm.ascender - fm.descender, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nfm.DrawToHostBitmap(bmp)\nbmp.Save(os.path.join(os.environ['TEMP'], 'text.png'))  # change: the output file"
+    },
+    {
+     "why": null,
+     "name": "GetIndexAtPos",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Undock')\nfm.CommitText(0, fm.ascender)\nprint(fm.GetIndexAtPos(20))  # change: x in pixels; the character under it"
+    },
+    {
+     "why": null,
+     "name": "GetWidthAtIndex",
+     "example": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 16\nfm.AddText(u'Undock')\nfm.CommitText(0, fm.ascender)\nprint(fm.GetWidthAtIndex(3))  # width of 'Und' in pixels"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nfaceID, glyph = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'W'))\nsbit = trinity.fontMan.LookupSBit(faceID, 32, 32, glyph)\nprint(sbit.width, sbit.height, sbit.xOffset, sbit.yOffset, sbit.xadvance)",
+   "attributes": [],
+   "name": "Tr2SBitWrapper",
+   "methods": [
+    {
+     "why": null,
+     "name": "ToBuffer",
+     "example": "import trinity\nfaceID, glyph = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'A'))\nsbit = trinity.fontMan.LookupSBit(faceID, 24, 24, glyph)\nw, h = 32, 32\nbuf = bytearray(w * h * 4)  # RGBA pixels\nsbit.ToBuffer(buf, w, h, w * 4, 2, 24, -1)  # x, y of the baseline, colour -1 = white\nprint(sum(1 for b in buf if b))"
+    },
+    {
+     "why": null,
+     "name": "ToBufferWithUnderline",
+     "example": "import trinity\nfaceID, glyph = trinity.fontMan.LookupGlyphIndex('res:/UI/Fonts/EveSansNeue-Regular.otf', ord(u'A'))\nsbit = trinity.fontMan.LookupSBit(faceID, 24, 24, glyph)\nw, h = 32, 32\nbuf = bytearray(w * h * 4)  # RGBA pixels\nsbit.ToBufferWithUnderline(buf, w, h, w * 4, 2, 24, -1, 2)  # last arg: extra underline width\nprint(sum(1 for b in buf if b))"
+    }
+   ]
+  }
+ ],
+ "sub": "Font"
+}

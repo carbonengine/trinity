@@ -1,0 +1,223 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nrenderer = trinity.EveSprite2dBracketRenderer()\nbracket = trinity.EveSprite2dBracket()\nbracket.translation = (200.0, 150.0)  # change: screen position of the bracket\nbracket.color = (1.0, 0.3, 0.3, 1.0)\nrenderer.brackets.append(bracket)\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(renderer)\nprint(len(renderer.brackets), bracket.display)",
+   "attributes": [],
+   "name": "EveSprite2dBracket",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nrenderer = trinity.EveSprite2dBracketRenderer()\nfor x in range(100, 600, 100):  # change: how many brackets and where\n    bracket = trinity.EveSprite2dBracket()\n    bracket.translation = (float(x), 200.0)\n    renderer.brackets.append(bracket)\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(renderer)  # one sprite object draws all brackets\nprint(len(renderer.brackets))",
+   "attributes": [],
+   "name": "EveSprite2dBracketRenderer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nproj = trinity.Tr2ProjectBoundingBoxBracket()\nproj.object = scene.objects[0]  # change: any object with a bounding box\nproj.minProjectedWidth = proj.minProjectedHeight = 16\ncs = trinity.TriCurveSet()\ncs.curves.append(proj)\nscene.curveSets.append(cs)\ncs.Play()  # the projection is refreshed every frame from now on\nprint(proj.isProjectionValid, proj.projectedX, proj.projectedY, proj.projectedWidth, proj.projectedHeight)",
+   "attributes": [],
+   "name": "Tr2ProjectBoundingBoxBracket",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True\nsprite = trinity.Tr2Sprite2d()\nsprite.displayWidth, sprite.displayHeight = 64, 64  # change: size of the white square\nscene2d.children.append(sprite)\nnode = trinity.Tr2RenderNodeSprite2dScene()\nnode.scene = scene2d  # drawn on top of whatever node.background renders\nprint(node.scene.children[0].displayWidth)",
+   "attributes": [],
+   "name": "Tr2RenderNodeSprite2dScene",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\nsprite = trinity.Tr2Sprite2d()\nsprite.texturePrimary = trinity.Tr2Sprite2dTexture()\nsprite.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'\nsprite.useSizeFromTexture, sprite.saturation = True, 0.0  # change: saturation 1.0 restores the colours\nscene2d.children.append(sprite)",
+   "attributes": [],
+   "name": "Tr2Sprite2d",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\narc = trinity.Tr2Sprite2dArc()\narc.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\narc.displayX, arc.displayY, arc.radius, arc.lineWidth = 200, 200, 50, 6\narc.startAngle, arc.endAngle = 0.0, 4.71  # change: the angles (radians) the arc covers\nscene2d.children.append(arc)",
+   "attributes": [],
+   "name": "Tr2Sprite2dArc",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nbox = trinity.Tr2Sprite2dContainer()\nbox.displayX, box.displayY, box.displayWidth, box.displayHeight = 100, 100, 50, 50\nbox.clip = True  # change: False lets children draw outside the box\nchild = trinity.Tr2Sprite2d()\nchild.displayWidth, child.displayHeight = 200, 20  # wider than the box: clipped at 50 px\nbox.children.append(child)\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(box)\nprint(len(box.children), box.clip)",
+   "attributes": [],
+   "name": "Tr2Sprite2dContainer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ntf = trinity.Tr2Sprite2dTransform()  # a concrete Tr2Sprite2dContainerBase\nfor x in (0, 40, 80):\n    child = trinity.Tr2Sprite2d()\n    child.displayX, child.displayWidth, child.displayHeight = x, 32, 32\n    tf.children.append(child)\ntf.opacity = 0.5  # change: fades every child at once\nprint(len(tf.children), tf.opacity)",
+   "attributes": [],
+   "name": "Tr2Sprite2dContainerBase",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nframe = trinity.Tr2Sprite2dFrame()\nframe.texturePrimary = trinity.Tr2Sprite2dTexture()\nframe.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'\nframe.cornerSize = 7  # change: texture pixels kept unstretched in each corner\nframe.offset = -2\nframe.displayWidth, frame.displayHeight = 200, 120\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(frame)",
+   "attributes": [],
+   "name": "Tr2Sprite2dFrame",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nlayer = trinity.Tr2Sprite2dLayer()\nlayer.displayWidth, layer.displayHeight = 256, 256\nlayer.clearBackground = True\nlayer.backgroundColor = (0.0, 0.0, 0.0, 0.5)  # change: the colour the layer is cleared to\nlayer.blendMode = trinity.Tr2SpriteObjectBlendMode.TR2_SBM_BLEND\nlayer.children.append(trinity.Tr2Sprite2d())\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(layer)",
+   "attributes": [],
+   "name": "Tr2Sprite2dLayer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\nline = trinity.Tr2Sprite2dLine()\nline.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\nline.translationFrom, line.translationTo = (100, 100), (400, 250)  # change: end points in pixels\nline.widthFrom, line.widthTo = 2, 8\nscene2d.children.append(line)",
+   "attributes": [],
+   "name": "Tr2Sprite2dLine",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\ntrace = trinity.Tr2Sprite2dLineTrace()\ntrace.spriteEffect, trace.lineWidth = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL, 3\ntrace.AppendVertices([(100, 300), (200, 250), (300, 320), (400, 260)], None, (0.2, 0.8, 1.0, 1.0))\ntrace.end = 0.5  # change: 1.0 draws the whole trace\nscene2d.children.append(trace)",
+   "attributes": [],
+   "name": "Tr2Sprite2dLineTrace",
+   "methods": [
+    {
+     "why": null,
+     "name": "AppendVertices",
+     "example": "import trinity\ntrace = trinity.Tr2Sprite2dLineTrace()\npoints = [(x * 20, 100 + (x % 2) * 40) for x in range(10)]  # change: the zig-zag points\ntrace.AppendVertices(points, None, (1.0, 1.0, 0.0, 1.0))\nprint(len(trace.vertices), trace.vertices[1].position)"
+    },
+    {
+     "why": null,
+     "name": "SetVertices",
+     "example": "import trinity\ntrace = trinity.Tr2Sprite2dLineTrace()\ntrace.AppendVertices([(0, 0), (100, 0), (200, 0)], None, (1.0, 1.0, 1.0, 1.0))\ntrace.SetVertices([(0, 0), (100, 50), (200, 0)], None, None)  # change: new positions; None keeps the colours\nprint([v.position for v in trace.vertices])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntrace = trinity.Tr2Sprite2dLineTrace()\nfor i, (x, y) in enumerate([(100, 100), (300, 100), (300, 300)]):\n    vertex = trinity.Tr2Sprite2dLineTraceVertex()\n    vertex.position, vertex.color = (x, y), (1.0, 0.5, 0.0, 1.0)  # change: per-vertex colour\n    vertex.name = 'corner%d' % i\n    trace.vertices.append(vertex)\nprint([v.name for v in trace.vertices])",
+   "attributes": [],
+   "name": "Tr2Sprite2dLineTraceVertex",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()\nsprite.pickingMask = trinity.Tr2Sprite2dPickingMask()\nsprite.pickingMask.maskPath = 'res:/ui/texture/icons/1_16_94.png'  # change: the texture whose alpha decides picking\nsprite.pickingMask.threshold = 0.5  # pixels below this value are not pickable\nprint(sprite.pickingMask.maskPath, sprite.pickingMask.threshold)",
+   "attributes": [],
+   "name": "Tr2Sprite2dPickingMask",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\npoly = trinity.Tr2Sprite2dPolygon()\npoly.spriteEffect = trinity.Tr2SpriteObjectEffect.TR2_SFX_FILL\npoly.AppendVertices([(500, 100), (650, 100), (575, 220)], None, [(1, 0, 0, 1), (0, 1, 0, 1), (0, 0, 1, 1)])\npoly.AppendTriangles([(0, 1, 2)])  # change: add (0, 2, 3) after a fourth vertex for a quad\nscene2d.children.append(poly)",
+   "attributes": [],
+   "name": "Tr2Sprite2dPolygon",
+   "methods": [
+    {
+     "why": null,
+     "name": "AppendVertices",
+     "example": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\npoly.AppendVertices([(0, 0), (100, 0), (100, 100), (0, 100)], None, (0.2, 0.6, 1.0, 1.0))  # change: corners / colour\npoly.AppendTriangles([(0, 1, 2), (0, 2, 3)])\nprint(len(poly.vertices), len(poly.triangles))"
+    },
+    {
+     "why": null,
+     "name": "SetVertices",
+     "example": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\npoly.AppendVertices([(0, 0), (100, 0), (50, 80)], None, (1.0, 1.0, 1.0, 1.0))\npoly.SetVertices([(0, 0), (200, 0), (100, 160)], None, None)  # change: new positions; None keeps the colours\nprint([v.position for v in poly.vertices])"
+    },
+    {
+     "why": null,
+     "name": "AppendTriangles",
+     "example": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\npoly.AppendVertices([(0, 0), (100, 0), (100, 100), (0, 100)], None, (1.0, 1.0, 1.0, 1.0))\npoly.AppendTriangles([(0, 1, 2)])  # change: add (0, 2, 3) to fill the whole square\nprint([(t.index0, t.index1, t.index2) for t in poly.triangles])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ninner2d = trinity.Tr2Sprite2dScene()\ninner2d.isFullscreen = True\ninner = trinity.CreateRenderJob('InnerSprites')  # change: any render job, e.g. a 3-D scene job\ninner.steps.append(trinity.TriStepRenderScene(inner2d))\nrjSprite = trinity.Tr2Sprite2dRenderJob()\nrjSprite.renderJob = inner  # runs when the outer sprite scene draws this object\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(rjSprite)",
+   "attributes": [],
+   "name": "Tr2Sprite2dRenderJob",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\nsprite = trinity.Tr2Sprite2d()\nsprite.texturePrimary = trinity.Tr2Sprite2dTexture()\nsprite.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'  # change: any UI texture\nsprite.displayX, sprite.displayY, sprite.displayWidth, sprite.displayHeight = 100, 100, 64, 64\nscene2d.children.append(sprite)",
+   "attributes": [],
+   "name": "Tr2Sprite2dScene",
+   "methods": [
+    {
+     "why": null,
+     "name": "PickObject",
+     "example": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.displayWidth, scene2d.displayHeight = trinity.device.width, trinity.device.height\nsprite = trinity.Tr2Sprite2d()\nsprite.name = u'button'\nsprite.displayX, sprite.displayY, sprite.displayWidth, sprite.displayHeight = 100, 100, 64, 64\nscene2d.children.append(sprite)\npicked = scene2d.PickObject(120, 120, trinity.TriProjection(), trinity.TriView(), trinity.device.viewport)  # change: the point\nprint(picked.name if picked else 'nothing under the point')"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nbar = trinity.Tr2Sprite2dStretch()\nbar.texturePrimary = trinity.Tr2Sprite2dTexture()\nbar.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'\nbar.leftEdgeSize = bar.rightEdgeSize = 6  # change: texture pixels kept unstretched at each end\nbar.displayWidth, bar.displayHeight = 300, 16\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(bar)",
+   "attributes": [],
+   "name": "Tr2Sprite2dStretch",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nbar = trinity.Tr2Sprite2dStretchVertical()\nbar.texturePrimary = trinity.Tr2Sprite2dTexture()\nbar.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'\nbar.topEdgeSize = bar.bottomEdgeSize = 6  # change: texture pixels kept unstretched at each end\nbar.displayWidth, bar.displayHeight = 16, 300\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.children.append(bar)",
+   "attributes": [],
+   "name": "Tr2Sprite2dStretchVertical",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nfm = trinity.Tr2FontMeasurer()\nfm.font = 'res:/UI/Fonts/EveSansNeue-Regular.otf'\nfm.fontSize = 24  # change: text size in pixels\nfm.AddText(u'Hello Trinity')\nfm.CommitText(0, fm.ascender)\ntext = trinity.Tr2Sprite2dTextObject()\ntext.fontMeasurer = fm\ntext.textWidth, text.textHeight = fm.cursorX, fm.ascender - fm.descender\nprint(text.textWidth, text.textHeight)  # append text to a Tr2Sprite2dScene to draw it",
+   "attributes": [],
+   "name": "Tr2Sprite2dTextObject",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()\nsprite.texturePrimary = trinity.Tr2Sprite2dTexture()\nsprite.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'  # change: any UI texture\nsprite.texturePrimary.useTransform = True\nsprite.texturePrimary.rotation = 0.785  # radians, around rotationCenter\nprint(sprite.texturePrimary.resPath, sprite.texturePrimary.rotationCenter)",
+   "attributes": [],
+   "name": "Tr2Sprite2dTexture",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nscene2d = trinity.Tr2Sprite2dScene()\nscene2d.isFullscreen = True  # displayWidth / displayHeight follow the viewport\njob = trinity.CreateRenderJob('Sprite2dExample')\njob.steps.append(trinity.TriStepRenderScene(scene2d))\ntrinity.renderJobs.recurring.append(job)  # drawn every frame; trinity.renderJobs.recurring.remove(job) stops it\ntf = trinity.Tr2Sprite2dTransform()\ntf.displayX, tf.displayY = 300, 300\ntf.rotation = 0.785  # change: rotation in radians for everything inside\ntf.children.append(trinity.Tr2Sprite2d())\nscene2d.children.append(tf)",
+   "attributes": [],
+   "name": "Tr2Sprite2dTransform",
+   "methods": [
+    {
+     "why": null,
+     "name": "TransformPoint",
+     "example": "import trinity\ntf = trinity.Tr2Sprite2dTransform()\ntf.displayWidth, tf.displayHeight = 200, 100\ntf.rotationCenter = (0.5, 0.5)\ntf.rotation = 1.5708  # change: rotation in radians\nprint(tf.TransformPoint(0.0, 0.0))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\npoly.AppendVertices([(0, 0), (100, 0), (100, 100), (0, 100)], None, (1.0, 1.0, 1.0, 1.0))\nfor i0, i1, i2 in ((0, 1, 2), (0, 2, 3)):  # change: drop one to draw half the square\n    tri = trinity.Tr2Sprite2dTriangle()\n    tri.index0, tri.index1, tri.index2 = i0, i1, i2\n    poly.triangles.append(tri)\nprint(len(poly.triangles))",
+   "attributes": [],
+   "name": "Tr2Sprite2dTriangle",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\nfor x, y in ((0, 0), (100, 0), (50, 80)):\n    vertex = trinity.Tr2Sprite2dVertex()\n    vertex.position, vertex.color = (x, y), (1.0, x / 100.0, 0.0, 1.0)  # change: per-vertex colour\n    poly.vertices.append(vertex)\npoly.AppendTriangles([(0, 1, 2)])\nprint([v.color for v in poly.vertices])",
+   "attributes": [],
+   "name": "Tr2Sprite2dVertex",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetTexCoord",
+     "example": "import trinity\nvertex = trinity.Tr2Sprite2dVertex()\nvertex.SetTexCoord(1, (1.0, 0.0))\nprint(vertex.GetTexCoord(0), vertex.GetTexCoord(1))  # change: index 0 = texturePrimary, 1 = textureSecondary"
+    },
+    {
+     "why": null,
+     "name": "SetTexCoord",
+     "example": "import trinity\nvertex = trinity.Tr2Sprite2dVertex()\nvertex.position = (100, 100)\nvertex.SetTexCoord(0, (0.5, 0.5))  # change: the UV this corner samples\nprint(vertex.GetTexCoord(0))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()  # a concrete Tr2SpriteObject\nsprite.displayWidth, sprite.displayHeight = 64, 64\nsprite.color = (1.0, 0.4, 0.0, 1.0)\nsprite.blendMode = trinity.Tr2SpriteObjectBlendMode.TR2_SBM_ADD  # change: TR2_SBM_BLEND for normal alpha\nsprite.glowFactor, sprite.glowExpand = 1.5, 2.0\nprint(sprite.color, sprite.blendMode)",
+   "attributes": [],
+   "name": "Tr2SpriteObject",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nsprite = trinity.Tr2Sprite2d()  # a concrete Tr2SpriteObjectBase\nsprite.name = u'healthBar'\nsprite.displayX, sprite.displayY, sprite.displayWidth, sprite.displayHeight = 20, 20, 150, 10\nsprite.display = False  # change: True shows it again\nprint(sprite.name, sprite.display)",
+   "attributes": [],
+   "name": "Tr2SpriteObjectBase",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetDirty",
+     "example": "import trinity\npoly = trinity.Tr2Sprite2dPolygon()\npoly.AppendVertices([(0, 0), (100, 0), (50, 80)], None, (1.0, 1.0, 1.0, 1.0))\npoly.vertices[2].position = (50, 160)  # change: move a vertex in place\npoly.SetDirty()  # editing a vertex directly needs this to rebuild the polygon\nprint(poly.isDirty)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nframe = trinity.Tr2Sprite2dFrame()  # a concrete Tr2TexturedSpriteObject\nframe.texturePrimary = trinity.Tr2Sprite2dTexture()\nframe.texturePrimary.resPath = 'res:/ui/texture/icons/1_16_94.png'\nframe.textureSecondary = trinity.Tr2Sprite2dTexture()\nframe.textureSecondary.resPath = 'res:/ui/texture/icons/1_16_94.png'  # change: a second texture used by the sprite effect\nprint(frame.texturePrimary.resPath)",
+   "attributes": [],
+   "name": "Tr2TexturedSpriteObject",
+   "methods": []
+  }
+ ],
+ "sub": "Sprite2d"
+}

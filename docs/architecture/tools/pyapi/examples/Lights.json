@@ -1,0 +1,53 @@
+{
+ "sub": "Lights",
+ "classes": [
+  {
+   "name": "Tr2FactionLight",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2FactionLight()\nlight.factionColor = trinity.EveSOFDataFactionColorSetType.PrimaryLight  # change: colour slot\nlight.radius = 600.0\nship.lights.append(light)  # takes its colour from the ship's faction (amarrbase)",
+   "methods": [],
+   "attributes": [
+    {
+     "name": "saturation",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2FactionLight()\nlight.factionColor = trinity.EveSOFDataFactionColorSetType.PrimaryLight\nlight.saturation = 0.0  # change: 0 = grey, 1 = faction colour, above 1 over-saturates\nship.lights.append(light)"
+    },
+    {
+     "name": "isSpotlight",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2FactionLight()\nlight.isSpotlight = True  # change: False makes it a point light\nlight.innerAngle, light.outerAngle = 15.0, 30.0  # degrees\nship.lights.append(light)"
+    }
+   ]
+  },
+  {
+   "name": "Tr2Light",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nfor light in ship.lights:\n    # Tr2Light is the abstract base of point, spot, textured and faction lights\n    print(type(light).__name__, isinstance(light, trinity.Tr2Light), light.radius)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2PointLight",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2PointLight()\nlight.radius = ship.boundingSphereRadius * 2.0\nlight.color = (1.0, 0.5, 0.2, 1.0)  # change: linear RGBA\nship.lights.append(light)",
+   "methods": [],
+   "attributes": [
+    {
+     "name": "noiseAmplitude",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2PointLight()\nlight.noiseAmplitude, light.noiseFrequency = 0.5, 4.0  # change: flicker strength and speed\nship.lights.append(light)"
+    },
+    {
+     "name": "lightingQuality",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2PointLight()\nprint(light.lightingQuality)  # bitmask of trinity.LightingQuality levels the light is active at\nship.lights.append(light)"
+    }
+   ]
+  },
+  {
+   "name": "Tr2SpotLight",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2SpotLight()\nlight.rotation = (0.0, 0.0, 0.0, 1.0)  # quaternion that aims the cone\nlight.innerAngle, light.outerAngle = 10.0, 25.0  # change: cone angles in degrees\nship.lights.append(light)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2TexturedPointLight",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nscene.objects.append(ship)\nlight = trinity.Tr2TexturedPointLight()\nlight.texturePath = 'res:/UI/Texture/Classes/MapView/spotSprite.dds'  # change: the texture the light projects\nship.lights.append(light)",
+   "methods": [],
+   "attributes": []
+  }
+ ]
+}

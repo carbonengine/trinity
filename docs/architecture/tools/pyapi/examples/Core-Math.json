@@ -1,0 +1,437 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nkelvin = trinity.Tr2KelvinColor()\nkelvin.temperature = 3200.0  # change: 1000 (candle) to 10000 (clear blue sky)\nkelvin.whiteBalance = trinity.Tr2StandardIlluminant.CIE_D65\nprint(trinity.TriColorFromKelvin(kelvin.temperature, kelvin.tint, kelvin.whiteBalance))",
+   "attributes": [
+    {
+     "name": "whiteBalance",
+     "example": "import trinity\nkelvin = trinity.Tr2KelvinColor()\nkelvin.temperature = 5000.0\nkelvin.whiteBalance = trinity.Tr2StandardIlluminant.CIE_A  # change: the reference white, e.g. TR2STANDARDILLUMINANT_D50\nprint(trinity.TriColorFromKelvin(kelvin.temperature, kelvin.tint, kelvin.whiteBalance))"
+    }
+   ],
+   "name": "Tr2KelvinColor",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ninfo = trinity.platformInfo\nprint(info.platformName, info.platformID, info.isLowPerformance)",
+   "name": "Tr2PlatformInfo",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetStaticCap",
+     "example": "import trinity\nfor cap in (trinity.PlatformStaticCap.COMPUTE, trinity.PlatformStaticCap.TAA):  # change: other PlatformStaticCap values\n    print(cap, trinity.platformInfo.GetStaticCap(cap))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor obj in scene.objects:\n    if isinstance(obj, trinity.EveTransform):  # a concrete Tr2Transform\n        print(obj.name, obj.translation, obj.scaling, obj.display)",
+   "attributes": [
+    {
+     "name": "translation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nmarker = trinity.EveTransform()\nmarker.name = 'marker'\nmarker.translation = (0.0, 2000.0, 0.0)  # change: where the transform sits in the scene\nmarker.rotation = (0.0, 0.0, 0.0, 1.0)\nscene.objects.append(marker)\nprint(marker.translation, marker.rotation)"
+    }
+   ],
+   "name": "Tr2Transform",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ncolor = trinity.TriColor(1.0, 0.5, 0.0, 1.0)  # change: r, g, b, a in 0..1\nprint(color.r, color.g, color.b, color.a)\nprint('hsv', color.GetHSV())",
+   "name": "TriColor",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\norange = trinity.TriColor(1.0, 0.5, 0.0, 1.0)  # change: r, g, b, a\nwhite = trinity.TriColor()\nprint(orange.r, orange.g, orange.b, orange.a)\nprint(white.r, white.g, white.b, white.a)"
+    },
+    {
+     "why": null,
+     "name": "SetRGB",
+     "example": "import trinity\ncolor = trinity.TriColor()\ncolor.SetRGB(0.2, 0.6, 1.0)  # change: r, g, b (alpha is optional)\nprint(color.r, color.g, color.b, color.a)\nprint('as int: 0x%08X' % (color.AsInt() & 0xFFFFFFFF))"
+    },
+    {
+     "why": null,
+     "name": "SetHSV",
+     "example": "import trinity\ncolor = trinity.TriColor()\ncolor.SetHSV(210.0, 0.8, 1.0)  # change: hue 0..360, saturation 0..1, value 0..1\nprint(color.r, color.g, color.b, color.a)"
+    },
+    {
+     "why": null,
+     "name": "SetVector",
+     "example": "import trinity\ncolor = trinity.TriColor()\ncolor.SetVector(trinity.TriVector(0.0, 1.0, 0.0), 1.0)  # change: the vector to turn into a color\nprint(color.r, color.g, color.b, color.a)"
+    },
+    {
+     "why": null,
+     "name": "GetHSV",
+     "example": "import trinity\nhue, saturation, value = trinity.TriColor(1.0, 0.25, 0.0).GetHSV()  # change: the rgb color\nprint('hue %.1f deg, saturation %.2f, value %.2f' % (hue, saturation, value))"
+    },
+    {
+     "why": null,
+     "name": "FromInt",
+     "example": "import trinity\npacked = trinity.TriColor(1.0, 0.0, 0.5, 1.0).AsInt()  # change: any packed color int\ncolor = trinity.TriColor()\ncolor.FromInt(packed)\nprint(color.r, color.g, color.b, color.a)"
+    },
+    {
+     "why": null,
+     "name": "AsInt",
+     "example": "import trinity\ncolor = trinity.TriColor(0.0, 1.0, 0.0, 0.5)  # change: the color to pack\nprint('0x%08X' % (color.AsInt() & 0xFFFFFFFF))"
+    },
+    {
+     "why": "The binding is documented as BROKEN! (raw method, no working argument handling); no example until it is fixed.",
+     "name": "Add",
+     "example": null
+    },
+    {
+     "why": "The binding is documented as BROKEN! (raw method, no working argument handling); no example until it is fixed.",
+     "name": "Lerp",
+     "example": null
+    },
+    {
+     "why": null,
+     "name": "Scale",
+     "example": "import trinity\ncolor = trinity.TriColor(0.8, 0.4, 0.2, 1.0)\ncolor.Scale(0.5)  # change: the brightness factor\nprint(color.r, color.g, color.b, color.a)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor obj in scene.objects:\n    if isinstance(obj, trinity.EveShip2) and obj.speed:\n        print(obj.name, 'speed', obj.speed.value)  # EveShip2.speed is a TriFloat",
+   "name": "TriFloat",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nm = trinity.TriMatrix()\nm.Translation(10.0, 20.0, 30.0)  # change: the offset\nprint(m._41, m._42, m._43)",
+   "name": "TriMatrix",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nm = trinity.TriMatrix(1.0, 0.0, 0.0, 0.0,\n                     0.0, 1.0, 0.0, 0.0,\n                     0.0, 0.0, 1.0, 0.0,\n                     5.0, 0.0, 0.0, 1.0)  # change: the 16 values, row by row\nprint(m._41, m._42, m._43, m._44)"
+    },
+    {
+     "why": null,
+     "name": "Determinant",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Scaling(2.0, 2.0, 2.0)  # change: the scale factors\nprint('determinant', m.Determinant())  # volume scale: 8.0"
+    },
+    {
+     "why": null,
+     "name": "Identity",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(5.0, 5.0, 5.0)\nm.Identity()  # resets to the identity matrix\nprint(m._11, m._22, m._33, m._41)"
+    },
+    {
+     "why": null,
+     "name": "Inverse",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(10.0, 20.0, 30.0)  # change: the transform to invert\nm.Inverse()\nprint(m._41, m._42, m._43)  # -10, -20, -30"
+    },
+    {
+     "why": null,
+     "name": "LookAtRH",
+     "example": "import trinity\nm = trinity.TriMatrix()\neye = trinity.TriVector(0.0, 0.0, -100.0)  # change: camera position\nm.LookAtRH(eye, trinity.TriVector(0.0, 0.0, 0.0), trinity.TriVector(0.0, 1.0, 0.0))\nprint(m._11, m._12, m._13)\nprint(m._41, m._42, m._43)"
+    },
+    {
+     "why": null,
+     "name": "Multiply",
+     "example": "import trinity\nimport math\nrotate = trinity.TriMatrix()\nrotate.RotationY(math.pi / 2)\nmove = trinity.TriMatrix()\nmove.Translation(100.0, 0.0, 0.0)  # change: the translation applied after the rotation\nrotate.Multiply(move)\np = trinity.TriVector(1.0, 0.0, 0.0)\np.TransformCoord(rotate)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "RotationAxis",
+     "example": "import trinity\nimport math\nm = trinity.TriMatrix()\nm.RotationAxis(trinity.TriVector(0.0, 1.0, 0.0), math.pi / 2)  # change: axis and angle in radians\np = trinity.TriVector(1.0, 0.0, 0.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "RotationQuaternion",
+     "example": "import trinity\nimport math\nq = trinity.TriQuaternion()\nq.SetYawPitchRoll(math.pi / 4, 0.0, 0.0)  # change: yaw, pitch, roll in radians\nm = trinity.TriMatrix()\nm.RotationQuaternion(q)\nprint(m._11, m._13, m._31, m._33)"
+    },
+    {
+     "why": null,
+     "name": "RotationX",
+     "example": "import trinity\nimport math\nm = trinity.TriMatrix()\nm.RotationX(math.pi / 2)  # change: angle in radians\np = trinity.TriVector(0.0, 1.0, 0.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "RotationY",
+     "example": "import trinity\nimport math\nm = trinity.TriMatrix()\nm.RotationY(math.pi / 2)  # change: angle in radians\np = trinity.TriVector(1.0, 0.0, 0.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "RotationYawPitchRoll",
+     "example": "import trinity\nimport math\nm = trinity.TriMatrix()\nm.RotationYawPitchRoll(math.pi / 2, 0.0, 0.0)  # change: yaw, pitch, roll in radians\np = trinity.TriVector(0.0, 0.0, 1.0)\np.TransformNormal(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "RotationZ",
+     "example": "import trinity\nimport math\nm = trinity.TriMatrix()\nm.RotationZ(math.pi / 2)  # change: angle in radians\np = trinity.TriVector(1.0, 0.0, 0.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "Scaling",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Scaling(2.0, 1.0, 0.5)  # change: scale per axis\np = trinity.TriVector(1.0, 1.0, 1.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "Transformation",
+     "example": "import trinity\nimport math\nrotation = trinity.TriQuaternion()\nrotation.SetYawPitchRoll(math.pi / 2, 0.0, 0.0)\norigin = trinity.TriVector(0.0, 0.0, 0.0)\nscale = trinity.TriVector(2.0, 2.0, 2.0)  # change: scale, rotation and offset\noffset = trinity.TriVector(0.0, 50.0, 0.0)\nm = trinity.TriMatrix()\nm.Transformation(origin, trinity.TriQuaternion(), scale, origin, rotation, offset)\np = trinity.TriVector(1.0, 0.0, 0.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "Translation",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(0.0, 100.0, 0.0)  # change: the offset\np = trinity.TriVector(1.0, 2.0, 3.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "Transpose",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(1.0, 2.0, 3.0)\nm.Transpose()  # the translation moves from row 4 to column 4\nprint(m._14, m._24, m._34)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport math\nprojection = trinity.TriProjection()\naspect = trinity.device.viewport.GetAspectRatio()\nprojection.PerspectiveFov(math.pi / 3, aspect, 1.0, 100000.0)  # change: fov (radians), near, far\nfor row in projection.transform:\n    print(row)",
+   "name": "TriProjection",
+   "methods": [
+    {
+     "why": null,
+     "name": "PerspectiveFov",
+     "example": "import trinity\nimport math\nprojection = trinity.TriProjection()\nfov = math.pi / 4  # change: vertical field of view in radians\nprojection.PerspectiveFov(fov, trinity.device.viewport.GetAspectRatio(), 1.0, 100000.0)\nprint(projection.GetProjectionType())\nfor row in projection.transform:\n    print(row)"
+    },
+    {
+     "why": null,
+     "name": "PerspectiveOffCenter",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.PerspectiveOffCenter(-1.0, 1.0, -0.5, 0.5, 1.0, 1000.0)  # change: left, right, bottom, top at the near plane\nprint(projection.GetProjectionType())\nfor row in projection.transform:\n    print(row)"
+    },
+    {
+     "why": null,
+     "name": "PerspectiveOrthographic",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.PerspectiveOrthographic(2000.0, 1000.0, 1.0, 10000.0)  # change: width and height of the view volume\nprint(projection.GetProjectionType())\nfor row in projection.transform:\n    print(row)"
+    },
+    {
+     "why": null,
+     "name": "GetProjectionType",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.PerspectiveOrthographic(100.0, 100.0, 1.0, 1000.0)  # change: try PerspectiveFov\nkinds = {1: 'fov', 2: 'off-center', 3: 'orthographic', 4: 'custom'}\nprint(kinds.get(projection.GetProjectionType()))"
+    },
+    {
+     "why": null,
+     "name": "CustomProjection",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.CustomProjection(trinity.GetProjectionTransform())  # copies the renderer's current projection\nprint(projection.GetProjectionType())\nfor row in projection.transform:\n    print(row)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport math\nq = trinity.TriQuaternion()\nq.SetYawPitchRoll(math.pi / 2, 0.0, 0.0)  # change: yaw, pitch, roll in radians\nprint(q.x, q.y, q.z, q.w)",
+   "name": "TriQuaternion",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.0, 0.7071, 0.0, 0.7071)  # change: x, y, z, w\nprint(q.x, q.y, q.z, q.w, q.Length())"
+    },
+    {
+     "why": null,
+     "name": "SetXYZW",
+     "example": "import trinity\nq = trinity.TriQuaternion()\nq.SetXYZW(0.0, 0.0, 0.7071, 0.7071)  # change: x, y, z, w\nprint(q.GetYawPitchRoll())"
+    },
+    {
+     "why": null,
+     "name": "Identity",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.0, 1.0, 0.0, 0.0)\nq.Identity()  # no rotation\nprint(q.x, q.y, q.z, q.w)"
+    },
+    {
+     "why": null,
+     "name": "Length",
+     "example": "import trinity\nq = trinity.TriQuaternion(1.0, 2.0, 3.0, 4.0)  # change: the quaternion to measure\nprint('length', q.Length())\nq.Normalize()\nprint('normalized length', q.Length())"
+    },
+    {
+     "why": null,
+     "name": "Multiply",
+     "example": "import trinity\nimport math\nyaw = trinity.TriQuaternion()\nyaw.SetYawPitchRoll(math.pi / 2, 0.0, 0.0)\npitch = trinity.TriQuaternion()\npitch.SetYawPitchRoll(0.0, math.pi / 4, 0.0)  # change: the second rotation\nyaw.Multiply(pitch)\nprint(yaw.GetYawPitchRoll())"
+    },
+    {
+     "why": null,
+     "name": "Normalize",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.0, 2.0, 0.0, 2.0)  # change: any non-unit quaternion\nq.Normalize()\nprint(q.x, q.y, q.z, q.w, q.Length())"
+    },
+    {
+     "why": null,
+     "name": "RotationAxis",
+     "example": "import trinity\nimport math\nq = trinity.TriQuaternion()\nq.RotationAxis(trinity.TriVector(0.0, 1.0, 0.0), math.pi / 2)  # change: axis and angle in radians\nv = trinity.TriVector(1.0, 0.0, 0.0)\nv.TransformQuaternion(q)\nprint(v.x, v.y, v.z)"
+    },
+    {
+     "why": null,
+     "name": "SetIdentity",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.5, 0.5, 0.5, 0.5)\nq.SetIdentity()\nprint(q.x, q.y, q.z, q.w)"
+    },
+    {
+     "why": null,
+     "name": "SetRotationAxis",
+     "example": "import trinity\nimport math\nq = trinity.TriQuaternion()\nq.SetRotationAxis(trinity.TriVector(1.0, 0.0, 0.0), math.pi)  # change: axis and angle in radians\nprint(q.x, q.y, q.z, q.w)"
+    },
+    {
+     "why": null,
+     "name": "SetYawPitchRoll",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nimport math\nq = trinity.TriQuaternion()\nq.SetYawPitchRoll(math.pi / 4, 0.0, 0.0)  # change: yaw, pitch, roll in radians\nmarker = trinity.EveTransform()\nmarker.rotation = (q.x, q.y, q.z, q.w)\nscene.objects.append(marker)\nprint(marker.rotation)"
+    },
+    {
+     "why": null,
+     "name": "GetYawPitchRoll",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.0, 0.3827, 0.0, 0.9239)  # change: the rotation to decompose\nyaw, pitch, roll = q.GetYawPitchRoll()\nprint('yaw %.3f pitch %.3f roll %.3f (radians)' % (yaw, pitch, roll))"
+    },
+    {
+     "why": null,
+     "name": "Scale",
+     "example": "import trinity\nq = trinity.TriQuaternion(0.0, 0.7071, 0.0, 0.7071)\nq.Scale(2.0)  # change: the factor\nprint(q.x, q.y, q.z, q.w, q.Length())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\norientation = trinity.TriRigidOrientation()\norientation.I = 1.0  # change: moment of inertia\norientation.drag = 0.5  # change: how fast the spin dies down\nprint(orientation.value, len(orientation.states))",
+   "name": "TriRigidOrientation",
+   "methods": [
+    {
+     "why": null,
+     "name": "Sort",
+     "example": "import trinity\norientation = trinity.TriRigidOrientation()\nfor start in (2.0, 0.5, 1.0):  # change: when each torque kicks in (seconds)\n    torque = trinity.TriTorque()\n    torque.time = start\n    torque.torque = (0.0, 1.0, 0.0)\n    orientation.states.append(torque)\norientation.Sort()\nprint([state.time for state in orientation.states])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntorque = trinity.TriTorque()\ntorque.time = 1.0  # change: when the torque starts (seconds)\ntorque.torque = (0.0, 5.0, 0.0)  # change: spin around the y axis\norientation = trinity.TriRigidOrientation()\norientation.states.append(torque)\nprint(torque.time, torque.torque, len(orientation.states))",
+   "name": "TriTorque",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nv = trinity.TriVector(3.0, 4.0, 0.0)  # change: x, y, z\nprint(v.x, v.y, v.z, 'length', v.Length())",
+   "name": "TriVector",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nv = trinity.TriVector(1.0, 2.0, 3.0)  # change: x, y, z\norigin = trinity.TriVector()\nprint(v.x, v.y, v.z)\nprint(origin.x, origin.y, origin.z)"
+    },
+    {
+     "why": null,
+     "name": "SetXYZ",
+     "example": "import trinity\nv = trinity.TriVector()\nv.SetXYZ(0.0, 10.0, 0.0)  # change: x, y, z\nprint(v.x, v.y, v.z, v.Length())"
+    },
+    {
+     "why": null,
+     "name": "Add",
+     "example": "import trinity\nposition = trinity.TriVector(100.0, 0.0, 0.0)\nposition.Add(trinity.TriVector(0.0, 50.0, 0.0))  # change: the offset to add\nprint(position.x, position.y, position.z)"
+    },
+    {
+     "why": null,
+     "name": "Cross",
+     "example": "import trinity\nv = trinity.TriVector(1.0, 0.0, 0.0)\nv.Cross(trinity.TriVector(0.0, 1.0, 0.0))  # change: the second vector\nprint(v.x, v.y, v.z)"
+    },
+    {
+     "why": null,
+     "name": "Dot",
+     "example": "import trinity\nforward = trinity.TriVector(0.0, 0.0, 1.0)\ntoTarget = trinity.TriVector(0.0, 0.0, -1.0)  # change: direction to the target\nprint('target is ahead' if forward.Dot(toTarget) > 0 else 'target is behind')"
+    },
+    {
+     "why": null,
+     "name": "Length",
+     "example": "import trinity\noffset = trinity.TriVector(300.0, 400.0, 0.0)  # change: the offset to measure\nprint('distance', offset.Length())"
+    },
+    {
+     "why": null,
+     "name": "LengthSq",
+     "example": "import trinity\noffset = trinity.TriVector(3.0, 4.0, 0.0)  # change: the offset\nprint('squared', offset.LengthSq(), 'within 10:', offset.LengthSq() < 10.0 * 10.0)"
+    },
+    {
+     "why": null,
+     "name": "Lerp",
+     "example": "import trinity\na = trinity.TriVector(0.0, 0.0, 0.0)\na.Lerp(trinity.TriVector(100.0, 0.0, 0.0), 0.25)  # change: t between 0 and 1\nprint(a.x, a.y, a.z)"
+    },
+    {
+     "why": null,
+     "name": "Maximize",
+     "example": "import trinity\nboundsMax = trinity.TriVector(0.0, 0.0, 0.0)\nfor point in ((5.0, -2.0, 1.0), (-3.0, 7.0, 0.0)):  # change: the points to enclose\n    boundsMax.Maximize(trinity.TriVector(*point))\nprint(boundsMax.x, boundsMax.y, boundsMax.z)"
+    },
+    {
+     "why": null,
+     "name": "Minimize",
+     "example": "import trinity\nboundsMin = trinity.TriVector(0.0, 0.0, 0.0)\nfor point in ((5.0, -2.0, 1.0), (-3.0, 7.0, 0.0)):  # change: the points to enclose\n    boundsMin.Minimize(trinity.TriVector(*point))\nprint(boundsMin.x, boundsMin.y, boundsMin.z)"
+    },
+    {
+     "why": null,
+     "name": "Normalize",
+     "example": "import trinity\ndirection = trinity.TriVector(10.0, 0.0, 10.0)  # change: any non-zero vector\ndirection.Normalize()\nprint(direction.x, direction.y, direction.z, direction.Length())"
+    },
+    {
+     "why": null,
+     "name": "Project",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.PerspectiveFov(1.0, trinity.device.viewport.GetAspectRatio(), 1.0, 10000.0)\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 0.0, -500.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))\nproj = trinity.TriMatrix(*[v for row in projection.transform for v in row])\nviewMatrix = trinity.TriMatrix(*[v for row in view.transform for v in row])\nworld = trinity.TriMatrix()\nworld.Identity()\np = trinity.TriVector(0.0, 100.0, 0.0)  # change: a world position\np.Project(trinity.device.viewport, proj, viewMatrix, world)\nprint('pixel', p.x, p.y, 'depth', p.z)"
+    },
+    {
+     "why": null,
+     "name": "Scale",
+     "example": "import trinity\nv = trinity.TriVector(1.0, 2.0, 3.0)\nv.Scale(10.0)  # change: the factor\nprint(v.x, v.y, v.z)"
+    },
+    {
+     "why": null,
+     "name": "Subtract",
+     "example": "import trinity\ntarget = trinity.TriVector(500.0, 0.0, 0.0)\ntarget.Subtract(trinity.TriVector(100.0, 0.0, 0.0))  # change: the origin to measure from\nprint('offset', target.x, target.y, target.z, 'distance', target.Length())"
+    },
+    {
+     "why": null,
+     "name": "TransformCoord",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(0.0, 0.0, 250.0)  # change: the transform\np = trinity.TriVector(1.0, 1.0, 1.0)\np.TransformCoord(m)\nprint(p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "TransformNormal",
+     "example": "import trinity\nm = trinity.TriMatrix()\nm.Translation(0.0, 0.0, 250.0)  # a translation does not move a direction\nn = trinity.TriVector(0.0, 1.0, 0.0)\nn.TransformNormal(m)\nprint(n.x, n.y, n.z)"
+    },
+    {
+     "why": null,
+     "name": "Unproject",
+     "example": "import trinity\nprojection = trinity.TriProjection()\nprojection.PerspectiveFov(1.0, trinity.device.viewport.GetAspectRatio(), 1.0, 10000.0)\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 0.0, -500.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))\nproj = trinity.TriMatrix(*[v for row in projection.transform for v in row])\nviewMatrix = trinity.TriMatrix(*[v for row in view.transform for v in row])\nworld = trinity.TriMatrix()\nworld.Identity()\np = trinity.TriVector(trinity.device.width / 2.0, trinity.device.height / 2.0, 0.5)  # change: pixel x, y and depth 0..1\np.Unproject(trinity.device.viewport, proj, viewMatrix, world)\nprint('world', p.x, p.y, p.z)"
+    },
+    {
+     "why": null,
+     "name": "SetCrossProduct",
+     "example": "import trinity\nup = trinity.TriVector()\nup.SetCrossProduct(trinity.TriVector(0.0, 0.0, 1.0), trinity.TriVector(1.0, 0.0, 0.0))  # change: the two vectors\nprint(up.x, up.y, up.z)"
+    },
+    {
+     "why": null,
+     "name": "DotProduct",
+     "example": "import trinity\na = trinity.TriVector(1.0, 0.0, 0.0)\nb = trinity.TriVector(0.7071, 0.7071, 0.0)  # change: the second direction\nprint('cos(angle)', a.DotProduct(b))"
+    },
+    {
+     "why": null,
+     "name": "TransformQuaternion",
+     "example": "import trinity\nimport math\nq = trinity.TriQuaternion()\nq.SetYawPitchRoll(math.pi / 2, 0.0, 0.0)  # change: the rotation\nforward = trinity.TriVector(0.0, 0.0, 1.0)\nforward.TransformQuaternion(q)\nprint(forward.x, forward.y, forward.z)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nview = trinity.TriView()\nview.SetLookAtPosition((0.0, 500.0, -2000.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))  # change: eye position\nfor row in view.transform:\n    print(row)",
+   "attributes": [
+    {
+     "name": "transform",
+     "example": "import trinity\nview = trinity.TriView()\nview.transform = trinity.GetViewTransform()  # copies the renderer's current view matrix\nfor row in view.transform:\n    print(row)"
+    }
+   ],
+   "name": "TriView",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetLookAtPosition",
+     "example": "import trinity\nview = trinity.TriView()\neye = (1000.0, 0.0, 0.0)  # change: where the camera stands\nview.SetLookAtPosition(eye, (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))\nfor row in view.transform:\n    print(row)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nvp = trinity.device.viewport\nprint(vp.x, vp.y, vp.width, vp.height, vp.minZ, vp.maxZ)\nprint('aspect', vp.GetAspectRatio())",
+   "name": "TriViewport",
+   "methods": [
+    {
+     "why": null,
+     "name": "__init__",
+     "example": "import trinity\nw, h = trinity.device.width, trinity.device.height\nleftHalf = trinity.TriViewport(0, 0, w // 2, h, 0.0, 1.0)  # change: x, y, width, height, minZ, maxZ\nprint(leftHalf.width, leftHalf.height, leftHalf.GetAspectRatio())"
+    },
+    {
+     "why": null,
+     "name": "GetAspectRatio",
+     "example": "import trinity\nimport math\nvp = trinity.device.viewport\nprojection = trinity.TriProjection()\nprojection.PerspectiveFov(math.pi / 3, vp.GetAspectRatio(), 1.0, 100000.0)  # keeps the image undistorted\nprint('aspect %.3f (%d x %d)' % (vp.GetAspectRatio(), vp.width, vp.height))"
+    }
+   ]
+  }
+ ],
+ "sub": "Core-Math"
+}

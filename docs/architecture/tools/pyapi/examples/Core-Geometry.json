@@ -1,0 +1,469 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nbox = trinity.Tr2BoundingLineSet()\nbox.effect = trinity.Tr2Effect()\nbox.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nbox.UpdateBounds((-100.0, -100.0, -100.0), (100.0, 100.0, 100.0))  # change: the box corners\nprint(box.minBounds, box.maxBounds)",
+   "name": "Tr2BoundingLineSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "UpdateBounds",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if isinstance(o, trinity.EveSpaceObject2))  # change: pick another object\ncenter, radius = obj.boundingSphereCenter, obj.boundingSphereRadius\nbox = trinity.Tr2BoundingLineSet()\nbox.effect = trinity.Tr2Effect()\nbox.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nbox.UpdateBounds(tuple(c - radius for c in center), tuple(c + radius for c in center))  # box around the bounding sphere\nprint(obj.name, box.minBounds, box.maxBounds)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (0.0, 0.5, 1.0, 1.0), 4.0)  # change: end point, colors, width\nlines.SubmitChanges()\nprint(lines.name, lineID)",
+   "attributes": [
+    {
+     "name": "lineWidthFactor",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (1.0, 0.0, 0.0, 1.0), 2.0)\nlines.SubmitChanges()\nlines.lineWidthFactor = 3.0  # change: scales every line width at once\nprint(lines.lineWidthFactor)"
+    }
+   ],
+   "name": "Tr2CurveLineSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddStraightLine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nstart, end = (0.0, 0.0, 0.0), (10000.0, 0.0, 0.0)  # change: line ends in world space\nlineID = lines.AddStraightLine(start, (1.0, 0.0, 0.0, 1.0), end, (0.0, 1.0, 0.0, 1.0), 3.0)\nlines.SubmitChanges()\nprint('added line', lineID)"
+    },
+    {
+     "why": null,
+     "name": "AddCurvedLineCrt",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddCurvedLineCrt((-5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (0.0, 4000.0, 0.0), 3.0, 40)  # change: middle control point, segments\nlines.SubmitChanges()\nprint('curved line', lineID)"
+    },
+    {
+     "why": null,
+     "name": "AddCurvedLineSph",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\ncenter = (0.0, 0.0, 0.0)\nstart, end, middle = (0.0, 1.0, 5000.0), (1.5, 1.0, 5000.0), (0.75, 0.5, 8000.0)  # change: (phi, theta, radius)\nlineID = lines.AddCurvedLineSph(start, (1.0, 0.0, 0.0, 1.0), end, (1.0, 0.0, 0.0, 1.0), center, middle, 3.0)\nlines.SubmitChanges()\nprint('curved line', lineID)"
+    },
+    {
+     "why": null,
+     "name": "AddSpheredLineCrt",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\ncenter = (0.0, 0.0, 0.0)  # change: the sphere the line hugs\nlineID = lines.AddSpheredLineCrt((5000.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (0.0, 0.0, 5000.0), (0.0, 1.0, 0.0, 1.0), center, 3.0)\nlines.SubmitChanges()\nprint('arc on the sphere', lineID)"
+    },
+    {
+     "why": null,
+     "name": "AddSpheredLineSph",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\ncenter = (0.0, 0.0, 0.0)\nlineID = lines.AddSpheredLineSph((0.0, 1.57, 5000.0), (0.0, 1.0, 0.0, 1.0), (1.57, 1.57, 5000.0), (0.0, 1.0, 0.0, 1.0), center, 3.0)  # change: (phi, theta, radius)\nlines.SubmitChanges()\nprint('arc on the sphere', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineColor",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (1.0, 0.0, 0.0, 1.0), 3.0)\nlines.ChangeLineColor(lineID, (1.0, 1.0, 0.0, 1.0), (1.0, 1.0, 0.0, 0.0))  # change: start and end color\nlines.SubmitChanges()\nprint('recolored', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineWidth",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (1.0, 0.0, 0.0, 1.0), 1.0)\nlines.ChangeLineWidth(lineID, 8.0)  # change: width in pixels\nlines.SubmitChanges()\nprint('widened', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLinePositionCrt",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (1.0, 0.0, 0.0, 1.0), 3.0)\nlines.ChangeLinePositionCrt(lineID, (0.0, 0.0, 0.0), (5000.0, 0.0, 0.0))  # change: new start and end\nlines.SubmitChanges()\nprint('moved', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLinePositionSph",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\ncenter = (0.0, 0.0, 0.0)\nlineID = lines.AddSpheredLineCrt((5000.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (0.0, 0.0, 5000.0), (0.0, 1.0, 0.0, 1.0), center, 3.0)\nlines.ChangeLinePositionSph(lineID, (0.0, 1.0, 5000.0), (3.0, 1.0, 5000.0), center)  # change: (phi, theta, radius)\nlines.SubmitChanges()\nprint('moved', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineIntermediateCrt",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddCurvedLineCrt((-5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (0.0, 2000.0, 0.0), 3.0)\nlines.ChangeLineIntermediateCrt(lineID, (0.0, -6000.0, 0.0))  # change: where the curve bends\nlines.SubmitChanges()\nprint('bent', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineIntermediateSph",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\ncenter = (0.0, 0.0, 0.0)\nlineID = lines.AddCurvedLineCrt((-5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (0.0, 2000.0, 0.0), 3.0)\nlines.ChangeLineIntermediateSph(lineID, (1.57, 0.3, 8000.0), center)  # change: (phi, theta, radius)\nlines.SubmitChanges()\nprint('bent', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineMultiColor",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (10000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), 3.0)\nlines.ChangeLineMultiColor(lineID, (1.0, 0.5, 0.0, 1.0), 0.3)  # change: progress border 0..1\nlines.SubmitChanges()\nprint('first 30% orange', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineAnimation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddStraightLine((0.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (10000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), 3.0)\nlines.ChangeLineAnimation(lineID, (1.0, 1.0, 1.0, 1.0), 2.0, 20.0)  # change: dash color, speed, dash count\nlines.SubmitChanges()\nprint('animated', lineID)"
+    },
+    {
+     "why": null,
+     "name": "ChangeLineSegmentation",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nlineID = lines.AddCurvedLineCrt((-5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (5000.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (0.0, 4000.0, 0.0), 3.0)\nlines.ChangeLineSegmentation(lineID, 4)  # change: fewer segments = more angular curve\nlines.SubmitChanges()\nprint('segments changed', lineID)"
+    },
+    {
+     "why": null,
+     "name": "RemoveLine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nkeep = lines.AddStraightLine((0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (0.0, 5000.0, 0.0), (0.0, 1.0, 0.0, 1.0), 3.0)\ndrop = lines.AddStraightLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (5000.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), 3.0)\nlines.RemoveLine(drop)  # change: remove keep instead\nlines.SubmitChanges()\nprint('kept', keep)"
+    },
+    {
+     "why": null,
+     "name": "ClearLines",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nfor i in range(10):\n    lines.AddStraightLine((i * 1000.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (i * 1000.0, 3000.0, 0.0), (1.0, 0.0, 0.0, 1.0), 2.0)\nlines.SubmitChanges()\nlines.ClearLines()  # change: comment out to keep the lines\nprint('submitted', lines.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "SubmitChanges",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nlines = trinity.EveCurveLineSet()  # concrete Tr2CurveLineSet for space scenes\nscene.objects.append(lines)\nfor i in range(36):  # change: number of spokes\n    lines.AddStraightLine((0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (5000.0 * (i % 2 + 1), i * 200.0, 0.0), (0.0, 0.5, 1.0, 1.0), 2.0)\nprint('uploaded', lines.SubmitChanges())  # one upload for all queued changes"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndata = trinity.Tr2DirectInstanceData()\nprint('instances', data.count, 'bounds', data.aabbMin, data.aabbMax)",
+   "name": "Tr2DirectInstanceData",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetBoundingBox",
+     "example": "import trinity\ndata = trinity.Tr2DirectInstanceData()\ndata.SetBoundingBox(((-500.0, -500.0, -500.0), (500.0, 500.0, 500.0)))  # change: (min, max) corners\nprint(data.aabbMin, data.aabbMax)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprim = trinity.Tr2GrannyPrimitiveSet()\nprim.grannyResPath = mesh.geometryResPath  # change: any geometry file\nprim.renderSolid = True\nprim.effect = trinity.Tr2Effect()\nprim.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/SolidNoLightNoCullWithZ.fx'\nprint(prim.grannyResPath, prim.grannyRes)",
+   "name": "Tr2GrannyPrimitiveSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nparticles = trinity.Tr2RuntimeInstanceData()\nparticles.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3)])\nparticles.SetData([((x * 100.0, 0.0, 0.0),) for x in range(10)])  # change: one position per instance\nparticles.UpdateData()\nmesh = trinity.Tr2InstancedMesh()\nmesh.geometryResPath = 'res:/Graphics/Generic/UnitPlane/UnitPlane.cmf'\nmesh.instanceGeometryResource = particles\nprint(mesh.instanceGeometryResource.count, mesh.boundsMethod)",
+   "attributes": [
+    {
+     "name": "boundsMethod",
+     "example": "import trinity\nmesh = trinity.Tr2InstancedMesh()\nmesh.boundsMethod = trinity.Tr2InstanceMeshBoundsMethod.STATIC  # change: DYNAMIC follows the instance data\nmesh.minBounds = (-1000.0, -1000.0, -1000.0)\nmesh.maxBounds = (1000.0, 1000.0, 1000.0)\nprint(mesh.boundsMethod, mesh.minBounds, mesh.maxBounds)"
+    }
+   ],
+   "name": "Tr2InstancedMesh",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (100.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0))\nlines.AddLine((0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 1.0), (0.0, 100.0, 0.0), (0.0, 1.0, 0.0, 1.0))\nprint('submitted', lines.SubmitChanges())",
+   "name": "Tr2LineSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddPickingTriangle",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.pickEffect = trinity.Tr2Effect()\nlines.pickEffect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/PrimitivePicking.fx'\nlines.AddLine((-10.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (10.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0))\nlines.AddPickingTriangle((-10.0, -1.0, 0.0), (10.0, -1.0, 0.0), (0.0, 1.0, 0.0))  # change: the clickable area\nprint('submitted', lines.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "AddLine",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nfor axis, color in (((100.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0)), ((0.0, 100.0, 0.0), (0.0, 1.0, 0.0, 1.0)), ((0.0, 0.0, 100.0), (0.0, 0.5, 1.0, 1.0))):\n    lines.AddLine((0.0, 0.0, 0.0), color, axis, color)  # change: axis length\nprint('submitted', lines.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "ClearLines",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0), (100.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0))\nlines.SubmitChanges()\nlines.ClearLines()  # change: comment out to keep the line\nprint('submitted', lines.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "ClearPickingTriangles",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.AddPickingTriangle((-10.0, -1.0, 0.0), (10.0, -1.0, 0.0), (0.0, 1.0, 0.0))\nlines.ClearPickingTriangles()  # the line set is no longer clickable\nprint('submitted', lines.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "SubmitChanges",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nfor i in range(11):  # change: grid size\n    lines.AddLine((i * 10.0, 0.0, 0.0), (0.0, 0.5, 1.0, 1.0), (i * 10.0, 0.0, 100.0), (0.0, 0.5, 1.0, 1.0))\n    lines.AddLine((0.0, 0.0, i * 10.0), (0.0, 0.5, 1.0, 1.0), (100.0, 0.0, i * 10.0), (0.0, 0.5, 1.0, 1.0))\nprint('uploaded', lines.SubmitChanges())  # one upload for the whole grid"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprint(obj.name, mesh.geometryResPath, 'loading' if mesh.isLoading else 'loaded')\nprint(len(mesh.opaqueAreas), 'opaque areas')",
+   "attributes": [
+    {
+     "name": "geometryResPath",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprint('before', mesh.geometryResPath)\nmesh.geometryResPath = 'res:/Graphics/Generic/UnitPlane/UnitPlane.cmf'  # change: another .cmf / .gr2 file\nprint('after', mesh.geometryResPath, mesh.isLoading)"
+    }
+   ],
+   "name": "Tr2Mesh",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetGeometryRes",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\ncopy = trinity.Tr2Mesh()\ncopy.SetGeometryRes(mesh.geometry)  # shares the already loaded geometry, no path lookup\nprint(copy.geometry == mesh.geometry, copy.GetGeometryResPath())"
+    },
+    {
+     "why": null,
+     "name": "GetAreas",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nfor areaType in range(mesh.GetAreasCount()):\n    areas = mesh.GetAreas(areaType)  # change: a single area type index\n    if areas:\n        print(areaType, [area.name for area in areas])"
+    },
+    {
+     "why": null,
+     "name": "GetAreasCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\ncount = mesh.GetAreasCount()\nused = [t for t in range(count) if mesh.GetAreas(t)]\nprint('%d area lists, %d in use' % (count, len(used)))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nfor area in mesh.opaqueAreas:\n    effectPath = area.effect.effectFilePath if area.effect else None\n    print(area.name, area.index, area.count, effectPath)",
+   "attributes": [
+    {
+     "name": "display",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\narea = mesh.opaqueAreas[0]  # change: another area index or list\narea.display = False  # change: True shows the area again\nprint(area.name, area.display)"
+    }
+   ],
+   "name": "Tr2MeshArea",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprint(mesh.name, mesh.GetGeometryResPath())\nprint('opaque %d, transparent %d, additive %d' % (len(mesh.opaqueAreas), len(mesh.transparentAreas), len(mesh.additiveAreas)))",
+   "name": "Tr2MeshBase",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetGeometryResPath",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprint(obj.name, 'uses', mesh.GetGeometryResPath())"
+    },
+    {
+     "why": null,
+     "name": "GetAllAreas",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nfor area in mesh.GetAllAreas():  # every area list in one go\n    print(area.name, area.effect.effectFilePath if area.effect else None)"
+    },
+    {
+     "why": null,
+     "name": "GetMaterialBoundsAdjustment",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nprint('adjustment', mesh.GetMaterialBoundsAdjustment())\nprint(mesh.maxVertexScale, mesh.maxVertexDisplacement, mesh.rotatesVertices)"
+    },
+    {
+     "why": null,
+     "name": "SetMaterialBoundsAdjustment",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nmesh.SetMaterialBoundsAdjustment((1.5, 20.0, False))  # change: (maxVertexScale, maxVertexDisplacement, rotatesVertices)\nprint(mesh.maxVertexScale, mesh.maxVertexDisplacement, mesh.rotatesVertices)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nmodel = avatar.visualModel  # a Tr2SkinnedModel, which is a Tr2Model\nfor mesh in model.meshes:\n    print(mesh.name, mesh.geometryResPath)",
+   "name": "Tr2Model",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetBoundingBoxInLocalSpace",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nboundsMin, boundsMax = avatar.visualModel.GetBoundingBoxInLocalSpace()\nprint('height %.2f' % (boundsMax[1] - boundsMin[1]))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntools = trinity.Tr2PrimitiveScene()\nlabel = trinity.Tr2PrimitiveText()\nlabel.text = 'origin'  # change: the label text\ntools.textLabels.append(label)\nprint(len(tools.primitives), len(tools.textLabels))",
+   "name": "Tr2PrimitiveScene",
+   "methods": [
+    {
+     "why": null,
+     "name": "PickObject",
+     "example": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.pickEffect = trinity.Tr2Effect()\nsolid.pickEffect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/PrimitivePicking.fx'\nsolid.AddTriangle((-50, -50, 0), (1, 1, 1, 1), (50, -50, 0), (1, 1, 1, 1), (0, 50, 0), (1, 1, 1, 1))\nsolid.SubmitChanges()\ntools = trinity.Tr2PrimitiveScene()\ntools.primitives.append(solid)\nproj, view, vp = trinity.TriProjection(), trinity.TriView(), trinity.device.viewport\nproj.PerspectiveFov(1.0, vp.GetAspectRatio(), 1.0, 1000.0)  # fov in radians\nview.SetLookAtPosition((0.0, 0.0, -200.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))\nprint(tools.PickObject(vp.width // 2, vp.height // 2, proj, view, vp))  # change: x, y in pixels"
+    },
+    {
+     "why": null,
+     "name": "PickPointAndObject",
+     "example": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.pickEffect = trinity.Tr2Effect()\nsolid.pickEffect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/PrimitivePicking.fx'\nsolid.AddTriangle((-50, -50, 0), (1, 1, 1, 1), (50, -50, 0), (1, 1, 1, 1), (0, 50, 0), (1, 1, 1, 1))\nsolid.SubmitChanges()\ntools = trinity.Tr2PrimitiveScene()\ntools.primitives.append(solid)\nproj, view, vp = trinity.TriProjection(), trinity.TriView(), trinity.device.viewport\nproj.PerspectiveFov(1.0, vp.GetAspectRatio(), 1.0, 1000.0)  # fov in radians\nview.SetLookAtPosition((0.0, 0.0, -200.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0))\nprint(tools.PickPointAndObject(vp.width // 2, vp.height // 2, proj, view, vp))  # (object, (x, y, z)) or None"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (100.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.scaleByDistanceToView = True  # change: False keeps world-space size\nlines.SubmitChanges()\nprint(lines.name, lines.color, lines.scale)",
+   "name": "Tr2PrimitiveSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetCurrentColor",
+     "example": "import trinity\nlines = trinity.Tr2LineSet()\nlines.effect = trinity.Tr2Effect()\nlines.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/LinesWithZ.fx'\nlines.AddLine((0.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0), (100.0, 0.0, 0.0), (1.0, 1.0, 1.0, 1.0))\nlines.SubmitChanges()\nlines.SetCurrentColor((1.0, 0.0, 0.0, 1.0))  # change: highlight color\nprint(lines.color)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntools = trinity.Tr2PrimitiveScene()\nlabel = trinity.Tr2PrimitiveText()\nlabel.text = 'spawn point'  # change: the label\nlabel.position = (0.0, 50.0, 0.0)  # change: where it hangs in the world\ntools.textLabels.append(label)\nprint(label.text, label.position, label.display)",
+   "name": "Tr2PrimitiveText",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.UpdateData()\nprint(data.count, 'instances; first:', data.GetItem(0))",
+   "name": "Tr2RuntimeInstanceData",
+   "methods": [
+    {
+     "why": null,
+     "name": "SetElementLayout",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([\n    (trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3),  # change: add or drop elements\n    (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 4),\n])\ndata.SetData([((0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0))])\nprint(data.count, data.GetItem(0))"
+    },
+    {
+     "why": null,
+     "name": "SetData",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3)])\ndata.SetData([((x * 50.0, 0.0, z * 50.0),) for x in range(5) for z in range(5)])  # change: the instance grid\ndata.UpdateData()\nprint(data.count, 'instances')"
+    },
+    {
+     "why": null,
+     "name": "GetItem",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\nfor i in range(data.count):\n    position, value = data.GetItem(i)\n    print(i, position, value)"
+    },
+    {
+     "why": null,
+     "name": "SetItem",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.SetItem(0, ((0.0, 500.0, 0.0), 1.0))  # change: the new values of instance 0\ndata.UpdateData()\nprint(data.GetItem(0))"
+    },
+    {
+     "why": null,
+     "name": "GetItemElement",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\nprint('position of #3', data.GetItemElement(3, 0))  # change: element index 1 is the custom value\nprint('custom of #3', data.GetItemElement(3, 1))"
+    },
+    {
+     "why": null,
+     "name": "SetItemElement",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.SetItemElement(3, 1, 0.75)  # change: instance, element index, value\ndata.UpdateData()\nprint(data.GetItem(3))"
+    },
+    {
+     "why": null,
+     "name": "UpdateData",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\nfor i in range(data.count):\n    data.SetItemElement(i, 1, 1.0)  # change: the custom value\ndata.UpdateData()  # upload once after all edits\nprint(data.GetItem(0))"
+    },
+    {
+     "why": null,
+     "name": "UpdateBoundingBox",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.UpdateBoundingBox()  # recomputed from the POSITION element\nprint(data.aabbMin, data.aabbMax)"
+    },
+    {
+     "why": null,
+     "name": "SetBoundingBox",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.SetBoundingBox(((-2000.0, -2000.0, -2000.0), (2000.0, 2000.0, 2000.0)))  # change: explicit (min, max)\nprint(data.aabbMin, data.aabbMax)"
+    },
+    {
+     "why": null,
+     "name": "Spawn",
+     "example": "import trinity\nsystem = trinity.Tr2ParticleSystem()\nsystem.maxParticleCount = 100\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3)])\ndata.SetData([((i * 10.0, 0.0, 0.0),) for i in range(20)])  # change: spawn positions\ndata.particleSystem = system\ndata.Spawn()\nprint('alive', system.aliveCount)"
+    },
+    {
+     "why": null,
+     "name": "SaveToCMF",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.SaveToCMF('res:/Graphics/Test/instances.cmf')  # change: where to write the file\nprint('saved', data.count, 'instances')"
+    },
+    {
+     "why": null,
+     "name": "SaveToGranny",
+     "example": "import trinity\ndata = trinity.Tr2RuntimeInstanceData()\ndata.SetElementLayout([(trinity.PARTICLE_ELEMENT_TYPE.POSITION, 0, 3), (trinity.PARTICLE_ELEMENT_TYPE.CUSTOM, 0, 1)])\ndata.SetData([((i * 100.0, 0.0, 0.0), i / 10.0) for i in range(10)])\ndata.SaveToGranny('res:/Graphics/Test/instances.gr2')  # change: where to write the file\nprint('saved', data.count, 'instances')"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if getattr(o, 'mesh', None))  # change: pick another object\nmesh = obj.mesh\nfor morph in mesh.serializedMorphAnimations:\n    print(morph.name, morph.weight)\nprint(len(mesh.serializedMorphAnimations), 'morph animations')",
+   "name": "Tr2SerializedMorphAnimation",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nmodel = avatar.visualModel\nprint(model.name, model.skeletonName, model.geometryResPath)\nprint(len(model.meshes), 'meshes, skin scale', model.skinScale)",
+   "name": "Tr2SkinnedModel",
+   "methods": [
+    {
+     "why": null,
+     "name": "ResetAnimationBindings",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nmodel = avatar.visualModel\nhidden = model.meshes[-1]  # change: the mesh to take off\nmodel.meshes.remove(hidden)\nmodel.ResetAnimationBindings()  # rebind the animation to the remaining meshes\nprint(len(model.meshes), 'meshes')"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nprint(avatar.name, avatar.currentLod, avatar.skinningMatrixCount, avatar.renderRigBoneCount)\nprint(avatar.translation, avatar.rotation)",
+   "name": "Tr2SkinnedObject",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetBoundingBoxInLocalSpace",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nboundsMin, boundsMax = avatar.GetBoundingBoxInLocalSpace()\nprint('size', [hi - lo for lo, hi in zip(boundsMin, boundsMax)])"
+    },
+    {
+     "why": null,
+     "name": "ResetAnimationBindings",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\navatar.visualModel.meshes.remove(avatar.visualModel.meshes[-1])  # change: the mesh to take off\navatar.ResetAnimationBindings()  # forwarded to the visual model\nprint(len(avatar.visualModel.meshes), 'meshes')"
+    },
+    {
+     "why": null,
+     "name": "PrintAllBones",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\navatar.PrintAllBones()  # writes the anim skeleton and render rig to the log (LOGRELEASE)\nprint(avatar.renderRigBoneCount, 'render rig bones')"
+    },
+    {
+     "why": null,
+     "name": "GetBoneIndex",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nindex = avatar.GetBoneIndex('Head')  # change: another bone name\nprint('Head is joint', index)"
+    },
+    {
+     "why": null,
+     "name": "GetSkeletonTag",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\ntag = avatar.GetSkeletonTag()  # store it, compare later to detect a rebuilt rig\nprint('skeleton tag', tag)"
+    },
+    {
+     "why": null,
+     "name": "GetBonePosition",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\navatar = next(d for d in scene.dynamics if isinstance(d, trinity.Tr2IntSkinnedObject))  # interior scene with a character\nindex = avatar.GetBoneIndex('Head')  # change: another bone name\nprint('head in world space', avatar.GetBonePosition(index))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.effect = trinity.Tr2Effect()\nsolid.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/SolidsNoZ.fx'\nsolid.AddTriangle((0, 0, 0), (1, 0, 0, 1), (100, 0, 0), (0, 1, 0, 1), (0, 100, 0), (0, 0, 1, 1))\nprint('submitted', solid.SubmitChanges())",
+   "name": "Tr2SolidSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddTriangle",
+     "example": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.effect = trinity.Tr2Effect()\nsolid.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/SolidsNoZ.fx'\nc = (0.0, 0.6, 1.0, 0.5)  # change: quad color\nsolid.AddTriangle((-1, -1, 0), c, (1, -1, 0), c, (1, 1, 0), c)\nsolid.AddTriangle((-1, -1, 0), c, (1, 1, 0), c, (-1, 1, 0), c)\nprint('submitted', solid.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "ClearTriangles",
+     "example": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.effect = trinity.Tr2Effect()\nsolid.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/SolidsNoZ.fx'\nsolid.AddTriangle((0, 0, 0), (1, 1, 1, 1), (1, 0, 0), (1, 1, 1, 1), (0, 1, 0), (1, 1, 1, 1))\nsolid.SubmitChanges()\nsolid.ClearTriangles()  # change: comment out to keep the triangle\nprint('submitted', solid.SubmitChanges())"
+    },
+    {
+     "why": null,
+     "name": "SubmitChanges",
+     "example": "import trinity\nsolid = trinity.Tr2SolidSet()\nsolid.effect = trinity.Tr2Effect()\nsolid.effect.effectFilePath = 'res:/Graphics/Effect/Managed/Utility/SolidsNoZ.fx'\nfor i in range(8):  # change: number of triangles\n    solid.AddTriangle((i, 0, 0), (1, 1, 1, 1), (i + 1, 0, 0), (1, 1, 1, 1), (i, 1, 0), (1, 1, 1, 1))\nprint('uploaded', solid.SubmitChanges())  # one upload for all triangles"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if isinstance(o, trinity.EveSpaceObject2))  # change: pick another object\nlines = trinity.TriLineSet()\nlines.AddSphere(obj.boundingSphereCenter, obj.boundingSphereRadius, 16, 0xFFFFFF00)  # change: segments, color\nprint(obj.name, lines.zEnable)",
+   "attributes": [
+    {
+     "name": "zEnable",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.zEnable = False  # change: True lets scene geometry hide the lines\nlines.AddBox((-10.0, -10.0, -10.0), (10.0, 10.0, 10.0), 0xFFFFFFFF)\nprint(lines.zEnable)"
+    }
+   ],
+   "name": "TriLineSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Add",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.Add((0.0, 0.0, 0.0), 0xFFFF0000, (0.0, 100.0, 0.0), 0xFF00FF00)  # change: ends and 0xAARRGGBB colors\nprint(lines.transform, lines.zEnable)"
+    },
+    {
+     "why": null,
+     "name": "AddLines",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.SetDefaultColor(0xFF00FFFF)\npoints = [(0.0, 0.0, 0.0), (100.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 0.0, 100.0)]  # change: pairs of points\nlines.AddLines(points)\nprint(len(points) // 2, 'lines')"
+    },
+    {
+     "why": null,
+     "name": "AddSphere",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nobj = next(o for o in scene.objects if isinstance(o, trinity.EveSpaceObject2))  # change: pick another object\nlines = trinity.TriLineSet()\nlines.AddSphere(obj.boundingSphereCenter, obj.boundingSphereRadius, 24, 0xFF00FF00)  # change: segments, color\nprint(obj.name, obj.boundingSphereRadius)"
+    },
+    {
+     "why": null,
+     "name": "AddBox",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.AddBox((-50.0, -50.0, -50.0), (50.0, 50.0, 50.0), 0xFFFF8000)  # change: min, max corners, color\nprint(lines.transform)"
+    },
+    {
+     "why": null,
+     "name": "Clear",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.AddBox((-1.0, -1.0, -1.0), (1.0, 1.0, 1.0), 0xFFFFFFFF)\nlines.Clear()  # empties the list before the next frame's lines\nlines.AddBox((-2.0, -2.0, -2.0), (2.0, 2.0, 2.0), 0xFFFF0000)  # change: the new box\nprint(lines.zEnable)"
+    },
+    {
+     "why": null,
+     "name": "Render",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.AddBox((-500.0, -500.0, -500.0), (500.0, 500.0, 500.0), 0xFFFFFF00)  # change: what to draw\nprojection = trinity.TriProjection()\nprojection.CustomProjection(trinity.GetProjectionTransform())\nview = trinity.TriView()\nview.transform = trinity.GetViewTransform()  # snapshot of the current camera\njob = trinity.CreateRenderJob('debugLines')\njob.steps.extend([trinity.TriStepSetProjection(projection), trinity.TriStepSetView(view), trinity.TriStepPythonCB(lambda: lines.Render())])\ntrinity.renderJobs.recurring.append(job)  # remove it again to stop drawing\nprint(job.name, len(job.steps), 'steps')"
+    },
+    {
+     "why": null,
+     "name": "SetDefaultColor",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.SetDefaultColor(0xFFFF00FF)  # change: 0xAARRGGBB used when no color is given\nlines.AddBox((-10.0, -10.0, -10.0), (10.0, 10.0, 10.0))\nprint(lines.transform)"
+    },
+    {
+     "why": null,
+     "name": "SetCurrentColor",
+     "example": "import trinity\nlines = trinity.TriLineSet()\nlines.SetCurrentColor(0xFF00FF00)  # change: 0xAARRGGBB\nlines.AddBox((-10.0, -10.0, -10.0), (10.0, 10.0, 10.0))\nprint(lines.zEnable)"
+    }
+   ]
+  }
+ ],
+ "sub": "Core-Geometry"
+}

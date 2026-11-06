@@ -1,0 +1,190 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\ngen = trinity.Tr2CapsuleShapeAttributeGenerator()  # emits POSITION/VELOCITY along a capsule\ngen.positionStart = (0.0, 0.0, -50.0)\ngen.positionEnd = (0.0, 0.0, 50.0)  # change: capsule axis end point\ngen.minRadius, gen.maxRadius = 0.0, 5.0\ngen.minSpeed, gen.maxSpeed = 1.0, 4.0\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nprint(gen.name)",
+   "name": "Tr2CapsuleShapeAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngen = trinity.Tr2ConsecutiveIntegerAttributeGenerator()\ngen.elementType = trinity.PARTICLE_ELEMENT_TYPE.CUSTOM\ngen.customName = 'particleId'  # change: name of the CUSTOM element it fills\ngen.minRange = (0.0, 0.0, 0.0, 0.0)\ngen.maxRange = (256.0, 0.0, 0.0, 0.0)  # values count up and wrap at max\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nprint(gen.name)",
+   "name": "Tr2ConsecutiveIntegerAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(trinity.Tr2SphereShapeAttributeGenerator())  # writes POSITION and VELOCITY\nemitter.rate = 200.0  # change: particles per second\nemitter.particleSystem = ps  # assigning binds the generators to the elements\nprint(emitter.isValid, emitter.rate)",
+   "name": "Tr2DynamicEmitter",
+   "methods": [
+    {
+     "why": null,
+     "name": "Rebind",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nemitter = trinity.Tr2DynamicEmitter()\nemitter.particleSystem = ps  # no generators yet: binding fails\nemitter.generators.append(trinity.Tr2SphereShapeAttributeGenerator())\nemitter.Rebind()  # re-bind after editing generators or the system's elements\nprint(emitter.isValid)"
+    },
+    {
+     "why": null,
+     "name": "UpdateSimulation",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(trinity.Tr2SphereShapeAttributeGenerator())  # writes POSITION and VELOCITY\nemitter.rate = 200.0  # change: particles per second\nemitter.particleSystem = ps  # assigning binds the generators to the elements\nemitter.UpdateSimulation(0.5)  # change: seconds of emission (rate * dt particles)\nprint(ps.aliveCount, emitter.emittedParticles)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nfade = trinity.Tr2ElementBlendConstraint()\nfade.elementType = trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nfade.originalFactor = 0.95  # change: factor that scales the element value\nfade.value = (0.0, -0.1, 0.0, 0.0)  # constant added to the element value\nps.constraints.append(fade)  # appending binds it to the system\nprint(fade.isValid)",
+   "name": "Tr2ElementBlendConstraint",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nvolume = trinity.Tr2ForceSphereVolume()\nvolume.position = (0.0, 0.0, 0.0)\nvolume.radius = 100.0  # change: forces fade out towards this radius\nvolume.exponent = 2.0\nvolume.forces.append(trinity.Tr2ParticleTurbulenceForce())\nps = trinity.Tr2ParticleSystem()\nps.forces.append(volume)\nprint(len(ps.forces), len(volume.forces))",
+   "name": "Tr2ForceSphereVolume",
+   "methods": []
+  },
+  {
+   "usage": "import trinutils.sceneutils as sceneutils\ngpu = sceneutils.FindScene().gpuParticleSystem  # None when GPU particles are disabled\nif gpu:\n    gpu.updateVisibleCount = True  # debug counter, read it a frame later\n    print(gpu.maxParticles, gpu.visibleCount, gpu.hasParticles)",
+   "attributes": [
+    {
+     "name": "display",
+     "example": "import trinutils.sceneutils as sceneutils\ngpu = sceneutils.FindScene().gpuParticleSystem\ngpu.display = False  # change: True draws GPU particles again"
+    }
+   ],
+   "name": "Tr2GpuParticleSystem",
+   "methods": [
+    {
+     "why": null,
+     "name": "Clear",
+     "example": "import trinutils.sceneutils as sceneutils\ngpu = sceneutils.FindScene().gpuParticleSystem\nif gpu:\n    gpu.Clear()  # removes every live GPU particle in the scene\n    print('cleared, emitting:', gpu.enableEmit)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nemitter = trinity.Tr2GpuSharedEmitter()\nemitter.rate, emitter.minLifeTime, emitter.maxLifeTime = 100.0, 1.0, 3.0  # change: particles per second\nemitter.minSpeed, emitter.maxSpeed, emitter.angle = 20.0, 60.0, 3.2  # angle > pi/2: all directions\nemitter.sizes = (4.0, 8.0, 2.0)\nemitter.color0 = emitter.color1 = emitter.color2 = (1.0, 0.5, 0.1, 1.0)\nchild = trinity.EveChildParticleSystem()\nchild.particleEmitters.append(emitter)\nscene.objects[0].effectChildren.append(child)  # change: object that gets the emitter\nprint(scene.gpuParticleSystem is not None)  # renders only with a scene GPU particle system",
+   "name": "Tr2GpuSharedEmitter",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nemitter = trinity.Tr2GpuUniqueEmitter()\nemitter.rate, emitter.minLifeTime, emitter.maxLifeTime = 50.0, 2.0, 4.0\nemitter.minSpeed, emitter.maxSpeed, emitter.angle = 10.0, 30.0, 3.2\nemitter.sizes, emitter.color0 = (5.0, 5.0, 5.0), (0.3, 0.6, 1.0, 1.0)\nemitter.attractorPosition = (0.0, 200.0, 0.0)  # change: point the particles are pulled to\nemitter.attractorStrength = 5.0\nchild = trinity.EveChildParticleSystem()\nchild.particleEmitters.append(emitter)\nscene.objects[0].effectChildren.append(child)",
+   "name": "Tr2GpuUniqueEmitter",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nattractor = trinity.Tr2ParticleAttractorForce()\nattractor.position = (0.0, 50.0, 0.0)  # change: point the particles are pulled towards\nattractor.magnitude = 10.0\nps = trinity.Tr2ParticleSystem()\nps.forces.append(attractor)\nprint(ps.applyForce, len(ps.forces))",
+   "name": "Tr2ParticleAttractorForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngravity = trinity.Tr2ParticleDirectForce()\ngravity.force = (0.0, -9.81, 0.0)  # change: constant acceleration\nps = trinity.Tr2ParticleSystem()\nps.forces.append(gravity)\nprint(ps.forces[0].force)",
+   "name": "Tr2ParticleDirectForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ndrag = trinity.Tr2ParticleDragForce()\ndrag.drag = 0.5  # change: higher values stop particles sooner\nps = trinity.Tr2ParticleSystem()\nps.forces.append(drag)\nprint(len(ps.forces))",
+   "name": "Tr2ParticleDragForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nsize = trinity.Tr2ParticleElementDeclaration()\nsize.elementType = trinity.PARTICLE_ELEMENT_TYPE.CUSTOM\nsize.customName = 'size'  # change: name shaders and generators refer to\nsize.dimension = 1\nsize.usedByGPU = True\nps.elements.append(size)\nps.UpdateElementDeclaration()\nprint(size.name, ps.gpuStride)",
+   "name": "Tr2ParticleElementDeclaration",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ndrag = trinity.Tr2ParticleFluidDragForce()\ndrag.drag = 0.1  # change: drag coefficient\nps = trinity.Tr2ParticleSystem()\nps.forces.append(drag)\nprint(len(ps.forces))",
+   "name": "Tr2ParticleFluidDragForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nspring = trinity.Tr2ParticleSpring()\nspring.position = (0.0, 0.0, 0.0)  # change: rest point\nspring.springConstant = 2.0\nps = trinity.Tr2ParticleSystem()\nps.forces.append(spring)\nprint(len(ps.forces))",
+   "name": "Tr2ParticleSpring",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nprint(ps.isValid, ps.maxParticleCount, [e.name for e in ps.elements])",
+   "name": "Tr2ParticleSystem",
+   "methods": [
+    {
+     "why": null,
+     "name": "UpdateElementDeclaration",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nprint(ps.isValid)  # elements are not active yet\nps.UpdateElementDeclaration()  # call after adding, removing or editing elements\nprint(ps.isValid)"
+    },
+    {
+     "why": null,
+     "name": "ClearParticles",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\nfor child in ship.effectChildren:\n    for ps in getattr(child, 'particleSystems', []):\n        ps.ClearParticles()  # restart the effect from an empty system\n        print(ps.name, ps.aliveCount)"
+    },
+    {
+     "why": null,
+     "name": "SaveToCMF",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(trinity.Tr2SphereShapeAttributeGenerator())  # writes POSITION and VELOCITY\nemitter.rate = 200.0  # change: particles per second\nemitter.particleSystem = ps  # assigning binds the generators to the elements\nemitter.UpdateSimulation(1.0)\nps.SaveToCMF('res:/particles_snapshot.cmf')  # change: res path to write"
+    },
+    {
+     "why": null,
+     "name": "SaveToGranny",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(trinity.Tr2SphereShapeAttributeGenerator())  # writes POSITION and VELOCITY\nemitter.rate = 200.0  # change: particles per second\nemitter.particleSystem = ps  # assigning binds the generators to the elements\nemitter.UpdateSimulation(1.0)\nps.SaveToGranny('res:/particles_snapshot.gr2')  # change: res path; readable by Tr2StaticEmitter"
+    },
+    {
+     "why": null,
+     "name": "RebindConstraints",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nfloor = trinity.Tr2PlaneConstraint()\nfloor.plane = (0.0, 1.0, 0.0, 0.0)  # change: plane (a, b, c, d)\nps.constraints.append(floor)\nps.RebindConstraints()  # needed after the elements changed\nprint(floor.isValid)"
+    },
+    {
+     "why": null,
+     "name": "UpdateSimulation",
+     "example": "import trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\nfor child in ship.effectChildren:\n    for ps in getattr(child, 'particleSystems', []):\n        ps.updateSimulation = False  # pause the automatic simulation\n        ps.UpdateSimulation(1.0 / 30)  # change: step length in seconds\n        print(ps.name, ps.aliveCount)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nturbulence = trinity.Tr2ParticleTurbulenceForce()\nturbulence.amplitude = (5.0, 5.0, 5.0)  # change: strength per axis\nturbulence.frequency = (0.1, 0.1, 0.1, 1.0)  # w animates the noise over time\nps = trinity.Tr2ParticleSystem()\nps.forces.append(turbulence)\nprint(turbulence.noiseLevel, turbulence.noiseRatio)",
+   "name": "Tr2ParticleTurbulenceForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nvortex = trinity.Tr2ParticleVortexForce()\nvortex.axis = (0.0, 1.0, 0.0)  # change: swirl axis\nvortex.position = (0.0, 0.0, 0.0)\nvortex.magnitude = 3.0\nps = trinity.Tr2ParticleSystem()\nps.forces.append(vortex)\nprint(len(ps.forces))",
+   "name": "Tr2ParticleVortexForce",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nfloor = trinity.Tr2PlaneConstraint()\nfloor.plane = (0.0, 1.0, 0.0, 0.0)  # change: plane (a, b, c, d), here y = 0\nfloor.elasticity, floor.friction = 0.5, 0.9\nps.constraints.append(floor)  # appending binds it to the system\nprint(floor.isValid)",
+   "name": "Tr2PlaneConstraint",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngen = trinity.Tr2RandomDirectionAttributeGenerator()\ngen.elementType = trinity.PARTICLE_ELEMENT_TYPE.CUSTOM\ngen.customName = 'axis'  # change: CUSTOM element that receives a random unit vector\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nprint(gen.name)",
+   "name": "Tr2RandomDirectionAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngen = trinity.Tr2RandomIntegerAttributeGenerator()\ngen.elementType = trinity.PARTICLE_ELEMENT_TYPE.CUSTOM\ngen.customName = 'frame'  # change: CUSTOM element, e.g. an atlas frame index\ngen.minRange = (0.0, 0.0, 0.0, 0.0)\ngen.maxRange = (16.0, 0.0, 0.0, 0.0)\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nprint(gen.name)",
+   "name": "Tr2RandomIntegerAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ngen = trinity.Tr2RandomUniformAttributeGenerator()\ngen.elementType = trinity.PARTICLE_ELEMENT_TYPE.LIFETIME\ngen.minRange = (0.0, 1.0, 0.0, 0.0)  # x: start age, y: lifetime in seconds\ngen.maxRange = (0.0, 3.0, 0.0, 0.0)  # change: longest lifetime\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nprint(gen.name)",
+   "name": "Tr2RandomUniformAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\nbubble = trinity.Tr2SphereConstraint()\nbubble.position, bubble.radius = (0.0, 0.0, 0.0), 50.0  # change: sphere size\nbubble.invertSphere = True  # keep particles inside instead of outside\nps.constraints.append(bubble)\nprint(bubble.isValid)",
+   "name": "Tr2SphereConstraint",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nps.maxParticleCount = 1000\nps.elements.extend([trinity.Tr2ParticleElementDeclaration(), trinity.Tr2ParticleElementDeclaration()])\nps.elements[0].elementType, ps.elements[1].elementType = trinity.PARTICLE_ELEMENT_TYPE.POSITION, trinity.PARTICLE_ELEMENT_TYPE.VELOCITY\nps.UpdateElementDeclaration()\ngen = trinity.Tr2SphereShapeAttributeGenerator()\ngen.minRadius, gen.maxRadius = 10.0, 20.0  # change: spawn shell\ngen.minSpeed, gen.maxSpeed = 5.0, 10.0\nemitter = trinity.Tr2DynamicEmitter()\nemitter.generators.append(gen)\nemitter.particleSystem = ps",
+   "name": "Tr2SphereShapeAttributeGenerator",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nps = trinity.Tr2ParticleSystem()\nemitter = trinity.Tr2StaticEmitter()\nemitter.geometryResourcePath = 'res:/particles_snapshot.gr2'  # change: a .gr2 written by Tr2ParticleSystem.SaveToGranny\nemitter.particleSystem = ps\ntrinity.WaitForResourceLoads()\nprint(emitter.geometryResource, emitter.meshIndex)",
+   "name": "Tr2StaticEmitter",
+   "methods": [
+    {
+     "why": null,
+     "name": "Spawn",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: index of the ship in the scene\nfor child in ship.effectChildren:\n    for emitter in getattr(child, 'particleEmitters', []):\n        if isinstance(emitter, trinity.Tr2StaticEmitter):\n            emitter.Spawn()  # respawns the particle cloud on the next update"
+    },
+    {
+     "why": null,
+     "name": "ForceSpawn",
+     "example": "import trinity\nps = trinity.Tr2ParticleSystem()\nemitter = trinity.Tr2StaticEmitter()\nemitter.geometryResourcePath = 'res:/particles_snapshot.gr2'  # change: particle data .gr2\nemitter.particleSystem = ps\ntrinity.WaitForResourceLoads()\nemitter.ForceSpawn()  # spawns right away, no scene hierarchy needed\nprint(ps.aliveCount)"
+    }
+   ]
+  }
+ ],
+ "sub": "Particle"
+}

@@ -1,0 +1,1520 @@
+{
+ "sub": "Eve-Children",
+ "classes": [
+  {
+   "name": "Allign",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.Allign)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "ApproachGroup",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.ApproachGroup)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "BackAndForth",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.BackAndForth)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": [
+    {
+     "name": "AddLocatorSet",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.BackAndForth)][0]\nbehavior.AddLocatorSet()\nprint('%d locator sets' % len(behavior.locatorSet))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "BehaviorGroup",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nprint('%s: %d of %d drones alive' % (group.name, group.actualCount, group.count))",
+   "methods": [
+    {
+     "name": "AddAgent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\ngroup.AddAgent()\nprint('%d drones' % group.actualCount)",
+     "why": null
+    },
+    {
+     "name": "RemoveAgent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\ngroup.RemoveAgent()\nprint('%d drones' % group.actualCount)",
+     "why": null
+    },
+    {
+     "name": "SetCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\ngroup.SetCount(int(ship.boundingSphereRadius / 60.0))  # change: the wanted number of drones\nprint('asked for %d drones' % group.count)",
+     "why": null
+    },
+    {
+     "name": "CreateAgentTree",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\ngroup.CreateAgentTree()  # rebuilds the spatial tree the behaviours use to find neighbours\nprint('%d drones in the tree' % group.actualCount)",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "count",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\ngroup.SetCount(20)  # change: the number of drones; count is the request, actualCount the drones alive\nprint(group.count, group.actualCount)"
+    }
+   ]
+  },
+  {
+   "name": "BehaviorGroupBooster",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbooster = group.boosters\nprint('flares: %d, boosters shown: %s' % (booster.flareCount, booster.displayBoosters))",
+   "methods": [
+    {
+     "name": "InitializeEffects",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbooster = trinity.BehaviorGroupBooster()\ngroup.boosters = booster\nbooster.InitializeEffects()  # fills in the default booster, haze and ambient flare effects\nprint(booster.boosterEffect, booster.haloFlareEffect)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "CollisionAvoidance",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.CollisionAvoidance)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "DroneAvoidance",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.DroneAvoidance)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "EveBaseDistributionMethod",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nprint('%d spawned, %d free' % (dist.entitiesSpawned, dist.freePlacements))",
+   "methods": [
+    {
+     "name": "AddEntity",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\ndist.AddEntity(5)  # change: how many entities to add\nprint('%d spawned' % dist.entitiesSpawned)",
+     "why": null
+    },
+    {
+     "name": "Restart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\ndist.Restart()\nprint('restarted, %d spawned' % dist.entitiesSpawned)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveBezierCurve",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlineSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\ncurve = [l for l in lineSet.lines if isinstance(l, trinity.EveBezierCurve)][0]\ncurve.completeness = 0.5  # change: how much of the curve is drawn (0..1)",
+   "methods": []
+  },
+  {
+   "name": "EveCameraFxAttributes",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncontainer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nattr = trinity.EveCameraFxAttributes()\ncontainer.fxAttributes.append(attr)\nprint('camera distance:', attr.distanceToCamera)",
+   "methods": []
+  },
+  {
+   "name": "EveChildAudio",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\naudio = trinity.EveChildAudio()\naudio.name = 'engine_hum'\nship.effectChildren.append(audio)\nprint('%s now has %d effect children' % (ship.name, len(ship.effectChildren)))",
+   "methods": [
+    {
+     "name": "SetEmitterName",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\naudio = trinity.EveChildAudio()\naudio.SetEmitterName('ship_engine')  # change: the emitter name the sound designers use\nship.effectChildren.append(audio)\nprint(audio.audioEmitter)",
+     "why": null
+    },
+    {
+     "name": "__init__",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\naudio = trinity.EveChildAudio()  # creates its audio emitter on construction\naudio.name = 'engine_hum'\nship.effectChildren.append(audio)\nprint(audio.audioEmitter)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildAudio)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildAudio)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildBehaviorSystem",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\nfor group in system.behaviorGroups:\n    print(group.name, group.actualCount)",
+   "methods": [
+    {
+     "name": "GetVertexElementAddedThroughCode",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\nprint(system.GetVertexElementAddedThroughCode())  # (usage, index) pairs the drone shader receives from code",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildBoosterSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nboosters = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBoosterSet)][0]\nboosters.thrust = 1.0  # change: 0.0 idles the boosters",
+   "methods": []
+  },
+  {
+   "name": "EveChildBulletStorm",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nstorm = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nprint('%d bullets, range %.0f' % (storm.objectCount, storm.range))",
+   "methods": [
+    {
+     "name": "Rebuild",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nstorm = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nstorm.objectCount = 200  # change: the number of bullets\nstorm.Rebuild()",
+     "why": null
+    },
+    {
+     "name": "StartEffect",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nstorm = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nif storm.CanChangeState():\n    storm.StartEffect()",
+     "why": null
+    },
+    {
+     "name": "StopEffect",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nstorm = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nif storm.CanChangeState():\n    storm.StopEffect()",
+     "why": null
+    },
+    {
+     "name": "CanChangeState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nstorm = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nprint('safe to start or stop now: %s' % storm.CanChangeState())",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBulletStorm)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildCloud",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\ncloud.display = False  # change: True shows the cloud again",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildCloud2",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud2)][0]\ncloud.scaling = (2.0, 2.0, 2.0)  # change: the cloud size",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud2)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud2)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildContainer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncontainer = trinity.EveChildContainer()\ncontainer.name = 'myEffects'\nship.effectChildren.append(container)\nprint([c.name for c in ship.effectChildren])",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "SetProceduralContainerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncontainer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\ncontainer.SetProceduralContainerVariable('seed', 3.0)  # change: the seed variable name and value",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildEffectPropagator",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\npropagator = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildEffectPropagator)][0]\nprint('playing: %s, %d triggers' % (propagator.isPlaying, propagator.numTriggers))",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildEffectPropagator)][0]\nchild.RebuildLocalTransform()\nprint('local transform of %s rebuilt' % child.name)",
+     "why": null
+    },
+    {
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\npropagator = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildEffectPropagator)][0]\npropagator.Stop()\nprint('playing: %s' % propagator.isPlaying)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildEffectPropagator)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildEffectPropagator)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildExplosion",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nexplosionModel = scene.objects[-1]  # change: an explosion effect (EveEffectRoot2) in the scene\nexplosion = [c for c in explosionModel.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nprint('total %.1f s, wreck switch at %.1f s' % (explosion.totalDuration, explosion.wreckSwitchTime))",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "Play",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nexplosionModel = scene.objects[-1]  # change: an explosion effect (EveEffectRoot2) in the scene\nexplosion = [c for c in explosionModel.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nexplosion.Play()\nprint('playing for %.1f s' % explosion.totalDuration)",
+     "why": null
+    },
+    {
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nexplosionModel = scene.objects[-1]  # change: an explosion effect (EveEffectRoot2) in the scene\nexplosion = [c for c in explosionModel.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nexplosion.Stop()\nprint('playing: %s' % explosion.isPlaying)",
+     "why": null
+    },
+    {
+     "name": "SetLocalExplosionTransforms",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nexplosionModel = scene.objects[-1]  # change: an explosion effect (EveEffectRoot2) in the scene\nexplosion = [c for c in explosionModel.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\npositions = [(-40.0, 0.0, 0.0), (0.0, 10.0, 0.0), (40.0, 0.0, 0.0)]  # change: where the local blasts go\ntransforms = [((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (x, y, z, 1)) for x, y, z in positions]\nexplosion.SetLocalExplosionTransforms(transforms)\nexplosion.Play()",
+     "why": null
+    },
+    {
+     "name": "SetGlobalExplosionOffset",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nexplosionModel = scene.objects[-1]  # change: an explosion effect (EveEffectRoot2) in the scene\nexplosion = [c for c in explosionModel.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nexplosion.SetGlobalExplosionOffset((0.0, 0.0, 100.0))  # change: where the big blast happens, relative to the object\nexplosion.Play()",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildExplosion)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildFogVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nfog = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildFogVolume)][0]\nfog.fogColorEnabled = True\nfog.fogColor = (0.2, 0.4, 1.0)  # change: the fog colour (r, g, b)",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildFogVolume)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildFogVolume)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildInheritProperties",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncontainer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nprops = container.inheritProperties\nif props:\n    print('Primary', props.Primary, 'Glass', props.Glass)",
+   "methods": []
+  },
+  {
+   "name": "EveChildInstanceContainer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ninstances = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nprint('%d instances on locator set %s' % (len(instances.instances), instances.locatorSet))",
+   "methods": [
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceContainer)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildInstanceMeshRenderer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\nprint(renderer.name, renderer.mesh, renderer.distribution)",
+   "methods": [
+    {
+     "name": "RefreshStaticGeometry",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\nrenderer.staticOffsetScale = (2.0, 2.0, 2.0)  # change: the static scale of every instance\nrenderer.RefreshStaticGeometry()",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildInstancedMeshes",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nprint('%d instanced meshes' % meshes.GetMeshCount())",
+   "methods": [
+    {
+     "name": "GetSofSourceLocator",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\ninfo = meshes.GetSofSourceLocator(0)  # change: an areaID from picking; needs a ship built with sof.editorMode\nprint(info)  # (hull name, locator set name, locator index) or None",
+     "why": null
+    },
+    {
+     "name": "GetMeshCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nfor i in range(meshes.GetMeshCount()):\n    print(i, meshes.GetMeshInfo(i)[0])",
+     "why": null
+    },
+    {
+     "name": "GetMeshInfo",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\npath, geometry, index, shadows, reflection, areas, count = meshes.GetMeshInfo(0)  # change: the mesh index\nprint('%s: %d areas, %d instances' % (path, areas, count))",
+     "why": null
+    },
+    {
+     "name": "GetAreaInfo",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\neffect, batchType, areaIndex, areaCount = meshes.GetAreaInfo(0, 0)  # change: mesh index, area index\nprint(effect.effectFilePath if effect else None, batchType, areaCount)",
+     "why": null
+    },
+    {
+     "name": "GetInstancesTransforms",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nfor translation, rotation, scale in meshes.GetInstancesTransforms(0):  # change: the mesh index\n    print(translation, scale)",
+     "why": null
+    },
+    {
+     "name": "GetMeshDisplay",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nprint([meshes.GetMeshDisplay(i) for i in range(meshes.GetMeshCount())])",
+     "why": null
+    },
+    {
+     "name": "SetMeshDisplay",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nmeshes.SetMeshDisplay(0, False)  # change: the mesh index; True shows it again",
+     "why": null
+    },
+    {
+     "name": "GetMeshInheritOverlayEffects",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nprint('mesh 0 gets the cloak: %s' % meshes.GetMeshInheritOverlayEffects(0))",
+     "why": null
+    },
+    {
+     "name": "SetMeshInheritOverlayEffects",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nmeshes.SetMeshInheritOverlayEffects(0, False)  # change: mesh index; False keeps it visible while the ship cloaks",
+     "why": null
+    },
+    {
+     "name": "AddMeshOverlayEffect",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\noverlay = trinity.Load('res:/fisfx/generic/overlays/construction.red')  # change: any EveMeshOverlayEffect\nmeshes.AddMeshOverlayEffect(0, overlay)  # change: the mesh index\nprint('%d overlays on mesh 0' % meshes.GetMeshOverlayEffectCount(0))",
+     "why": null
+    },
+    {
+     "name": "RemoveMeshOverlayEffect",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\noverlay = trinity.Load('res:/fisfx/generic/overlays/construction.red')  # change: any EveMeshOverlayEffect\nmeshes.AddMeshOverlayEffect(0, overlay)\nmeshes.RemoveMeshOverlayEffect(0, overlay)\nprint('%d overlays on mesh 0' % meshes.GetMeshOverlayEffectCount(0))",
+     "why": null
+    },
+    {
+     "name": "ClearMeshOverlayEffects",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nmeshes.ClearMeshOverlayEffects(0)  # change: the mesh index\nprint('%d overlays left' % meshes.GetMeshOverlayEffectCount(0))",
+     "why": null
+    },
+    {
+     "name": "GetMeshOverlayEffectCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmeshes = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nfor i in range(meshes.GetMeshCount()):\n    print('mesh %d: %d own overlays' % (i, meshes.GetMeshOverlayEffectCount(i)))",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstancedMeshes)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildLightingOverride",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\noverride = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLightingOverride)][0]\noverride.sunIntensity = 0.2  # change: how strong the sun is inside the volume",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLightingOverride)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLightingOverride)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildLineSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlineSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\nlineSet.brightness = 4.0  # change: the line brightness",
+   "methods": [
+    {
+     "name": "GetVertexElementAddedThroughCode",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlineSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\nprint(lineSet.GetVertexElementAddedThroughCode())  # (usage, index) pairs the line shader receives from code",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildLink",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlink = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLink)][0]\nprint('distance %.1f, strength %.2f' % (link.currentDistance, link.linkStrength))",
+   "methods": []
+  },
+  {
+   "name": "EveChildMesh",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nmesh.display = False  # change: True shows the mesh again",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "GetSofSourceLocator",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nsof.editorMode = True  # SOF source info is only kept in editor mode\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')  # change: the DNA\nscene.objects.append(ship)\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nprint(mesh.GetSofSourceLocator(0))  # change: an areaID from picking",
+     "why": null
+    },
+    {
+     "name": "GetMorphTargetNames",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nfor name in mesh.GetMorphTargetNames():\n    print(name, mesh.GetMorphTargetWeight(name))",
+     "why": null
+    },
+    {
+     "name": "SetMorphTargetWeight",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nname = mesh.GetMorphTargetNames()[0]  # change: the morph target you want\nmesh.SetMorphTargetWeight(name, 1.0)  # change: 0.0 is the base shape",
+     "why": null
+    },
+    {
+     "name": "GetMorphTargetWeight",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nname = mesh.GetMorphTargetNames()[0]  # change: the morph target you want\nprint('%s = %.2f' % (name, mesh.GetMorphTargetWeight(name)))",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "useSRT",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nmesh = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nmesh.useSRT = True  # translation / rotation / scaling are only used with useSRT\nmesh.scaling = (2.0, 2.0, 2.0)\nmesh.RebuildLocalTransform()"
+    }
+   ]
+  },
+  {
+   "name": "EveChildModifierAttachToBone",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nmodifier = trinity.EveChildModifierAttachToBone()\nmodifier.boneIndex = 2  # change: the bone the child follows\nchild.transformModifiers.append(modifier)",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierBillboard2D",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]  # change: any child with transformModifiers\nquad.transformModifiers.append(trinity.EveChildModifierBillboard2D())\nprint([type(x).__name__ for x in quad.transformModifiers])",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierBillboard3D",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]\nmodifier = trinity.EveChildModifierBillboard3D()\nmodifier.fixed = True  # change: False lets the billboard roll with the camera\nquad.transformModifiers.append(modifier)",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierBooster",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]  # change: any child with transformModifiers\nquad.transformModifiers.append(trinity.EveChildModifierBooster())\nprint([type(x).__name__ for x in quad.transformModifiers])",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierCameraOrientedRotationConstrained",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]  # change: any child with transformModifiers\nquad.transformModifiers.append(trinity.EveChildModifierCameraOrientedRotationConstrained())\nprint([type(x).__name__ for x in quad.transformModifiers])",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierHalo",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]  # change: any child with transformModifiers\nquad.transformModifiers.append(trinity.EveChildModifierHalo())\nprint([type(x).__name__ for x in quad.transformModifiers])",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierHaloInverted",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]  # change: any child with transformModifiers\nquad.transformModifiers.append(trinity.EveChildModifierHaloInverted())\nprint([type(x).__name__ for x in quad.transformModifiers])",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierSRT",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nmodifier = trinity.EveChildModifierSRT()\nmodifier.scaling = (2.0, 2.0, 2.0)  # change: the extra scale applied to the child\nchild.transformModifiers.append(modifier)",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierStretch",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildMesh)][0]\nmodifier = trinity.EveChildModifierStretch()\nchild.transformModifiers.append(modifier)\nprint('stretch target:', modifier.dest)",
+   "methods": []
+  },
+  {
+   "name": "EveChildModifierTranslateWithCamera",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nmodifier = trinity.EveChildModifierTranslateWithCamera()\nmodifier.attachedToCamera = True  # change: False leaves the child in place\nchild.transformModifiers.append(modifier)",
+   "methods": []
+  },
+  {
+   "name": "EveChildPartData",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: a modular ship\npartData = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPartData)][0]\nprint('part data %s, part tag %s' % (partData.name, partData.partTag))",
+   "methods": []
+  },
+  {
+   "name": "EveChildParticleSphere",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsphere = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSphere)][0]\nprint('radius %.1f, valid %s' % (sphere.radius, sphere.isValid))",
+   "methods": [
+    {
+     "name": "Refresh",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsphere = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSphere)][0]\nsphere.radius = 500.0  # change: the sphere radius\nsphere.Refresh()  # re-binds the particle system and re-adds the particles",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSphere)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSphere)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildParticleSystem",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nparticles = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSystem)][0]\nprint('%d emitters, %d systems' % (len(particles.particleEmitters), len(particles.particleSystems)))",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSystem)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSystem)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildParticleSystem)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildPlug",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nplug = socket.plug\nprint('plug %s with %d objects' % (plug.name, len(plug.objects)) if plug else 'socket is empty')",
+   "methods": [
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild = socket.plug\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild = socket.plug\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild = socket.plug\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPlug)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPlug)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildPostProcessVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nvolume = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPostProcessVolume)][0]\nvolume.intensityMultiplier = 0.5  # change: how strongly the volume applies its post-process",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPostProcessVolume)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildPostProcessVolume)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildProceduralContainer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nprint('%s picked %s' % (proc.name, proc.selectedObject.name if proc.selectedObject else None))",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "GetMethodVariableName",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nprint('seed variable: %s' % proc.GetMethodVariableName())",
+     "why": null
+    },
+    {
+     "name": "SetProceduralContainerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nproc.SetProceduralContainerVariable(proc.GetMethodVariableName(), 7.0)  # change: the seed value\nprint('picked %s' % (proc.selectedObject.name if proc.selectedObject else None))",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildQuad",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nquad = trinity.EveChildQuad()\nquad.translation = (0.0, 100.0, 0.0)  # change: the offset from the ship\nquad.scaling = (50.0, 50.0, 50.0)\nship.effectChildren.append(quad)",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildQuad)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildRef",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nref = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nprint('%s loads %s' % (ref.name, ref.resPath))",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "Reload",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nref = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nref.resPath = 'res:/fisfx/jump/warp/warp_glow.red'  # change: the effect file to show\nref.Reload()",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "resPath",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nref = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildRef)][0]\nref.resPath = 'res:/fisfx/jump/warp/warp_glow.red'  # change: the effect file; Reload() loads it\nref.Reload()"
+    }
+   ]
+  },
+  {
+   "name": "EveChildSmartLightSet",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\nfor group in lightSet.lightGroups:\n    print(type(group).__name__, group.name)",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildSocket",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nfor param in socket.parameters:\n    print(param.name, param.value)",
+   "methods": [
+    {
+     "name": "RebuildLocalTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild.useSRT = True\nchild.translation = (0.0, 50.0, 0.0)  # change: the new offset from the parent\nchild.RebuildLocalTransform()\nprint(child.localTransform[3])",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild.StartControllers()\nchild.SetControllerVariable('activityLevel', 1.0)  # change: a variable its controllers read, and its value",
+     "why": null
+    },
+    {
+     "name": "HandleControllerEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild.StartControllers()\nchild.HandleControllerEvent('Undock')  # change: an event name its controllers listen to",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nchild.StartControllers()\nprint('controllers of %s started' % child.name)",
+     "why": null
+    },
+    {
+     "name": "Reload",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nsocket.Reload()  # loads the plug from socket.resPath again\nprint(socket.plug.name if socket.plug else 'no plug')",
+     "why": null
+    },
+    {
+     "name": "Rebind",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nsocket.parameters[0].value = 2.0  # change: a parameter and the value it passes into the plug\nsocket.Rebind()",
+     "why": null
+    },
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveChildSpherePin",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\npin = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSpherePin)][0]\npin.pinRadius = 0.2  # change: the size of the pin on the sphere",
+   "methods": []
+  },
+  {
+   "name": "EveChildTurret",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nprint('online %s, state %s' % (turret.isOnline, turret.state))",
+   "methods": [
+    {
+     "name": "EnterStateDeactive",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.EnterStateDeactive()  # plays the retract animation\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "EnterStateIdle",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.EnterStateIdle()  # cannons face forward\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "EnterStateTargeting",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.EnterStateTargeting()  # cannons face the target\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "EnterStateFiring",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.EnterStateTargeting()\nturret.EnterStateFiring()  # plays the fire animation\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "EnterStateReloading",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.EnterStateReloading()  # plays the reload animation, then idles\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "ForceStateDeactive",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.ForceStateDeactive()  # no animation: the turret is retracted at once\nturret.EnterStateIdle()",
+     "why": null
+    },
+    {
+     "name": "ForceStateTargeting",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.ForceStateTargeting()  # no animation: the turret aims at once\nprint(turret.state)",
+     "why": null
+    },
+    {
+     "name": "GetFiringBoneWorldTransform",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nm = turret.GetFiringBoneWorldTransform(0)  # change: the firing bone index\nprint('muzzle at', m[3][:3])",
+     "why": null
+    },
+    {
+     "name": "SetControllerVariable",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.StartControllers()\nturret.SetControllerVariable('activityLevel', 1.0)  # change: a variable the firing effect's controllers read",
+     "why": null
+    },
+    {
+     "name": "StartControllers",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nturret = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildTurret)][0]\nturret.StartControllers()  # starts the firing effect controllers\nprint(turret.firingEffect)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveCircle",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlineSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\ncurve = [l for l in lineSet.lines if isinstance(l, trinity.EveCircle)][0]\ncurve.circleRadius = 200.0  # change: the circle radius",
+   "methods": []
+  },
+  {
+   "name": "EveCloudEditableVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nvolume = cloud.volume\nprint('%dx%dx%d, %d balls' % (volume.width, volume.height, volume.depth, len(volume.balls)))",
+   "methods": [
+    {
+     "name": "OnVolumeModified",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nvolume = cloud.volume\nvolume.balls[0].radius = 0.5  # change: a ball and its size\nvolume.OnVolumeModified()  # re-rasterizes the volume texture",
+     "why": null
+    },
+    {
+     "name": "Rasterize",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nbitmap = cloud.volume.Rasterize()\nprint('%dx%d' % (bitmap.width, bitmap.height))\nbitmap.Save('C:/temp/cloud_volume.dds')  # change: where to write the texture",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveCloudVolumeBall",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nball = trinity.EveCloudVolumeBall()\nball.radius = 0.3  # change: the ball size in volume space\ncloud.volume.balls.append(ball)\ncloud.volume.OnVolumeModified()",
+   "methods": []
+  },
+  {
+   "name": "EveCloudVolumeTextureParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncloud = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildCloud)][0]\nparam = trinity.EveCloudVolumeTextureParameter()\nparam.name = 'VolumeMap'  # change: the texture slot name in the effect\nparam.volume = cloud.volume\nprint(param.name, param.isUsedByEffect)",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionModifierProcessLifetime",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.lifetimeModifiers if isinstance(x, trinity.EveDistributionModifierProcessLifetime)][0]\nitem.lifetimeDuration = 10.0  # change: seconds each entity lives",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionModifierScaleBySpaceObjectParent",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.lifetimeModifiers if isinstance(x, trinity.EveDistributionModifierScaleBySpaceObjectParent)][0]\nitem.scaleFactor = 2.0  # change: how strongly the parent size scales entities",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionModifierTransformOffset",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.lifetimeModifiers if isinstance(x, trinity.EveDistributionModifierTransformOffset)][0]\nitem.translation = (0.0, 20.0, 0.0)  # change: the offset applied to every entity",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionPlacementGeneratorLocators",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.placementGenerators if isinstance(x, trinity.EveDistributionPlacementGeneratorLocators)][0]\nprint('%d locators' % len(item.locators))",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionPlacementGeneratorParentLocators",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.placementGenerators if isinstance(x, trinity.EveDistributionPlacementGeneratorParentLocators)][0]\nitem.locatorSetName = 'damage'  # change: a locator set of the parent",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionPlacementGeneratorVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.placementGenerators if isinstance(x, trinity.EveDistributionPlacementGeneratorVolume)][0]\nitem.numGenerated = 50  # change: how many placements the volume creates",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnModifierLifeTimeOffset",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnModifiers if isinstance(x, trinity.EveDistributionSpawnModifierLifeTimeOffset)][0]\nitem.maxOffset = 2.0  # change: the largest random start delay in seconds",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnModifierRandomOffset",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnModifiers if isinstance(x, trinity.EveDistributionSpawnModifierRandomOffset)][0]\nitem.maxOffset = (5.0, 5.0, 5.0)  # change: the largest random offset",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnModifierRandomRotation",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnModifiers if isinstance(x, trinity.EveDistributionSpawnModifierRandomRotation)][0]\nitem.maxRotation = (0.0, 3.14, 0.0)  # change: the largest random rotation",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnModifierRandomScale",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnModifiers if isinstance(x, trinity.EveDistributionSpawnModifierRandomScale)][0]\nitem.maxScale = (1.5, 1.5, 1.5)  # change: the largest random scale",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerBurst",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerBurst)][0]\nitem.delayBeforeInitialBurst = 1.0  # change: seconds before the first burst",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerControllerTrigger",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerControllerTrigger)][0]\nprint('fires on %s == %s' % (item.variableName, item.value))",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerInterval",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerInterval)][0]\nitem.delayBetweenRepeats = 0.5  # change: seconds between spawns",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerTriggerPlane",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerTriggerPlane)][0]\nitem.playDuration = 3.0  # change: seconds the plane takes to sweep",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerTriggerSnake",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerTriggerSnake)][0]\nprint('%d of %d destinations reached' % (item.destinationsReached, item.totalDestinations))",
+   "methods": []
+  },
+  {
+   "name": "EveDistributionSpawnerTriggerSphere",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nrenderer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildInstanceMeshRenderer)][0]\ndist = renderer.distribution\nitem = [x for x in dist.spawnTriggers if isinstance(x, trinity.EveDistributionSpawnerTriggerSphere)][0]\nitem.playDuration = 3.0  # change: seconds the sphere takes to grow",
+   "methods": []
+  },
+  {
+   "name": "EveKDdroneManagementTree",
+   "usage": "import trinity\ntree = trinity.EveKDdroneManagementTree()  # the spatial tree a BehaviorGroup builds for its drones; no Python members\nprint(type(tree).__name__)",
+   "methods": []
+  },
+  {
+   "name": "EveLineChildContainer",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlineSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildLineSet)][0]\ncurve = [l for l in lineSet.lines if isinstance(l, trinity.EveLineChildContainer)][0]\nprint('%d nested lines' % len(curve.lines))",
+   "methods": []
+  },
+  {
+   "name": "EveModularObjectModifier",
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\nprint('edit session open on %s' % ship.name)",
+   "methods": [
+    {
+     "name": "AddHull",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship, mod = trinity.CreateModularObject(sof, 'dataist_modular_01', 'dataist')  # change: faction and race\nscene.objects.append(ship)\ntag = mod.AddHull('data_thruster_01', '', '', (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))  # change: the hull\nprint('new part' if tag != trinity.GetInvalidPartTag() else 'hull not found')",
+     "why": null
+    },
+    {
+     "name": "AddChild",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = mod.AddChild('res:/fisfx/jump/warp/warp_glow.red', (0.0, 30.0, 0.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))  # change: the child file and where it goes\nmod.ApplyBounds()",
+     "why": null
+    },
+    {
+     "name": "Remove",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nmod.Remove(tag)\nmod.ApplyBounds()\nprint('%d effect children left' % len(ship.effectChildren))",
+     "why": null
+    },
+    {
+     "name": "ApplyBounds",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nmod.SetTransform(tag, (0.0, 0.0, 200.0), (0.0, 0.0, 0.0, 1.0), (1.0, 1.0, 1.0))\nmod.ApplyBounds()  # culling bounds follow the moved part\nprint(ship.boundingSphereRadius)",
+     "why": null
+    },
+    {
+     "name": "SetTransform",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nmod.SetTransform(tag, (0.0, 50.0, 0.0), (0.0, 0.0, 0.0, 1.0), (2.0, 2.0, 2.0))  # change: position, rotation, scale\nmod.ApplyBounds()",
+     "why": null
+    },
+    {
+     "name": "GetPosition",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nprint('part at', mod.GetPosition(tag))",
+     "why": null
+    },
+    {
+     "name": "GetRotation",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nprint('part rotation', mod.GetRotation(tag))",
+     "why": null
+    },
+    {
+     "name": "GetScale",
+     "example": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = scene.objects[0]  # change: a modular ship in the scene\nmod = trinity.ModifyModularObject(ship, sof)\ntag = ship.effectChildren[-1].partTag  # change: a child of the part you want\nprint('part scale', mod.GetScale(tag))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveProceduralMethodAttributeMap",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nmethod = proc.selectionMethod  # an EveProceduralMethodAttributeMap\nprint('attribute %s selects child %d' % (method.thresholdAttribute, method.selectedChild))",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodAttributeMapParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nfor param in proc.selectionMethod.parameters:\n    print(param.name, param.child.resPath if param.child else None)",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodCycling",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nmethod = proc.selectionMethod  # an EveProceduralMethodCycling\nmethod.randomizeOrder = True  # change: False cycles the children in order",
+   "methods": [
+    {
+     "name": "restart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nmethod = proc.selectionMethod  # an EveProceduralMethodCycling\nmethod.restart()\nprint('cycling from child %d' % method.selectedChild)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveProceduralMethodCyclingParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nfor param in proc.selectionMethod.parameters:\n    param.playDuration = 5.0  # change: seconds each child plays",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodRandom",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nmethod = proc.selectionMethod  # an EveProceduralMethodRandom\nprint('seed %s picked child %d' % (method.seedName, method.selectedChild))",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodRandomParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nfor param in proc.selectionMethod.parameters:\n    print(param.name, param.weighting)",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodThresholdParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nfor param in proc.selectionMethod.parameters:\n    print(param.name, param.threshold)",
+   "methods": []
+  },
+  {
+   "name": "EveProceduralMethodThresholds",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nproc = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildProceduralContainer)][0]\nmethod = proc.selectionMethod  # an EveProceduralMethodThresholds\nprint('attribute %s selects child %d' % (method.thresholdAttribute, method.selectedChild))",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierBucket",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierBucket)][0]\nprint(mod.name, 'active:', mod.active)",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierCameraDependency",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierCameraDependency)][0]\nmod.maximumDistance = 5000.0  # change: the camera distance where the effect ends",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierColor",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierColor)][0]\nmod.blendColor = (1.0, 0.2, 0.2, 1.0)  # change: the colour blended in",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierControllerVariableListener",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierControllerVariableListener)][0]\nprint('listens to %s, value %s' % (mod.variableName, mod.value))",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierExpressionBucket",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierExpressionBucket)][0]\nprint('%s = %s' % (mod.expression, mod.currentValue))",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightAttributeModifierNoise",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = [m for m in group.attributeModifiers if isinstance(m, trinity.EveSmartLightAttributeModifierNoise)][0]\nmod.noiseAmplitude = 0.5  # change: how much the light flickers",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightBaseAttributeModifier",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nmod = group.attributeModifiers[0]  # change: the modifier you want\nprint(type(mod).__name__, 'multiplier', mod.attributeMultiplier)",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightBaseGroup",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = lightSet.lightGroups[0]  # change: the light group you want\nprint(type(group).__name__, group.useFactionColor, group.customColor)",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightColorShareGroup",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightColorShareGroup)][0]\nprint('%s shares its colour with %d groups' % (group.name, len(group.lightGroups)))",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightMesh",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightMesh)][0]\ngroup.castShadows = False  # change: True lets the light meshes cast shadows",
+   "methods": [
+    {
+     "name": "RefreshStaticGeometry",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightMesh)][0]\ngroup.staticOffsetScale = (2.0, 2.0, 2.0)  # change: the static scale of the light meshes\ngroup.RefreshStaticGeometry()",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSmartLightPointLight",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightPointLight)][0]\ngroup.radius = 30.0  # change: the light radius",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightQuad",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightQuad)][0]\ngroup.brightness = 3.0  # change: the quad brightness",
+   "methods": []
+  },
+  {
+   "name": "EveSmartLightSpotLight",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nlightSet = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSmartLightSet)][0]\ngroup = [g for g in lightSet.lightGroups if isinstance(g, trinity.EveSmartLightSpotLight)][0]\ngroup.outerAngle = 0.8  # change: the cone angle",
+   "methods": []
+  },
+  {
+   "name": "EveSocketParameterBindingBase",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nfor param in socket.parameters:  # every socket parameter type derives from this base\n    print(type(param).__name__, param.name)",
+   "methods": []
+  },
+  {
+   "name": "EveSocketParameterBool",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterBool)][0]\nparam.value = True  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterBool)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterBool)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterColor",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterColor)][0]\nparam.value = (1.0, 0.5, 0.0, 1.0)  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterColor)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterColor)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterFilePath",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFilePath)][0]\nparam.value = 'res:/fisfx/generic/overlays/construction.red'  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFilePath)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFilePath)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterFloat",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFloat)][0]\nparam.value = 2.5  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFloat)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterFloat)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterInt",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterInt)][0]\nparam.value = 3  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterInt)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterInt)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterString",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterString)][0]\nparam.value = 'alpha'  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterString)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterString)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterVector2",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector2)][0]\nparam.value = (1.0, 2.0)  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector2)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector2)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterVector3",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector3)][0]\nparam.value = (0.0, 10.0, 0.0)  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector3)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector3)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSocketParameterVector4",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector4)][0]\nparam.value = (1.0, 1.0, 1.0, 1.0)  # change: the value passed into the plug\nsocket.Rebind()",
+   "methods": [
+    {
+     "name": "Used",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector4)][0]\nprint('%s is used by the plug: %s' % (param.name, param.Used()))",
+     "why": null
+    },
+    {
+     "name": "SetValueToDefault",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsocket = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildSocket)][0]\nparam = [p for p in socket.parameters if isinstance(p, trinity.EveSocketParameterVector4)][0]\nparam.SetValueToDefault()\nprint('%s reset to %s' % (param.name, param.value))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSpaceObjectChild",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nfor child in ship.effectChildren:\n    print(type(child).__name__, child.name, child.partTag)",
+   "methods": [
+    {
+     "name": "GetParent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = ship.effectChildren[0]  # change: the child you want\nparent = child.GetParent()\nprint('%s is nested in %s' % (child.name, parent.name if parent else 'nothing (top level)'))",
+     "why": null
+    },
+    {
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nchild = ship.effectChildren[0]  # change: the child you want\nowner = child.GetOwner()\nprint('%s belongs to %s' % (child.name, owner.name if owner else 'no space object yet'))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "EveSpaceObjectFxAttributes",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\ncontainer = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildContainer)][0]\nattr = trinity.EveSpaceObjectFxAttributes()\ncontainer.fxAttributes.append(attr)\nprint('owner radius:', attr.boundingSphereRadius)",
+   "methods": []
+  },
+  {
+   "name": "FollowASpline",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.FollowASpline)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": [
+    {
+     "name": "remapTunnels",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nfollow = [b for b in group.behaviors if isinstance(b, trinity.FollowASpline)][0]\nfollow.remapTunnels()  # call after adding tunnels to the system\nprint('%d tunnel groups' % len(follow.splineTunnels))",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "Formation",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.Formation)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "InclusionVolume",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.InclusionVolume)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "Inertia",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.Inertia)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "PlayFX",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.PlayFX)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  },
+  {
+   "name": "ProcessLifetime",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.ProcessLifetime)][0]\nprint('exit:', behavior.exit, 'respawn:', behavior.respawnAgentsOnDeath)",
+   "methods": []
+  },
+  {
+   "name": "SeekTarget",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": [
+    {
+     "name": "SetTarget",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetTarget(scene.objects[1])  # change: the space object the drones fly to\nprint(seek.target.name)",
+     "why": null
+    },
+    {
+     "name": "SetExit",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetExit(True)  # drones look for an exit tunnel\nprint(seek.exit)",
+     "why": null
+    },
+    {
+     "name": "SetBehaviorWeight",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetBehaviorWeight(2.0)  # change: how strongly this behaviour pulls\nprint(seek.behaviorWeight)",
+     "why": null
+    },
+    {
+     "name": "SetupShipRepair",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetTarget(ship)\nseek.SetupShipRepair()  # drones fly to the ship and play the repair effect",
+     "why": null
+    },
+    {
+     "name": "ResetBehavior",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.ResetBehavior()\nprint('repair: %s, exit: %s' % (seek.repair, seek.exit))",
+     "why": null
+    },
+    {
+     "name": "SplitBoundingBox",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetTarget(ship)\nseek.SplitBoundingBox()  # spreads drones over sub-boxes of a large ship",
+     "why": null
+    },
+    {
+     "name": "AddLocatorSet",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.AddLocatorSet()\nprint(seek.locatorSet)",
+     "why": null
+    },
+    {
+     "name": "SetTotalRepairTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nseek = [b for b in group.behaviors if isinstance(b, trinity.SeekTarget)][0]\nseek.SetTotalRepairTime(8.0)  # change: seconds the repair takes\nprint(seek.totalRepairTime)",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "SpawnDrones",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.SpawnDrones)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": [
+    {
+     "name": "gridToggleReset",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nspawner = [b for b in group.behaviors if isinstance(b, trinity.SpawnDrones)][0]\nspawner.addOnGrid = True\nspawner.gridToggleReset()  # restarts grid spawning",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "SplineTunnelGroup",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ntunnels = system.splineTunnels[0]\nprint('tunnel width %.1f, %d curves' % (tunnels.tunnelWidth, len(tunnels.curveSets)))",
+   "methods": [
+    {
+     "name": "createSplineTunnels",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ntunnels = system.splineTunnels[0]\ntunnels.tunnelWidth = 40.0  # change: the tunnel width\ntunnels.createSplineTunnels()",
+     "why": null
+    }
+   ]
+  },
+  {
+   "name": "Wander",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = scene.objects[0]  # change: the object you want\nsystem = [c for c in ship.effectChildren if isinstance(c, trinity.EveChildBehaviorSystem)][0]\ngroup = system.behaviorGroups[0]  # change: the drone group you want\nbehavior = [b for b in group.behaviors if isinstance(b, trinity.Wander)][0]\nbehavior.enabled = False  # change: True switches the behaviour back on",
+   "methods": []
+  }
+ ]
+}

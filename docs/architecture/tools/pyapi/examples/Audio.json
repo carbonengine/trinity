@@ -1,0 +1,17 @@
+{
+ "sub": "Audio",
+ "classes": [
+  {
+   "name": "Tr2AudioStretchAuto",
+   "usage": "import trinity\nstretch = trinity.EveStretch3()\nstretch.audio = trinity.Tr2AudioStretchAuto()  # plays outburst, stretch and impact events by itself\nprint(stretch.audio.outburstEvent, stretch.audio.stretchEvent, stretch.audio.impactEvent)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2AudioStretchBase",
+   "usage": "import trinity\nstretch = trinity.EveStretch()\nstretch.audio = trinity.Tr2AudioStretchBase()  # only positions the three emitters; events come from elsewhere\nprint(stretch.audio.sourceEmitter, stretch.audio.destinationEmitter, stretch.audio.stretchEmitter)",
+   "methods": [],
+   "attributes": []
+  }
+ ]
+}

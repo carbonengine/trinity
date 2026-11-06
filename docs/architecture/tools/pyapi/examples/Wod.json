@@ -1,0 +1,21 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\navatar = sceneutils.FindScene().dynamics[0]  # change: the Tr2IntSkinnedObject in an interior scene\nbakeScene = trinity.WodBakingScene()\nbakeScene.Avatar = avatar  # the avatar this scene bakes\nprint(bakeScene.Avatar.name)",
+   "name": "WodBakingScene",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nfloor = trinity.Load('res:/Graphics/Interior/characterCreation/Plane/Floor1.red')  # a Tr2InteriorPlaceable\ntrinity.WaitForResourceLoads()\nres = floor.placeableRes\nprint(len(res.visualModel.meshes), res.isShadowCaster, res.nearFadeDistance, res.farFadeDistance)",
+   "attributes": [
+    {
+     "name": "farFadeDistance",
+     "example": "import trinity\nfloor = trinity.Load('res:/Graphics/Interior/characterCreation/Plane/Floor1.red')\ntrinity.WaitForResourceLoads()\nfloor.placeableRes.farFadeDistance = 50.0  # change: distance at which the placeable is faded out"
+    }
+   ],
+   "name": "WodPlaceableRes",
+   "methods": []
+  }
+ ],
+ "sub": "Wod"
+}

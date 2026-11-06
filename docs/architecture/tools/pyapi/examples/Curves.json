@@ -1,0 +1,738 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\ncurve.bone = 'Head'  # change: a bone of the Tr2SkinnedObject assigned to curve.skinnedObject\nprint(curve.GetValueAt(0.5))  # the identity matrix until skinnedObject is set",
+   "attributes": [],
+   "name": "Tr2BoneMatrixCurve",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nlifted = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 2, 0, 1))  # change: a translation 2 units up\ncurve.AddKey(0.0, lifted)  # a key at time 0 becomes the curve's startValue\nprint(curve.startValue)"
+    },
+    {
+     "why": null,
+     "name": "RemoveKey",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.5, identity)\nprint(curve.GetKeyCount())\ncurve.RemoveKey(0)  # change: the index of the key to drop\nprint(curve.GetKeyCount())"
+    },
+    {
+     "why": null,
+     "name": "GetKeyCount",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.25, identity)\ncurve.AddKey(0.75, identity)\nprint('%d keys' % curve.GetKeyCount())  # keys at 0 and at curve.length go to startValue / endValue instead"
+    },
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.cycle = False\ncurve.endValue = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (5, 0, 0, 1))\nprint(curve.GetValueAt(3.0))  # past the 1 s length and not cycling: endValue  # change: the time"
+    },
+    {
+     "why": null,
+     "name": "GetKeyValue",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.5, ((2, 0, 0, 0), (0, 2, 0, 0), (0, 0, 2, 0), (0, 0, 0, 1)))\nprint(curve.GetKeyValue(0))  # change: the key index"
+    },
+    {
+     "why": null,
+     "name": "GetKeyTime",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.25, identity)\ncurve.AddKey(0.75, identity)\nprint([curve.GetKeyTime(i) for i in range(curve.GetKeyCount())])"
+    },
+    {
+     "why": null,
+     "name": "GetKeyInterpolation",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.5, identity)\nprint(curve.GetKeyInterpolation(0))  # 4: spherical linear, this curve's default"
+    },
+    {
+     "why": null,
+     "name": "SetKeyValue",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.5, identity)\ncurve.SetKeyValue(0, ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 3, 1)))  # change: the new matrix\nprint(curve.GetKeyValue(0))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyTime",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.25, identity)\ncurve.AddKey(0.75, identity)\ncurve.SetKeyTime(0, 0.9)  # change: the new time of key 0\ncurve.Sort()  # SetKeyTime does not reorder the keys\nprint([curve.GetKeyTime(i) for i in range(curve.GetKeyCount())])"
+    },
+    {
+     "why": null,
+     "name": "SetKeyInterpolation",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.5, identity)\ncurve.SetKeyInterpolation(0, trinity.Tr2CurveInterpolation.LINEAR)  # change: CONSTANT / LINEAR / HERMITE\nprint(curve.GetKeyInterpolation(0))"
+    },
+    {
+     "why": null,
+     "name": "Sort",
+     "example": "import trinity\ncurve = trinity.Tr2BoneMatrixCurve()\nidentity = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))\ncurve.AddKey(0.25, identity)\ncurve.AddKey(0.75, identity)\ncurve.SetKeyTime(0, 0.9)\ncurve.Sort()  # restores time order after SetKeyTime\nprint(curve.GetKeyTime(0), curve.GetKeyTime(1))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nkey = trinity.Tr2CameraFollowCurveKey()\nkey.time = 2.0  # change: when the curve reaches this key\nkey.offset = (0.0, 50.0, -200.0)\ncurve = trinity.Tr2FollowCurve()\ncurve.keys.append(key)\nprint(len(curve.keys), key.boxPosition)",
+   "attributes": [],
+   "name": "Tr2CameraFollowCurveKey",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveColor()\ncurve.AddKey(0.0, scene.sunDiffuseColor)\ncurve.AddKey(3.0, (1.0, 0.3, 0.1, 1.0))  # change: the sun colour to fade to\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'sunDiffuseColor')\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "Tr2CurveColor",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveColor()\ncurve.AddKey(0.0, (1.0, 0.0, 0.0, 1.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (0.0, 0.0, 1.0, 1.0), trinity.Tr2CurveInterpolation.LINEAR)\nprint(curve.GetValueAt(1.0))  # half way from red to blue  # change: the time"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2CurveColor()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(1.5, (1.0, 0.8, 0.2, 1.0), trinity.Tr2CurveInterpolation.HERMITE)  # change: time, colour, interpolation\nprint(curve.r.GetValueAt(0.75), curve.g.GetValueAt(0.75))  # each channel is its own Tr2CurveScalar"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import trinity\ncurve = trinity.Tr2CurveColor()\ncurve.AddKey(0.0, (1.0, 1.0, 1.0, 1.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(1.0, (0.2, 0.2, 0.2, 1.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)  # change: CLAMP holds the end colour\nprint(curve.GetValueAt(2.5))  # same as at 0.5 because the curve repeats"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nmixer = trinity.Tr2CurveColorMixer()\nmixer.color1 = (1.0, 0.5, 0.0, 1.0)\nmixer.color2 = (0.0, 0.3, 1.0, 1.0)\nmixer.lerpValue = 0.25  # change: 0 gives color1, 1 gives color2\nprint(mixer.GetValueAt(0.0))",
+   "attributes": [],
+   "name": "Tr2CurveColorMixer",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\nmixer = trinity.Tr2CurveColorMixer()\nmixer.color1 = (1.0, 0.2, 0.2, 1.0)\nmixer.lerpValue = 0.0\nmixer.saturation = 0.0  # change: 0 is grayscale, 1 the plain colour\nmixer.brightness = 2.0\nprint(mixer.GetValueAt(0.0))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndrift = trinity.Tr2CurveVector3()\ndrift.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ndrift.AddKey(4.0, (400.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\nbob = trinity.Tr2CurveVector3Expression()\nbob.expressionY = 'sin(time * 3) * 20'  # change: the wobble added on top\ncombined = trinity.Tr2CurveCombiner()\ncombined.curves.append(drift)\ncombined.curves.append(bob)\nprint(combined.GetValueAt(1.0))",
+   "attributes": [],
+   "name": "Tr2CurveCombiner",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\na = trinity.Tr2CurveVector3()\na.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\na.AddKey(2.0, (100.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\nb = trinity.Tr2TranslationAdapter()\nb.value = (0.0, 50.0, 0.0)  # change: a fixed offset added to a\ncombined = trinity.Tr2CurveCombiner()\ncombined.curves.append(a)\ncombined.curves.append(b)\nprint(combined.GetValueAt(1.0))  # the sum of both curves"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nconst = trinity.Tr2CurveConstant()\nconst.value = (0.5, 0.0, 0.0, 0.0)  # change: scalar users read the first component\nexpr = trinity.Tr2CurveScalarExpression()\nexpr.expression = 'input(0) * 10'\nexpr.inputs.append(const)\nprint(expr.GetValueAt(0.0))",
+   "attributes": [],
+   "name": "Tr2CurveConstant",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nspin = trinity.Tr2CurveEulerRotation()\nspin.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)\nspin.yaw.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\nspin.yaw.AddKey(20.0, 6.2832, trinity.Tr2CurveInterpolation.LINEAR)\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = spin  # one full yaw turn every 20 s\nship.modelRotationCurve = adapter",
+   "attributes": [],
+   "name": "Tr2CurveEulerRotation",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import math\nimport trinity\nrot = trinity.Tr2CurveEulerRotation()\nrot.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\nrot.AddKey(2.0, (math.pi, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)  # (yaw, pitch, roll) in radians\nprint(rot.GetValueAt(1.0))  # quaternion for a 90 degree yaw  # change: the time"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import math\nimport trinity\nrot = trinity.Tr2CurveEulerRotation()\nrot.AddKey(0.0, (0.0, 0.0, 0.0))\nrot.AddKey(3.0, (0.0, math.radians(45), math.radians(30)))  # change: (yaw, pitch, roll)\nprint(rot.pitch.GetValueAt(3.0), rot.roll.GetValueAt(3.0))"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import math\nimport trinity\nrot = trinity.Tr2CurveEulerRotation()\nrot.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\nrot.AddKey(10.0, (2 * math.pi, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\nrot.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)  # change: CLAMP stops after one turn\nprint(rot.GetValueAt(12.5), rot.GetValueAt(2.5))  # equal: the turn repeats every 10 s"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nrot = trinity.Tr2CurveEulerRotationExpression()\nrot.expressionYaw = 'time * input1'\nrot.input1 = 0.3  # change: yaw speed in radians per second\nrot.expressionRoll = 'sin(time) * 0.1'\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = rot\nship.modelRotationCurve = adapter",
+   "attributes": [],
+   "name": "Tr2CurveEulerRotationExpression",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\nrot = trinity.Tr2CurveEulerRotationExpression()\nrot.expressionPitch = 'time * 0.5'  # change: pitch in radians as a function of time\nprint(rot.GetValueAt(2.0))"
+    },
+    {
+     "why": null,
+     "name": "ResetRandomConstant",
+     "example": "import trinity\nrot = trinity.Tr2CurveEulerRotationExpression()\nrot.expressionYaw = 'randconst(0, pi2)'  # a random heading, fixed per curve\nprint(rot.GetValueAt(0.0))\nrot.ResetRandomConstant()  # roll a new heading\nprint(rot.GetValueAt(0.0))"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\nrot = trinity.Tr2CurveEulerRotationExpression()\nfor term in rot.GetExpressionTermInfo():\n    print('%s: %s - %s' % (term.category, term.name, term.description))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\nrot = trinity.Tr2CurveEulerRotationExpression()\nrot.input1 = 2.0\nprint(rot.EvaluateExpression('input1 * pi / 4'))  # change: any expression to test"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2CurveQuaternion()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(2.0, (0.0, 0.7071, 0.0, 0.7071))  # 90 degrees about Y\nprint(curve.GetValueAt(1.0))  # between the two keys",
+   "attributes": [],
+   "name": "Tr2CurveQuaternion",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveQuaternion()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(2.0, (0.0, 0.7071, 0.0, 0.7071))  # 90 degrees about Y\nprint(curve.GetValueAt(0.5))  # change: the time in seconds"
+    },
+    {
+     "why": null,
+     "name": "OnKeysChanged",
+     "example": "import trinity\ncurve = trinity.Tr2CurveQuaternion()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(2.0, (0.0, 0.7071, 0.0, 0.7071))  # 90 degrees about Y\nk = list(curve.keys[-1])\nk[0] = 4.0  # change: move the last key to 4 s\ncurve.keys[-1] = tuple(k)\ncurve.OnKeysChanged()  # re-sort and refresh after editing curve.keys directly\nprint(curve.GetValueAt(2.0))"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2CurveQuaternion()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(1.0, (0.7071, 0.0, 0.0, 0.7071), trinity.Tr2CurveInterpolation.CONSTANT)  # change: interpolation of the segment after the key\nprint(len(curve.keys), curve.GetValueAt(1.0))"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import trinity\ncurve = trinity.Tr2CurveQuaternion()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0, 1.0))\ncurve.AddKey(2.0, (0.0, 0.7071, 0.0, 0.7071))  # 90 degrees about Y\ncurve.SetExtrapolation(trinity.Tr2CurveExtrapolation.MIRROR)  # change: CLAMP, CYCLE, MIRROR, LINEAR\nprint(curve.GetValueAt(3.0))  # mirrored back towards the start"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\ntumble = trinity.Tr2CurveRandomAxisRotation()\ntumble.period = 30.0  # change: seconds per full turn\ntumble.seed = 7  # change: picks the random axis\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = tumble\nship.modelRotationCurve = adapter",
+   "attributes": [],
+   "name": "Tr2CurveRandomAxisRotation",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ntumble = trinity.Tr2CurveRandomAxisRotation()\ntumble.period = 8.0\nprint(tumble.GetValueAt(2.0))  # change: the time; the turn repeats every period"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, scene.nebulaIntensity)\ncurve.AddKey(2.0, 0.0)  # change: the nebula intensity to fade to\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "Tr2CurveScalar",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\nprint(curve.GetValueAt(1.0))  # 25.0  # change: the time in seconds"
+    },
+    {
+     "why": null,
+     "name": "GetTangentAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 1.0)\nfor t in (0.0, 1.0, 2.0):\n    print(t, curve.GetTangentAt(t))  # slope in value per second"
+    },
+    {
+     "why": null,
+     "name": "OnKeysChanged",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\nk = list(curve.keys[-1])  # keys are tuples, index 0 is the time\nk[0] = 8.0  # change: move the last key to 8 s\ncurve.keys[-1] = tuple(k)\ncurve.OnKeysChanged()  # needed after editing curve.keys directly\nprint(curve.GetValueAt(4.0))"
+    },
+    {
+     "why": null,
+     "name": "GetTimeOffset",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetTimeOffset(1.5)\nprint(curve.GetTimeOffset(), curve.timeOffset)"
+    },
+    {
+     "why": null,
+     "name": "SetTimeOffset",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetTimeOffset(2.0)  # change: delay in seconds before the curve starts\nprint(curve.GetValueAt(2.0), curve.GetValueAt(3.0))  # 0.0 and 25.0"
+    },
+    {
+     "why": null,
+     "name": "GetTimeScale",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetTimeScale(2.0)\nprint(curve.GetTimeScale(), curve.GetValueAt(4.0))  # 2.0 and 50.0"
+    },
+    {
+     "why": null,
+     "name": "SetTimeScale",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetTimeScale(0.5)  # change: 2.0 plays at half speed, 0.5 at double speed\nprint(curve.GetValueAt(1.0))  # 50.0: the curve now ends at 2 s"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 1.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(0.5, 3.0, trinity.Tr2CurveInterpolation.HERMITE, 0, 0, trinity.Tr2CurveTangentType.FREE_SPLIT)  # change: time, value, interpolation\ncurve.AddKey(1.0, 1.0)\nprint([round(curve.GetValueAt(t / 10.0), 2) for t in range(11)])"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)  # change: CLAMP, CYCLE, MIRROR, LINEAR\nprint(curve.GetValueAt(5.0))  # same as at 1.0 because the curve repeats"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\npulse = trinity.Tr2CurveScalarExpression()\npulse.expression = 'input1 + input2 * sin(time * 4)'\npulse.input1 = scene.nebulaIntensity\npulse.input2 = 0.3  # change: the pulse amplitude\ncs = trinity.TriCurveSet()\ncs.curves.append(pulse)\ntrinity.CreateBinding(cs, pulse, 'currentValue', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "Tr2CurveScalarExpression",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalarExpression()\ncurve.expression = 'clamp(time / input1, 0, 1)'\ncurve.input1 = 4.0  # change: seconds to ramp from 0 to 1\nprint(curve.GetValueAt(1.0), curve.GetValueAt(10.0))"
+    },
+    {
+     "why": null,
+     "name": "ResetRandomConstant",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalarExpression()\ncurve.expression = 'randconst(10, 20)'  # random per curve, fixed until reset\nprint(curve.GetValueAt(0.0))\ncurve.ResetRandomConstant()\nprint(curve.GetValueAt(0.0))"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalarExpression()\nfor term in curve.GetExpressionTermInfo():\n    print('%s: %s - %s' % (term.category, term.name, term.description))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalarExpression()\ncurve.input1 = 3.0\nprint(curve.EvaluateExpression('input1 * input1 + 1'))  # change: any expression to test"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\nintro = trinity.Tr2CurveSetRange()\nintro.name, intro.looped = 'intro', True\nintro.startTime, intro.endTime = 0.0, 2.0  # change: the range in seconds\ncs.ranges.append(intro)\ncs.SetTimeRange(intro.startTime, intro.endTime, intro.looped)\ncs.Play()",
+   "attributes": [],
+   "name": "Tr2CurveSetRange",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2CurveVector2()\ncurve.AddKey(0.0, (0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (100.0, 50.0), trinity.Tr2CurveInterpolation.LINEAR)\nprint(curve.GetValueAt(1.0))  # (50.0, 25.0)",
+   "attributes": [],
+   "name": "Tr2CurveVector2",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector2()\ncurve.AddKey(0.0, (0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (100.0, 50.0), trinity.Tr2CurveInterpolation.LINEAR)\nprint(curve.GetValueAt(0.5))  # change: the time in seconds"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector2()\ncurve.AddKey(0.0, (1.0, 1.0))\ncurve.AddKey(0.3, (1.2, 0.8), trinity.Tr2CurveInterpolation.HERMITE)  # change: a squash key\ncurve.AddKey(0.6, (1.0, 1.0))\nprint(curve.x.GetValueAt(0.3), curve.y.GetValueAt(0.3))"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector2()\ncurve.AddKey(0.0, (0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (100.0, 50.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetExtrapolation(trinity.Tr2CurveExtrapolation.MIRROR)  # change: CLAMP holds the end value\nprint(curve.GetValueAt(3.0))  # back at (50.0, 25.0)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsweep = trinity.Tr2CurveVector3()\nsweep.AddKey(0.0, scene.sunDirection)\nsweep.AddKey(5.0, (0.0, -1.0, 0.0))  # change: where the light comes from at the end\ncs = trinity.TriCurveSet()\ncs.curves.append(sweep)\ntrinity.CreateBinding(cs, sweep, 'currentValue', scene, 'sunDirection')\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "Tr2CurveVector3",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (100.0, 0.0, -50.0), trinity.Tr2CurveInterpolation.LINEAR)\nprint(curve.GetValueAt(1.0))  # (50.0, 0.0, -25.0)  # change: the time"
+    },
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3()\ncurve.AddKey(0.0, (1.0, 1.0, 1.0))\ncurve.AddKey(0.5, (1.5, 1.5, 1.5), trinity.Tr2CurveInterpolation.HERMITE)  # change: time, value, interpolation\ncurve.AddKey(1.0, (1.0, 1.0, 1.0))\nprint(curve.GetValueAt(0.25), curve.z.GetValueAt(0.25))"
+    },
+    {
+     "why": null,
+     "name": "SetExtrapolation",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3()\ncurve.AddKey(0.0, (0.0, 0.0, 0.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(2.0, (100.0, 0.0, -50.0), trinity.Tr2CurveInterpolation.LINEAR)\ncurve.SetExtrapolation(trinity.Tr2CurveExtrapolation.LINEAR)  # change: CLAMP, CYCLE, MIRROR, LINEAR\nprint(curve.GetValueAt(4.0))  # keeps moving past the last key"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\norbit = trinity.Tr2CurveVector3Expression()\norbit.expressionX, orbit.expressionZ = 'cos(time * 0.5) * input1', 'sin(time * 0.5) * input1'\norbit.input1 = 2000.0  # change: orbit radius\nship.translationCurve = orbit\nscene.objects.append(ship)",
+   "attributes": [],
+   "name": "Tr2CurveVector3Expression",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3Expression()\ncurve.expressionX = 'time * 10'\ncurve.expressionY = 'input1'\ncurve.input1 = 5.0  # change: a constant Y\nprint(curve.GetValueAt(2.0))  # (20.0, 5.0, 0.0)"
+    },
+    {
+     "why": null,
+     "name": "ResetRandomConstant",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3Expression()\ncurve.expressionX = 'randconst(-100, 100)'\ncurve.expressionZ = 'randconst(-100, 100)'\nprint(curve.GetValueAt(0.0))\ncurve.ResetRandomConstant()  # new random offset\nprint(curve.GetValueAt(0.0))"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3Expression()\nnames = [term.name for term in curve.GetExpressionTermInfo()]\nprint(', '.join(names))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\ncurve = trinity.Tr2CurveVector3Expression()\ncurve.input2 = 4.0\nprint(curve.EvaluateExpression('sqrt(input2) * 10'))  # change: any expression to test"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\npath = trinity.Tr2CurveVector3()\npath.AddKey(0.0, (100.0, 0.0, 0.0))\npath.AddKey(2.0, (100.0, 100.0, 0.0))\nlerp = trinity.Tr2CurveVector3Lerp()\nlerp.initialValue = (0.0, 0.0, 0.0)\nlerp.curve = path\nlerp.curveStartTime = 1.0  # change: seconds spent blending from initialValue into the curve\nprint(lerp.GetValueAt(0.5), lerp.GetValueAt(2.0))",
+   "attributes": [],
+   "name": "Tr2CurveVector3Lerp",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\npath = trinity.Tr2CurveVector3()\npath.AddKey(0.0, (10.0, 0.0, 0.0))\nlerp = trinity.Tr2CurveVector3Lerp()\nlerp.curve = path\nlerp.curveStartTime = 2.0\nfor t in (0.0, 1.0, 2.0):\n    print(t, lerp.GetValueAt(t))  # from initialValue to the curve's first value"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ntracker = trinity.Tr2DistanceTracker()\ntracker.sourcePosition = (0.0, 0.0, 0.0)\ntracker.targetPosition = (300.0, 400.0, 0.0)  # change: or set sourceObject / targetObject to vector functions\ncs = trinity.TriCurveSet()\ncs.curves.append(tracker)\ncs.Apply()\nprint(tracker.value)  # 500.0",
+   "attributes": [],
+   "name": "Tr2DistanceTracker",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2FollowCurve()\nfor t, obj in ((0.0, scene.objects[0]), (5.0, scene.objects[-1])):  # change: the objects to travel between\n    key = trinity.Tr2ObjectFollowCurveKey()\n    key.time, key.object = t, obj\n    curve.keys.append(key)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.Apply()  # samples at cs.scaledTime; set it to 2.5 for half way\nprint(curve.currentValue)",
+   "attributes": [],
+   "name": "Tr2FollowCurve",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    for track in cs.curves:\n        if isinstance(track, trinity.Tr2GrannyEventTrack):\n            print(cs.name, track.name, track.eventListener)",
+   "attributes": [],
+   "name": "Tr2GrannyEventTrack",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    for track in cs.curves:\n        if isinstance(track, trinity.Tr2GrannyTrack):  # every Granny track type\n            print(track.name, track.group, track.grannyResPath, track.duration)",
+   "attributes": [],
+   "name": "Tr2GrannyTrack",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    for track in cs.curves:\n        if isinstance(track, trinity.Tr2GrannyTransformTrack):\n            print(track.name, track.translation, track.rotation, track.scale)",
+   "attributes": [],
+   "name": "Tr2GrannyTransformTrack",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    for track in cs.curves:\n        if isinstance(track, trinity.Tr2GrannyVectorTrack):\n            print(track.name, track.group, track.value)",
+   "attributes": [],
+   "name": "Tr2GrannyVectorTrack",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nkey = trinity.Tr2MatrixKey()  # the key type Tr2BoneMatrixCurve.AddKey creates\nkey.time = 0.5\nkey.value = ((1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 10, 0, 1))  # change: the key matrix\nprint(key.time, key.value)",
+   "attributes": [],
+   "name": "Tr2MatrixKey",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nkey = trinity.Tr2ObjectFollowCurveKey()\nkey.object, key.offset = scene.objects[0], (0.0, 200.0, 0.0)  # change: the object and the offset from it\nkey.rotationSetting = trinity.Tr2ObjectFollowCurveKeyRotationSetting.MODEL_ROTATION\ncurve = trinity.Tr2FollowCurve()\ncurve.keys.append(key)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.Apply()\nprint(curve.currentValue)",
+   "attributes": [],
+   "name": "Tr2ObjectFollowCurveKey",
+   "methods": []
+  },
+  {
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\na, b = trinity.Tr2RotationAdapter(), trinity.Tr2RotationAdapter()\nb.value = (0.0, 0.7071, 0.0, 0.7071)  # change: the rotation to turn to\nturn = trinity.Tr2QuaternionLerpCurve()\nturn.startCurve, turn.endCurve = a, b\nturn.start = blue.os.GetSimTime()  # the turn begins now\nturn.length = 3.0  # change: seconds to complete the turn\nship.modelRotationCurve = turn",
+   "attributes": [],
+   "name": "Tr2QuaternionLerpCurve",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nadapter = trinity.Tr2RotationAdapter()\nadapter.value = (0.0, 0.3827, 0.0, 0.9239)  # change: a fixed 45 degree yaw\nship.modelRotationCurve = adapter",
+   "attributes": [],
+   "name": "Tr2RotationAdapter",
+   "methods": [
+    {
+     "why": null,
+     "name": "RandomizeStart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nspin = trinity.Tr2CurveEulerRotation()\nspin.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)\nspin.yaw.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\nspin.yaw.AddKey(20.0, 6.2832, trinity.Tr2CurveInterpolation.LINEAR)\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = spin\nadapter.RandomizeStart(10.0)  # start anywhere within +-10 s so copies do not spin in sync\nship.modelRotationCurve = adapter"
+    },
+    {
+     "why": null,
+     "name": "ScaleTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nspin = trinity.Tr2CurveEulerRotation()\nspin.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)\nspin.yaw.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\nspin.yaw.AddKey(20.0, 6.2832, trinity.Tr2CurveInterpolation.LINEAR)\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = spin\nadapter.ScaleTime(4.0)  # change: 4.0 plays the spin four times slower\nship.modelRotationCurve = adapter"
+    },
+    {
+     "why": null,
+     "name": "ResetStart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\nspin = trinity.Tr2CurveEulerRotation()\nspin.SetExtrapolation(trinity.Tr2CurveExtrapolation.CYCLE)\nspin.yaw.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\nspin.yaw.AddKey(20.0, 6.2832, trinity.Tr2CurveInterpolation.LINEAR)\nadapter = trinity.Tr2RotationAdapter()\nadapter.curve = spin\nship.modelRotationCurve = adapter\nadapter.ResetStart()  # the next update restarts the spin from time 0"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\nindex = curve.AddKey(1.0, 5.0)\nkey = curve.keys[index]\nkey.input1 = 3.0\nkey.valueExpression = 'input1 * 2'  # change: an expression for the key value\nprint(key.time, key.value, key.valueExpression)",
+   "attributes": [],
+   "name": "Tr2ScalarExprKey",
+   "methods": [
+    {
+     "why": null,
+     "name": "RegenRandomConstant",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\nindex = curve.AddKey(1.0, 5.0)\nkey = curve.keys[index]\nkey.randomMin, key.randomMax = 0.0, 10.0  # change: the random range\nkey.RegenRandomConstant()\nprint(key.randomConstant)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint(curve.GetKeyCount(), curve.GetValueAt(1.0))",
+   "attributes": [],
+   "name": "Tr2ScalarExprKeyCurve",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\nindex = curve.AddKey(1.0, 4.0, 0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)  # change: time, value, tangents, interpolation\nprint('inserted at %d' % index)"
+    },
+    {
+     "why": null,
+     "name": "RemoveKey",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.RemoveKey(0)  # change: the key index\nprint(curve.GetKeyCount())"
+    },
+    {
+     "why": null,
+     "name": "GetKeyCount",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint('%d keys' % curve.GetKeyCount())"
+    },
+    {
+     "why": null,
+     "name": "GetValueAt",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint(curve.GetValueAt(1.0))  # change: the time in seconds"
+    },
+    {
+     "why": null,
+     "name": "GetKeyValue",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint([curve.GetKeyValue(i) for i in range(curve.GetKeyCount())])"
+    },
+    {
+     "why": null,
+     "name": "GetKeyTime",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint([curve.GetKeyTime(i) for i in range(curve.GetKeyCount())])"
+    },
+    {
+     "why": null,
+     "name": "GetKeyLeftTangent",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint(curve.GetKeyLeftTangent(1))"
+    },
+    {
+     "why": null,
+     "name": "GetKeyRightTangent",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint(curve.GetKeyRightTangent(0))"
+    },
+    {
+     "why": null,
+     "name": "GetKeyInterpolation",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\nprint(curve.GetKeyInterpolation(0))  # 0 constant, 1 linear, 2 hermite"
+    },
+    {
+     "why": null,
+     "name": "SetKeyValue",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyValue(1, 20.0)  # change: the new value of key 1\nprint(curve.GetValueAt(2.0))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyTime",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyTime(1, 4.0)  # change: the new time of key 1\ncurve.Sort()\nprint(curve.GetValueAt(2.0))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyLeftTangent",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyLeftTangent(1, 20.0)  # change: a steeper arrival\nprint(curve.GetValueAt(1.5))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyRightTangent",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyRightTangent(0, -10.0)  # change: dip before rising\nprint(curve.GetValueAt(0.5))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyInterpolation",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyInterpolation(0, trinity.Tr2CurveInterpolation.CONSTANT)\nprint(curve.GetValueAt(1.0))  # holds key 0's value"
+    },
+    {
+     "why": null,
+     "name": "Sort",
+     "example": "import trinity\ncurve = trinity.Tr2ScalarExprKeyCurve()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(2.0, 10.0)\ncurve.SetKeyTime(0, 3.0)\ncurve.Sort()  # restores time order after SetKeyTime\nprint(curve.GetKeyTime(0), curve.GetKeyTime(1))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nfader = trinity.Tr2ScalarFader()\nfader.value = 0.0\nfader.fading = 1.0 / 3.0  # change: value units per second; the owning overlay advances it each frame\nprint(fader.value, fader.fading, fader.fadeTime)",
+   "attributes": [],
+   "name": "Tr2ScalarFader",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'translationCurve')][0]  # change: the object to drive\nadapter = trinity.Tr2TranslationAdapter()\nadapter.value = (0.0, 0.0, 1000.0)  # change: the position\nship.translationCurve = adapter",
+   "attributes": [],
+   "name": "Tr2TranslationAdapter",
+   "methods": [
+    {
+     "why": null,
+     "name": "RandomizeStart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\npath = trinity.Tr2CurveVector3()\npath.SetExtrapolation(trinity.Tr2CurveExtrapolation.MIRROR)\npath.AddKey(0.0, (0.0, 0.0, 0.0))\npath.AddKey(5.0, (0.0, 0.0, 500.0))\nadapter = trinity.Tr2TranslationAdapter()\nadapter.curve = path\nadapter.RandomizeStart(5.0)  # start anywhere within +-5 s on the path\nship.translationCurve = adapter"
+    },
+    {
+     "why": null,
+     "name": "ScaleTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\npath = trinity.Tr2CurveVector3()\npath.SetExtrapolation(trinity.Tr2CurveExtrapolation.MIRROR)\npath.AddKey(0.0, (0.0, 0.0, 0.0))\npath.AddKey(5.0, (0.0, 0.0, 500.0))\nadapter = trinity.Tr2TranslationAdapter()\nadapter.curve = path\nadapter.ScaleTime(0.5)  # change: 0.5 travels the path twice as fast\nship.translationCurve = adapter"
+    },
+    {
+     "why": null,
+     "name": "ResetStart",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if hasattr(o, 'modelRotationCurve')][0]  # change: the object to drive\npath = trinity.Tr2CurveVector3()\npath.SetExtrapolation(trinity.Tr2CurveExtrapolation.MIRROR)\npath.AddKey(0.0, (0.0, 0.0, 0.0))\npath.AddKey(5.0, (0.0, 0.0, 500.0))\nadapter = trinity.Tr2TranslationAdapter()\nadapter.curve = path\nship.translationCurve = adapter\nadapter.ResetStart()  # the next update starts the path again"
+    }
+   ]
+  },
+  {
+   "usage": "import blue\nimport trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nsof = trinity.EveSOF()\nsof.dataMgr.SetData(blue.resMan.LoadObject('res:/dx9/model/spaceobjectfactory/data.red'))\nship = sof.BuildFromDNA('data_cr_heavy_01:dataist_generic:dataist')\nmod = trinity.Tr2VectorFunctionModifier()\nmod.clientBall = trinity.Tr2TranslationAdapter()\nmod.offsetPosition = (0.0, 500.0, 0.0)  # change: offset added to clientBall's position\nship.translationCurve = mod\nscene.objects.append(ship)",
+   "attributes": [],
+   "name": "Tr2VectorFunctionModifier",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nseq = trinity.TriColorSequencer()\nseq.operator = 1  # 1 adds the functions' values\nfor rgba in ((0.5, 0.0, 0.0, 1.0), (0.0, 0.0, 0.5, 0.0)):  # change: the colours to add\n    c = trinity.Tr2CurveConstant()\n    c.value = rgba\n    seq.functions.append(c)\ncs = trinity.TriCurveSet()\ncs.curves.append(seq)\ncs.Apply()\nprint(seq.value)",
+   "attributes": [],
+   "name": "TriColorSequencer",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, scene.nebulaIntensity)\ncurve.AddKey(2.0, 0.0)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)  # the scene updates its curve sets every frame\ncs.Play()",
+   "attributes": [],
+   "name": "TriCurveSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "Update",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.Play()\ncs.Update()  # call once per frame for a set that no scene or object owns\nprint(cs.isPlaying, cs.scaledTime, curve.currentValue)"
+    },
+    {
+     "why": null,
+     "name": "Play",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(1.0, 1.0)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)\ncs.Play()  # restarts from 0 each time it is called"
+    },
+    {
+     "why": null,
+     "name": "PlayFrom",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.PlayFrom(3.0)  # change: start time in seconds\ncs.Apply()\nprint(cs.scaledTime, curve.currentValue)  # 3.0 75.0"
+    },
+    {
+     "why": null,
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    if cs.isPlaying:\n        cs.Stop()  # freezes the bound values where they are\n        print('stopped %s' % cs.name)"
+    },
+    {
+     "why": null,
+     "name": "StopOnNextFrame",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.device.curveSets.append(cs)\ncs.Play()\ncs.StopOnNextFrame()  # applies one more update, then isPlaying turns False"
+    },
+    {
+     "why": null,
+     "name": "StopAfter",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveScalarExpression()\ncurve.expression = '0.5 + sin(time * 6) * 0.5'\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)\ncs.Play()\ncs.StopAfter(3.0)  # change: seconds of flicker"
+    },
+    {
+     "why": null,
+     "name": "GetMaxCurveDuration",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\nlonger = trinity.Tr2CurveScalar()\nlonger.AddKey(0.0, 0.0)\nlonger.AddKey(7.5, 1.0)\ncs.curves.append(longer)\nprint(cs.GetMaxCurveDuration())  # 7.5, the longest curve"
+    },
+    {
+     "why": null,
+     "name": "StopAfterWithCallback",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.device.curveSets.append(cs)  # callbacks are reliable on device-driven sets\ndef OnDone():\n    print('done, value %s' % curve.currentValue)\ncs.Play()\ncs.StopAfterWithCallback(2.0, OnDone)  # change: seconds"
+    },
+    {
+     "why": null,
+     "name": "Apply",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.scaledTime = 1.0  # change: the time to sample at\ncs.Apply()  # evaluates curves and copies bindings once\nprint(curve.currentValue)  # 25.0"
+    },
+    {
+     "why": null,
+     "name": "SetTimeRange",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ncurve = trinity.Tr2CurveScalarExpression()\ncurve.expression = 'time * 0.25'\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ntrinity.CreateBinding(cs, curve, 'currentValue', scene, 'nebulaIntensity')\ncs.SetTimeRange(1.0, 3.0, True)  # change: loop between 1 s and 3 s; False holds at 3 s\nscene.curveSets.append(cs)\ncs.Play()"
+    },
+    {
+     "why": null,
+     "name": "ResetTimeRange",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.SetTimeRange(0.0, 1.0, True)\ncs.ResetTimeRange()  # play the whole curve again\nprint(cs.HasTimeRange())"
+    },
+    {
+     "why": null,
+     "name": "HasTimeRange",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nfor cs in scene.curveSets:\n    print(cs.name, cs.HasTimeRange())"
+    },
+    {
+     "why": null,
+     "name": "GetTimeRange",
+     "example": "import trinity\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0, trinity.Tr2CurveInterpolation.LINEAR)\ncurve.AddKey(4.0, 100.0, trinity.Tr2CurveInterpolation.LINEAR)\ncs = trinity.TriCurveSet()\ncs.curves.append(curve)\ncs.SetTimeRange(0.5, 2.0, False)\nstart, end = cs.GetTimeRange()\nprint('plays %.1f s to %.1f s' % (start, end))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ndef OnKey(name):\n    print('event curve fired: %s' % name)\nevents = trinity.TriEventCurve()\nevents.AddCallableKey(2.0, OnKey, ('flash',))  # change: seconds after Play\ncs = trinity.TriCurveSet()\ncs.curves.append(events)\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "TriEventCurve",
+   "methods": [
+    {
+     "why": null,
+     "name": "AddKey",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\ncs = trinity.TriCurveSet()\ncs.curves.append(events)\ncs.scaledTime = 1.0  # change: the time to sample\ncs.Apply()\nprint(events.value)  # the last key passed; eventListener.HandleEvent gets the same name"
+    },
+    {
+     "why": null,
+     "name": "AddCallableKey",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\ndef Flash(intensity):\n    scene.nebulaIntensity = intensity\nevents = trinity.TriEventCurve()\nevents.AddCallableKey(1.0, Flash, (3.0,))\nevents.AddCallableKey(1.2, Flash, (1.0,))  # change: times and arguments\ncs = trinity.TriCurveSet()\ncs.curves.append(events)\nscene.curveSets.append(cs)\ncs.Play()"
+    },
+    {
+     "why": null,
+     "name": "RemoveKey",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nevents.RemoveKey(0)  # change: the key index\nprint(events.GetKeyCount(), events.GetKeyValue(0))"
+    },
+    {
+     "why": null,
+     "name": "GetKeyCount",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nprint('%d keys, %.1f s long' % (events.GetKeyCount(), events.length))"
+    },
+    {
+     "why": null,
+     "name": "GetKeyValue",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nfor i in range(events.GetKeyCount()):\n    print(events.GetKeyTime(i), events.GetKeyValue(i))"
+    },
+    {
+     "why": null,
+     "name": "GetKeyTime",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nprint([events.GetKeyTime(i) for i in range(events.GetKeyCount())])"
+    },
+    {
+     "why": null,
+     "name": "SetKeyValue",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nevents.SetKeyValue(1, u'explosion')  # change: the event name sent at 1.5 s\nprint(events.GetKeyValue(1))"
+    },
+    {
+     "why": null,
+     "name": "SetKeyTime",
+     "example": "import trinity\nevents = trinity.TriEventCurve()\nevents.AddKey(0.5, u'muzzleFlash')\nevents.AddKey(1.5, u'impact')\nevents.SetKeyTime(1, 1.0)  # change: fire the second event earlier\nprint(events.GetKeyTime(1))"
+    },
+    {
+     "why": null,
+     "name": "GetCallableKeyValue",
+     "example": "import trinity\ndef Hello(who):\n    print('hello %s' % who)\nevents = trinity.TriEventCurve()\nevents.AddCallableKey(0.5, Hello, ('pilot',))\nfn = events.GetCallableKeyValue(0)\nfn('from the key')  # the stored callable"
+    },
+    {
+     "why": null,
+     "name": "GetCallableKeyArgs",
+     "example": "import trinity\ndef Hello(who):\n    print('hello %s' % who)\nevents = trinity.TriEventCurve()\nevents.AddCallableKey(0.5, Hello, 'pilot')  # a single argument is wrapped in a tuple\nprint(events.GetCallableKeyArgs(0))"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nkey = trinity.TriEventKey()  # the key type TriEventCurve.AddKey creates\nkey.time = 1.5\nkey.value = u'impact'  # change: the event name passed to the curve's eventListener\nprint(key.time, key.value, key.callable)",
+   "attributes": [],
+   "name": "TriEventKey",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nflicker = trinity.TriPerlinCurve()\nflicker.offset = scene.nebulaIntensity\nflicker.scale = 0.4  # change: flicker strength\nflicker.speed = 3.0\ncs = trinity.TriCurveSet()\ncs.curves.append(flicker)\ntrinity.CreateBinding(cs, flicker, 'value', scene, 'nebulaIntensity')\nscene.curveSets.append(cs)\ncs.Play()",
+   "attributes": [],
+   "name": "TriPerlinCurve",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nseq = trinity.TriVectorSequencer()\nseq.operator = 1  # 1 adds the functions' values\nfor v in ((100.0, 0.0, 0.0), (0.0, 50.0, 0.0)):  # change: the vectors to add\n    a = trinity.Tr2TranslationAdapter()\n    a.value = v\n    seq.functions.append(a)\ncs = trinity.TriCurveSet()\ncs.curves.append(seq)\ncs.Apply()\nprint(seq.value)",
+   "attributes": [],
+   "name": "TriVectorSequencer",
+   "methods": []
+  }
+ ],
+ "sub": "Curves"
+}

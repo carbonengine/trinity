@@ -1,0 +1,483 @@
+{
+ "classes": [
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\ncontroller = sceneutils.FindScene().objects[0].controllers[0]  # a controller authored on the first object\ncontroller.updateThrottle = True  # change: False updates the controller every frame\nprint(controller.updateThrottle, controller.currentUpdateFrequency)",
+   "attributes": [],
+   "name": "EveThrottleable",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionAnimateCurveSet()\naction.curveSet = ship.curveSets[0]  # change: the curve set to drive\naction.value = '0.5'  # expression evaluated every frame\nprint(action.isExpressionValid)",
+   "attributes": [],
+   "name": "Tr2ActionAnimateCurveSet",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateCurveSet()\nfor term in action.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)"
+    },
+    {
+     "why": null,
+     "name": "IsExpressionValid",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateCurveSet()\naction.value = '1 +'  # change: '1 + 2' makes the expression valid\nprint(action.IsExpressionValid('value'))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateCurveSet()\nprint(action.EvaluateExpression('2 * 0.75 + ShaderQuality()'))  # change: any expression over constants / variables"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncurve = trinity.Tr2CurveScalar()\ncurve.AddKey(0.0, 0.0)\ncurve.AddKey(4.0, 1.25)  # change: dissolve duration and end value\naction = trinity.Tr2ActionAnimateValue()\naction.destination = ship\naction.attribute = 'clipSphereFactor'\naction.curve = curve\nprint(action.isBindingValid)",
+   "attributes": [],
+   "name": "Tr2ActionAnimateValue",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDestination",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionAnimateValue()\naction.destination = ship  # change: the object whose attribute is animated\naction.attribute = 'clipSphereFactor'\nprint(action.GetDestination().name)"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateValue()\nfor term in action.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)"
+    },
+    {
+     "why": null,
+     "name": "IsExpressionValid",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateValue()\naction.value = '1 +'  # change: '1 + 2' makes the expression valid\nprint(action.IsExpressionValid('value'))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\naction = trinity.Tr2ActionAnimateValue()\nprint(action.EvaluateExpression('2 * 0.75 + ShaderQuality()'))  # change: any expression over constants / variables"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionBindRTPC()\naction.emitter = 'Engine_SFX'  # change: the audio emitter of the owner\naction.rtpcName = 'booster_intensity'  # change: the Wwise RTPC to drive\naction.value = '0.5'\nprint(action.isExpressionValid)",
+   "attributes": [],
+   "name": "Tr2ActionBindRTPC",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\naction = trinity.Tr2ActionBindRTPC()\nfor term in action.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)"
+    },
+    {
+     "why": null,
+     "name": "IsExpressionValid",
+     "example": "import trinity\naction = trinity.Tr2ActionBindRTPC()\naction.value = '1 +'  # change: '1 + 2' makes the expression valid\nprint(action.IsExpressionValid('value'))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\naction = trinity.Tr2ActionBindRTPC()\nprint(action.EvaluateExpression('2 * 0.75 + ShaderQuality()'))  # change: any expression over constants / variables"
+    },
+    {
+     "why": null,
+     "name": "StartWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionBindRTPC()\naction.emitter = 'controllerFXEmitter'\naction.rtpcName = 'booster_intensity'  # change: the Wwise RTPC to drive\naction.value = '0.75'\naction.StartWithController(ship.controllers[0])  # runs it without a state change"
+    },
+    {
+     "why": null,
+     "name": "StopWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionBindRTPC()\naction.emitter = 'controllerFXEmitter'\naction.rtpcName = 'booster_intensity'  # change: the Wwise RTPC to drive\naction.StartWithController(ship.controllers[0])\naction.StopWithController(ship.controllers[0])  # releases the RTPC binding again"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\ndef OnFlash():\n    print('flash event reached Python')\ncontroller = trinity.Tr2Controller()\nhandler = trinity.Tr2ControllerEventHandler()\nhandler.name = 'Flash'\naction = trinity.Tr2ActionCallback()\naction.callbackName = 'onFlash'  # change: must match the RegisterCallback name\nhandler.actions.append(action)\ncontroller.eventHandlers.append(handler)\ncontroller.RegisterCallback('onFlash', OnFlash)\ncontroller.HandleEvent('Flash')",
+   "attributes": [],
+   "name": "Tr2ActionCallback",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionChildEffect()\naction.path = 'res:/dx9/fx/celestial/asteroid/asteroiddissolve_ace_01a.red'  # change: effect to attach\naction.childName = 'AsteroidDissolve'\naction.addOnStart = True\naction.removeOnStop = True  # change: False keeps the effect after the state ends\nstate = trinity.Tr2StateMachineState()\nstate.actions.append(action)\nprint(len(state.actions))",
+   "attributes": [],
+   "name": "Tr2ActionChildEffect",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionOverlay()\naction.path = 'res:/fisfx/generic/overlays/teardown.red'  # change: overlay .red to apply\naction.overlayName = 'teardown'\naction.addOnStart = True\naction.removeOnStop = False  # change: True removes the overlay when the state ends\nstate = trinity.Tr2StateMachineState()\nstate.actions.append(action)",
+   "attributes": [],
+   "name": "Tr2ActionOverlay",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionPlayCurveSet()\naction.curveSetName = ship.curveSets[0].name  # change: the owner's curve set to play\naction.rangeName = ''  # empty plays the whole curve set\naction.syncToRange = True\nprint(action.curveSetName)",
+   "attributes": [],
+   "name": "Tr2ActionPlayCurveSet",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionPlayMeshAnimation()\naction.animation = 'Active'  # change: an animation name of the owner's mesh\naction.loops = 1  # change: 0 or less loops forever\naction.speed = 1.5\naction.delay = 0.25\nprint(action.animation, action.loops, action.speed)",
+   "attributes": [],
+   "name": "Tr2ActionPlayMeshAnimation",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDestination",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionPlayMeshAnimation()\naction.destination = ship  # change: the object whose mesh animation plays\nprint(action.GetDestination())"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionPlaySound()\naction.emitter = 'controllerFXEmitter'\naction.event = 'dissolve_asteroid_play'  # change: the Wwise event to post\nstate = trinity.Tr2StateMachineState()\nstate.name = 'Dissolving'\nstate.actions.append(action)",
+   "attributes": [],
+   "name": "Tr2ActionPlaySound",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionPlaySound()\naction.emitter = 'controllerFXEmitter'\naction.event = 'dissolve_asteroid_play'  # change: the Wwise event to post\naction.StartWithController(ship.controllers[0])  # plays it now, no state change needed"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionPython()\naction.module = 'platformtools.graphite.timeline.core._actions'  # change: your module\naction.className = 'ActionPlayCurveSet'  # its class gets OnStart(owner, controller) / OnStop\nprint(action.GetInstance())",
+   "attributes": [],
+   "name": "Tr2ActionPython",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetInstance",
+     "example": "import trinity\naction = trinity.Tr2ActionPython()\naction.module = 'platformtools.graphite.timeline.core._actions'\naction.className = 'ActionPlayEffect'  # change: another class of the module\ninstance = action.GetInstance()\nprint(type(instance).__name__)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionResetClipSphereCenter()\naction.locatorSetName = ship.locatorSets[0].name  # change: the locator set to centre the clip sphere on\naction.locatorIndex = 0\nprint(action.locatorSetName, action.resetBehavior)",
+   "attributes": [],
+   "name": "Tr2ActionResetClipSphereCenter",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSetAttenuationScaling()\naction.emitter = 'controllerFXEmitter'\naction.scalingFactor = 2.0  # change: 0.5 halves the audible range, 2.0 doubles it\nprint(action.finalScalingFactor)",
+   "attributes": [],
+   "name": "Tr2ActionSetAttenuationScaling",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionSetAttenuationScaling()\naction.emitter = 'controllerFXEmitter'\naction.scalingFactor = 2.0  # change: attenuation range multiplier\naction.StartWithController(ship.controllers[0])\nprint(action.finalScalingFactor)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSetAudioEmitterPrefix()\naction.emitter = 'controllerFXEmitter'\naction.prefix = 'ship_engine_S_'  # change: prepended to every event the emitter posts\nprint(action.emitter, action.prefix)",
+   "attributes": [],
+   "name": "Tr2ActionSetAudioEmitterPrefix",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionSetAudioEmitterPrefix()\naction.emitter = 'controllerFXEmitter'\naction.prefix = 'ship_engine_S_'  # change: prefix for the emitter's events\naction.StartWithController(ship.controllers[0])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSetAudioSwitch()\naction.emitter = 'controllerFXEmitter'\naction.switchGroup = 'Warp_Security'  # change: a Wwise switch group\naction.switchState = 'HighSec'  # change: a state of that group\nprint('%s -- %s' % (action.switchGroup, action.switchState))",
+   "attributes": [],
+   "name": "Tr2ActionSetAudioSwitch",
+   "methods": [
+    {
+     "why": null,
+     "name": "StartWithController",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionSetAudioSwitch()\naction.emitter = 'controllerFXEmitter'\naction.switchGroup = 'Warp_Security'\naction.switchState = 'HighSec'  # change: a state of that switch group\naction.StartWithController(ship.controllers[0])"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSetExternalControllerVariable()\naction.destinationOwner = 'Owner'  # change: name of the object whose controllers receive it\naction.variable = 'IsDissolving'\naction.value = 1.0  # change: value written to that variable\naction.startControllers = True\nprint(action.destinationIsValid)",
+   "attributes": [],
+   "name": "Tr2ActionSetExternalControllerVariable",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSetShaderOption()\naction.key = 'SPACE_OBJECT_CLIPPING_TYPE'\naction.value = 'SOCT_DISSOLVE_ALL_OVER'  # change: another value of that shader option\nstate = trinity.Tr2StateMachineState()\nstate.actions.append(action)",
+   "attributes": [],
+   "name": "Tr2ActionSetShaderOption",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionSetValue()\naction.destination = ship\naction.attribute = 'display'\naction.value = '0'  # change: '1' shows the object again\nprint(action.isBindingValid, action.isExpressionValid)",
+   "attributes": [],
+   "name": "Tr2ActionSetValue",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetDestination",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\naction = trinity.Tr2ActionSetValue()\naction.destination = ship  # change: the object the value is written to\naction.attribute = 'clipSphereFactor'\nprint(action.GetDestination().name)"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\naction = trinity.Tr2ActionSetValue()\nfor term in action.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)"
+    },
+    {
+     "why": null,
+     "name": "IsExpressionValid",
+     "example": "import trinity\naction = trinity.Tr2ActionSetValue()\naction.value = '1 +'  # change: '1 + 2' makes the expression valid\nprint(action.IsExpressionValid('value'))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\naction = trinity.Tr2ActionSetValue()\nprint(action.EvaluateExpression('2 * 0.75 + ShaderQuality()'))  # change: any expression over constants / variables"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\naction = trinity.Tr2ActionSpawnParticles()\naction.emitter = trinity.Tr2DynamicEmitter()  # change: an emitter of the owner's particle system\naction.rate = 50.0  # change: particles emitted\nprint(action.rate)",
+   "attributes": [],
+   "name": "Tr2ActionSpawnParticles",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncontroller = trinity.Tr2Controller()\nmachine = trinity.Tr2StateMachine()\nidle = trinity.Tr2StateMachineState()\nidle.name = 'Idle'  # change: the name of the start state\nmachine.states.append(idle)\nmachine.startState = idle\ncontroller.stateMachines.append(machine)\nship.controllers.append(controller)\ncontroller.Start()",
+   "attributes": [],
+   "name": "Tr2Controller",
+   "methods": [
+    {
+     "why": null,
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nfor controller in ship.controllers:\n    controller.Start()  # change: Stop() halts them again\n    print(controller.name, controller.isPlaying)"
+    },
+    {
+     "why": null,
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nfor controller in ship.controllers:\n    controller.Stop()  # change: Start() resumes from the start states\n    print(controller.name, controller.isPlaying)"
+    },
+    {
+     "why": null,
+     "name": "HandleEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncontroller = trinity.Tr2Controller()\nhandler = trinity.Tr2ControllerEventHandler()\nhandler.name = 'Hide'  # change: the event name\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\nhandler.actions.append(hide)\ncontroller.eventHandlers.append(handler)\nship.controllers.append(controller)\ncontroller.HandleEvent('Hide')"
+    },
+    {
+     "why": null,
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncontroller = trinity.Tr2Controller()\nship.controllers.append(controller)  # appending links the controller to its owner\nprint(controller.GetOwner().name)"
+    },
+    {
+     "why": null,
+     "name": "RegisterCallback",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ndef OnArrived():\n    print('controller reached the callback action')\ncontroller = ship.controllers[0]\ncontroller.RegisterCallback('onArrived', OnArrived)  # change: name used by a Tr2ActionCallback\nprint(controller.callbackCount)"
+    },
+    {
+     "why": null,
+     "name": "ClearCallbacks",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncontroller = ship.controllers[0]\ncontroller.RegisterCallback('onArrived', lambda: None)\ncontroller.ClearCallbacks()\nprint(controller.callbackCount)"
+    },
+    {
+     "why": null,
+     "name": "ReLink",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ncontroller = ship.controllers[0]\ncontroller.stateMachines[0].states[0].name = 'Renamed'  # change: an edit that alters bindings\ncontroller.ReLink()  # rebinds actions and paths to the owner (tools only)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhandler = trinity.Tr2ControllerEventHandler()\nhandler.name = 'Show'  # change: the event name passed to HandleEvent\nshow = trinity.Tr2ActionSetValue()\nshow.destination, show.attribute, show.value = ship, 'display', '1'\nhandler.actions.append(show)\nship.controllers[0].eventHandlers.append(handler)\nship.HandleControllerEvent('Show')",
+   "attributes": [],
+   "name": "Tr2ControllerEventHandler",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nvariable = trinity.Tr2ControllerFloatVariable()\nvariable.name = 'HullDamage'\nvariable.defaultValue = 0.0\ncontroller = trinity.Tr2Controller()\ncontroller.variables.append(variable)\nship.controllers.append(controller)\nship.SetControllerVariable('HullDamage', 0.75)  # change: value seen by expressions\nprint(variable.value)",
+   "attributes": [],
+   "name": "Tr2ControllerFloatVariable",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nref = trinity.Tr2ControllerReference()\nref.path = 'res:/dx9/fx/controllers/shared/ctrl_dissolve.red'  # change: a shared controller .red\nship.controllers.append(ref)\nprint(ref.controller.name)",
+   "attributes": [],
+   "name": "Tr2ControllerReference",
+   "methods": [
+    {
+     "why": null,
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nref = trinity.Tr2ControllerReference()\nref.path = 'res:/dx9/fx/controllers/shared/ctrl_dissolve.red'  # change: a shared controller .red\nship.controllers.append(ref)\nref.Start()  # starts the referenced controller on this owner"
+    },
+    {
+     "why": null,
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nref = trinity.Tr2ControllerReference()\nref.path = 'res:/dx9/fx/controllers/shared/ctrl_dissolve.red'  # change: a shared controller .red\nship.controllers.append(ref)\nref.Start()\nref.Stop()  # change: drop this line to keep it running"
+    },
+    {
+     "why": null,
+     "name": "HandleEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nref = trinity.Tr2ControllerReference()\nref.path = 'res:/dx9/fx/controllers/shared/ctrl_dissolve.red'  # change: a shared controller .red\nship.controllers.append(ref)\nref.HandleEvent('Show')  # change: an event name the referenced controller handles"
+    },
+    {
+     "why": null,
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nref = trinity.Tr2ControllerReference()\nref.path = 'res:/dx9/fx/controllers/shared/ctrl_dissolve.red'  # change: a shared controller .red\nship.controllers.append(ref)\nprint(ref.GetOwner().name)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nmachine = trinity.Tr2StateMachine()\nfor name in ('Shown', 'Hidden'):\n    machine.states.append(trinity.Tr2StateMachineState())\n    machine.states[-1].name = name\nmachine.startState = machine.states[0]  # change: states[1] starts hidden\ncontroller = trinity.Tr2Controller()\ncontroller.stateMachines.append(machine)\nship.controllers.append(controller)\ncontroller.Start()",
+   "attributes": [],
+   "name": "Tr2StateMachine",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nstate = trinity.Tr2StateMachineState()\nstate.name = 'Hidden'\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'  # change: '1' keeps it visible\nstate.actions.append(hide)\nprint(len(state.actions), len(state.transitions))",
+   "attributes": [],
+   "name": "Tr2StateMachineState",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetStateMachine",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nfor machine in ship.controllers[0].stateMachines:\n    for state in machine.states:\n        print(state.name, state.GetStateMachine().name)"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nstate = ship.controllers[0].stateMachines[0].states[0]  # the state to leave\ntransition = trinity.Tr2StateMachineTransition()\ntransition.name = state.GetStateMachine().states[-1].name  # the destination state\ntransition.condition = 'StateTime() > 2'  # change: when to switch\nstate.transitions.append(transition)\nprint(transition.isConditionValid)",
+   "attributes": [],
+   "name": "Tr2StateMachineTransition",
+   "methods": [
+    {
+     "why": null,
+     "name": "GetState",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nfor machine in ship.controllers[0].stateMachines:\n    for state in machine.states:\n        for transition in state.transitions:\n            print('%s -> %s if %s' % (transition.GetState().name, transition.name, transition.condition))"
+    },
+    {
+     "why": null,
+     "name": "GetExpressionTermInfo",
+     "example": "import trinity\ntransition = trinity.Tr2StateMachineTransition()\nfor term in transition.GetExpressionTermInfo():\n    print(term.category, term.name, term.description)"
+    },
+    {
+     "why": null,
+     "name": "IsExpressionValid",
+     "example": "import trinity\ntransition = trinity.Tr2StateMachineTransition()\ntransition.condition = 'StateTime() >'  # change: 'StateTime() > 2' is valid\nprint(transition.IsExpressionValid('condition'))"
+    },
+    {
+     "why": null,
+     "name": "EvaluateExpression",
+     "example": "import trinity\ntransition = trinity.Tr2StateMachineTransition()\nprint(transition.EvaluateExpression('ShaderQuality() >= 1'))  # change: any condition"
+    }
+   ]
+  },
+  {
+   "usage": "import trinity\nstate = trinity.Tr2StateMachineState()\nstate.name = 'Deploying'\nfinalizer = trinity.Tr2SyncToAnimation()\nfinalizer.mask = ''  # change: an animation layer to wait for\nstate.finalizer = finalizer  # the state only leaves once the animation has finished\nprint(state.finalizer)",
+   "attributes": [],
+   "name": "Tr2SyncToAnimation",
+   "methods": []
+  },
+  {
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.timeScale = 0.5  # change: 2.0 plays twice as fast\ntimeline.Start()",
+   "attributes": [],
+   "name": "Tr2TimelineController",
+   "methods": [
+    {
+     "why": null,
+     "name": "Start",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.Start()\nprint(timeline.isPlaying)"
+    },
+    {
+     "why": null,
+     "name": "Stop",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.Start()\ntimeline.Stop()  # change: drop this line to let it play\nprint(timeline.isPlaying)"
+    },
+    {
+     "why": null,
+     "name": "Pause",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.Start()\ntimeline.Pause()  # time stops advancing\nprint(timeline.isPaused, timeline.time)"
+    },
+    {
+     "why": null,
+     "name": "Resume",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.Start()\ntimeline.Pause()\ntimeline.Resume()\nprint(timeline.isPaused)"
+    },
+    {
+     "why": null,
+     "name": "HandleEvent",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nhandler = trinity.Tr2ControllerEventHandler()\nhandler.name = 'Restart'  # change: the event name\ntimeline.eventHandlers.append(handler)\ntimeline.HandleEvent('Restart')"
+    },
+    {
+     "why": null,
+     "name": "GetOwner",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nprint(timeline.GetOwner().name)"
+    },
+    {
+     "why": null,
+     "name": "RegisterCallback",
+     "example": "import trinity\ndef OnMarker():\n    print('timeline reached 3 s')\ntimeline = trinity.Tr2TimelineController()\nmarker = trinity.Tr2ActionCallback()\nmarker.callbackName = 'onMarker'\ntimeline.AddAction(marker, 3.0, 3.0)  # change: the time of the callback\ntimeline.RegisterCallback('onMarker', OnMarker)\ntimeline.Start()"
+    },
+    {
+     "why": null,
+     "name": "ClearCallbacks",
+     "example": "import trinity\ntimeline = trinity.Tr2TimelineController()\ntimeline.RegisterCallback('onMarker', lambda: None)\ntimeline.ClearCallbacks()  # no Python callback fires any more\nprint(timeline.callbackCount)"
+    },
+    {
+     "why": null,
+     "name": "ReLink",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nhide.destination = sceneutils.FindScene().objects[-1]  # change: retarget the action\ntimeline.ReLink()"
+    },
+    {
+     "why": null,
+     "name": "GetActionCount",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nprint(timeline.GetActionCount())"
+    },
+    {
+     "why": null,
+     "name": "GetAction",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nfor i in range(timeline.GetActionCount()):\n    print(i, timeline.GetAction(i))"
+    },
+    {
+     "why": null,
+     "name": "GetActionStartTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nfor i in range(timeline.GetActionCount()):\n    print(i, timeline.GetActionStartTime(i))"
+    },
+    {
+     "why": null,
+     "name": "GetActionEndTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nfor i in range(timeline.GetActionCount()):\n    print(i, timeline.GetActionStartTime(i), timeline.GetActionEndTime(i))"
+    },
+    {
+     "why": null,
+     "name": "GetActionTrackID",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nfor i in range(timeline.GetActionCount()):\n    print(i, timeline.GetActionTrackID(i))"
+    },
+    {
+     "why": null,
+     "name": "SetActionStartTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.SetActionStartTime(0, 1.0)  # change: hide earlier or later\nprint(timeline.GetActionStartTime(0))"
+    },
+    {
+     "why": null,
+     "name": "SetActionEndTime",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.SetActionEndTime(0, 6.0)  # change: how long it stays hidden\nprint(timeline.GetActionEndTime(0))"
+    },
+    {
+     "why": null,
+     "name": "SetActionTrackID",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.SetActionTrackID(0, 3)  # change: the track the action sits on\nprint(timeline.GetActionTrackID(0))"
+    },
+    {
+     "why": null,
+     "name": "AddAction",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\ntimeline = trinity.Tr2TimelineController()\nfor start, value in ((1.0, '0'), (2.0, '1'), (3.0, '0'), (4.0, '1')):  # change: blink times\n    action = trinity.Tr2ActionSetValue()\n    action.destination, action.attribute, action.value = ship, 'display', value\n    timeline.AddAction(action, start, start)\nship.controllers.append(timeline)\ntimeline.Start()"
+    },
+    {
+     "why": null,
+     "name": "RemoveAction",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.RemoveAction(0)  # change: index of the action to drop\nprint(timeline.GetActionCount())"
+    },
+    {
+     "why": null,
+     "name": "IsTrackEnabled",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\nprint(timeline.IsTrackEnabled(0))"
+    },
+    {
+     "why": null,
+     "name": "EnableTrack",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nship = sceneutils.FindScene().objects[0]  # change: any space object of the current scene\nhide = trinity.Tr2ActionSetValue()\nhide.destination, hide.attribute, hide.value = ship, 'display', '0'\ntimeline = trinity.Tr2TimelineController()\ntimeline.AddAction(hide, 2.0, 4.0)  # hidden from 2 s to 4 s\nship.controllers.append(timeline)\ntimeline.EnableTrack(0, False)  # change: True plays track 0 again\ntimeline.Start()"
+    }
+   ]
+  }
+ ],
+ "sub": "Controllers"
+}

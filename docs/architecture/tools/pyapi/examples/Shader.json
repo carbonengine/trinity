@@ -1,0 +1,256 @@
+{
+ "sub": "Shader",
+ "classes": [
+  {
+   "name": "Tr2DataTextureManager",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nmgr = sceneutils.FindScene().dataTextureMgr\nprint(mgr.textureWidth, mgr.textureHeight, mgr.blockDataNextIdx)  # size and fill level of the shared data texture",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Effect",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/FlatColor.fx'\ncolor = trinity.Tr2Vector4Parameter()\ncolor.name = 'Color'\ncolor.value = (1.0, 0.3, 0.0, 1.0)  # change: RGBA of the flat colour\neffect.parameters.append(color)\nship.mesh.opaqueAreas[0].effect = effect\nprint('%s area 0 now uses %s' % (ship.name, effect.effectFilePath))",
+   "methods": [
+    {
+     "name": "GetParameterAnnotations",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntrinity.WaitForResourceLoads()\neffect.PopulateParameters()\nfor param in effect.parameters:\n    print(param.name, effect.GetParameterAnnotations(param.name))  # e.g. SasUiDescription, UIWidget",
+     "why": null
+    },
+    {
+     "name": "PopulateParameters",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntrinity.WaitForResourceLoads()\neffect.PopulateParameters()  # adds every public shader parameter with its default value\nprint([p.name for p in effect.parameters])\nprint([r.name for r in effect.resources])",
+     "why": null
+    },
+    {
+     "name": "PruneParameters",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nstale = trinity.Tr2FloatParameter()\nstale.name = 'NotInThisShader'\neffect.parameters.append(stale)\ntrinity.WaitForResourceLoads()\neffect.PruneParameters()  # drops parameters the shader does not use\nprint([p.name for p in effect.parameters])",
+     "why": null
+    },
+    {
+     "name": "IsParameterUsedByTechnique",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntrinity.WaitForResourceLoads()\nfor name in ('DiffuseColor', 'Color'):  # change: parameter names to test\n    print(name, effect.IsParameterUsedByTechnique(name))",
+     "why": null
+    },
+    {
+     "name": "RebuildCachedData",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\neffect = ship.mesh.opaqueAreas[0].effect\nglow = trinity.Tr2Vector4Parameter()\nglow.name = 'GlowColor'  # change: a parameter the area's shader declares\nglow.value = (0.0, 1.0, 0.5, 1.0)\neffect.parameters.append(glow)\neffect.RebuildCachedData()  # needed after adding or removing parameters / resources\nprint(glow.usedByCurrentEffect)",
+     "why": null
+    },
+    {
+     "name": "StartUpdate",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\neffect.StartUpdate()  # no rebuild per change from here on\ncolor = trinity.Tr2Vector4Parameter()\ncolor.name = 'DiffuseColor'\neffect.parameters.append(color)\ntexture = trinity.TriTextureParameter()\ntexture.name = 'DiffuseMap'\ntexture.resourcePath = 'res:/UI/Texture/Classes/MapView/spotSprite.dds'\neffect.resources.append(texture)\neffect.EndUpdate()  # one rebuild for all of the above",
+     "why": null
+    },
+    {
+     "name": "EndUpdate",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\neffect = ship.mesh.opaqueAreas[0].effect\neffect.StartUpdate()\nfor param in effect.parameters:\n    if isinstance(param, trinity.Tr2FloatParameter):\n        param.value *= 0.5  # change: scale every float parameter\neffect.EndUpdate()  # rebuilds once",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "constParameters",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\n# SOF-built hulls keep most shader values here as (name, value) tuples\nfor name, value in ship.mesh.opaqueAreas[0].effect.constParameters:\n    print(name, value)"
+    },
+    {
+     "name": "options",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\neffect.options.append(('DEPTH_MAP_OCCLUSION', 'DEPTH_MAP_OCCLUSION_YES'))  # selects a shader permutation\nprint(list(effect.options))"
+    }
+   ]
+  },
+  {
+   "name": "Tr2FloatParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nif scene.backgroundEffect:\n    for param in scene.backgroundEffect.parameters:\n        if param.name == 'NebulaBrightness':\n            param.value = 0.45  # change: brightness of the nebula backdrop\n            print('nebula brightness set')",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2GeometryBufferParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\nparam = trinity.Tr2GeometryBufferParameter()\nparam.name = 'GeometryBuffer'  # change: the buffer name the shader declares\nparam.resourcePath = ship.mesh.geometryResPath\nparam.meshIndex = 0\nship.mesh.opaqueAreas[0].effect.resources.append(param)\ntrinity.WaitForResourceLoads()\nprint(param.isValid)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Material",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\nfor area in ship.mesh.opaqueAreas:\n    # area.effect is typed Tr2Material; Tr2Effect is the concrete kind you usually find\n    print(area.name, isinstance(area.effect, trinity.Tr2Material), type(area.effect).__name__)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2MaterialParameterStore",
+   "usage": "import trinity\nstore = trinity.Tr2MaterialParameterStore()\ncolor = trinity.Tr2Vector4Parameter()\ncolor.name = 'DiffuseColor'\ncolor.value = (1.0, 0.8, 0.6, 1.0)\nstore.parameters['DiffuseColor'] = color\nprint(store.parameters.keys())",
+   "methods": [
+    {
+     "name": "FindParameter",
+     "example": "import trinity\nstore = trinity.Tr2MaterialParameterStore()\ngloss = trinity.Tr2FloatParameter()\ngloss.name = 'Gloss'\ngloss.value = 0.7  # change: material value\nstore.parameters['Gloss'] = gloss\nfound = store.FindParameter('Gloss')  # searches this store, then its parent\nprint(found.value if found else 'not found')",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Matrix4Parameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nmatrix = trinity.Tr2Matrix4Parameter()\nmatrix.name = 'TransformUV'  # change: a float4x4 the shader declares\nmatrix.value = ((2.0, 0.0, 0.0, 0.0), (0.0, 2.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))\neffect.parameters.append(matrix)\nprint(matrix.value)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2RuntimeTextureParameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntarget = trinity.Tr2RenderTarget(256, 256, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\nparam = trinity.Tr2RuntimeTextureParameter()\nparam.name = 'DiffuseMap'\nparam.texture = target  # anything that provides a texture: render target, TriTextureRes\neffect.resources.append(param)\nprint(param.name, param.texture.width)",
+   "methods": [
+    {
+     "name": "__init__",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntarget = trinity.Tr2RenderTarget(512, 512, 1, trinity.PIXEL_FORMAT.B8G8R8A8_UNORM)\n# name, texture and (optional) UAV mip level in one call\neffect.resources.append(trinity.Tr2RuntimeTextureParameter('DiffuseMap', target))\nprint([r.name for r in effect.resources])",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Shader",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntrinity.WaitForResourceLoads()\n# Tr2Shader is the compiled permutation the effect picks; it has no Python members.\n# The choices it is picked from are listed on the effect resource:\nfor option in effect.effectResource.GetPermutationDescription():\n    print(option)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2ShaderBuffer",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nbuffer = trinity.Tr2ShaderBuffer()\nstep = trinity.TriStepRenderEffect(effect, buffer)  # the step uploads the buffer as per-object constants\nprint(step.shaderBuffer.size)",
+   "methods": [
+    {
+     "name": "SetData",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nbuffer = trinity.Tr2ShaderBuffer()\ndata = '\\x00' * 64  # change: raw bytes, here four zeroed float4 registers\nbuffer.SetData(data, len(data))\nstep = trinity.TriStepRenderEffect(effect, buffer)\nprint('%d bytes' % buffer.size)",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "Tr2TextureAnimationParameter",
+   "usage": "import trinity\nimport trinutils.sceneutils as sceneutils\nfor obj in sceneutils.FindScene().objects:\n    for child in getattr(obj, 'effectChildren', []):\n        if isinstance(child, trinity.EveChildCloud2) and child.animation:\n            param = trinity.Tr2TextureAnimationParameter()\n            param.name = 'DensityMap'  # remove the effect's static DensityMap first if it has one\n            param.channel = 'density'  # change: one of child.animation.GetChannelNames()\n            param.animation = child.animation\n            child.effect.resources.append(param)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2VariableStore",
+   "usage": "import trinity\nvs = trinity.GetVariableStore()\nprint(vs.FindVariable('SunIntensity'))  # set by the space render job\nprint(len(vs.GetLocalNames()))",
+   "methods": [
+    {
+     "name": "RegisterVariable",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nvs.RegisterVariable('SunIntensity', 2.0)  # change: shaders reading SunIntensity see this value\nprint(vs.FindVariable('SunIntensity'))",
+     "why": null
+    },
+    {
+     "name": "FindVariable",
+     "example": "import trinity\nlocal = trinity.Tr2VariableStore()\nlocal.parentStore = trinity.GetVariableStore()\nprint(local.FindVariable('SunIntensity'))  # found in the parent store; raises if missing everywhere",
+     "why": null
+    },
+    {
+     "name": "FindLocalVariable",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nvs.RegisterVariable('MyTint', (1.0, 0.5, 0.0, 1.0))\nprint(vs.FindLocalVariable('MyTint'))  # only this store; raises if missing",
+     "why": null
+    },
+    {
+     "name": "GetVariable",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nprint(vs.GetVariable('MyFadeValue'))  # created with a default value if it does not exist yet",
+     "why": null
+    },
+    {
+     "name": "GetLocalVariable",
+     "example": "import trinity\nlocal = trinity.Tr2VariableStore()\nlocal.parentStore = trinity.GetVariableStore()\nprint(local.GetLocalVariable('SunIntensity'))  # ignores the parent and creates a local entry",
+     "why": null
+    },
+    {
+     "name": "UnregisterVariable",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nvs.RegisterVariable('MyFadeValue', 0.5)\nvs.UnregisterVariable('MyFadeValue')  # also searches parent stores\nprint('MyFadeValue' in vs.GetLocalNames())",
+     "why": null
+    },
+    {
+     "name": "UnregisterLocalVariable",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nvs.RegisterVariable('MyFadeValue', 0.5)\nprint(vs.UnregisterLocalVariable('MyFadeValue'))  # True when it was found in this store",
+     "why": null
+    },
+    {
+     "name": "GetLocalNames",
+     "example": "import trinity\nvs = trinity.GetVariableStore()\nfor name in sorted(vs.GetLocalNames()):\n    print(name)",
+     "why": null
+    }
+   ],
+   "attributes": [
+    {
+     "name": "parentStore",
+     "example": "import trinity\nlocal = trinity.Tr2VariableStore()\nlocal.parentStore = trinity.GetVariableStore()  # lookups fall back to the global store\nprint(local.FindVariable('SunIntensity'))"
+    }
+   ]
+  },
+  {
+   "name": "Tr2Vector2Parameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nsize = trinity.Tr2Vector2Parameter()\nsize.name = 'gMaskSize'  # change: a float2 the shader declares\nsize.value = (512.0, 256.0)\neffect.parameters.append(size)\nprint(size.x, size.y)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Vector3Parameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ndirection = trinity.Tr2Vector3Parameter()\ndirection.name = 'LightDirection'  # change: a float3 the shader declares\ndirection.value = (0.0, -1.0, 0.0)\ndirection.z = 0.5  # single components are writable too\neffect.parameters.append(direction)\nprint(direction.value)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "Tr2Vector4Parameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ncolor = trinity.Tr2Vector4Parameter()\ncolor.name = 'DiffuseColor'\ncolor.value = (0.2, 0.6, 1.0, 1.0)  # change: RGBA\neffect.parameters.append(color)\nprint(color.value)",
+   "methods": [],
+   "attributes": [
+    {
+     "name": "w",
+     "example": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ncolor = trinity.Tr2Vector4Parameter()\ncolor.name = 'DiffuseColor'\ncolor.value = (1.0, 1.0, 1.0, 1.0)\ncolor.w = 0.25  # change: only the alpha component\nprint(color.value)"
+    }
+   ]
+  },
+  {
+   "name": "TriFloatArrayParameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\narray = trinity.TriFloatArrayParameter()\narray.name = 'ColorTable'  # change: a float4 array the shader declares\nfor rgba in ((1.0, 0.0, 0.0, 1.0), (0.0, 1.0, 0.0, 1.0)):\n    entry = trinity.TriVector4()\n    entry.data = rgba\n    array.value.append(entry)\neffect.parameters.append(array)\nprint(len(array.value))",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "TriTextureParameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntexture = trinity.TriTextureParameter()\ntexture.name = 'DiffuseMap'\ntexture.resourcePath = 'res:/UI/Texture/Classes/MapView/spotSprite.dds'  # change: any .dds\neffect.resources.append(texture)\nprint(texture.resourcePath)",
+   "methods": [
+    {
+     "name": "SetResource",
+     "example": "import blue\nimport trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nres = blue.resMan.GetResource('res:/UI/Texture/Classes/MapView/spotSprite.dds')\ntexture = trinity.TriTextureParameter()\ntexture.name = 'DiffuseMap'\ntexture.SetResource(res)  # uses this texture object directly; resourcePath stays empty\neffect.resources.append(texture)",
+     "why": null
+    },
+    {
+     "name": "GetResourcePath",
+     "example": "import trinity\nimport trinutils.sceneutils as sceneutils\nscene = sceneutils.FindScene()\nship = [o for o in scene.objects if getattr(o, 'mesh', None)][0]  # first object with a mesh\nfor res in ship.mesh.opaqueAreas[0].effect.resources:\n    if isinstance(res, trinity.TriTextureParameter):\n        print(res.name, res.GetResourcePath())  # the file currently in use, can differ by LOD",
+     "why": null
+    }
+   ],
+   "attributes": []
+  },
+  {
+   "name": "TriTransformParameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\ntransform = trinity.TriTransformParameter()\ntransform.name = 'TransformUV'  # change: a float4x4 the shader declares\ntransform.scaling = (2.0, 2.0, 1.0)\ntransform.rotation = (0.0, 0.0, 0.3826834, 0.9238795)  # 45 degrees about z\neffect.parameters.append(transform)\nprint(transform.scaling, transform.rotation)",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "TriVariable",
+   "usage": "import trinity\nvs = trinity.GetVariableStore()\n# TriVariable itself is not exposed: the store hands back the variable's value\nvalue = vs.RegisterVariable('MyTint', (1.0, 0.5, 0.0, 1.0))\nprint(value, vs.FindVariable('MyTint'))",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "TriVariableParameter",
+   "usage": "import trinity\neffect = trinity.Tr2Effect()\neffect.effectFilePath = 'res:/Graphics/Effect/Managed/Space/SpecialFX/TextureColor.fx'\nparam = trinity.TriVariableParameter()\nparam.name = 'SunIntensity'  # change: the shader parameter to feed\nparam.variableName = 'SunIntensity'  # read from trinity.GetVariableStore() every frame\neffect.parameters.append(param)\nprint(param.variableType)  # 0 while the variable is unknown",
+   "methods": [],
+   "attributes": []
+  },
+  {
+   "name": "TriVector4",
+   "usage": "import trinity\nentry = trinity.TriVector4()\nentry.data = (0.5, 0.25, 0.0, 1.0)  # change: four floats\nprint(entry.data)",
+   "methods": [],
+   "attributes": []
+  }
+ ]
+}
