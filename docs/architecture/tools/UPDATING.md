@@ -321,3 +321,24 @@ class exists (exposed to Python, in the declaration map, or declared in the sour
 flow and subsystem link resolves, that every `count` key and game id exists, and that no game's example data has a
 missing hull, faction, race or layout. When `BuildFromDNA` gains or loses a `Setup*` step, add or remove the part by
 hand; when the client code of one game changes, check the `games` / `only` notes of the client parts.
+
+## Code treemap (`docs/architecture/trinity-code-treemap.html`, added 2026-11-06)
+
+A sixth page: where the code is. Every git-tracked source file (C / C++ / Objective-C++, HLSL and Metal shaders, the
+shader compiler's `.y` grammar and its few Python files) is counted and drawn as a zoomable squarified treemap: layer →
+subsystem → folder → file, coloured by layer. Click a tile to zoom in, the background or a breadcrumb to go up; the URL
+hash keeps the zoom (`#scene%2FEve-Objects`). The panel ranks layers, subsystems, folders and the largest files of the
+node in view, with GitHub links at the explorers' ref. Regenerate after code changes:
+
+```
+node docs/architecture/tools/treemap/scan-treemap.js --write
+```
+
+Lines are split into code, comment-only, blank and **data**: a code line holding nothing but numeric literals, commas,
+braces and signs counts as data (the 30 600-line font bitmap in `TriDebugTextRendererBitmaps.h`, the FidelityFX shader
+blobs in `trinityal/include/upscaling`, the DX12 bytecode tables in `trinityal/dx12/Utilities.cpp`, the DXT test
+images). The default size, code lines, leaves data out; the size selector adds it back, or uses all lines or files.
+Files are placed with the architecture explorer's classifier (`tools/subsystem-map.js`); what it leaves out goes to three
+groups outside the layer model — Shaders (the `shaders/` tree), Engine glue (precompiled header, module entry, version
+and resource headers, the stub FidelityFX denoiser) and Tests (`tests/` folders). A subsystem or group with a single
+folder skips the folder level. No hand-curated data: rerunning the scanner is the whole maintenance.
