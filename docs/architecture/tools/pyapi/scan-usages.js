@@ -55,7 +55,7 @@ for (const f of files){ const src = fs.readFileSync(f, 'utf8'); if (!/\btrinity\
       if (classNames.has(n)) add('classes', n, rel, i + 1, lines); else if (fnNames.has(n) && m[2]) add('functions', n, rel, i + 1, lines); else if (helperNames.has(n)) add('helpers', n, rel, i + 1, lines); }
     reDot.lastIndex = 0; while ((m = reDot.exec(code))){ const n = m[1]; if (/^__/.test(n)) continue; if (m[2]){ if (methodOwners[n]) add('methods', n, rel, i + 1, lines); } else if (attrUnique.has(n)) add('attributes', n, rel, i + 1, lines); } });
 }
-const out = { game: GAME, root: root.replace(/\\/g, '/'), dirs: dirsArg, generated: new Date().toISOString().slice(0, 10), files: files.length, trinityFiles: onlyTrinityFiles };
+const out = { game: GAME, dirs: dirsArg, generated: new Date().toISOString().slice(0, 10), files: files.length, trinityFiles: onlyTrinityFiles };
 for (const k of Object.keys(hits)){ out[k] = {}; Object.entries(hits[k]).forEach(([n, h]) => { out[k][n] = { n: h.n, files: h.files.size, refs: h.refs, shared: k === 'methods' ? methodOwners[n].size > 1 : undefined, generic: k === 'methods' ? PY_BUILTIN_LIKE.has(n) : undefined }; }); }
 fs.writeFileSync(OUT, JSON.stringify(out));
 const cnt = k => Object.keys(out[k]).length;

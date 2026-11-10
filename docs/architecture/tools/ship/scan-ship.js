@@ -99,7 +99,7 @@ function scanGame(g){
   const generic = load('', 'generic'); const genericSummary = generic ? { areaShaders: len(generic.areaShaders), decalShaders: len(generic.decalShaders), materialPrefixes: len(generic.materialPrefixes), variants: len(generic.variants), visibilityGroups: len(generic.visibilityGroups), hullCategories: len(generic.hullCategories), areaShaderLocation: generic.areaShaderLocation, decalShaderLocation: generic.decalShaderLocation, shaderPrefixAnimated: generic.shaderPrefixAnimated } : null;
   console.log(g.label + ' — examples: ' + examples.map(e => e.dna + (e.missing.length ? '  (missing: ' + e.missing.join(', ') + ')' : '')).join(' · '));
   console.log(g.label + ' — hulls surveyed: ' + parsed + (failed.length ? ' · failed to parse: ' + failed.length + ' (' + failed.slice(0, 5).join(', ') + ')' : '') + ' · factions ' + survey.factions + ' · races ' + survey.races + ' · layouts ' + survey.layouts + ' · materials ' + survey.materials);
-  return { id: g.id, label: g.label, sof: SOF_REL, workspace: g.root.replace(/\\/g, '/'), geometry: g.geometry, examples, survey, generic: genericSummary };
+  return { id: g.id, label: g.label, sof: SOF_REL, geometry: g.geometry, examples, survey, generic: genericSummary };
 }
 const games = GAMES.map(scanGame).filter(Boolean);
 if (!games.length){ console.error('no workspace found'); process.exit(1); }

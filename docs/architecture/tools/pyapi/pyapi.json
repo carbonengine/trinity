@@ -229312,11 +229312,9 @@
   {
    "id": "frontier",
    "label": "Frontier",
-   "workspace": "C:/Perforce/christophv-wfh_streams",
    "engine": "github.com/carbonengine/trinity/develop",
    "stub": "packages/stubgen/stubs/_trinity_dx12_internal_stub.py",
    "usageMeta": {
-    "root": "C:/Perforce/christophv-wfh_streams",
     "dirs": [
      "eve",
      "carbon",
@@ -229347,11 +229345,9 @@
   {
    "id": "eve",
    "label": "EVE",
-   "workspace": "C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE",
    "engine": "github.com/ccpgames/eve-trinity/v7.0.1-eve.2-6-gb25b0f7f",
    "stub": "packages/stubgen/stubs/_trinity_dx11_internal_stub.py",
    "usageMeta": {
-    "root": "C:/Perforce/christophvlad_remote/eve/branches/development/MAINLINE",
     "dirs": [
      "eve",
      "carbon",

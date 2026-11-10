@@ -238,7 +238,8 @@ workspace is Perforce and is read locally, never through p4) and records per nam
 few excerpts with the hit line: `trinity.<Class>` references, `trinity.<fn>(` calls, `.<method>(` calls (by name, so a
 name shared by several classes shows the same sites on each, flagged in the page), `.<attr>` reads for attribute names
 unique to one class and at least 6 characters long, and the package helpers. `usages-<game>.json` is kept next to the
-script so the page can be regenerated without the workspaces. Excerpt links are `file:///` links into the workspace.
+script so the page can be regenerated without the workspaces. Excerpts show the workspace-relative
+path as text; neither the page nor the JSON files record where the workspace is on disk.
 
 **Example values.** Every line of an example is valid Python. Argument and attribute values are chosen by type: numbers
 and strings get literals, vectors `(0.0, 0.0, 0.0)`, quaternions / colours `(0.0, 0.0, 0.0, 1.0)`, matrices the 4×4

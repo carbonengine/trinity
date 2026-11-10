@@ -365,8 +365,8 @@ function evalCond(cond, flags){ const toks = String(cond).match(/[A-Za-z_]\w*|\d
   try { return or(); } catch (e) { return null; } }
 const offIn = (o, id) => (o.offIn = o.offIn || []).push(id);
 const games = [];
-for (const g of GAMES){ const info = { id: g.id, label: g.label, workspace: g.workspace, engine: g.engine, stub: g.stub ? path.relative(g.workspace, g.stub).replace(/\\/g, '/') : null };
-  const u = usageByGame[g.id]; info.usageMeta = u ? { root: u.root, dirs: u.dirs, generated: u.generated, files: u.files, trinityFiles: u.trinityFiles } : null;
+for (const g of GAMES){ const info = { id: g.id, label: g.label, engine: g.engine, stub: g.stub ? path.relative(g.workspace, g.stub).replace(/\\/g, '/') : null };
+  const u = usageByGame[g.id]; info.usageMeta = u ? { dirs: u.dirs, generated: u.generated, files: u.files, trinityFiles: u.trinityFiles } : null;
   info.note = ((GCONF.games || {})[g.id] || {}).note || null;
   // what the package around the module defines in this workspace (helpers and Python-side singletons)
   const pk = path.join(g.workspace, 'packages/trinity'); const pkSrc = fs.existsSync(pk) ? fs.readdirSync(pk).filter(f => f.endsWith('.py')).map(f => fs.readFileSync(path.join(pk, f), 'utf8')).join('\n') : '';
