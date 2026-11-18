@@ -524,6 +524,14 @@ void EveSpaceScene::UpdateAudioWorld()
 		return;
 	}
 
+	// A ballpark without an ego ball, such as during a jump or before the ego arrives, puts the origin on the
+	// sun. Audio keeps the last origin it had rather than jump there and back.
+	const Vector3d origin = m_updateContext.GetOrigin();
+	if( origin.x == 0.0 && origin.y == 0.0 && origin.z == 0.0 )
+	{
+		return;
+	}
+
 	if( !m_audioWorld )
 	{
 		// An audio build without AudWorld keeps getting positions relative to the player.
@@ -534,7 +542,6 @@ void EveSpaceScene::UpdateAudioWorld()
 		}
 	}
 
-	const Vector3d origin = m_updateContext.GetOrigin();
 	m_audioWorld->SetSceneOrigin( origin.x, origin.y, origin.z );
 }
 
