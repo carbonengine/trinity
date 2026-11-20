@@ -1621,6 +1621,15 @@ set(_SOURCES
     Tr2Model.cpp
     Tr2Model.h
     Tr2Model_Blue.cpp
+    Tr2Painter.cpp
+    Tr2Painter.h
+    Tr2Painter_Blue.cpp
+    Tr2PainterBrush.cpp
+    Tr2PainterBrush.h
+    Tr2PainterBrush_Blue.cpp
+    Tr2PainterPool.cpp
+    Tr2PainterPool.h
+    Tr2PainterPool_Blue.cpp
     Tr2PerObjectData.cpp
     Tr2PerObjectData.h
     Tr2PersistentPerObjectData.h

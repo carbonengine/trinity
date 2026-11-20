@@ -14,6 +14,7 @@
 #include "Eve/EveUpdateContext.h"
 #include "Eve/SpaceObject/EveSpaceObject2.h"
 #include "Eve/SpaceObject/Children/EveChildContainer.h"
+#include "Tr2Painter.h"
 
 extern float g_eveSpaceObjectResourceUnloadingTimeThreshold;
 
@@ -521,6 +522,10 @@ void EveEffectRoot2::GetPerObjectStructs( EveSpaceObjectVSData& vsData, EveSpace
 	psData.shipData.y = 1.f;
 	// boundingsphere
 	psData.shipData.w = 1.f;
+	// Effect roots don't track their visibility or size on screen: their paint always shows, and their painter, which
+	// nobody reports on, paints at once
+	psData.painterIndex = m_painter ? m_painter->GetBufferIndex() : 0;
+	psData.painterFade = 1.f;
 }
 
 void EveEffectRoot2::RegisterSecondaryLightSource( Tr2ShLightingManager& manager )

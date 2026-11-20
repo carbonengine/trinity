@@ -23,6 +23,7 @@
 #include "Tr2MeshBase.h"
 #include "Tr2GrannyAnimation.h"
 #include "Tr2BindingVector3.h"
+#include "Tr2Painter.h"
 #include "Eve/EveUpdateContext.h"
 #include "Shader/Tr2Effect.h"
 #include "Utils/EveCustomMask.h"
@@ -216,6 +217,7 @@ EveSpaceObject2::EveSpaceObject2( IRoot* lockobj ) :
 
 	memset( &m_psData, 0, sizeof( EveSpaceObjectPSData ) );
 	memset( &m_vsData, 0, sizeof( EveSpaceObjectVSData ) );
+	m_psData.painterFade = 1.0f;
 
 	m_controllers.SetNotify( this );
 	m_lights.SetNotify( this );
@@ -685,6 +687,11 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 	{
 		m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();
 	}
+
+	// The painter pool updates before objects do, so this is the index for this frame's paint. Each view's
+	// UpdateVisibility passes it on, or 0 where the paint has faded out; until then the last visible view's fade holds.
+	m_painterBufferIndex = m_painter ? m_painter->GetBufferIndex() : 0;
+	m_psData.painterIndex = m_psData.painterFade > 0.0f ? m_painterBufferIndex : 0;
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -1412,6 +1419,24 @@ void EveSpaceObject2::UpdateShLighting( Tr2ShLightingManager& manager, const Eve
 	}
 }
 
+void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized )
+{
+	// Runs in parallel with other objects' visibility updates: only this object's data and the painter's thread-safe
+	// report are touched
+	if( !m_isVisible )
+	{
+		// Not drawn in this view; the per-object data keeps the last visible view's fade
+		m_painter->ReportVisibility( false );
+		return;
+	}
+	// The paint is on the object's own mesh, so its size decides; meshless or unsized objects use their bounds
+	float diameter = meshSized ? m_estimatedPixelDiameter : m_estimatedPixelDiameterWithChildren;
+	float fade = Tr2Painter::GetScreenFade( diameter, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
+	m_psData.painterFade = fade;
+	m_psData.painterIndex = fade > 0.0f ? m_painterBufferIndex : 0;
+	m_painter->ReportVisibility( fade > 0.0f );
+}
+
 void EveSpaceObject2::ClearShLighting()
 {
 	memset( m_psData.shLightingCoefficients, 0, sizeof( m_psData.shLightingCoefficients ) );
@@ -1605,6 +1630,10 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 	if( !m_display )
 	{
+		if( m_painter )
+		{
+			m_painter->ReportVisibility( false );
+		}
 		return;
 	}
 	m_lodLevel = TR2_LOD_LOW;
@@ -1615,12 +1644,14 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 	auto mediumLodThreshold = updateContext.GetMediumDetailThreshold();
 	auto invLodFactor = updateContext.GetInvLodFactor();
 
+	bool meshSized = false;
 	if( m_boundingSphereRadius > 0.0f )
 	{
 		if( frustum.IsSphereVisible( m_boundingSphereWorldCenter, m_boundingSphereWorldRadius ) )
 		{
 			EstimatePixelDiameter( frustum );
 			m_isMeshVisible = true;
+			meshSized = true;
 		}
 	}
 
@@ -1691,6 +1722,11 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 			m_lodLevelWithChildren = TR2_LOD_LOW;
 			m_impostorMode = m_allowLodSelection;
 		}
+	}
+
+	if( m_painter )
+	{
+		UpdatePainterVisibility( updateContext, meshSized );
 	}
 
 	for( auto it = m_observers.begin(); it != m_observers.end(); ++it )

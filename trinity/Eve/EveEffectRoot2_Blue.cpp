@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveEffectRoot2.h"
+#include "Tr2Painter.h"
 
 BLUE_DEFINE( EveEffectRoot2 );
 
@@ -116,6 +117,8 @@ const Be::ClassInfo* EveEffectRoot2::ExposeToBlue()
 		MAP_ATTRIBUTE( "curveSets", m_curveSets, "Curvesets for animating things", Be::READ | Be::PERSIST )
 
 		MAP_ATTRIBUTE( "controllers", m_controllers, "List of object controllers", Be::READ | Be::PERSIST )
+
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this effect, in its object space. Its index goes to PerObjectPS.PainterIndex of the effect's children for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READWRITE | Be::PERSIST )
 
 		MAP_ATTRIBUTE(
 			"secondaryLightingSphereRadius",

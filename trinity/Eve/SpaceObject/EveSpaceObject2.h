@@ -77,6 +77,8 @@ BLUE_DECLARE_VECTOR( Tr2GPUParticleEmitter );
 
 BLUE_DECLARE( Tr2BindingVector3 );
 
+BLUE_DECLARE( Tr2Painter );
+
 BLUE_DECLARE( Tr2Light );
 BLUE_DECLARE_VECTOR( Tr2Light );
 
@@ -141,6 +143,12 @@ struct EveSpaceObjectPSData
 	Vector4 screenSize;
 
 	Vector4 customData = { 0, 0, 0, 0 };
+
+	// Tr2Painter::GetBufferIndex of the object's painter, 0 = none or faded out (PainterIndex in Painter.fxh's terms)
+	uint32_t painterIndex = 0;
+	// How much of the paint shows by the object's size on screen (Tr2Painter::GetScreenFade); shaders multiply by it
+	float painterFade = 1.0f;
+	uint32_t painterPadding[2] = { 0, 0 };
 };
 
 struct EveSpacePerObjectData
@@ -716,6 +724,19 @@ protected:
 	// Damage
 	EveImpactOverlayPtr m_impactOverlay;
 	int m_lastDamageLocatorHit;
+
+	/////////////////////////////////////////////////////////////////////////////////////
+	// Paint on the object, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
+	Tr2PainterPtr m_painter;
+	// The painter's buffer index this frame, taken in UpdateAsyncronous; views where the paint has faded out pass 0
+	uint32_t m_painterBufferIndex = 0;
+
+	/**
+	 * @brief Sets the painter's fade and index for the view whose visibility was just updated, and tells the painter
+	 * whether this view shows its paint.
+	 * @param meshSized Whether this view estimated the mesh's pixel diameter, rather than only the bounds with children.
+	 */
+	void UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// PlacementObservers

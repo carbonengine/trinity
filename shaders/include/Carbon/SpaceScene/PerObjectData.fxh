@@ -57,6 +57,11 @@ struct EveSpaceObjectDataPS
     float4 CustomMaskClamps;
     float4 ScreenSize;
     float4 CustomData;
+    // Index of the object's Tr2Painter in PainterData, 0 = none or faded out; pass it to PainterSampleVolume (Painter.fxh)
+    uint PainterIndex;
+    // How much of the paint shows by the object's size on screen: 1 close, falling to 0 far away (where PainterIndex
+    // is 0 too); pass it to PainterSampleVolume with PainterIndex
+    float PainterFade;
 };
 
 // Unified buffer per-object data for space scene objects. Used by shared instanced rendering and read from InstancedPerObjectBuffer.
