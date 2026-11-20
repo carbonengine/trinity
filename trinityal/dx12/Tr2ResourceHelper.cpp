@@ -6,6 +6,7 @@
 
 
 #include "Tr2ResourceHelper.h"
+#include "../include/Tr2BufferAL.h"
 #include "Tr2PrimaryRenderContextDx12.h"
 #include "Utilities.h"
 
@@ -157,6 +158,23 @@ ALResult Tr2ResourceHelper::CreateScratch( Resource& resource, Tr2PrimaryRenderC
 	return S_OK;
 }
 
+template <typename RecordCopies>
+void Tr2ResourceHelper::CopyToGpuResource( Tr2RenderContextAL& renderContext, RecordCopies recordCopies )
+{
+	auto barrier = Transition( m_gpuResource.resource, m_defaultState, D3D12_RESOURCE_STATE_COPY_DEST );
+	renderContext.ResourceBarrierDx12( barrier );
+	renderContext.FlushBarriersDx12( m_gpuResource.resource );
+
+	recordCopies();
+
+	std::swap( barrier.Transition.StateAfter, barrier.Transition.StateBefore );
+	renderContext.ResourceBarrierDx12( barrier );
+	if( m_requiresImmediateBarriers )
+	{
+		renderContext.FlushBarriersDx12( m_gpuResource.resource );
+	}
+}
+
 ALResult Tr2ResourceHelper::MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2PrimaryRenderContextAL& renderContext )
 {
 	if( lockType == Tr2LockType::NON_SYNCHRONIZED )
@@ -227,19 +245,9 @@ void Tr2ResourceHelper::UnmapForWriting( Tr2PrimaryRenderContextAL& renderContex
 	}
 	else
 	{
-		auto barrier = Transition( m_gpuResource.resource, m_defaultState, D3D12_RESOURCE_STATE_COPY_DEST );
-		renderContext.ResourceBarrierDx12( barrier );
-		renderContext.FlushBarriersDx12( m_gpuResource.resource );
-
-		renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, 0, m_mapped.resource, 0, m_size );
-
-		std::swap( barrier.Transition.StateAfter, barrier.Transition.StateBefore );
-		renderContext.ResourceBarrierDx12( barrier );
-		if( m_requiresImmediateBarriers )
-		{
-			renderContext.FlushBarriersDx12( m_gpuResource.resource );
-		}
-
+		CopyToGpuResource( renderContext, [&]() {
+			renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, 0, m_mapped.resource, 0, m_size );
+		} );
 		if( m_strategy == STATIC )
 		{
 			RELEASE_LATER( renderContext.m_ownerDevice, m_mapped.resource );
@@ -248,55 +256,53 @@ void Tr2ResourceHelper::UnmapForWriting( Tr2PrimaryRenderContextAL& renderContex
 	m_mapped = Resource();
 }
 
-ALResult Tr2ResourceHelper::UpdateBuffer( Tr2LockType::Type lockType, uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext )
+ALResult Tr2ResourceHelper::UpdateBufferRegions( Tr2LockType::Type lockType, const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext )
 {
 	if( m_strategy == DYNAMIC )
 	{
 		return E_FAIL;
 	}
-
+	// Whichever scratch the regions go through, it is one staging allocation and one pair of barriers for all of them
 	if( lockType == Tr2LockType::SYNCHRONIZED && m_strategy == STATIC )
 	{
+		// A scratch holding just the data, so regions copy from their srcOffset
+		Resource scratch;
+		FORWARD_HR( CreateScratch( scratch, *renderContext.m_ownerDevice, dataSize ) );
+		memcpy( scratch.cpuAddress, data, dataSize );
 
-		FORWARD_HR( CreateScratch( m_mapped, *renderContext.m_ownerDevice, size ) );
-		memcpy( m_mapped.cpuAddress, data, size );
-
-
-		auto barrier = Transition( m_gpuResource.resource, m_defaultState, D3D12_RESOURCE_STATE_COPY_DEST );
-		renderContext.ResourceBarrierDx12( barrier );
-		renderContext.FlushBarriersDx12( m_gpuResource.resource );
-
-		renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, offset, m_mapped.resource, 0, size );
-
-		std::swap( barrier.Transition.StateAfter, barrier.Transition.StateBefore );
-		renderContext.ResourceBarrierDx12( barrier );
-		if( m_requiresImmediateBarriers )
-		{
-			renderContext.FlushBarriersDx12( m_gpuResource.resource );
-		}
-
-		RELEASE_LATER( renderContext.m_ownerDevice, m_mapped.resource );
-		m_mapped = Resource();
-
+		// Overlapping regions copy different bytes to the same place here, and the later region wins only because
+		// legacy ResourceBarrier makes every copy synchronous, with an implicit sync and flush after each one (D3D12
+		// Enhanced Barriers spec, "Synchronous Copy, Discard and Resolve"). Enhanced barriers drop that: sequential
+		// writes to one resource need a barrier between them.
+		CopyToGpuResource( renderContext, [&]() {
+			for( uint32_t i = 0; i < regionCount; ++i )
+			{
+				const auto& region = regions[i];
+				renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, region.dstOffset, scratch.resource, region.srcOffset, region.size );
+			}
+		} );
+		RELEASE_LATER( renderContext.m_ownerDevice, scratch.resource );
 		return S_OK;
 	}
 
-	void* dst = nullptr;
-	FORWARD_HR( MapForWriting( dst, lockType, *renderContext.m_ownerDevice ) );
-	memcpy( static_cast<uint8_t*>( dst ) + offset, data, size );
-
-	auto barrier = Transition( m_gpuResource.resource, m_defaultState, D3D12_RESOURCE_STATE_COPY_DEST );
-	renderContext.ResourceBarrierDx12( barrier );
-	renderContext.FlushBarriersDx12( m_gpuResource.resource );
-
-	renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, offset, m_mapped.resource, offset, size );
-
-	std::swap( barrier.Transition.StateAfter, barrier.Transition.StateBefore );
-	renderContext.ResourceBarrierDx12( barrier );
-	if( m_requiresImmediateBarriers )
+	// The mapped scratch has the buffer's layout, so regions are written and copied at their dstOffset. Where regions
+	// overlap, the later one has already won in the scratch, so the copies carry the same bytes and their order
+	// doesn't matter.
+	void* mapped = nullptr;
+	FORWARD_HR( MapForWriting( mapped, lockType, *renderContext.m_ownerDevice ) );
+	auto src = static_cast<const uint8_t*>( data );
+	for( uint32_t i = 0; i < regionCount; ++i )
 	{
-		renderContext.FlushBarriersDx12( m_gpuResource.resource );
+		const auto& region = regions[i];
+		memcpy( static_cast<uint8_t*>( mapped ) + region.dstOffset, src + region.srcOffset, region.size );
 	}
+	CopyToGpuResource( renderContext, [&]() {
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, region.dstOffset, m_mapped.resource, region.dstOffset, region.size );
+		}
+	} );
 	m_mapped = Resource();
 	return S_OK;
 }

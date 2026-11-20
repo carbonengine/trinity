@@ -296,24 +296,9 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& )
 	m_buffer.UnmapForWriting( *m_owner );
 }
 
-ALResult Tr2BufferAL::UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext )
 {
-	auto stride = m_desc.stride;
-	if( m_desc.format != Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN )
-	{
-		stride = GetBytesPerPixel( m_desc.format );
-	}
-	if( m_desc.count * stride < size )
-	{
-		return E_INVALIDARG;
-	}
-
-	if( !size )
-	{
-		size = m_desc.count * stride;
-	}
-
-	return m_buffer.UpdateBuffer( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) ? Tr2LockType::NON_SYNCHRONIZED : Tr2LockType::SYNCHRONIZED, offset, size, data, renderContext );
+	return m_buffer.UpdateBufferRegions( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) ? Tr2LockType::NON_SYNCHRONIZED : Tr2LockType::SYNCHRONIZED, regions, regionCount, data, dataSize, renderContext );
 }
 
 ALResult Tr2BufferAL::MapForReading( const void*& data, Tr2RenderContextAL& renderContext )

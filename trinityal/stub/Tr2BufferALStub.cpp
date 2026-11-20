@@ -125,23 +125,12 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& )
 {
 }
 
-ALResult Tr2BufferAL::UpdateBuffer( uint32_t offset, uint32_t size, const void*, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL*, uint32_t, const void*, uint32_t, Tr2RenderContextAL& )
 {
-	if( !renderContext.IsValid() || !IsValid() )
+	// Nothing is stored, and WRITE_OFTEN buffers are refused
+	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )
 	{
 		return E_INVALIDCALL;
-	}
-	if( offset + size > m_desc.count * m_desc.stride )
-	{
-		return E_INVALIDARG;
-	}
-	if( !HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE ) || HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )
-	{
-		return E_INVALIDCALL;
-	}
-	if( size == 0 )
-	{
-		return S_OK;
 	}
 	return S_OK;
 }

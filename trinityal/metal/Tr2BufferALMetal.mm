@@ -274,45 +274,43 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 	}
 }
 
-ALResult
-	Tr2BufferAL::UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions(
+	const Tr2BufferRegionAL* regions,
+	uint32_t regionCount,
+	const void* data,
+	uint32_t dataSize,
+	Tr2RenderContextAL& renderContext )
 {
-	if( !renderContext.IsValid() || !IsValid() )
-	{
-		return E_INVALIDCALL;
-	}
-	if( offset + size > m_desc.count * m_desc.stride )
-	{
-		return E_INVALIDARG;
-	}
-	if( size == 0 )
-	{
-		return S_OK;
-	}
-
+	auto src = static_cast<const uint8_t*>( data );
 	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) ||
 		HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) )
 	{
+		// One map for all the regions
 		void* dest;
 		CR_RETURN_HR( MapForWriting( dest, renderContext ) );
-		uint8_t* dst = static_cast<uint8_t*>( dest ) + offset;
-		const uint8_t* src = static_cast<const uint8_t*>( data );
-		memcpy( dst, src, size );
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			memcpy( static_cast<uint8_t*>( dest ) + region.dstOffset, src + region.srcOffset, region.size );
+		}
 		UnmapForWriting( renderContext );
-	}
-	else if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE ) )
-	{
-		id<MTLBuffer> staging = m_metalContext->CreateMetalBuffer(
-			renderContext.GetMetalWorkQueue(), size, MTLResourceStorageModeManaged, data );
-		renderContext.GetMetalWorkQueue()->CopyBufferToBuffer( m_mtlBuffer, offset, staging, 0, size );
-		m_metalContext->DestroyMetalBuffer( staging );
 	}
 	else
 	{
-		return E_INVALIDCALL;
+		// One staging buffer holding all the data, and a copy per region
+		id<MTLBuffer> staging = m_metalContext->CreateMetalBuffer(
+			renderContext.GetMetalWorkQueue(), dataSize, MTLResourceStorageModeManaged, data );
+		// Overlapping regions copy different bytes to the same place, so a later region wins only if these copies run
+		// in order. They share one blit encoder and both buffers use automatic hazard tracking. Apple says a tracked
+		// write holds back later commands until it finishes, but doesn't say whether that applies to commands within
+		// one blit encoder, so the order is unconfirmed.
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			renderContext.GetMetalWorkQueue()->CopyBufferToBuffer( m_mtlBuffer, region.dstOffset, staging, region.srcOffset, region.size );
+		}
+		m_metalContext->DestroyMetalBuffer( staging );
 	}
-
-
 	return S_OK;
 }
 
