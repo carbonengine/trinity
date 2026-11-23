@@ -337,6 +337,7 @@ EveSpaceSceneRenderDriver::Features EveSpaceSceneRenderDriver::Features::Main()
 	features.velocityMap = true;
 	features.background = true;
 	features.overlay = true;
+	features.customStencil = true;
 	return features;
 }
 
@@ -351,6 +352,7 @@ EveSpaceSceneRenderDriver::Features EveSpaceSceneRenderDriver::Features::Reflect
 	features.velocityMap = false;
 	features.background = false;
 	features.overlay = false;
+	features.customStencil = false;
 	return features;
 }
 
@@ -587,6 +589,8 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 
 	renderContext.m_esm.SetRenderTarget( 0, *destinations.data );
 	renderContext.m_esm.SetDepthStencilBuffer( {} );
+	GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", targets.customStencil );
+	ON_BLOCK_EXIT( [&] { GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", Tr2TextureAL{} ); } );
 
 	{
 		TimeSection postProcessSection( m_timers.postProcess, "PostProcess", rootTimer, renderContext );
@@ -732,13 +736,13 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 	const bool renderMainPass = m_scene->m_display && m_mainPassRenderingEnabled;
 	const bool renderGBufferPass = renderMainPass && view.scene.gBuffer;
 	Tr2GpuResourcePool::Texture normalMap = view.scene.gBuffer ? GetNormalMap( renderSize, outputs ) : GetNormalMapIfNeeded( renderSize, outputs, view.features );
-	Tr2GpuResourcePool::Texture customStencil = GetCustomStencilMapIfNeeded( renderSize, outputs );
+	targets.customStencil = GetCustomStencilMapIfNeeded( renderSize, outputs, view.features );
 	// The G-buffer pass writes depth, normals and outline ids for its own batches; the depth
 	// pass only draws them when there is no G-buffer pass
 	const bool gBufferBatchesInDepthPass = !renderGBufferPass;
 	{
 		TimeSection depthPassSection( timers.depthPass, "DepthPass", rootTimer, renderContext );
-		m_scene->RenderDepthPass( depthBuffer, normalMap, customStencil, view.scene, renderContext, m_depthPassTechnique, gBufferBatchesInDepthPass );
+		m_scene->RenderDepthPass( depthBuffer, normalMap, targets.customStencil, view.scene, renderContext, m_depthPassTechnique, gBufferBatchesInDepthPass );
 	}
 	Tr2GpuResourcePool::Texture albedoMap;
 	Tr2GpuResourcePool::Texture specularMap;
@@ -754,10 +758,10 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		SetNamedOutput( outputs, "GBuffer4", specularMap );
 
 		TimeSection gBufferPassSection( timers.gBufferPass, "GBufferPass", rootTimer, renderContext );
-		m_scene->RenderGBufferPass( depthBuffer, albedoMap, specularMap, normalMap, parametersMap, velocityMap, backBuffer, customStencil, renderContext );
+		m_scene->RenderGBufferPass( depthBuffer, albedoMap, specularMap, normalMap, parametersMap, velocityMap, backBuffer, targets.customStencil, renderContext );
 	}
 	GlobalStore().RegisterVariable( "SpaceSceneNormalMap", normalMap );
-	GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", customStencil );
+	GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", targets.customStencil );
 	ON_BLOCK_EXIT( [&] { GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", Tr2TextureAL{} ); } );
 
 	EveSpaceScene::ShadowResources shadowResources;
@@ -1022,10 +1026,10 @@ Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetNormalMapIfNeeded( con
 	return {};
 }
 
-Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetCustomStencilMapIfNeeded( const TextureSize2D& size, const Span<TempOutput>& outputs )
+Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetCustomStencilMapIfNeeded( const TextureSize2D& size, const Span<TempOutput>& outputs, const Features& featureSet )
 {
 	auto namedOutput = FindNamedOutput( outputs, "CustomStencilMap" );
-	if( m_customStencilFormat != ImageIO::PIXEL_FORMAT_UNKNOWN || namedOutput )
+	if( ( featureSet.customStencil && m_customStencilFormat != ImageIO::PIXEL_FORMAT_UNKNOWN ) || namedOutput )
 	{
 		auto texture = m_gpuResourcePool.GetTempTexture( "customStencil", size, m_customStencilFormat, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
 		if( namedOutput )
