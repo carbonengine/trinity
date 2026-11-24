@@ -165,13 +165,15 @@ void Tr2PainterPool::ComputeRegions()
 	uint64_t aliveBase = stainBase + uint64_t( m_stainCapacity ) * STAIN_BRICK_WORDS;
 	uint64_t tableBase = aliveBase + uint64_t( m_aliveCapacity ) * ALIVE_BRICK_WORDS;
 	uint64_t curveBase = tableBase + m_tableCapacity;
-	uint64_t bufferWords = curveBase + BRUSH_CURVE_REGION_WORDS;
+	uint64_t coarseBase = curveBase + BRUSH_CURVE_REGION_WORDS;
+	uint64_t bufferWords = coarseBase + uint64_t( m_coarseCapacity ) * COARSE_BLOCK_WORDS;
 	// SetCapacities keeps the total within MAX_BUFFER_WORDS, which fits 32 bits
 	m_pageBase = uint32_t( pageBase );
 	m_stainBase = uint32_t( stainBase );
 	m_aliveBase = uint32_t( aliveBase );
 	m_tableBase = uint32_t( tableBase );
 	m_curveBase = uint32_t( curveBase );
+	m_coarseBase = uint32_t( coarseBase );
 	m_bufferWords = uint32_t( bufferWords );
 }
 
@@ -215,11 +217,19 @@ void Tr2PainterPool::ResetSlots()
 	m_tableFree.clear();
 	m_tableFree.emplace( 0u, m_tableCapacity );
 	m_tableUsed = 0;
+
+	auto coarseCount = std::min( m_coarseCapacity, MAX_COARSE_BLOCKS );
+	m_coarseFree.resize( coarseCount );
+	for( uint32_t i = 0; i < coarseCount; ++i )
+	{
+		m_coarseFree[i] = coarseCount - 1 - i;
+	}
 }
 
 bool Tr2PainterPool::HasPaint() const
 {
-	return m_stainFree.size() != m_stainOwners.size() || m_aliveFree.size() != m_aliveOwners.size() || m_pageFree.size() != m_pageRefs.size();
+	return m_stainFree.size() != m_stainOwners.size() || m_aliveFree.size() != m_aliveOwners.size() || m_pageFree.size() != m_pageRefs.size() ||
+		   m_coarseFree.size() != std::min( m_coarseCapacity, MAX_COARSE_BLOCKS );
 }
 
 void Tr2PainterPool::Update( double now )
@@ -327,7 +337,7 @@ void Tr2PainterPool::CountResolve( uint64_t nanoseconds, uint32_t bricks )
 	m_frameCounters.bricksResolved += bricks;
 }
 
-BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t aliveBricks, uint32_t pages, uint32_t tableWords )
+BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t aliveBricks, uint32_t pages, uint32_t tableWords, uint32_t coarseBlocks )
 {
 	if( stainBricks == 0 || stainBricks > MAX_SLOTS || aliveBricks == 0 || aliveBricks > MAX_SLOTS )
 	{
@@ -341,8 +351,13 @@ BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t aliv
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Table capacity must hold at least one painter header and table entry (9 words)" );
 	}
+	if( coarseBlocks > MAX_COARSE_BLOCKS )
+	{
+		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Coarse block capacity must be between 0 and 4095" );
+	}
 	uint64_t words = POOL_HEADER_WORDS + uint64_t( pages ) * PAGE_WORDS + uint64_t( stainBricks ) * STAIN_BRICK_WORDS +
-					 uint64_t( aliveBricks ) * ALIVE_BRICK_WORDS + tableWords + BRUSH_CURVE_REGION_WORDS;
+					 uint64_t( aliveBricks ) * ALIVE_BRICK_WORDS + tableWords + BRUSH_CURVE_REGION_WORDS +
+					 uint64_t( coarseBlocks ) * COARSE_BLOCK_WORDS;
 	if( words > MAX_BUFFER_WORDS )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Capacities need more than 2^27 words of buffer; lower them" );
@@ -355,6 +370,7 @@ BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t aliv
 	m_aliveCapacity = aliveBricks;
 	m_pageCapacity = pages;
 	m_tableCapacity = tableWords;
+	m_coarseCapacity = coarseBlocks;
 	ResetSlots();
 
 	// The table ranges went with the old layout; painters allocate new ones on the next Update
@@ -378,6 +394,8 @@ std::map<std::string, uint64_t> Tr2PainterPool::GetStats() const
 	stats["pagesUsed"] = m_pageRefs.size() - m_pageFree.size();
 	stats["tableWordsCapacity"] = m_tableCapacity;
 	stats["tableWordsUsed"] = m_tableUsed;
+	stats["coarseBlocksCapacity"] = std::min( m_coarseCapacity, MAX_COARSE_BLOCKS );
+	stats["coarseBlocksUsed"] = std::min( m_coarseCapacity, MAX_COARSE_BLOCKS ) - m_coarseFree.size();
 	stats["brushesCapacity"] = m_brushEntries.size();
 	stats["brushesUsed"] = std::count_if( m_brushEntries.begin(), m_brushEntries.end(), []( const BrushEntry& entry ) { return bool( entry.brush ); } );
 	stats["bufferBytes"] = HasResources() ? uint64_t( m_bufferWords ) * sizeof( uint32_t ) : 0;
@@ -435,6 +453,25 @@ ITr2GpuBuffer* Tr2PainterPool::GetBuffer() const
 	return m_gpuBuffer;
 }
 
+bool Tr2PainterPool::DebugReadBuffer( std::vector<uint32_t>& words )
+{
+	words.clear();
+	if( !m_buffer.IsValid() )
+	{
+		return false;
+	}
+	FlushUploads();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
+	const uint32_t* data = nullptr;
+	if( FAILED( m_buffer.MapForReading( data, renderContext ) ) )
+	{
+		return false;
+	}
+	words.assign( data, data + m_buffer.GetSize() / sizeof( uint32_t ) );
+	m_buffer.UnmapForReading( renderContext );
+	return true;
+}
+
 bool Tr2PainterPool::HasResources() const
 {
 	return m_buffer.IsValid();
@@ -466,7 +503,8 @@ bool Tr2PainterPool::OnPrepareResources()
 	Tr2BufferAL buffer;
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		if( FAILED( buffer.Create( uint32_t( sizeof( uint32_t ) ), m_bufferWords, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, renderContext ) ) )
+		// READ only lets DebugReadBuffer map it; no platform creates the buffer differently for it
+		if( FAILED( buffer.Create( uint32_t( sizeof( uint32_t ) ), m_bufferWords, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE | Tr2CpuUsage::READ, nullptr, renderContext ) ) )
 		{
 			CCP_LOGERR( "Tr2Painter: failed to create the %u-word paint buffer", m_bufferWords );
 			return true;
@@ -480,7 +518,7 @@ bool Tr2PainterPool::OnPrepareResources()
 
 void Tr2PainterPool::UploadPoolHeader()
 {
-	uint32_t header[POOL_HEADER_WORDS] = { m_pageBase, m_stainBase, m_aliveBase, m_tableBase, m_curveBase };
+	uint32_t header[POOL_HEADER_WORDS] = { m_pageBase, m_stainBase, m_aliveBase, m_tableBase, m_curveBase, m_coarseBase };
 	Upload( 0, POOL_HEADER_WORDS, header );
 }
 
@@ -839,6 +877,33 @@ bool Tr2PainterPool::ReleasePageRef( uint32_t page )
 	}
 	m_pageFree.push_back( page );
 	return true;
+}
+
+// --------------------------------------------------------------------------------------
+// Coarse blocks
+
+uint32_t Tr2PainterPool::AllocateCoarseBlock()
+{
+	if( m_coarseFree.empty() )
+	{
+		return NO_SLOT;
+	}
+	auto block = m_coarseFree.back();
+	m_coarseFree.pop_back();
+	return block;
+}
+
+void Tr2PainterPool::FreeCoarseBlock( uint32_t block )
+{
+	if( block < std::min( m_coarseCapacity, MAX_COARSE_BLOCKS ) )
+	{
+		m_coarseFree.push_back( block );
+	}
+}
+
+void Tr2PainterPool::UploadCoarseBlock( uint32_t block, const uint32_t* corners )
+{
+	Upload( m_coarseBase + block * COARSE_BLOCK_WORDS, COARSE_BLOCK_WORDS, corners );
 }
 
 void Tr2PainterPool::CountDroppedBrick()

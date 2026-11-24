@@ -532,6 +532,12 @@ void EveSpaceObject2::UpdateSyncronous( const EveUpdateContext& updateContext )
 
 	UpdateWorldTransform( time );
 
+	if( m_painter && m_mesh )
+	{
+		// Shaders sample the paint on the mesh's surface, so the painter keeps paint only where the surface passes
+		m_painter->SetSurface( m_mesh->GetGeometryResource(), uint32_t( m_mesh->GetMeshIndex() ) );
+	}
+
 	if( !m_update )
 	{
 		return;
@@ -822,6 +828,8 @@ void EveSpaceObject2::GetDebugOptions( Tr2DebugRendererOptions& options )
 	options.insert( "Locators" );
 	options.insert( "Shield" );
 	options.insert( "ClipSphere" );
+	// Listed whether or not a painter is attached yet, as for the other options
+	Tr2Painter::GetDebugOptions( options );
 
 	for( auto it = m_observers.begin(); it != m_observers.end(); ++it )
 	{
@@ -905,6 +913,12 @@ void EveSpaceObject2::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 		Vector4 sphere;
 		GetBoundingSphere( sphere, BoundingSphereQuery::EVE_BOUNDS_WITH_CHILDREN );
 		renderer.DrawSphere( this, sphere.GetXYZ(), sphere.w, 8, Tr2DebugRenderer::Wireframe, 0xff00ffff );
+	}
+
+	if( m_painter )
+	{
+		// Its shaders sample the painter at the undeformed object-space position, drawn with the world transform
+		m_painter->RenderDebugInfo( renderer, GetRawRoot(), m_worldTransform );
 	}
 
 	if( renderer.HasOption( this, "ClipSphere" ) )

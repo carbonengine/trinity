@@ -16,7 +16,7 @@ BLUE_CLASS_IMPL( Tr2PainterPool );
  * (Painter.fxh), which must agree on it.
  *
  * All paint lives in one StructuredBuffer<uint>, the PainterData shader variable, in words (uints):
- * - Words 0-4, the pool header: where the page, stain, alive, table and brush curve regions start.
+ * - Words 0-5, the pool header: where the page, stain, alive, table, brush curve and coarse regions start.
  * - Page region: pages of 8^3 entries. An entry holds stain slot + 1 in bits 0-15 and alive slot + 1 in bits 16-31.
  * - Stain region: bricks of 8^3 texels, one RGBA8 word per texel (r in the low byte).
  * - Alive region: bricks of 8^3 texels, one word per texel holding the alive state: death time in ticks since the
@@ -25,11 +25,16 @@ BLUE_CLASS_IMPL( Tr2PainterPool );
  * - Table region: one range per painter, found at the painter's buffer index:
  *   - A painter header: origin in object units (3 floats), 1 / texel size in object units (float), top-level table
  *     dimensions (3 uints), and the painter's clock: the current time in ticks since its epoch (float).
- *   - The top-level table, one entry per 8^3 bricks: page index + 1, 0 = nothing painted there.
+ *   - The top-level table, one entry per 8^3 bricks: page index + 1 in bits 0-19 (0 = nothing painted there), and
+ *     coarse block + 1 in bits 20-31 (0 = none).
  * - Brush curve region: MAX_BRUSHES entries of BRUSH_CURVE_WORDS, one per entry of the pool's brush table: its
  *   curve samples per tick (float, (CURVE_SAMPLES - 1) / alive ticks, 0 = no glow) and CURVE_SAMPLES RGBA16F colours,
  *   two words each, evenly spaced from birth (sample 0) to death.
- * Texels within a brick and entries within a page are ordered x fastest, then y, then z.
+ * - Coarse region: blocks of COARSE_BLOCK_WORDS, one per page of a painter that keeps coarse stain: the stain at the
+ *   page's brick corners, (PAGE_BRICKS + 1)^3 RGBA8 words. Neighbouring pages share their faces' corners. Shaders
+ *   fall back to it where a brick has no stain slot.
+ * Texels within a brick, entries within a page and corners within a coarse block are ordered x fastest, then y, then
+ * z.
  */
 namespace Tr2PainterLayout
 {
@@ -43,7 +48,13 @@ constexpr uint32_t PAGE_BRICKS = 8;
 constexpr uint32_t PAGE_ENTRY_COUNT = PAGE_BRICKS * PAGE_BRICKS * PAGE_BRICKS;
 // Slot + 1 is stored in 16 bits of a page entry
 constexpr uint32_t MAX_SLOTS = 0xffff;
-constexpr uint32_t MAX_PAGES = 0xfffff;
+// A top-level table entry holds page index + 1 in its low TOP_PAGE_BITS bits and coarse block + 1 above them
+constexpr uint32_t TOP_PAGE_BITS = 20;
+constexpr uint32_t TOP_PAGE_MASK = ( 1u << TOP_PAGE_BITS ) - 1;
+constexpr uint32_t MAX_PAGES = TOP_PAGE_MASK;
+constexpr uint32_t MAX_COARSE_BLOCKS = ( 1u << ( 32 - TOP_PAGE_BITS ) ) - 1;
+// Brick corners per coarse block axis
+constexpr uint32_t COARSE_CORNERS = PAGE_BRICKS + 1;
 constexpr uint32_t MAX_BRUSHES = 256;
 // Alive state: death time in ticks since the painter epoch (bits 8-31), brush id (bits 0-7)
 constexpr double ALIVE_TICKS_PER_SECOND = 240.0;
@@ -51,7 +62,7 @@ constexpr uint32_t ALIVE_MAX_TICKS = ( 1u << 24 ) - 1;
 constexpr uint32_t NO_SLOT = 0xffffffff;
 
 // Words per block in the buffer
-constexpr uint32_t POOL_HEADER_WORDS = 5;
+constexpr uint32_t POOL_HEADER_WORDS = 6;
 constexpr uint32_t PAGE_WORDS = PAGE_ENTRY_COUNT;
 constexpr uint32_t STAIN_BRICK_WORDS = BRICK_TEXEL_COUNT;
 constexpr uint32_t ALIVE_BRICK_WORDS = BRICK_TEXEL_COUNT;
@@ -63,6 +74,7 @@ constexpr uint32_t CURVE_SAMPLES = 256;
 // Words per brush entry in the brush curve region: samples per tick, then two words per sample
 constexpr uint32_t BRUSH_CURVE_WORDS = 1 + 2 * CURVE_SAMPLES;
 constexpr uint32_t BRUSH_CURVE_REGION_WORDS = MAX_BRUSHES * BRUSH_CURVE_WORDS;
+constexpr uint32_t COARSE_BLOCK_WORDS = COARSE_CORNERS * COARSE_CORNERS * COARSE_CORNERS;
 // Most words the buffer may hold: the structured buffer element limit on D3D11
 constexpr uint64_t MAX_BUFFER_WORDS = uint64_t( 1 ) << 27;
 
@@ -70,6 +82,7 @@ constexpr uint32_t DEFAULT_STAIN_BRICKS = 8192;
 constexpr uint32_t DEFAULT_ALIVE_BRICKS = 1024;
 constexpr uint32_t DEFAULT_PAGES = 1024;
 constexpr uint32_t DEFAULT_TABLE_WORDS = 1u << 20;
+constexpr uint32_t DEFAULT_COARSE_BLOCKS = 0;
 
 inline uint32_t FloatBits( float v )
 {
@@ -100,7 +113,8 @@ private:
 
 /**
  * @brief The process-wide store behind every Tr2Painter: one structured buffer holding every painter's tables, the
- * page pool, the stain and alive brick slots and the brush table's alive curves, and the per-frame work (retiring
+ * page pool, the stain and alive brick slots, the brush table's alive curves and the coarse stain blocks, and the
+ * per-frame work (retiring
  * alive bricks that died, refreshing the curves of brushes that still glow, and uploading what changed). The buffer is
  * the PainterData shader variable in the global variable store; shaders find a painter's part of it through the index
  * the painter's owner puts in its per-object data (see Tr2Painter::GetBufferIndex). Get it with
@@ -147,11 +161,12 @@ public:
 	void UpdateForFrame( uint64_t frameNumber, double now );
 
 	/**
-	 * @brief Sets the capacities of the stain and alive brick slots, the page pool, and the table region (in words,
-	 * shared by every painter's header and top-level table). Fails while any painter holds paint. Painters get new
-	 * table ranges on the next Update.
+	 * @brief Sets the capacities of the stain and alive brick slots, the page pool, the table region (in words,
+	 * shared by every painter's header and top-level table), and the coarse blocks (one per page of a painter that
+	 * keeps coarse stain; 0 = none). Fails while any painter holds paint. Painters get new table ranges on the next
+	 * Update.
 	 */
-	BlueStdResult SetCapacities( uint32_t stainBricks, uint32_t aliveBricks, uint32_t pages, uint32_t tableWords );
+	BlueStdResult SetCapacities( uint32_t stainBricks, uint32_t aliveBricks, uint32_t pages, uint32_t tableWords, uint32_t coarseBlocks );
 
 	/**
 	 * @brief Returns used and capacity counts per pool, upload and eviction counters, and CPU timings: the last
@@ -188,6 +203,13 @@ public:
 	 * @brief Returns the buffer behind the PainterData shader variable.
 	 */
 	ITr2GpuBuffer* GetBuffer() const;
+
+	/**
+	 * @brief Reads the buffer back from the GPU, for debugging: the words shaders read, once queued uploads are sent
+	 * (it sends them first). Stalls until the GPU catches up. Main thread only.
+	 * @return Whether the buffer exists and was read into `words`.
+	 */
+	bool DebugReadBuffer( std::vector<uint32_t>& words );
 
 	// Tr2DeviceResource
 	void ReleaseResources( TriStorage s ) override;
@@ -262,6 +284,16 @@ public:
 	 * @brief Drops a reference and frees the page when none are left. Returns whether the page was freed.
 	 */
 	bool ReleasePageRef( uint32_t page );
+
+	/**
+	 * @brief Allocates a coarse block. Returns NO_SLOT when none is free.
+	 */
+	uint32_t AllocateCoarseBlock();
+	void FreeCoarseBlock( uint32_t block );
+	/**
+	 * @brief Uploads a coarse block's corners (COARSE_BLOCK_WORDS RGBA8 words).
+	 */
+	void UploadCoarseBlock( uint32_t block, const uint32_t* corners );
 
 	/**
 	 * @brief Counts a brick that could not be painted because the page pool was full.
@@ -395,6 +427,7 @@ private:
 	uint32_t m_aliveCapacity = Tr2PainterLayout::DEFAULT_ALIVE_BRICKS;
 	uint32_t m_pageCapacity = Tr2PainterLayout::DEFAULT_PAGES;
 	uint32_t m_tableCapacity = Tr2PainterLayout::DEFAULT_TABLE_WORDS;
+	uint32_t m_coarseCapacity = Tr2PainterLayout::DEFAULT_COARSE_BLOCKS;
 
 	// First word of each region, and the buffer's size, in words
 	uint32_t m_pageBase = 0;
@@ -402,7 +435,11 @@ private:
 	uint32_t m_aliveBase = 0;
 	uint32_t m_tableBase = 0;
 	uint32_t m_curveBase = 0;
+	uint32_t m_coarseBase = 0;
 	uint32_t m_bufferWords = 0;
+
+	// Free coarse blocks
+	std::vector<uint32_t> m_coarseFree;
 
 	// Brush table: alive texels hold an entry as their brush id
 	std::vector<BrushEntry> m_brushEntries;

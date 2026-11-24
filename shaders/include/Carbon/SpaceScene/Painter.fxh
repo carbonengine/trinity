@@ -10,11 +10,11 @@
 // binding: PainterData is registered by the engine.
 //
 // Layout of PainterData, in words (must match Tr2PainterLayout in trinity/Tr2PainterPool.h):
-// - Words 0-4: first word of the page, stain, alive, table and brush curve regions.
+// - Words 0-5: first word of the page, stain, alive, table, brush curve and coarse regions.
 // - At the painter index: origin in object units (3 floats), 1 / texel size in object units (float),
 //   top-level table dimensions (3 uints), and the painter's clock: now in ticks since its epoch (float).
-// - Then the top-level table: one entry per 8^3 bricks, 0 = nothing painted there, otherwise page
-//   index + 1.
+// - Then the top-level table: one entry per 8^3 bricks, page index + 1 in bits 0-19 (0 = nothing
+//   painted there) and coarse block + 1 in bits 20-31 (0 = none).
 // - Paint lives in bricks of 8^3 texels. Neighbouring bricks share faces, so a brick spans 7 texel
 //   intervals and brick b covers texels 7b to 7b + 7 along each axis.
 // - Pages hold 8^3 entries, page n at pageBase + 512 n. An entry holds stain slot + 1 in bits 0-15 and
@@ -25,7 +25,10 @@
 // - Brush b's curve at curveBase + PAINTER_BRUSH_CURVE_WORDS b, shared by every painter: samples per
 //   tick (float, 0 = no glow), then PAINTER_CURVE_SAMPLES RGBA16F colours (two words each) from birth
 //   to death.
-// - Texels in a brick and entries in a page go x fastest, then y, then z.
+// - Coarse block c at coarseBase + PAINTER_COARSE_BLOCK_WORDS c: the stain at the page's brick corners,
+//   9^3 RGBA8 words; corner i of a page axis is texel 7 i of it. Where a brick has no stain slot, its
+//   stain is the trilinear blend of its 8 corners.
+// - Texels in a brick, entries in a page and corners in a coarse block go x fastest, then y, then z.
 
 StructuredBuffer<uint> PainterData <bool AutoRegister = true;>;
 
@@ -33,6 +36,11 @@ StructuredBuffer<uint> PainterData <bool AutoRegister = true;>;
 static const uint PAINTER_CURVE_SAMPLES = 256;
 // Words per brush curve (Tr2PainterLayout::BRUSH_CURVE_WORDS)
 static const uint PAINTER_BRUSH_CURVE_WORDS = 1 + 2 * PAINTER_CURVE_SAMPLES;
+// Brick corners per coarse block axis (Tr2PainterLayout::COARSE_CORNERS)
+static const uint PAINTER_COARSE_CORNERS = 9;
+static const uint PAINTER_COARSE_BLOCK_WORDS = PAINTER_COARSE_CORNERS * PAINTER_COARSE_CORNERS * PAINTER_COARSE_CORNERS;
+// Bits of a top-level table entry holding page index + 1 (Tr2PainterLayout::TOP_PAGE_BITS)
+static const uint PAINTER_TOP_PAGE_BITS = 20;
 
 struct PainterSample
 {
@@ -76,8 +84,10 @@ float4 _PainterDecodeAlive( uint state, float clock, uint curveBase )
 // Samples both layers at an object-space position, filtered trilinearly within the brick. Use the
 // undisplaced position, or paint drifts with the displacement. Returns zeros where nothing is painted,
 // and reads nothing when painterIndex is 0. Costs the header and two index loads, then 8 loads where
-// the position has stain paint, and where it has alive paint the clock, the curve region's start, and
-// per texel its state and, if alive, its brush's samples per tick and one curve sample (two words).
+// the position has stain paint (or, where its brick's stain was evicted and the painter keeps coarse
+// stain, the coarse region's start and 8 corners), and where it has alive paint the clock, the curve
+// region's start, and per texel its state and, if alive, its brush's samples per tick and one curve
+// sample (two words).
 PainterSample PainterSampleVolume( uint painterIndex, float3 posObj )
 {
     PainterSample result;
@@ -106,14 +116,16 @@ PainterSample PainterSampleVolume( uint painterIndex, float3 posObj )
         return result;
     }
     uint topStart = painterIndex + 8;
-    uint page = PainterData[topStart + top.x + topDimensions.x * ( top.y + topDimensions.y * top.z )];
+    uint topEntry = PainterData[topStart + top.x + topDimensions.x * ( top.y + topDimensions.y * top.z )];
+    uint page = topEntry & ( ( 1u << PAINTER_TOP_PAGE_BITS ) - 1 );
+    uint coarse = topEntry >> PAINTER_TOP_PAGE_BITS;
     if( page == 0 )
     {
         return result;
     }
     uint3 inPage = brick % 8;
     uint entry = PainterData[PainterData[0] + ( page - 1 ) * 512 + inPage.x + 8 * ( inPage.y + 8 * inPage.z )];
-    if( entry == 0 )
+    if( entry == 0 && coarse == 0 )
     {
         return result;
     }
@@ -150,6 +162,22 @@ PainterSample PainterSampleVolume( uint painterIndex, float3 posObj )
         if( aliveSlot != 0 )
         {
             result.alive += weight * _PainterDecodeAlive( PainterData[aliveStart + texel], clock, curveBase );
+        }
+    }
+
+    if( stainSlot == 0 && coarse != 0 )
+    {
+        // The brick's stain was evicted (or never painted): blend the coarse stain at its 8 corners
+        uint coarseStart = PainterData[5] + ( coarse - 1 ) * PAINTER_COARSE_BLOCK_WORDS;
+        float3 coarseFraction = saturate( local / 7.0 );
+        [unroll]
+        for( uint corner = 0; corner < 8; ++corner )
+        {
+            uint3 offset = uint3( corner & 1, ( corner >> 1 ) & 1, corner >> 2 );
+            float3 weights = lerp( 1.0 - coarseFraction, coarseFraction, float3( offset ) );
+            uint3 coord = inPage + offset;
+            uint index = coord.x + PAINTER_COARSE_CORNERS * ( coord.y + PAINTER_COARSE_CORNERS * coord.z );
+            result.stain += weights.x * weights.y * weights.z * _PainterUnpackStain( PainterData[coarseStart + index] );
         }
     }
     return result;
