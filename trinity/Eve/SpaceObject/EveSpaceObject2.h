@@ -149,6 +149,16 @@ struct EveSpaceObjectPSData
 	// How much of the paint shows by the object's size on screen (Tr2Painter::GetScreenFade); shaders multiply by it
 	float painterFade = 1.0f;
 	uint32_t painterPadding[2] = { 0, 0 };
+
+	/**
+	 * @brief Sets what shaders sample of the object's painter: its buffer index (0 for none) and fade. Where the paint
+	 * has faded out the index is 0, so shaders read nothing.
+	 */
+	void SetPainter( uint32_t bufferIndex, float fade )
+	{
+		painterIndex = fade > 0.0f ? bufferIndex : 0;
+		painterFade = fade;
+	}
 };
 
 struct EveSpacePerObjectData

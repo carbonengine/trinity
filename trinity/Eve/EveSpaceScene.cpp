@@ -27,7 +27,7 @@
 #include "EveDistanceField.h"
 #include "Renderable/EveSceneStaticParticles.h"
 #include "Shader/Utils/Tr2DataTextureManager.h"
-#include "Tr2PainterPool.h"
+#include "Painter/Tr2PainterPool.h"
 #include "Shader/Tr2ShaderBuffer.h"
 #include "Particle/Tr2GpuParticleSystem.h"
 #include "ITr2TextureProvider.h"

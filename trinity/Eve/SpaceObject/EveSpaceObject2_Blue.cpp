@@ -8,7 +8,7 @@
 #include "Utilities/MatrixUtils.h"
 #include "Eve/SpaceObject/Utils/EveLocator2.h"
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
-#include "Tr2Painter.h"
+#include "Painter/Tr2Painter.h"
 
 BLUE_DEFINE_INTERFACE( IEveSpaceObjectChild );
 BLUE_DEFINE_INTERFACE( IEveSpaceObject2 );

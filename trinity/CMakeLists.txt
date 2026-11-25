@@ -923,6 +923,29 @@ set(_SOURCES
     Lights/Tr2TexturedPointLight.cpp
     Lights/Tr2TexturedPointLight.h
     Lights/Tr2TexturedPointLight_Blue.cpp
+    Painter/Tr2Painter.cpp
+    Painter/Tr2Painter.h
+    Painter/Tr2Painter_Blue.cpp
+    Painter/Tr2PainterBrush.cpp
+    Painter/Tr2PainterBrush.h
+    Painter/Tr2PainterBrush_Blue.cpp
+    Painter/Tr2PainterCoarseStain.cpp
+    Painter/Tr2PainterCoarseStain.h
+    Painter/Tr2PainterDebug.cpp
+    Painter/Tr2PainterFootprint.cpp
+    Painter/Tr2PainterFootprint.h
+    Painter/Tr2PainterLayout.h
+    Painter/Tr2PainterPool.cpp
+    Painter/Tr2PainterPool.h
+    Painter/Tr2PainterPool_Blue.cpp
+    Painter/Tr2PainterSlotPool.cpp
+    Painter/Tr2PainterSlotPool.h
+    Painter/Tr2PainterSurface.cpp
+    Painter/Tr2PainterSurface.h
+    Painter/Tr2PainterSurfaceList.cpp
+    Painter/Tr2PainterSurfaceList.h
+    Painter/Tr2PainterTable.cpp
+    Painter/Tr2PainterTable.h
     Raytracing/Tr2RaytracingGeometry.cpp
     Raytracing/Tr2RaytracingGeometry.h
     Raytracing/Tr2RaytracingGeometry_Blue.cpp
@@ -1621,15 +1644,6 @@ set(_SOURCES
     Tr2Model.cpp
     Tr2Model.h
     Tr2Model_Blue.cpp
-    Tr2Painter.cpp
-    Tr2Painter.h
-    Tr2Painter_Blue.cpp
-    Tr2PainterBrush.cpp
-    Tr2PainterBrush.h
-    Tr2PainterBrush_Blue.cpp
-    Tr2PainterPool.cpp
-    Tr2PainterPool.h
-    Tr2PainterPool_Blue.cpp
     Tr2PerObjectData.cpp
     Tr2PerObjectData.h
     Tr2PersistentPerObjectData.h

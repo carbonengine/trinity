@@ -2,7 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveEffectRoot2.h"
-#include "Tr2Painter.h"
+#include "Painter/Tr2Painter.h"
 
 BLUE_DEFINE( EveEffectRoot2 );
 

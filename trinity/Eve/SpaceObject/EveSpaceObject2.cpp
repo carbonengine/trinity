@@ -23,7 +23,7 @@
 #include "Tr2MeshBase.h"
 #include "Tr2GrannyAnimation.h"
 #include "Tr2BindingVector3.h"
-#include "Tr2Painter.h"
+#include "Painter/Tr2Painter.h"
 #include "Eve/EveUpdateContext.h"
 #include "Shader/Tr2Effect.h"
 #include "Utils/EveCustomMask.h"
@@ -217,7 +217,7 @@ EveSpaceObject2::EveSpaceObject2( IRoot* lockobj ) :
 
 	memset( &m_psData, 0, sizeof( EveSpaceObjectPSData ) );
 	memset( &m_vsData, 0, sizeof( EveSpaceObjectVSData ) );
-	m_psData.painterFade = 1.0f;
+	m_psData.SetPainter( 0, 1.0f );
 
 	m_controllers.SetNotify( this );
 	m_lights.SetNotify( this );
@@ -697,7 +697,7 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 	// The painter pool updates before objects do, so this is the index for this frame's paint. Each view's
 	// UpdateVisibility passes it on, or 0 where the paint has faded out; until then the last visible view's fade holds.
 	m_painterBufferIndex = m_painter ? m_painter->GetBufferIndex() : 0;
-	m_psData.painterIndex = m_psData.painterFade > 0.0f ? m_painterBufferIndex : 0;
+	m_psData.SetPainter( m_painterBufferIndex, m_psData.painterFade );
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -1446,8 +1446,7 @@ void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateCon
 	// The paint is on the object's own mesh, so its size decides; meshless or unsized objects use their bounds
 	float diameter = meshSized ? m_estimatedPixelDiameter : m_estimatedPixelDiameterWithChildren;
 	float fade = Tr2Painter::GetScreenFade( diameter, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
-	m_psData.painterFade = fade;
-	m_psData.painterIndex = fade > 0.0f ? m_painterBufferIndex : 0;
+	m_psData.SetPainter( m_painterBufferIndex, fade );
 	m_painter->ReportVisibility( fade > 0.0f );
 }
 
