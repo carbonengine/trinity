@@ -144,6 +144,8 @@ public:
 		Tr2RenderContext& renderContext );
 	void RunLensflareOcclusionQueries( const Tr2TextureAL& depthMap, Tr2RenderContext& renderContext );
 	void RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& customStencil, const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext, const BlueSharedString& techniqueName = BlueSharedString( "Depth" ), bool includeGBufferBatches = true );
+	// Pixel shader visualizers draw the G-buffer batches in the main pass instead of the G-buffer pass
+	bool IsPixelShaderVisualizerActive() const;
 	void RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, const Tr2TextureAL& velocityMap, const Tr2TextureAL& colorMap, uint32_t colorMapSlice, const Tr2TextureAL& customStencil, const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
 
 	bool RenderBackgroundPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& distortionMap, const Tr2TextureAL& velocityMap, const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
@@ -375,6 +377,7 @@ public:
 
 	// Batch rendering
 	void RenderOpaqueBatches( BatchMap& batches, Tr2RenderContext& renderContext );
+	void RenderVisualizedGBufferBatches( Tr2RenderContext& renderContext );
 	void RenderTransparentBatches( BatchMap& batches, Tr2RenderContext& renderContext );
 	void RenderTransparentBatches2( BatchMap& batches, Tr2RenderContext& renderContext, bool pass );
 	bool RenderDistortionBatches( BatchMap& batches, const Tr2TextureAL& distortionMap, const Tr2TextureAL& depthMap, Tr2RenderContext& renderContext );

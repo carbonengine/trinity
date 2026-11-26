@@ -845,7 +845,8 @@ void Tr2RenderContextBase::RenderBatchesWithOverride( ITriRenderBatchAccumulator
 
 		m_esm.ApplyStandardStates( batch.m_renderingMode );
 
-		uint32_t passCount = overrideShader->GetPassCount( technique );
+		// the override effect has a single technique
+		uint32_t passCount = overrideShader->GetPassCount( 0 );
 		for( uint32_t passIx = 0; passIx < passCount; ++passIx )
 		{
 			D3DPERF_EVENT1( L"Pass %i", passIx );

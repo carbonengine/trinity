@@ -1232,6 +1232,30 @@ void EveSpaceScene::RenderOpaqueBatches( BatchMap& batches, Tr2RenderContext& re
 	}
 }
 
+bool EveSpaceScene::IsPixelShaderVisualizerActive() const
+{
+	return m_visualizeMethod != VM_NONE && m_visualizerEffects[m_visualizeMethod].type == VisualizerEffect::PIXEL_SHADER_REPLACEMENT;
+}
+
+// --------------------------------------------------------------------------------------
+// Description:
+//   A pixel shader visualizer skips the G-buffer pass, so the G-buffer batches are drawn
+//   in the main pass with the GBuffer technique's vertex shader and the visualizer's
+//   pixel shader and states.
+// --------------------------------------------------------------------------------------
+void EveSpaceScene::RenderVisualizedGBufferBatches( Tr2RenderContext& renderContext )
+{
+	if( !IsPixelShaderVisualizerActive() )
+	{
+		return;
+	}
+	auto& visualizerEffect = m_visualizerEffects[m_visualizeMethod];
+	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	renderContext.RenderBatchesWithOverride( m_gBufferBatches[TRIBATCHTYPE_OPAQUE], visualizerEffect.effect, GBufferTechnique() );
+	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
+	renderContext.RenderBatchesWithOverride( m_gBufferBatches[TRIBATCHTYPE_DECAL], visualizerEffect.effect, GBufferTechnique() );
+}
+
 // --------------------------------------------------------------------------------------
 // Description:
 //   Renders additive and transparent batches from the provided BatchMap.
@@ -1597,18 +1621,9 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Render
 
 	FinalizeBatches( m_primaryBatches );
 
-	// Pixel shader visualizers replace the forward shader, so everything goes to the forward lists
-	const bool pixelShaderReplaced = m_visualizeMethod != VM_NONE && m_visualizerEffects[m_visualizeMethod].type == VisualizerEffect::PIXEL_SHADER_REPLACEMENT;
 	for( auto& [type, batches] : m_gBufferBatches )
 	{
-		if( pixelShaderReplaced || !view.gBuffer )
-		{
-			MoveAllBatches( *m_primaryBatches[type], *m_forwardBatches[type] );
-		}
-		else
-		{
-			PartitionByTechnique( *m_primaryBatches[type], GBufferTechnique(), *batches, *m_forwardBatches[type] );
-		}
+		PartitionByTechnique( *m_primaryBatches[type], GBufferTechnique(), *batches, *m_forwardBatches[type] );
 		if( view.reason == TR2RENDERREASON_NORMAL )
 		{
 			CCP_STATS_ADD( gBufferBatches, batches->GetBatchCount() );
@@ -2761,12 +2776,14 @@ bool EveSpaceScene::RenderMainPass(
 				Tr2PushPopRT rt( velocityMap, renderContext, 1 );
 				renderContext.RenderPassHint( { Tr2LoadAction::LOAD, Tr2StoreAction::STORE }, { m_velocityMapDirty ? Tr2LoadAction::LOAD : Tr2LoadAction::CLEAR, Tr2StoreAction::STORE }, { Tr2LoadAction::LOAD, Tr2StoreAction::STORE } );
 				RenderOpaqueBatches( m_forwardBatches, renderContext );
+				RenderVisualizedGBufferBatches( renderContext );
 				m_velocityMapDirty = true;
 			}
 			else
 			{
 				renderContext.RenderPassHint( { Tr2LoadAction::LOAD, Tr2StoreAction::STORE }, { Tr2LoadAction::LOAD, Tr2StoreAction::DONT_CARE } );
 				RenderOpaqueBatches( m_forwardBatches, renderContext );
+				RenderVisualizedGBufferBatches( renderContext );
 			}
 		}
 	}

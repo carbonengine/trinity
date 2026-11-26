@@ -734,8 +734,8 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 	distortionMap = {};
 
 	const bool renderMainPass = m_scene->m_display && m_mainPassRenderingEnabled;
-	const bool renderGBufferPass = renderMainPass && view.scene.gBuffer;
-	Tr2GpuResourcePool::Texture normalMap = view.scene.gBuffer ? GetNormalMap( renderSize, outputs ) : GetNormalMapIfNeeded( renderSize, outputs, view.features );
+	const bool renderGBufferPass = renderMainPass && !m_scene->IsPixelShaderVisualizerActive();
+	Tr2GpuResourcePool::Texture normalMap = GetNormalMap( renderSize, outputs );
 	targets.customStencil = GetCustomStencilMapIfNeeded( renderSize, outputs, view.features );
 	// The G-buffer pass writes depth, normals and outline ids for its own batches; the depth
 	// pass only draws them when there is no G-buffer pass
@@ -1007,23 +1007,6 @@ Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetNormalMap( const Textu
 	SetNamedOutput( outputs, "NormalMap", texture );
 	SetNamedOutput( outputs, "GBuffer1", texture );
 	return texture;
-}
-
-Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetNormalMapIfNeeded( const TextureSize2D& size, const Span<TempOutput>& outputs, const Features& featureSet )
-{
-	// SSAO and raytraced shadows read the normal map
-	const bool needsNormalMap = ( featureSet.ssao && m_settings.aoQuality != AmbientOcclusionQuality::Disabled ) || ( featureSet.raytracedShadows && m_settings.shadowQuality == ShadowQuality::SHADOW_RAYTRACED );
-	auto namedOutput = FindNamedOutput( outputs, "NormalMap" );
-	if( ( needsNormalMap && Tr2Renderer::GetShaderModel() != TR2SM_3_0_LO ) || m_settings.forceNormalMap || namedOutput )
-	{
-		auto texture = m_gpuResourcePool.GetTempTexture( "normalMap", size, ImageIO::PIXEL_FORMAT_R10G10B10A2_UNORM, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
-		if( namedOutput )
-		{
-			namedOutput->texture = texture;
-		}
-		return texture;
-	}
-	return {};
 }
 
 Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetCustomStencilMapIfNeeded( const TextureSize2D& size, const Span<TempOutput>& outputs, const Features& featureSet )

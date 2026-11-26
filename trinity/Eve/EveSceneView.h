@@ -43,9 +43,6 @@ struct ViewInfo
 	bool subsurfaceScattering = false;
 	bool gpuParticles = false;
 	bool lensflares = false;
-	// Batches with a GBuffer technique go to the G-buffer and lighting passes. Otherwise
-	// everything is drawn forward.
-	bool gBuffer = false;
 	// The view's lights in the Tr2LightManager, set by the render driver once the light
 	// manager has the frame's views. Without it the view has no dynamic lights.
 	Tr2LightManager::View* lightView = nullptr;
