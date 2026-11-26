@@ -96,7 +96,11 @@ Tr2ImpostorManager::Tr2ImpostorManager() :
 	m_atlasDirty( true )
 {
 	m_rt.CreateInstance();
-	m_itemRt.CreateInstance();
+	m_item.color.CreateInstance();
+	m_item.albedo.CreateInstance();
+	m_item.specular.CreateInstance();
+	m_item.normal.CreateInstance();
+	m_item.parameters.CreateInstance();
 	m_ds.CreateInstance();
 
 	Tr2Variable altas( "ImposterAtlasMap", m_rt );
@@ -162,8 +166,12 @@ void Tr2ImpostorManager::ReleaseResources( TriStorage )
 bool Tr2ImpostorManager::OnPrepareResources()
 {
 	m_rt->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM );
-	m_itemRt->Create( uint32_t( m_itemWidth * m_maxUpdates ), m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM );
-	m_ds->Create( uint32_t( m_itemWidth * m_maxUpdates ), m_itemHeight, Tr2Renderer::GetShaderModel() >= TR2SM_3_0_DEPTH ? Tr2RenderContextEnum::DSFMT_READABLE : Tr2RenderContextEnum::DSFMT_D24S8, 1, 0 );
+	m_item.color->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM );
+	m_item.albedo->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
+	m_item.specular->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
+	m_item.normal->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R10G10B10A2_UNORM );
+	m_item.parameters->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM );
+	m_ds->Create( m_itemWidth, m_itemHeight, Tr2Renderer::GetShaderModel() >= TR2SM_3_0_DEPTH ? Tr2RenderContextEnum::DSFMT_READABLE : Tr2RenderContextEnum::DSFMT_D24S8, 1, 0 );
 	m_atlasDirty = true;
 	return true;
 }
@@ -397,75 +405,72 @@ void Tr2ImpostorManager::BeginUpdateAtlas( Tr2RenderContext& renderContext )
 		renderContext.m_esm.PopDepthStencilBuffer();
 		m_atlasDirty = false;
 	}
-
-	renderContext.m_esm.PushRenderTarget( *m_itemRt );
-	renderContext.m_esm.PushDepthStencilBuffer( *m_ds );
-
-	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET | Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0, 0.f );
 }
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Finishes re-rendering of impostor billboards. Should be called before any
-//   EndImpostorUpdate. Copies updated impostor images to the atlas.
+//   Finishes re-rendering of impostor billboards. Should be called after the last
+//   EndImpostorUpdate.
 // Arguments:
 //   renderContext - Current render context
 // --------------------------------------------------------------------------------------
-void Tr2ImpostorManager::EndUpdateAtlas( Tr2RenderContext& renderContext )
+void Tr2ImpostorManager::EndUpdateAtlas( Tr2RenderContext& )
 {
 	if( !m_rt || !m_rt->IsValid() || m_renderQueue.empty() )
 	{
 		return;
 	}
 
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopRenderTarget();
-
-	for( size_t i = 0; i < m_renderQueue.size(); ++i )
+	for( auto object : m_renderQueue )
 	{
-		auto impostor = m_objects.find( m_renderQueue[i] );
-
+		auto impostor = m_objects.find( object );
 		impostor->second.oldHash = impostor->second.hash;
-
-		auto x = uint32_t( float( impostor->second.texcoord.x ) * m_width );
-		auto y = uint32_t( float( impostor->second.texcoord.y ) * m_height );
-		Tr2TextureSubresource dst( 0 );
-		dst.SetRect( x, y, x + m_itemWidth, y + m_itemHeight );
-		Tr2TextureSubresource src( 0 );
-		src.SetRect( uint32_t( i ) * m_itemWidth, 0, uint32_t( i + 1 ) * m_itemWidth, m_itemHeight );
-
-		m_rt->GetRenderTarget().CopySubresourceRegion( dst, *m_itemRt, src, renderContext );
 	}
 }
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Sets up rendering of an impostor.
+//   Sets up rendering of an impostor. The caller renders it into the item targets
+//   (GetItemTargets, GetItemDepthStencil).
 // Arguments:
 //   index - Impostor index in the rendering queue
 //   renderContext - Current render context
 // Return Value:
 //   Impostor object at the given index
 // --------------------------------------------------------------------------------------
-ITr2ImpostorSource* Tr2ImpostorManager::BeginImpostorUpdate( size_t index, Tr2RenderContext& renderContext )
+ITr2ImpostorSource* Tr2ImpostorManager::BeginImpostorUpdate( size_t index, Tr2RenderContext& )
 {
 	if( !m_rt || !m_rt->IsValid() || index > m_renderQueue.size() )
 	{
 		return nullptr;
 	}
-	renderContext.m_esm.SetViewport( m_itemWidth, m_itemHeight, uint32_t( index ) * m_itemWidth, 0, 0.f, 1.f );
 	return m_renderQueue[index];
 }
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Finishes rendering of an impostor, currently unused.
+//   Finishes rendering of an impostor: copies the item colour target into the
+//   impostor's place in the atlas. The item colour target must not be bound.
 // Arguments:
 //   index - Impostor index in the rendering queue
 //   renderContext - Current render context
 // --------------------------------------------------------------------------------------
-void Tr2ImpostorManager::EndImpostorUpdate( size_t, Tr2RenderContext& )
+void Tr2ImpostorManager::EndImpostorUpdate( size_t index, Tr2RenderContext& renderContext )
 {
+	if( !m_rt || !m_rt->IsValid() || index >= m_renderQueue.size() )
+	{
+		return;
+	}
+	const Impostor& impostor = m_objects.find( m_renderQueue[index] )->second;
+
+	auto x = uint32_t( float( impostor.texcoord.x ) * m_width );
+	auto y = uint32_t( float( impostor.texcoord.y ) * m_height );
+	Tr2TextureSubresource dst( 0 );
+	dst.SetRect( x, y, x + m_itemWidth, y + m_itemHeight );
+	Tr2TextureSubresource src( 0 );
+	src.SetRect( 0, 0, m_itemWidth, m_itemHeight );
+
+	m_rt->GetRenderTarget().CopySubresourceRegion( dst, *m_item.color, src, renderContext );
 }
 
 // --------------------------------------------------------------------------------------
@@ -488,4 +493,9 @@ size_t Tr2ImpostorManager::GetImpostorCount() const
 Tr2DepthStencil* Tr2ImpostorManager::GetItemDepthStencil() const
 {
 	return m_ds;
+}
+
+const Tr2ImpostorManager::ItemTargets& Tr2ImpostorManager::GetItemTargets() const
+{
+	return m_item;
 }

@@ -98,6 +98,17 @@ public:
 
 	Tr2DepthStencil* GetItemDepthStencil() const;
 
+	// The billboard's colour and G-buffer targets, all of the billboard size
+	struct ItemTargets
+	{
+		Tr2RenderTargetPtr color;
+		Tr2RenderTargetPtr albedo;
+		Tr2RenderTargetPtr specular;
+		Tr2RenderTargetPtr normal;
+		Tr2RenderTargetPtr parameters;
+	};
+	const ItemTargets& GetItemTargets() const;
+
 	size_t GetImpostorCount() const;
 
 private:
@@ -149,8 +160,8 @@ private:
 
 	// Atlas render target
 	Tr2RenderTargetPtr m_rt;
-	// Billboard render target
-	Tr2RenderTargetPtr m_itemRt;
+	// Billboard render targets
+	ItemTargets m_item;
 	// Billboard depth buffer
 	Tr2DepthStencilPtr m_ds;
 

@@ -31,6 +31,7 @@
 #include "Particle/Tr2GpuParticleSystem.h"
 #include "ITr2TextureProvider.h"
 #include "Tr2ImpostorManager.h"
+#include "Tr2DeferredLighting.h"
 #include "Tr2DebugRenderer.h"
 #include "EveEffectRoot2.h"
 #include "Tr2ReflectionProbe.h"
@@ -1427,7 +1428,7 @@ void EveSpaceScene::BeginFrame( Tr2RenderContext& renderContext )
 //   Per-view setup: lighting values, states, and frustum dependent gathering of batches.
 //   Called for the main view and for each reflection face, after BeginFrame.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext )
+void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -1451,7 +1452,7 @@ void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2RenderCont
 	renderContext.m_esm.BeginManagedRendering( view.cullMode );
 	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
-	GatherBatches( view, renderContext );
+	GatherBatches( view, deferredLighting, renderContext );
 
 	// reflection views use the reflection shadow map, which is not raytraced
 	if( !view.IsReflection() && m_shadowQuality == ShadowQuality::SHADOW_RAYTRACED && m_enableShadows )
@@ -1565,7 +1566,7 @@ void EveSpaceScene::PrepareLensflares()
 // Description:
 //   Gather all batches into the m_primaryBatches BatchMap.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext )
+void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -1597,7 +1598,7 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Render
 
 	if( view.sceneObjects )
 	{
-		GatherSceneObjectRenderables( allObjects, renderables, renderContext );
+		GatherSceneObjectRenderables( allObjects, renderables, deferredLighting, renderContext );
 	}
 	else if( gatherObjects )
 	{
@@ -1639,7 +1640,7 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Render
 //   Gather the renderables of the scene's objects, camera attachments and static
 //   particles, updating the impostors on the way.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2RenderContext& renderContext )
+void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
 {
 	const Matrix& identity = IdentityMatrix();
 
@@ -1685,7 +1686,7 @@ void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>
 	if( impostorManager )
 	{
 		impostorManager->EndUpdate();
-		UpdateImpostors( renderContext );
+		UpdateImpostors( deferredLighting, renderContext );
 	}
 
 	for( auto it = m_staticParticles.begin(); it != m_staticParticles.end(); ++it )
@@ -1759,7 +1760,7 @@ void EveSpaceScene::PrepareRaytracedShadows( const Tr2LightManager::View* lightV
 	m_rtManager->GetGeometry().EndSceneUpdate( renderContext, i, shaderTableDescs, pipelineManagers );
 }
 
-void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
+void EveSpaceScene::UpdateImpostors( Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
 {
 	if( !m_impostorManager || m_impostorManager->GetRenderQueueLength() == 0 )
 	{
@@ -1815,6 +1816,9 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 	Vector3 eye = Tr2Renderer::GetInverseViewTransform().GetTranslation();
 	Vector3 up = TransformNormal( Vector3( 0, 1, 0 ), Tr2Renderer::GetInverseViewTransform() );
 
+	const Tr2ImpostorManager::ItemTargets& item = m_impostorManager->GetItemTargets();
+	const Tr2TextureAL& itemDepth = *m_impostorManager->GetItemDepthStencil();
+
 	for( size_t i = 0; i < m_impostorManager->GetRenderQueueLength(); ++i )
 	{
 		GPU_REGION( renderContext, "Impostor Update" );
@@ -1841,28 +1845,47 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 		TriFrustum frustum;
 		frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &Tr2Renderer::GetProjectionTransform(), fakeViewport );
 
-		PopulatePerFramePSData( m_perFramePS, renderContext );
-		PopulatePerFrameVSData( m_perFrameVS, renderContext );
-		m_perFrameVS.FogFactors.z = 0;
-		ApplyPerFrameData( renderContext );
+		{
+			// each billboard has its own full size targets, so the lighting pass reconstructs
+			// positions from the billboard's projection
+			Tr2PushPopRT colorTarget( *item.color, renderContext );
+			renderContext.m_esm.PushDepthStencilBuffer( itemDepth );
+			renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET | Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0, 0.f );
 
-		spaceObject->GetImpostorBatches( frustum, m_primaryBatches );
-		FinalizeBatches( m_primaryBatches );
+			PopulatePerFramePSData( m_perFramePS, renderContext );
+			PopulatePerFrameVSData( m_perFrameVS, renderContext );
+			m_perFrameVS.FogFactors.z = 0;
+			ApplyPerFrameData( renderContext );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_OPAQUE] );
+			spaceObject->GetImpostorBatches( frustum, m_primaryBatches );
+			FinalizeBatches( m_primaryBatches );
+			// decals are not drawn into impostors
+			PartitionByTechnique( *m_primaryBatches[TRIBATCHTYPE_OPAQUE], GBufferTechnique(), *m_gBufferBatches[TRIBATCHTYPE_OPAQUE], *m_forwardBatches[TRIBATCHTYPE_OPAQUE] );
 
-		renderContext.SetReadOnlyDepth( true );
+			DrawGBufferBatches( itemDepth, *item.albedo, *item.specular, *item.normal, *item.parameters, Tr2TextureAL(), *item.color, 0, Tr2TextureAL(), renderContext );
+			GlobalStore().RegisterVariable( "DepthMap", itemDepth );
+			ApplyPerFrameData( renderContext );
+			deferredLighting.Render( *item.color, 0, itemDepth, *item.albedo, *item.specular, *item.normal, *item.parameters, renderContext );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_TRANSPARENT] );
+			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+			renderContext.RenderBatches( m_forwardBatches[TRIBATCHTYPE_OPAQUE] );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_ADDITIVE] );
+			renderContext.SetReadOnlyDepth( true );
 
-		renderContext.SetReadOnlyDepth( false );
+			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+			renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_TRANSPARENT] );
 
-		ClearBatches( m_primaryBatches );
+			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+			renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_ADDITIVE] );
+
+			renderContext.SetReadOnlyDepth( false );
+
+			ClearBatches( m_primaryBatches );
+			m_gBufferBatches[TRIBATCHTYPE_OPAQUE]->Clear();
+			m_forwardBatches[TRIBATCHTYPE_OPAQUE]->Clear();
+
+			renderContext.m_esm.PopDepthStencilBuffer();
+		}
 
 		m_impostorManager->EndImpostorUpdate( i, renderContext );
 	}
@@ -2341,38 +2364,47 @@ void EveSpaceScene::RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2Te
 	{
 		renderContext.AddGpuMarker( __FUNCTION__ );
 		GPU_REGION( renderContext, "G-Buffer Pass" );
-
-		Tr2PushPopRT albedoTarget( albedoMap, renderContext, 0 );
-		Tr2PushPopRT normalTarget( normalMap, renderContext, 1 );
-		Tr2PushPopRT parametersTarget( parametersMap, renderContext, 2 );
-		Tr2PushPopRT velocityTarget( velocityMap, renderContext, 3 );
-		Tr2PushPopRT emissiveTarget( colorMap, renderContext, 4, colorMapSlice );
-		Tr2PushPopRT specularTarget( specularMap, renderContext, 5 );
-		renderContext.m_esm.SetDepthStencilBuffer( depthMap );
-
-		renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 0 );
-		renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 2 );
-		renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 5 );
-		if( velocityMap.IsValid() && !m_velocityMapDirty )
-		{
-			renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 3 );
-		}
-
-		ApplyPerFrameData( renderContext );
-
-		{
-			Tr2PushPopRT outlineTarget( customStencil, renderContext, 6 );
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-			renderContext.RenderBatches( m_gBufferBatches[TRIBATCHTYPE_OPAQUE], GBufferTechnique() );
-		}
-		renderContext.SetReadOnlyDepth( true );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
-		renderContext.RenderBatches( m_gBufferBatches[TRIBATCHTYPE_DECAL], GBufferTechnique() );
-		renderContext.SetReadOnlyDepth( false );
-
-		m_velocityMapDirty = m_velocityMapDirty || velocityMap.IsValid();
+		DrawGBufferBatches( depthMap, albedoMap, specularMap, normalMap, parametersMap, velocityMap, colorMap, colorMapSlice, customStencil, renderContext );
 	}
 	renderContext.m_esm.EndManagedRendering();
+}
+
+// --------------------------------------------------------------------------------------
+// Description:
+//   Binds the G-buffer targets and draws the G-buffer batches into them, see
+//   RenderGBufferPass. Also used for impostor billboards.
+// --------------------------------------------------------------------------------------
+void EveSpaceScene::DrawGBufferBatches( const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, const Tr2TextureAL& velocityMap, const Tr2TextureAL& colorMap, uint32_t colorMapSlice, const Tr2TextureAL& customStencil, Tr2RenderContext& renderContext )
+{
+	Tr2PushPopRT albedoTarget( albedoMap, renderContext, 0 );
+	Tr2PushPopRT normalTarget( normalMap, renderContext, 1 );
+	Tr2PushPopRT parametersTarget( parametersMap, renderContext, 2 );
+	Tr2PushPopRT velocityTarget( velocityMap, renderContext, 3 );
+	Tr2PushPopRT emissiveTarget( colorMap, renderContext, 4, colorMapSlice );
+	Tr2PushPopRT specularTarget( specularMap, renderContext, 5 );
+	renderContext.m_esm.SetDepthStencilBuffer( depthMap );
+
+	renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 0 );
+	renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 2 );
+	renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 5 );
+	if( velocityMap.IsValid() && !m_velocityMapDirty )
+	{
+		renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0, 3 );
+	}
+
+	ApplyPerFrameData( renderContext );
+
+	{
+		Tr2PushPopRT outlineTarget( customStencil, renderContext, 6 );
+		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		renderContext.RenderBatches( m_gBufferBatches[TRIBATCHTYPE_OPAQUE], GBufferTechnique() );
+	}
+	renderContext.SetReadOnlyDepth( true );
+	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
+	renderContext.RenderBatches( m_gBufferBatches[TRIBATCHTYPE_DECAL], GBufferTechnique() );
+	renderContext.SetReadOnlyDepth( false );
+
+	m_velocityMapDirty = m_velocityMapDirty || velocityMap.IsValid();
 }
 
 void EveSpaceScene::RenderVolumetricShadowMap( Tr2RenderContext& renderContext )

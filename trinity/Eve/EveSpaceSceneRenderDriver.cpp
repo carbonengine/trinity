@@ -709,7 +709,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 
 	{
 		TimeSection beginViewSection( timers.beginView, "BeginView", rootTimer, renderContext );
-		m_scene->BeginView( view.scene, renderContext );
+		m_scene->BeginView( view.scene, m_deferredLighting, renderContext );
 	}
 
 	GlobalStore().RegisterVariable( "DepthMap", targets.depth );
