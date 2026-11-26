@@ -31,7 +31,6 @@
 #include "Particle/Tr2GpuParticleSystem.h"
 #include "ITr2TextureProvider.h"
 #include "Tr2ImpostorManager.h"
-#include "Tr2DeferredLighting.h"
 #include "Tr2DebugRenderer.h"
 #include "EveEffectRoot2.h"
 #include "Tr2ReflectionProbe.h"
@@ -1428,7 +1427,7 @@ void EveSpaceScene::BeginFrame( Tr2RenderContext& renderContext )
 //   Per-view setup: lighting values, states, and frustum dependent gathering of batches.
 //   Called for the main view and for each reflection face, after BeginFrame.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
+void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -1452,7 +1451,7 @@ void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2DeferredLi
 	renderContext.m_esm.BeginManagedRendering( view.cullMode );
 	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
-	GatherBatches( view, deferredLighting, renderContext );
+	GatherBatches( view, renderContext );
 
 	// reflection views use the reflection shadow map, which is not raytraced
 	if( !view.IsReflection() && m_shadowQuality == ShadowQuality::SHADOW_RAYTRACED && m_enableShadows )
@@ -1566,7 +1565,7 @@ void EveSpaceScene::PrepareLensflares()
 // Description:
 //   Gather all batches into the m_primaryBatches BatchMap.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
+void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -1598,7 +1597,7 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Deferr
 
 	if( view.sceneObjects )
 	{
-		GatherSceneObjectRenderables( allObjects, renderables, deferredLighting, renderContext );
+		GatherSceneObjectRenderables( allObjects, renderables, renderContext );
 	}
 	else if( gatherObjects )
 	{
@@ -1640,7 +1639,7 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Deferr
 //   Gather the renderables of the scene's objects, camera attachments and static
 //   particles, updating the impostors on the way.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
+void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2RenderContext& renderContext )
 {
 	const Matrix& identity = IdentityMatrix();
 
@@ -1686,7 +1685,7 @@ void EveSpaceScene::GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>
 	if( impostorManager )
 	{
 		impostorManager->EndUpdate();
-		UpdateImpostors( deferredLighting, renderContext );
+		UpdateImpostors( renderContext );
 	}
 
 	for( auto it = m_staticParticles.begin(); it != m_staticParticles.end(); ++it )
@@ -1760,7 +1759,7 @@ void EveSpaceScene::PrepareRaytracedShadows( const Tr2LightManager::View* lightV
 	m_rtManager->GetGeometry().EndSceneUpdate( renderContext, i, shaderTableDescs, pipelineManagers );
 }
 
-void EveSpaceScene::UpdateImpostors( Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext )
+void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 {
 	if( !m_impostorManager || m_impostorManager->GetRenderQueueLength() == 0 )
 	{
@@ -1846,8 +1845,7 @@ void EveSpaceScene::UpdateImpostors( Tr2DeferredLighting& deferredLighting, Tr2R
 		frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &Tr2Renderer::GetProjectionTransform(), fakeViewport );
 
 		{
-			// each billboard has its own full size targets, so the lighting pass reconstructs
-			// positions from the billboard's projection
+			// the billboard keeps its G-buffer unlit; the scene's lighting pass lights it where it is drawn
 			Tr2PushPopRT colorTarget( *item.color, renderContext );
 			renderContext.m_esm.PushDepthStencilBuffer( itemDepth );
 			renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET | Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0, 0.f );
@@ -1863,10 +1861,6 @@ void EveSpaceScene::UpdateImpostors( Tr2DeferredLighting& deferredLighting, Tr2R
 			PartitionByTechnique( *m_primaryBatches[TRIBATCHTYPE_OPAQUE], GBufferTechnique(), *m_gBufferBatches[TRIBATCHTYPE_OPAQUE], *m_forwardBatches[TRIBATCHTYPE_OPAQUE] );
 
 			DrawGBufferBatches( itemDepth, *item.albedo, *item.specular, *item.normal, *item.parameters, Tr2TextureAL(), *item.color, 0, Tr2TextureAL(), renderContext );
-			GlobalStore().RegisterVariable( "DepthMap", itemDepth );
-			ApplyPerFrameData( renderContext );
-			deferredLighting.Render( *item.color, 0, itemDepth, *item.albedo, *item.specular, *item.normal, *item.parameters, renderContext );
-
 			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 			renderContext.RenderBatches( m_forwardBatches[TRIBATCHTYPE_OPAQUE] );
 

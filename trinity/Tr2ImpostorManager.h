@@ -98,7 +98,7 @@ public:
 
 	Tr2DepthStencil* GetItemDepthStencil() const;
 
-	// The billboard's colour and G-buffer targets, all of the billboard size
+	// The billboard's emissive colour and unlit G-buffer targets, all of the billboard size
 	struct ItemTargets
 	{
 		Tr2RenderTargetPtr color;
@@ -144,6 +144,7 @@ private:
 	};
 
 	virtual bool OnPrepareResources();
+	void RegisterAtlasVariables() const;
 
 	static bool CompareImpostors( const std::pair<ITr2ImpostorSource*, Impostor*>& item1, const std::pair<ITr2ImpostorSource*, Impostor*>& item2 );
 
@@ -158,8 +159,13 @@ private:
 	// Maximum number of re-renderings per frame
 	uint32_t m_maxUpdates;
 
-	// Atlas render target
+	// Atlas render target: the billboards' emissive colour, alpha is coverage
 	Tr2RenderTargetPtr m_rt;
+	// Atlases of the billboards' G-buffer targets, lit by the scene's lighting pass
+	Tr2RenderTargetPtr m_atlasAlbedo;
+	Tr2RenderTargetPtr m_atlasSpecular;
+	Tr2RenderTargetPtr m_atlasNormal;
+	Tr2RenderTargetPtr m_atlasParameters;
 	// Billboard render targets
 	ItemTargets m_item;
 	// Billboard depth buffer

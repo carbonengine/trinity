@@ -96,6 +96,10 @@ Tr2ImpostorManager::Tr2ImpostorManager() :
 	m_atlasDirty( true )
 {
 	m_rt.CreateInstance();
+	m_atlasAlbedo.CreateInstance();
+	m_atlasSpecular.CreateInstance();
+	m_atlasNormal.CreateInstance();
+	m_atlasParameters.CreateInstance();
 	m_item.color.CreateInstance();
 	m_item.albedo.CreateInstance();
 	m_item.specular.CreateInstance();
@@ -103,7 +107,7 @@ Tr2ImpostorManager::Tr2ImpostorManager() :
 	m_item.parameters.CreateInstance();
 	m_ds.CreateInstance();
 
-	Tr2Variable altas( "ImposterAtlasMap", m_rt );
+	RegisterAtlasVariables();
 	Tr2Variable itemSizeVar( "ImposterItemSize", Vector4() );
 
 	m_effect.CreateInstance();
@@ -166,6 +170,10 @@ void Tr2ImpostorManager::ReleaseResources( TriStorage )
 bool Tr2ImpostorManager::OnPrepareResources()
 {
 	m_rt->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM );
+	m_atlasAlbedo->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
+	m_atlasSpecular->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
+	m_atlasNormal->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R10G10B10A2_UNORM );
+	m_atlasParameters->Create( m_width, m_height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM );
 	m_item.color->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM );
 	m_item.albedo->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
 	m_item.specular->Create( m_itemWidth, m_itemHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8B8A8_UNORM_SRGB );
@@ -345,7 +353,7 @@ void Tr2ImpostorManager::EndUpdate()
 		}
 	}
 
-	Tr2Variable altas( "ImposterAtlasMap", m_rt );
+	RegisterAtlasVariables();
 	Vector4 itemSize( float( m_itemWidth ) / float( m_width ), float( m_itemHeight ) / float( m_height ), 0.f, 0.f );
 	Tr2Variable itemSizeVar( "ImposterItemSize", itemSize );
 }
@@ -397,11 +405,12 @@ void Tr2ImpostorManager::BeginUpdateAtlas( Tr2RenderContext& renderContext )
 	if( m_atlasDirty )
 	{
 		renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
-		renderContext.m_esm.PushRenderTarget( *m_rt );
-
-		renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0 );
-
-		renderContext.m_esm.PopRenderTarget();
+		for( Tr2RenderTarget* target : { m_rt.p, m_atlasAlbedo.p, m_atlasSpecular.p, m_atlasNormal.p, m_atlasParameters.p } )
+		{
+			renderContext.m_esm.PushRenderTarget( *target );
+			renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0 );
+			renderContext.m_esm.PopRenderTarget();
+		}
 		renderContext.m_esm.PopDepthStencilBuffer();
 		m_atlasDirty = false;
 	}
@@ -449,8 +458,8 @@ ITr2ImpostorSource* Tr2ImpostorManager::BeginImpostorUpdate( size_t index, Tr2Re
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Finishes rendering of an impostor: copies the item colour target into the
-//   impostor's place in the atlas. The item colour target must not be bound.
+//   Finishes rendering of an impostor: copies the item targets into the
+//   impostor's place in the atlases. The item targets must not be bound.
 // Arguments:
 //   index - Impostor index in the rendering queue
 //   renderContext - Current render context
@@ -471,6 +480,10 @@ void Tr2ImpostorManager::EndImpostorUpdate( size_t index, Tr2RenderContext& rend
 	src.SetRect( 0, 0, m_itemWidth, m_itemHeight );
 
 	m_rt->GetRenderTarget().CopySubresourceRegion( dst, *m_item.color, src, renderContext );
+	m_atlasAlbedo->GetRenderTarget().CopySubresourceRegion( dst, *m_item.albedo, src, renderContext );
+	m_atlasSpecular->GetRenderTarget().CopySubresourceRegion( dst, *m_item.specular, src, renderContext );
+	m_atlasNormal->GetRenderTarget().CopySubresourceRegion( dst, *m_item.normal, src, renderContext );
+	m_atlasParameters->GetRenderTarget().CopySubresourceRegion( dst, *m_item.parameters, src, renderContext );
 }
 
 // --------------------------------------------------------------------------------------
@@ -498,4 +511,13 @@ Tr2DepthStencil* Tr2ImpostorManager::GetItemDepthStencil() const
 const Tr2ImpostorManager::ItemTargets& Tr2ImpostorManager::GetItemTargets() const
 {
 	return m_item;
+}
+
+void Tr2ImpostorManager::RegisterAtlasVariables() const
+{
+	Tr2Variable color( "ImposterAtlasMap", m_rt );
+	Tr2Variable albedo( "ImposterAlbedoMap", m_atlasAlbedo );
+	Tr2Variable specular( "ImposterSpecularMap", m_atlasSpecular );
+	Tr2Variable normal( "ImposterNormalMap", m_atlasNormal );
+	Tr2Variable parameters( "ImposterParametersMap", m_atlasParameters );
 }

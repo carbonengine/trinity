@@ -35,7 +35,6 @@
 class TriProjection;
 class TriView;
 class Tr2GpuResourcePool;
-class Tr2DeferredLighting;
 
 // Objects are allowed to unload their resources if they're out of view for
 // some time. This can help reduce memory use.
@@ -151,13 +150,13 @@ public:
 
 	bool RenderBackgroundPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& distortionMap, const Tr2TextureAL& velocityMap, const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
 	void BeginFrame( Tr2RenderContext& renderContext );
-	void BeginView( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext );
+	void BeginView( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
 	void EndView( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
 	void Render3DUI( Tr2RenderContext& renderContext );
 	void PopulateAndApplyPerFrameData( Tr2RenderContext& renderContext );
 	void ApplyUpscalingToPerFrameData( uint32_t width, uint32_t height, Tr2RenderContext& renderContext );
 
-	void GatherBatches( const EveSceneView::ViewInfo& view, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext );
+	void GatherBatches( const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext );
 	void PrepareRaytracedShadows( const Tr2LightManager::View* lightView, Tr2RenderContext& renderContext );
 
 	void SetCamera( const EveSceneView::Camera& camera );
@@ -621,7 +620,7 @@ protected:
 	void ResolveLightingOverrides();
 	void GatherDynamicLights( Tr2RenderContext& renderContext );
 	void PrepareLensflares();
-	void GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext );
+	void GatherSceneObjectRenderables( std::vector<IEveSpaceObject2*>& allObjects, std::vector<ITr2Renderable*>& renderables, Tr2RenderContext& renderContext );
 	void GatherReflectionRenderables( std::vector<ITr2Renderable*>& renderables );
 	ShadowResources RenderReflectionShadows( const Tr2TextureAL& depthMap, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext );
 
@@ -643,7 +642,7 @@ protected:
 
 	Tr2QuadRenderer* GetQuadRenderer() const;
 
-	void UpdateImpostors( Tr2DeferredLighting& deferredLighting, Tr2RenderContext& renderContext );
+	void UpdateImpostors( Tr2RenderContext& renderContext );
 	void DrawGBufferBatches( const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, const Tr2TextureAL& velocityMap, const Tr2TextureAL& colorMap, uint32_t colorMapSlice, const Tr2TextureAL& customStencil, Tr2RenderContext& renderContext );
 
 	enum BackgroundRenderingReason
