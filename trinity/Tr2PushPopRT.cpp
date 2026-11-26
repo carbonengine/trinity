@@ -24,10 +24,10 @@ Tr2PushPopRT::Tr2PushPopRT( Tr2RenderContext& renderContext, uint32_t slot ) :
 	renderContext.m_esm.PushRenderTarget( slot );
 }
 
-Tr2PushPopRT::Tr2PushPopRT( const Tr2TextureAL& rt, Tr2RenderContext& renderContext, uint32_t slot ) :
+Tr2PushPopRT::Tr2PushPopRT( const Tr2TextureAL& rt, Tr2RenderContext& renderContext, uint32_t slot, uint32_t slice ) :
 	m_renderContext( &renderContext ), m_slot( slot )
 {
-	renderContext.m_esm.PushRenderTarget( rt, slot );
+	renderContext.m_esm.PushRenderTarget( rt, slot, slice );
 }
 
 Tr2PushPopRT::~Tr2PushPopRT()

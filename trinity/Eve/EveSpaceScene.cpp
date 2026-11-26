@@ -1609,7 +1609,7 @@ void EveSpaceScene::GatherBatches( const EveSceneView::ViewInfo& view, Tr2Render
 		{
 			PartitionByTechnique( *m_primaryBatches[type], GBufferTechnique(), *batches, *m_forwardBatches[type] );
 		}
-		if( view.gBuffer )
+		if( view.reason == TR2RENDERREASON_NORMAL )
 		{
 			CCP_STATS_ADD( gBufferBatches, batches->GetBatchCount() );
 			CCP_STATS_ADD( forwardBatches, m_forwardBatches[type]->GetBatchCount() );
@@ -2313,7 +2313,7 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 //   over it by their alpha. Opaque batches write their outline ids into the custom stencil
 //   when it is in use.
 // --------------------------------------------------------------------------------------
-void EveSpaceScene::RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, const Tr2TextureAL& velocityMap, const Tr2TextureAL& colorMap, const Tr2TextureAL& customStencil, Tr2RenderContext& renderContext )
+void EveSpaceScene::RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, const Tr2TextureAL& velocityMap, const Tr2TextureAL& colorMap, uint32_t colorMapSlice, const Tr2TextureAL& customStencil, const EveSceneView::ViewInfo& view, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2322,7 +2322,7 @@ void EveSpaceScene::RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2Te
 		return;
 	}
 
-	renderContext.m_esm.BeginManagedRendering();
+	renderContext.m_esm.BeginManagedRendering( view.cullMode );
 	{
 		renderContext.AddGpuMarker( __FUNCTION__ );
 		GPU_REGION( renderContext, "G-Buffer Pass" );
@@ -2331,7 +2331,7 @@ void EveSpaceScene::RenderGBufferPass( const Tr2TextureAL& depthMap, const Tr2Te
 		Tr2PushPopRT normalTarget( normalMap, renderContext, 1 );
 		Tr2PushPopRT parametersTarget( parametersMap, renderContext, 2 );
 		Tr2PushPopRT velocityTarget( velocityMap, renderContext, 3 );
-		Tr2PushPopRT emissiveTarget( colorMap, renderContext, 4 );
+		Tr2PushPopRT emissiveTarget( colorMap, renderContext, 4, colorMapSlice );
 		Tr2PushPopRT specularTarget( specularMap, renderContext, 5 );
 		renderContext.m_esm.SetDepthStencilBuffer( depthMap );
 

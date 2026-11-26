@@ -33,7 +33,7 @@ struct Tr2PushPopRT
 	// Description:
 	// push the given renderTarget, pop when out of scope.
 	// -------------------------------------------------------------
-	Tr2PushPopRT( const Tr2TextureAL& rt, Tr2RenderContext& renderContext, uint32_t slot = 0 );
+	Tr2PushPopRT( const Tr2TextureAL& rt, Tr2RenderContext& renderContext, uint32_t slot = 0, uint32_t slice = 0 );
 
 	~Tr2PushPopRT();
 

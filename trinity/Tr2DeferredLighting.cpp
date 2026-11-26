@@ -14,7 +14,7 @@ Tr2DeferredLighting::Tr2DeferredLighting( const char* effectFilePath )
 
 Tr2DeferredLighting::~Tr2DeferredLighting() = default;
 
-void Tr2DeferredLighting::Render( const Tr2TextureAL& colorMap, const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, Tr2RenderContext& renderContext )
+void Tr2DeferredLighting::Render( const Tr2TextureAL& colorMap, uint32_t colorMapSlice, const Tr2TextureAL& depthMap, const Tr2TextureAL& albedoMap, const Tr2TextureAL& specularMap, const Tr2TextureAL& normalMap, const Tr2TextureAL& parametersMap, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -29,7 +29,7 @@ void Tr2DeferredLighting::Render( const Tr2TextureAL& colorMap, const Tr2Texture
 	m_effect->SetParameter( parametersName, parametersMap );
 	m_effect->SetParameter( specularName, specularMap );
 
-	renderContext.m_esm.PushRenderTarget( colorMap );
+	renderContext.m_esm.PushRenderTarget( colorMap, 0, colorMapSlice );
 	renderContext.m_esm.PushDepthStencilBuffer( depthMap );
 	renderContext.SetReadOnlyDepth( true );
 	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );

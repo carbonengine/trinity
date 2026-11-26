@@ -1117,10 +1117,10 @@ void Tr2EffectStateManager::PushRenderTarget( unsigned slot )
 	m_renderContext.PushRenderTarget( slot );
 }
 
-void Tr2EffectStateManager::PushRenderTarget( const Tr2TextureAL& rt, unsigned slot )
+void Tr2EffectStateManager::PushRenderTarget( const Tr2TextureAL& rt, unsigned slot, uint32_t slice )
 {
 	m_renderContext.PushRenderTarget( slot );
-	SetRenderTarget( slot, rt );
+	SetRenderTarget( slot, rt, true, slice );
 }
 
 void Tr2EffectStateManager::PopRenderTarget( unsigned slot )

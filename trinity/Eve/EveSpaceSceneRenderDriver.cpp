@@ -758,7 +758,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		SetNamedOutput( outputs, "GBuffer4", specularMap );
 
 		TimeSection gBufferPassSection( timers.gBufferPass, "GBufferPass", rootTimer, renderContext );
-		m_scene->RenderGBufferPass( depthBuffer, albedoMap, specularMap, normalMap, parametersMap, velocityMap, backBuffer, targets.customStencil, renderContext );
+		m_scene->RenderGBufferPass( depthBuffer, albedoMap, specularMap, normalMap, parametersMap, velocityMap, backBuffer, colorTargetSlice, targets.customStencil, view.scene, renderContext );
 	}
 	GlobalStore().RegisterVariable( "SpaceSceneNormalMap", normalMap );
 	GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", targets.customStencil );
@@ -794,7 +794,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		{
 			TimeSection lightingPassSection( timers.lightingPass, "LightingPass", rootTimer, renderContext );
 			m_scene->ApplyPerFrameData( renderContext );
-			m_deferredLighting.Render( backBuffer, depthBuffer, albedoMap, specularMap, normalMap, parametersMap, renderContext );
+			m_deferredLighting.Render( backBuffer, colorTargetSlice, depthBuffer, albedoMap, specularMap, normalMap, parametersMap, renderContext );
 		}
 		bool hasDistortionBatches = false;
 		distortionMap = GetDistortionMapIfNeeded( renderSize, view.scene.distortion );

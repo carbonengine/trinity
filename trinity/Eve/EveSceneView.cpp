@@ -56,7 +56,7 @@ ViewInfo ViewInfo::ReflectionFace( bool lensflares )
 	view.subsurfaceScattering = false;
 	view.gpuParticles = false;
 	view.lensflares = lensflares;
-	view.gBuffer = false;
+	view.gBuffer = true;
 	// set by the render driver when it gives the view its lights
 	view.lightView = nullptr;
 	return view;
