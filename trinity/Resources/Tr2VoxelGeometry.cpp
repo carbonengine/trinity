@@ -262,8 +262,7 @@ protected:
 			uint32_t( positions.size() * vertexStride ),
 			vertexStride );
 		// The elements have the layout CreateVertexDeclaration gives them, so the vertices are written directly rather than
-		// through cmf::BufferElementStream, which converts every scalar through a function pointer. The conversions match the
-		// stream's: Float_16 for halves and round( clamp( v, -1, 1 ) * 127 ) for Int8Norm
+		// through cmf::BufferElementStream, which converts every scalar through a function pointer.
 		CCP_ASSERT( positionElement && positionElement->type == cmf::ElementType::Float32 && positionElement->elementCount == 3 );
 		CCP_ASSERT( !normalElement || ( normalElement->type == cmf::ElementType::Float16 && normalElement->elementCount == 4 ) );
 		CCP_ASSERT( !shadingNormalElement || ( shadingNormalElement->type == cmf::ElementType::Float16 && shadingNormalElement->elementCount == 4 ) );
@@ -273,12 +272,13 @@ protected:
 		const bool writeSmoothedCurvature = m_outputSettings.components.HasBit( Tr2VoxelGeometryComponents::SmoothedCurvature ) && !smoothedCurvature.empty();
 		const bool writeDataTags = m_outputSettings.components.HasBit( Tr2VoxelGeometryComponents::DataTags ) && !dataTags.empty();
 
-		// A plain normal fills the first three halves of its element
 		auto writeNormal = []( uint8_t* dest, const Vector3& n ) {
-			Float_16* halves = reinterpret_cast<Float_16*>( dest );
-			halves[0] = Float_16( n.x );
-			halves[1] = Float_16( n.y );
-			halves[2] = Float_16( n.z );
+			const DirectX::PackedVector::HALF halves[3] = {
+				DirectX::PackedVector::XMConvertFloatToHalf( n.x ),
+				DirectX::PackedVector::XMConvertFloatToHalf( n.y ),
+				DirectX::PackedVector::XMConvertFloatToHalf( n.z ),
+			};
+			std::memcpy( dest, halves, sizeof( halves ) );
 		};
 		auto toInt8Norm = []( float value ) {
 			return int8_t( std::round( std::clamp( value, -1.0f, 1.0f ) * 127.0f ) );
