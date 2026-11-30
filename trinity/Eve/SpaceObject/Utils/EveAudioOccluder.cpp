@@ -11,7 +11,7 @@
 
 // Only the big meshes block sound: every mesh in Wwise costs ray tracing time, and the small ones block little.
 // 0 hands every mesh to carbon-audio.
-static float s_eveAudioOcclusionMinSize = 1000.0f;
+static float s_eveAudioOcclusionMinSize = 500.0f;
 TRI_REGISTER_SETTING( "eveAudioOcclusionMinSize", s_eveAudioOcclusionMinSize );
 
 static std::atomic<uint64_t> s_nextInstanceId{ 1 };
