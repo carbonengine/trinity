@@ -73,38 +73,6 @@ bool HasUsedDeclarations( ASTNode* node )
 	return false;
 }
 
-// Returns true for declarations (top-level or struct members) that the MSL writer would not write anything for.
-bool IsUnusedDeclaration( ASTNode* node )
-{
-	if( !node )
-	{
-		return false;
-	}
-	switch( node->GetNodeType() )
-	{
-	case NT_TECHNIQUE:
-		return true;
-	case NT_FUNCTION_DEFINITION:
-		return !node->GetChild( 0 )->GetSymbol()->used;
-	case NT_FUNCTION_HEADER:
-	case NT_STRUCT:
-	case NT_NAME_DECLARATION:
-		return node->GetSymbol() && !node->GetSymbol()->used;
-	case NT_VAR_DECLARATION_LIST:
-	case NT_STRUCT_MEMBER:
-		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
-		{
-			if( !IsUnusedDeclaration( node->GetChild( i ) ) )
-			{
-				return false;
-			}
-		}
-		return true;
-	default:
-		return false;
-	}
-}
-
 std::map<int, std::string> s_operators = {
 	{ OP_MUL_ASSIGN, "*=" },
 	{ OP_DIV_ASSIGN, "/=" },
@@ -1335,6 +1303,40 @@ static const char* MSLCompareFunc( uint8_t func )
 	}
 }
 
+// Returns true for declarations (top-level or struct members) that the MSL writer needs to
+// include in the generated MSL code. For declarations that return false for this function,
+// nothing must be emitted at all to ensure consistent, cacheable MSL source code is generated.
+static bool ShouldWriteToMSL( ASTNode* node )
+{
+	if( !node )
+	{
+		return true;
+	}
+	switch( node->GetNodeType() )
+	{
+	case NT_TECHNIQUE:
+		return false;
+	case NT_FUNCTION_DEFINITION:
+		return node->GetChild( 0 )->GetSymbol()->used;
+	case NT_FUNCTION_HEADER:
+	case NT_STRUCT:
+	case NT_NAME_DECLARATION:
+		return !node->GetSymbol() || node->GetSymbol()->used;
+	case NT_VAR_DECLARATION_LIST:
+	case NT_STRUCT_MEMBER:
+		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
+		{
+			if( ShouldWriteToMSL( node->GetChild( i ) ) )
+			{
+				return true;
+			}
+		}
+		return false;
+	default:
+		return true;
+	}
+}
+
 CodeStream& operator<<( CodeStream& os, const MSL& msl )
 {
 	auto node = msl.node;
@@ -1919,7 +1921,7 @@ CodeStream& operator<<( CodeStream& os, const MSL& msl )
 			os << Indent();
 			for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
 			{
-				if( !IsUnusedDeclaration( node->GetChild( i ) ) )
+				if( ShouldWriteToMSL( node->GetChild( i ) ) )
 				{
 					os << Child( i );
 				}
@@ -1945,7 +1947,7 @@ CodeStream& operator<<( CodeStream& os, const MSL& msl )
 	case NT_PROGRAM:
 		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
 		{
-			if( IsUnusedDeclaration( node->GetChild( i ) ) )
+			if( !ShouldWriteToMSL( node->GetChild( i ) ) )
 			{
 				continue;
 			}
