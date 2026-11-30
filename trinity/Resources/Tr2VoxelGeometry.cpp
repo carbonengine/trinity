@@ -581,7 +581,6 @@ protected:
 		{
 			std::array<uint8_t, 8> occupancy;
 			std::array<float, 8> field; // NaN where the cell has no field value
-			std::array<const Vector3*, 8> gradient; // null where the window holds no gradient for the cell
 		};
 
 		/**
@@ -655,28 +654,52 @@ protected:
 		}
 
 		/**
+		 * @brief Per axis, the cube and in-cube offset of a block's low and high cells.
+		 */
+		struct BlockAxes
+		{
+			std::array<std::array<int32_t, 2>, 3> cube;
+			std::array<std::array<int32_t, 2>, 3> local;
+		};
+
+		/**
+		 * @brief Splits a block, keyed by its minimum cell (-1..lattice-1 per axis), into its BlockAxes.
+		 */
+		BlockAxes GetBlockAxes( const Int3& block ) const
+		{
+			BlockAxes axes;
+			for( int axis = 0; axis < 3; ++axis )
+			{
+				const int32_t c = FloorDiv( block[axis] );
+				const int32_t l = block[axis] - c * scale;
+				axes.cube[axis][0] = c;
+				axes.local[axis][0] = l;
+				const bool wraps = l + 1 == scale;
+				axes.cube[axis][1] = wraps ? c + 1 : c;
+				axes.local[axis][1] = wraps ? 0 : l + 1;
+			}
+			return axes;
+		}
+
+		/**
 		 * @brief Gathers the cells of a block, keyed by its minimum cell (-1..lattice-1 per axis).
 		 */
 		BlockCells GetBlock( const Int3& block ) const
+		{
+			return GetBlock( GetBlockAxes( block ) );
+		}
+
+		BlockCells GetBlock( const BlockAxes& axes ) const
 		{
 			// Per axis, the cube and in-brick offsets of the block's low and high cells
 			std::array<std::array<size_t, 2>, 3> cubeOffsets;
 			std::array<std::array<size_t, 2>, 3> localOffsets;
 			for( int axis = 0; axis < 3; ++axis )
 			{
-				const int32_t c = FloorDiv( block[axis] );
-				const int32_t l = block[axis] - c * scale;
-				cubeOffsets[axis][0] = size_t( c + 1 ) * cubeStrides[axis];
-				localOffsets[axis][0] = size_t( l ) * localStrides[axis];
-				if( l + 1 < scale )
+				for( int side = 0; side < 2; ++side )
 				{
-					cubeOffsets[axis][1] = cubeOffsets[axis][0];
-					localOffsets[axis][1] = localOffsets[axis][0] + localStrides[axis];
-				}
-				else
-				{
-					cubeOffsets[axis][1] = cubeOffsets[axis][0] + cubeStrides[axis];
-					localOffsets[axis][1] = 0;
+					cubeOffsets[axis][side] = size_t( axes.cube[axis][side] + 1 ) * cubeStrides[axis];
+					localOffsets[axis][side] = size_t( axes.local[axis][side] ) * localStrides[axis];
 				}
 			}
 			BlockCells cells;
@@ -691,17 +714,56 @@ protected:
 				{
 					cells.occupancy[corner] = solid[cube];
 					cells.field[corner] = std::numeric_limits<float>::quiet_NaN();
-					cells.gradient[corner] = nullptr;
 				}
 				else
 				{
 					const size_t index = size_t( brick ) * brickSize + localOffsets[0][bx] + localOffsets[1][by] + localOffsets[2][bz];
 					cells.occupancy[corner] = occupancy[index];
 					cells.field[corner] = field[index];
-					cells.gradient[corner] = gradient.empty() ? nullptr : &gradient[index];
 				}
 			}
 			return cells;
+		}
+
+		/**
+		 * @brief The trilinear interpolation of the sample gradients at a block corner (indexed as in BlockCells) that lies in a
+		 * band cube inside the grid, lerped in the same order as the field. False where the window has no sample gradients for it.
+		 */
+		bool GetGradient( const BlockAxes& axes, int32_t corner, Vector3& gradient ) const
+		{
+			if( sampleGradients.empty() )
+			{
+				return false;
+			}
+			Int3 cube;
+			Int3 local;
+			for( int axis = 0; axis < 3; ++axis )
+			{
+				const int32_t bit = ( corner >> axis ) & 1;
+				cube[axis] = axes.cube[axis][bit];
+				if( cube[axis] < 0 || cube[axis] >= dims[axis] )
+				{
+					return false;
+				}
+				local[axis] = axes.local[axis][bit];
+			}
+			if( bricks[CubeIndex( cube[0], cube[1], cube[2] )] == s_noBrick )
+			{
+				return false;
+			}
+			const Vector3* g = &sampleGradients[size_t( cube[0] ) + gradientStrides[1] * size_t( cube[1] ) + gradientStrides[2] * size_t( cube[2] )];
+			const size_t sy = gradientStrides[1];
+			const size_t sz = gradientStrides[2];
+			const float tz = lerpWeights[local[2]];
+			const Vector3 e00 = g[0] + ( g[sz] - g[0] ) * tz;
+			const Vector3 e10 = g[1] + ( g[sz + 1] - g[1] ) * tz;
+			const Vector3 e01 = g[sy] + ( g[sy + sz] - g[sy] ) * tz;
+			const Vector3 e11 = g[sy + 1] + ( g[sy + sz + 1] - g[sy + 1] ) * tz;
+			const float ty = lerpWeights[local[1]];
+			const Vector3 f0 = e00 + ( e01 - e00 ) * ty;
+			const Vector3 f1 = e10 + ( e11 - e10 ) * ty;
+			gradient = f0 + ( f1 - f0 ) * lerpWeights[local[0]];
+			return true;
 		}
 
 		/**
@@ -726,7 +788,9 @@ protected:
 		std::vector<uint8_t> uniformBricks; // per brick, 1 when all its cells have the same occupancy
 		std::vector<uint8_t> occupancy; // per brick cell
 		std::vector<float> field; // per brick cell, NaN where the cell has no field value
-		std::vector<Vector3> gradient; // per brick cell, interpolated field gradient, NaN where not filled; empty unless requested
+		std::vector<float> lerpWeights; // per in-cube cell offset, its weight toward the cube's high corner
+		std::array<size_t, 3> gradientStrides = {}; // of sampleGradients
+		std::vector<Vector3> sampleGradients; // per grid sample 0..dims, its gradient where a band cube has it as a corner; empty unless requested
 	};
 
 	static Int3 DimensionsToInt3( const Tr2VoxelData::Dimensions& dims )
@@ -740,7 +804,7 @@ protected:
 	 * where every sign change and every crossing partner lives.
 	 * @param field The signed distance field to use for creating the window.
 	 * @param scale The subdivision scale factor; each grid cell is subdivided into scale^3 cells.
-	 * @param withGradients Also fill the window gradients of the band cells with the trilinear interpolation of the sample gradients
+	 * @param withGradients Also cache the sample gradients at the band cubes' corners, which Window::GetGradient interpolates
 	 * (Tr2SignedDistanceField::SampleGradient at the cell). Ignored at scale 1, where the sample gradients are read directly.
 	 * @param cancel An atomic boolean flag that can be used to cancel the operation.
 	 * @return The window.
@@ -836,16 +900,20 @@ protected:
 		window.uniformBricks.assign( window.bandCubes.size(), 1 );
 		window.field.assign( cellCount, nan );
 		withGradients = withGradients && scale > 1;
+		std::vector<uint8_t> sampleGradientLoaded;
 		if( withGradients )
 		{
-			window.gradient.assign( cellCount, Vector3( nan, nan, nan ) );
+			window.gradientStrides = { 1, size_t( dims[0] + 1 ), size_t( dims[0] + 1 ) * size_t( dims[1] + 1 ) };
+			window.sampleGradients.resize( window.gradientStrides[2] * size_t( dims[2] + 1 ) );
+			sampleGradientLoaded.resize( window.sampleGradients.size(), 0 );
 		}
 
-		std::vector<float> t( scale );
+		window.lerpWeights.resize( scale );
 		for( int32_t i = 0; i < scale; ++i )
 		{
-			t[i] = i / float( scale );
+			window.lerpWeights[i] = i / float( scale );
 		}
+		const std::vector<float>& t = window.lerpWeights;
 
 		// Only cubes 0..dim-1 cover lattice cells
 		for( int32_t cz = 0; cz < dims[2]; ++cz )
@@ -903,32 +971,19 @@ protected:
 					window.uniformBricks[bandCube->brick] = anySolid == allSolid ? 1 : 0;
 					if( withGradients )
 					{
-						// Same hierarchy over the corner gradients, so each grid gradient is evaluated once per cube rather than per lattice cell
-						const Vector3 g000 = field.GetGradient( cx, cy, cz );
-						const Vector3 g100 = field.GetGradient( cx + 1, cy, cz );
-						const Vector3 g010 = field.GetGradient( cx, cy + 1, cz );
-						const Vector3 g110 = field.GetGradient( cx + 1, cy + 1, cz );
-						const Vector3 g001 = field.GetGradient( cx, cy, cz + 1 );
-						const Vector3 g101 = field.GetGradient( cx + 1, cy, cz + 1 );
-						const Vector3 g011 = field.GetGradient( cx, cy + 1, cz + 1 );
-						const Vector3 g111 = field.GetGradient( cx + 1, cy + 1, cz + 1 );
-						index = brickBase;
-						for( int32_t iz = 0; iz < scale; ++iz )
+						// The cube's corner gradients, each grid sample evaluated once; cells interpolate them on demand
+						// (Window::GetGradient), as few are crossing ends
+						const size_t base = size_t( cx ) + window.gradientStrides[1] * size_t( cy ) + window.gradientStrides[2] * size_t( cz );
+						for( int32_t corner = 0; corner < 8; ++corner )
 						{
-							const float tz = t[iz];
-							const Vector3 e00 = g000 + ( g001 - g000 ) * tz;
-							const Vector3 e10 = g100 + ( g101 - g100 ) * tz;
-							const Vector3 e01 = g010 + ( g011 - g010 ) * tz;
-							const Vector3 e11 = g110 + ( g111 - g110 ) * tz;
-							for( int32_t iy = 0; iy < scale; ++iy )
+							const int32_t bx = corner & 1;
+							const int32_t by = ( corner >> 1 ) & 1;
+							const int32_t bz = corner >> 2;
+							const size_t sample = base + size_t( bx ) + window.gradientStrides[1] * size_t( by ) + window.gradientStrides[2] * size_t( bz );
+							if( !sampleGradientLoaded[sample] )
 							{
-								const float ty = t[iy];
-								const Vector3 f0 = e00 + ( e01 - e00 ) * ty;
-								const Vector3 f1 = e10 + ( e11 - e10 ) * ty;
-								for( int32_t ix = 0; ix < scale; ++ix, ++index )
-								{
-									window.gradient[index] = f0 + ( f1 - f0 ) * t[ix];
-								}
+								sampleGradientLoaded[sample] = 1;
+								window.sampleGradients[sample] = field.GetGradient( cx + bx, cy + by, cz + bz );
 							}
 						}
 					}
@@ -2036,22 +2091,25 @@ private:
 
 	/**
 	 * @brief Computes a gradient vector from a signed distance field at a given cell, using direct lookup at scale 1 or the window's
-	 * precomputed gradients for other scales, falling back to sampled lookup for cells the window did not fill.
-	 * @param windowGradient The window's gradient of the cell (Window::BlockCells::gradient), used when filled; may be null.
+	 * interpolated sample gradients for other scales, falling back to sampled lookup for cells the window has none for.
+	 * @param window The window, whose sample gradients are used where it has them.
+	 * @param axes The block's split into cubes (Window::GetBlockAxes).
+	 * @param corner The cell's corner of the block, indexed as in Window::BlockCells.
 	 * @param field The signed distance field to query.
 	 * @param cell The integer cell coordinates used as the gradient sample position.
 	 * @param scale The sampling scale factor. A value of 1 uses direct cell gradient lookup; other values use scaled sampling.
 	 * @return The gradient vector at the requested position, obtained either directly or via scaled sampling.
 	 */
-	static Vector3 GetGradient( const Vector3* windowGradient, const Tr2SignedDistanceField& field, const Int3& cell, int32_t scale )
+	static Vector3 GetGradient( const Window& window, const Window::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const Int3& cell, int32_t scale )
 	{
 		if( scale == 1 )
 		{
 			return field.GetGradient( cell[0], cell[1], cell[2] );
 		}
-		if( windowGradient && !std::isnan( ( *windowGradient )[0] ) )
+		Vector3 gradient;
+		if( window.GetGradient( axes, corner, gradient ) )
 		{
-			return *windowGradient;
+			return gradient;
 		}
 		return field.SampleGradient( Vector3( float( cell[0] ), float( cell[1] ), float( cell[2] ) ) / float( scale ) );
 	}
@@ -2122,7 +2180,8 @@ private:
 		// cube and scaled back into grid cell space
 
 		// Crossings are relative to the block's minimum cell to keep the solve well conditioned
-		const Window::BlockCells cells = window.GetBlock( block );
+		const Window::BlockAxes axes = window.GetBlockAxes( block );
+		const Window::BlockCells cells = window.GetBlock( axes );
 
 		// Each corner is shared by three edges, so its gradient is looked up at most once
 		std::array<Vector3, 8> gradients;
@@ -2132,7 +2191,7 @@ private:
 			{
 				loadedGradients |= 1u << corner;
 				const Int3 cell = { block[0] + ( corner & 1 ), block[1] + ( ( corner >> 1 ) & 1 ), block[2] + ( corner >> 2 ) };
-				gradients[corner] = GetGradient( cells.gradient[corner], field, cell, scale );
+				gradients[corner] = GetGradient( window, axes, corner, field, cell, scale );
 			}
 			return gradients[corner];
 		};
