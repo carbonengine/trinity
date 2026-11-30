@@ -27,7 +27,6 @@
 #include "EveDistanceField.h"
 #include "Renderable/EveSceneStaticParticles.h"
 #include "Shader/Utils/Tr2DataTextureManager.h"
-#include "Painter/Tr2PainterPool.h"
 #include "Shader/Tr2ShaderBuffer.h"
 #include "Particle/Tr2GpuParticleSystem.h"
 #include "ITr2TextureProvider.h"
@@ -558,13 +557,6 @@ void EveSpaceScene::UpdateFrame( Be::Time realTime, Be::Time simTime )
 	if( m_dataTextureMgr )
 	{
 		m_dataTextureMgr->Update( m_updateContext );
-	}
-
-	// Resolve and upload painter paint; once per frame however many scenes update, and only once a painter exists
-	if( auto painterPool = Tr2PainterPool::GetIfCreated() )
-	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		painterPool->UpdateForFrame( renderContext.GetRecordingFrameNumber(), Tr2PainterPool::SimTimeToSeconds( simTime ) );
 	}
 
 	for( auto it = m_distanceFields.begin(); it != m_distanceFields.end(); ++it )

@@ -33,8 +33,6 @@ BLUE_DECLARE_IVECTOR( ITr2Controller );
 BLUE_DECLARE( Tr2ExternalParameter );
 BLUE_DECLARE_VECTOR( Tr2ExternalParameter );
 
-BLUE_DECLARE( Tr2Painter );
-
 BLUE_DECLARE( EveEffectRoot2 );
 
 BLUE_CLASS( EveEffectRoot2 ) :
@@ -234,9 +232,6 @@ protected:
 
 	// Current LOD level
 	Tr2Lod m_lodLevel;
-
-	// Paint on the effect, sampled by its children's shaders through PerObjectPS.PainterIndex
-	Tr2PainterPtr m_painter;
 };
 
 TYPEDEF_BLUECLASS( EveEffectRoot2 );

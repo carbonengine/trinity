@@ -11,6 +11,7 @@
 #include "../Tr2SSAO.h"
 #include "Eve/EveCamera.h"
 #include "../Particle/Tr2GpuParticleSystem.h"
+#include "../Painter/Tr2PainterPool.h"
 #include "../Tr2TextureReference.h"
 #include "Resources/TriTextureRes.h"
 #include "Tr2ReflectionProbe.h"
@@ -377,6 +378,12 @@ void EveSpaceSceneRenderDriver::UpdateSceneFrame( const EveSceneView::Camera& ma
 		m_scene->Update( realTime, simTime );
 	}
 	UpdateGpuParticleSystem( renderContext );
+	// EveChildPainter paint: after the objects' updates, which painting happens before, and before any view renders.
+	// Once per frame however many scenes render, and only once a painter exists.
+	if( auto painterPool = Tr2PainterPool::GetIfCreated() )
+	{
+		painterPool->UpdateForFrame( renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber(), Tr2PainterPool::SimTimeToSeconds( simTime ), renderContext );
+	}
 }
 
 bool EveSpaceSceneRenderDriver::Validate( const Span<const Tr2BitmapDimensions>& destDimensions, const Span<const BlueSharedString>& outputs, Be::Time realTime, Be::Time simTime )

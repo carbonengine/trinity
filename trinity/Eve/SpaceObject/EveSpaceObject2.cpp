@@ -23,7 +23,6 @@
 #include "Tr2MeshBase.h"
 #include "Tr2GrannyAnimation.h"
 #include "Tr2BindingVector3.h"
-#include "Painter/Tr2Painter.h"
 #include "Eve/EveUpdateContext.h"
 #include "Shader/Tr2Effect.h"
 #include "Utils/EveCustomMask.h"
@@ -217,7 +216,7 @@ EveSpaceObject2::EveSpaceObject2( IRoot* lockobj ) :
 
 	memset( &m_psData, 0, sizeof( EveSpaceObjectPSData ) );
 	memset( &m_vsData, 0, sizeof( EveSpaceObjectVSData ) );
-	m_psData.SetPainter( 0, 1.0f );
+	m_psData.painterFade = 1.0f;
 
 	m_controllers.SetNotify( this );
 	m_lights.SetNotify( this );
@@ -532,12 +531,6 @@ void EveSpaceObject2::UpdateSyncronous( const EveUpdateContext& updateContext )
 
 	UpdateWorldTransform( time );
 
-	if( m_painter && m_mesh )
-	{
-		// Shaders sample the paint on the mesh's surface, so the painter keeps paint only where the surface passes
-		m_painter->SetSurface( m_mesh->GetGeometryResource(), uint32_t( m_mesh->GetMeshIndex() ) );
-	}
-
 	if( !m_update )
 	{
 		return;
@@ -694,10 +687,10 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 		m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();
 	}
 
-	// The painter pool updates before objects do, so this is the index for this frame's paint. Each view's
-	// UpdateVisibility passes it on, or 0 where the paint has faded out; until then the last visible view's fade holds.
-	m_painterBufferIndex = m_painter ? m_painter->GetBufferIndex() : 0;
-	m_psData.SetPainter( m_painterBufferIndex, m_psData.painterFade );
+	// An EveChildPainter child attaches itself again in its UpdateAsyncronous below, so there is none once it is removed.
+	// Each view's UpdateVisibility sets the fade; until then the last visible view's fade holds.
+	m_psData.painterIndex = 0;
+	m_hasPainter = false;
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -828,8 +821,6 @@ void EveSpaceObject2::GetDebugOptions( Tr2DebugRendererOptions& options )
 	options.insert( "Locators" );
 	options.insert( "Shield" );
 	options.insert( "ClipSphere" );
-	// Listed whether or not a painter is attached yet, as for the other options
-	Tr2Painter::GetDebugOptions( options );
 
 	for( auto it = m_observers.begin(); it != m_observers.end(); ++it )
 	{
@@ -913,12 +904,6 @@ void EveSpaceObject2::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 		Vector4 sphere;
 		GetBoundingSphere( sphere, BoundingSphereQuery::EVE_BOUNDS_WITH_CHILDREN );
 		renderer.DrawSphere( this, sphere.GetXYZ(), sphere.w, 8, Tr2DebugRenderer::Wireframe, 0xff00ffff );
-	}
-
-	if( m_painter )
-	{
-		// Its shaders sample the painter at the undeformed object-space position, drawn with the world transform
-		m_painter->RenderDebugInfo( renderer, GetRawRoot(), m_worldTransform );
 	}
 
 	if( renderer.HasOption( this, "ClipSphere" ) )
@@ -1433,21 +1418,60 @@ void EveSpaceObject2::UpdateShLighting( Tr2ShLightingManager& manager, const Eve
 	}
 }
 
+namespace
+{
+// How much of an object's paint shows by its size on screen (PerObjectPS.PainterFade): 0 up to the low detail
+// threshold, rising to 1 over a quarter of the way to the medium one, as UpdateShLighting fades the SH lighting in
+float GetPainterFade( float pixelDiameter, float lowDetailThreshold, float mediumDetailThreshold )
+{
+	if( !( pixelDiameter > lowDetailThreshold ) )
+	{
+		return 0.0f;
+	}
+	float fadeRange = ( mediumDetailThreshold - lowDetailThreshold ) * 0.25f;
+	if( !( fadeRange > 0.0f ) )
+	{
+		return 1.0f;
+	}
+	return std::min( ( pixelDiameter - lowDetailThreshold ) / fadeRange, 1.0f );
+}
+}
+
 void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized )
 {
-	// Runs in parallel with other objects' visibility updates: only this object's data and the painter's thread-safe
-	// report are touched
+	// Runs in parallel with other objects' visibility updates: only this object's data is touched
 	if( !m_isVisible )
 	{
-		// Not drawn in this view; the per-object data keeps the last visible view's fade
-		m_painter->ReportVisibility( false );
+		// Not drawn in this view, or not displayed at all; the per-object data keeps the last visible view's fade
 		return;
 	}
 	// The paint is on the object's own mesh, so its size decides; meshless or unsized objects use their bounds
 	float diameter = meshSized ? m_estimatedPixelDiameter : m_estimatedPixelDiameterWithChildren;
-	float fade = Tr2Painter::GetScreenFade( diameter, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
-	m_psData.SetPainter( m_painterBufferIndex, fade );
-	m_painter->ReportVisibility( fade > 0.0f );
+	float fade = GetPainterFade( diameter, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
+	m_psData.painterFade = fade;
+	if( fade > 0.0f )
+	{
+		// The EveChildPainter takes these when it next attaches
+		m_painterShown = true;
+		// The metres a pixel spans at the nearest point of the sphere this view's diameter was estimated from: the
+		// mesh's, from the box EstimatePixelDiameter just took (the object's bounding sphere without a mesh), or the
+		// bounds with children
+		Vector4 sphere( m_boundingSphereWorldCenter, m_boundingSphereWorldRadius );
+		if( !meshSized )
+		{
+			GetBoundingSphere( sphere, EVE_BOUNDS_WITH_CHILDREN );
+		}
+		else if( m_mesh )
+		{
+			BoundingSphereFromBox( sphere, m_localAabbMin, m_localAabbMax, &m_worldTransform );
+		}
+		const auto& frustum = updateContext.GetFrustum();
+		if( frustum.m_halfWidthProjection > 0.0f )
+		{
+			float distance = std::max( Length( sphere.GetXYZ() - frustum.m_viewPos ) - sphere.w, frustum.m_zNear );
+			m_painterMetresPerPixel = std::min( m_painterMetresPerPixel, distance / frustum.m_halfWidthProjection );
+		}
+	}
 }
 
 void EveSpaceObject2::ClearShLighting()
@@ -1643,9 +1667,9 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 	if( !m_display )
 	{
-		if( m_painter )
+		if( m_hasPainter )
 		{
-			m_painter->ReportVisibility( false );
+			UpdatePainterVisibility( updateContext, false );
 		}
 		return;
 	}
@@ -1737,7 +1761,7 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 		}
 	}
 
-	if( m_painter )
+	if( m_hasPainter )
 	{
 		UpdatePainterVisibility( updateContext, meshSized );
 	}

@@ -555,6 +555,9 @@ set(_SOURCES
     Eve/SpaceObject/Children/EveChildPartData.cpp
     Eve/SpaceObject/Children/EveChildPartData.h
     Eve/SpaceObject/Children/EveChildPartData_Blue.cpp
+    Eve/SpaceObject/Children/EveChildPainter.cpp
+    Eve/SpaceObject/Children/EveChildPainter.h
+    Eve/SpaceObject/Children/EveChildPainter_Blue.cpp
     Eve/SpaceObject/Children/EveChildParticleSphere.cpp
     Eve/SpaceObject/Children/EveChildParticleSphere.h
     Eve/SpaceObject/Children/EveChildParticleSphere_Blue.cpp
@@ -923,29 +926,12 @@ set(_SOURCES
     Lights/Tr2TexturedPointLight.cpp
     Lights/Tr2TexturedPointLight.h
     Lights/Tr2TexturedPointLight_Blue.cpp
-    Painter/Tr2Painter.cpp
-    Painter/Tr2Painter.h
-    Painter/Tr2Painter_Blue.cpp
-    Painter/Tr2PainterBrush.cpp
-    Painter/Tr2PainterBrush.h
-    Painter/Tr2PainterBrush_Blue.cpp
-    Painter/Tr2PainterCoarseStain.cpp
-    Painter/Tr2PainterCoarseStain.h
-    Painter/Tr2PainterDebug.cpp
-    Painter/Tr2PainterFootprint.cpp
-    Painter/Tr2PainterFootprint.h
-    Painter/Tr2PainterLayout.h
+    Painter/Tr2Brush.cpp
+    Painter/Tr2Brush.h
+    Painter/Tr2Brush_Blue.cpp
     Painter/Tr2PainterPool.cpp
     Painter/Tr2PainterPool.h
     Painter/Tr2PainterPool_Blue.cpp
-    Painter/Tr2PainterSlotPool.cpp
-    Painter/Tr2PainterSlotPool.h
-    Painter/Tr2PainterSurface.cpp
-    Painter/Tr2PainterSurface.h
-    Painter/Tr2PainterSurfaceList.cpp
-    Painter/Tr2PainterSurfaceList.h
-    Painter/Tr2PainterTable.cpp
-    Painter/Tr2PainterTable.h
     Raytracing/Tr2RaytracingGeometry.cpp
     Raytracing/Tr2RaytracingGeometry.h
     Raytracing/Tr2RaytracingGeometry_Blue.cpp

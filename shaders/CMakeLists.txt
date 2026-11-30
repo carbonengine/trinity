@@ -73,6 +73,7 @@ set(_SHADER_SOURCES
     Managed/Space/System/Denoise1D.fx
     Managed/Space/System/DenoiseEstimate.fx
     Managed/Space/System/EstimateNoise.fx
+    Managed/Space/System/Painter.fx
     Managed/Utility/BillboardNoZ.fx
     Managed/Utility/BillboardPicking.fx
     Managed/Utility/Debug.fx

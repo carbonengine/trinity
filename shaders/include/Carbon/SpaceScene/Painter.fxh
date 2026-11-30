@@ -3,220 +3,270 @@
 #ifndef CARBON_SPACESCENE_PAINTER_FXH
 #define CARBON_SPACESCENE_PAINTER_FXH
 
-// Samples the paint a Tr2Painter holds for the object being drawn. Give the painter to the object
-// (EveSpaceObject2 or EveEffectRoot2 painter attribute), which puts its index in PerObjectPS.PainterIndex
-// and its fade by size on screen in PerObjectPS.PainterFade, then call
-// PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ). Nothing needs
-// binding: PainterData is registered by the engine.
+// Samples the paint an EveChildPainter holds for the object being drawn.
+// Add an EveChildPainter to the object's effectChildren, which puts its index in PerObjectPS.PainterIndex, then call
+// PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ). Nothing needs binding:
+// PainterData is registered by the engine.
 //
-// Layout of PainterData, in words (must match Tr2PainterLayout in trinity/Painter/Tr2PainterLayout.h, whose
-// constants the PAINTER_ ones below mirror):
-// - Words 0-5: first word of the page, stain, alive, table, brush curve and coarse regions.
-// - At the painter index: origin in object units (3 floats), 1 / texel size in object units (float),
-//   top-level table dimensions (3 uints), and the painter's clock: now in ticks since its epoch (float).
-// - Then the top-level table: one entry per 8^3 bricks, page index + 1 in bits 0-19 (0 = nothing
-//   painted there) and coarse block + 1 in bits 20-31 (0 = none).
-// - Paint lives in bricks of 8^3 texels. Neighbouring bricks share faces, so a brick spans 7 texel
-//   intervals and brick b covers texels 7b to 7b + 7 along each axis.
-// - Pages hold 8^3 entries, page n at pageBase + 512 n. An entry holds stain slot + 1 in bits 0-15 and
-//   alive slot + 1 in bits 16-31 (0 = none).
-// - Stain slot s at stainBase + 512 s, one RGBA8 word per texel (r in the low byte).
-// - Alive slot s at aliveBase + 512 s, one word per texel of alive state: death time in ticks since the
-//   painter's epoch (bits 8-31) and brush id (bits 0-7), 0 = nothing alive.
-// - Brush b's curve at curveBase + PAINTER_BRUSH_CURVE_WORDS b, shared by every painter: samples per
-//   tick (float, 0 = no glow), then PAINTER_CURVE_SAMPLES RGBA16F colours (two words each) from birth
-//   to death.
-// - Coarse block c at coarseBase + PAINTER_COARSE_BLOCK_WORDS c: the stain at the page's brick corners,
-//   9^3 RGBA8 words; corner i of a page axis is texel 7 i of it. Where a brick has no stain slot, its
-//   stain is the trilinear blend of its 8 corners.
-// - Texels in a brick, entries in a page and corners in a coarse block go x fastest, then y, then z.
+// Paint comes in two kinds, and the material decides what both look like:
+// - Impacts: segments painted lately, drawn exactly from the frame's list until they end. Each is a colour, already
+//   evaluated for this frame, or a damage type (its brush's brushType) with its age.
+// - Stain: a type per texel that stays until it expires, fading out before then, with the texel's distance to the
+//   stain's edge so the edge is smooth between texels.
+//
+// Layout of PainterData, in words (must match Tr2PainterLayout in trinity/Painter/Tr2PainterPool.h):
+// - Words 0-3: first word of the node and stain regions; now on the stain clock (float: steps, modulo 256); the steps a
+//   stain fades out over before it expires (float, 0 = no fade).
+// - At the painter index: origin in object units (3 floats), 1 / texel size in object units (float), top-level table
+//   dimensions (3 uints), the tree's depth, where its impacts start and how many there are. Then the top-level table:
+//   one entry per 4^depth bricks along each axis, node + 1 (0 = nothing there).
+// - Bricks of 8^3 texels share faces with their neighbours, so brick b covers texels 7b to 7b + 7 along each axis.
+// - Node n at nodeBase + 64 n: 4^3 entries (256 B). Below the top-level table come depth levels of nodes (at most 7),
+//   each covering 4 of the level below along each axis; an entry is the node a level below + 1. Level 0 nodes are
+//   pages, whose entries are a brick's stain slot + 1, for 4^3 bricks. 0 = none.
+// - Stain slot s at stainBase + 136 s: a palette, then a 4-bit index into it per texel, then a 4-bit distance per
+//   texel to its stain's edge.
+//   - Words 0-7: the palette, 16 entries of 16 bits, two to a word (the lower first). An entry is a type in bits 0-7
+//     (0 = none) and the step of the stain clock it expires at in bits 8-15. Entry 0 is never used: index 0 means no
+//     stain. The CPU uploads it.
+//   - Words 8-71: the texels' indices. Word 8 + y + 8z holds the x-row of 8 texels, x in bits 4x to 4x + 3. The Splat
+//     pass writes them.
+//   - Words 72-135: the texels' distances, laid out as the indices: d texels to the edge of the stain the index points
+//     at, negative inside and clamped to [-1, 1], as round( 7 d ) + 7. Texels just outside a stroke hold its entry and
+//     a distance over 0, so the sampler can interpolate the distances and put the edge between texels. The Splat pass
+//     writes them; an empty texel's distance means nothing.
+// - Impacts, 12 words each, in the painter's object units: p0 (3 floats), radius, p1 (3 floats), falloff, brushType
+//   (0 = colour), age as a fraction of its time (float), colour as RGBA16F (two words, for brushType 0).
+// - Texels in a brick and entries in a node go x fastest, then y, then z.
 
+#ifndef PAINTER_WRITABLE
 StructuredBuffer<uint> PainterData <bool AutoRegister = true;>;
+#endif
 
-// Texels per brick axis, and texel intervals: neighbouring bricks share faces (BRICK_TEXELS, BRICK_SPAN)
+static const uint PAINTER_NODE_BASE = 0;
+static const uint PAINTER_STAIN_BASE = 1;
+static const uint PAINTER_STAIN_CLOCK = 2;
+static const uint PAINTER_STAIN_FADE_STEPS = 3;
+static const uint PAINTER_DEPTH = 7;
+static const uint PAINTER_IMPACT_START = 8;
+static const uint PAINTER_HEADER_WORDS = 10;
 static const uint PAINTER_BRICK_TEXELS = 8;
 static const uint PAINTER_BRICK_SPAN = PAINTER_BRICK_TEXELS - 1;
-static const uint PAINTER_BRICK_TEXEL_COUNT = PAINTER_BRICK_TEXELS * PAINTER_BRICK_TEXELS * PAINTER_BRICK_TEXELS;
-// Bricks per page axis, i.e. per top-level table entry (PAGE_BRICKS, PAGE_ENTRY_COUNT)
-static const uint PAINTER_PAGE_BRICKS = 8;
-static const uint PAINTER_PAGE_WORDS = PAINTER_PAGE_BRICKS * PAINTER_PAGE_BRICKS * PAINTER_PAGE_BRICKS;
-// A page entry holds stain slot + 1 in its low bits and alive slot + 1 above (PAGE_ENTRY_SLOT_BITS)
-static const uint PAINTER_PAGE_ENTRY_SLOT_BITS = 16;
-// Bits of a top-level table entry holding page index + 1 (TOP_PAGE_BITS)
-static const uint PAINTER_TOP_PAGE_BITS = 20;
-// Bits of an alive state holding the brush; the death ticks are above (ALIVE_BRUSH_BITS)
-static const uint PAINTER_ALIVE_BRUSH_BITS = 8;
-// Pool header words: where each region starts (PoolHeaderWord)
-static const uint PAINTER_POOL_PAGE_BASE = 0;
-static const uint PAINTER_POOL_STAIN_BASE = 1;
-static const uint PAINTER_POOL_ALIVE_BASE = 2;
-static const uint PAINTER_POOL_CURVE_BASE = 4;
-static const uint PAINTER_POOL_COARSE_BASE = 5;
-// Painter header words, from the painter index (PainterHeaderWord)
-static const uint PAINTER_HEADER_ORIGIN = 0;
-static const uint PAINTER_HEADER_INVERSE_TEXEL = 3;
-static const uint PAINTER_HEADER_TOP_DIMENSIONS = 4;
-static const uint PAINTER_HEADER_CLOCK = 7;
-static const uint PAINTER_HEADER_WORDS = 8;
-// Colours per brush curve (CURVE_SAMPLES)
-static const uint PAINTER_CURVE_SAMPLES = 256;
-// Words per brush curve (BRUSH_CURVE_WORDS)
-static const uint PAINTER_BRUSH_CURVE_WORDS = 1 + 2 * PAINTER_CURVE_SAMPLES;
-// Brick corners per coarse block axis (COARSE_CORNERS)
-static const uint PAINTER_COARSE_CORNERS = PAINTER_PAGE_BRICKS + 1;
-static const uint PAINTER_COARSE_BLOCK_WORDS = PAINTER_COARSE_CORNERS * PAINTER_COARSE_CORNERS * PAINTER_COARSE_CORNERS;
+static const uint PAINTER_NODE_SIDE_BITS = 2;
+static const uint PAINTER_NODE_SIDE = 1 << PAINTER_NODE_SIDE_BITS;
+static const uint PAINTER_NODE_WORDS = PAINTER_NODE_SIDE * PAINTER_NODE_SIDE * PAINTER_NODE_SIDE;
+static const uint PAINTER_STAIN_INDEX_BITS = 4;
+static const uint PAINTER_STAIN_INDEX_MASK = ( 1 << PAINTER_STAIN_INDEX_BITS ) - 1;
+static const uint PAINTER_STAIN_PALETTE_WORDS = 8;
+static const uint PAINTER_STAIN_INDEX_WORDS = 64;
+static const uint PAINTER_STAIN_SLOT_WORDS = 136;
+// Distances are kept in [-1, 1] texels, in steps of 1/7
+static const float PAINTER_STAIN_DISTANCE_STEPS = 7.0;
+static const uint PAINTER_IMPACT_WORDS = 12;
 
 struct PainterSample
 {
-    // Alive layer: glow and heat that change and expire. Add .rgb to emission.
-    float4 alive;
-    // Stain layer: RGBA8 values that stay until cleared or evicted. What they mean is up to the shader
-    // (a colour, a coverage, a scar's proximity); a colour is applied to the material before adding alive.
-    float4 stain;
+    // The colour impacts reaching the position, added up, each weighted by (1 - d / radius)^falloff. Add .rgb to
+    // emission.
+    float4 impactColour;
+    // The typed impact reaching the position most strongly: its brush's brushType (0 = none), its age as a fraction of
+    // its time, and its weight
+    uint brushType;
+    float impactAge;
+    float impactWeight;
+    // The stain type the position is deepest in (0 = none); the position's distance to that stain's edge in texels,
+    // negative inside and in [-1, 1] (1 where there is none); and how much of the stain is left as it fades out, 0 to 1.
+    // The distance is smooth across texels: take the stain where it is under 0, anti-aliased with its fwidth.
+    uint stainType;
+    float stainDistance;
+    float stainFade;
 };
 
-float4 _PainterUnpackStain( uint texel )
+// A texel's distance to its stain's edge, from its 4 bits (the lowest of code)
+float PainterStainDistance( uint code )
 {
-    return float4( texel & 0xff, ( texel >> 8 ) & 0xff, ( texel >> 16 ) & 0xff, texel >> 24 ) / 255.0;
+    return float( code & PAINTER_STAIN_INDEX_MASK ) / PAINTER_STAIN_DISTANCE_STEPS - 1.0;
 }
 
-float4 _PainterUnpackAlive( uint rg, uint ba )
+float4 _PainterUnpackHalf4( uint rg, uint ba )
 {
     return float4( f16tof32( rg ), f16tof32( rg >> 16 ), f16tof32( ba ), f16tof32( ba >> 16 ) );
 }
 
-// Colour of one alive texel: its brush's curve at its age, the nearest of the curve's samples. Zero
-// when the texel holds nothing, has died, or its brush leaves no glow.
-float4 _PainterDecodeAlive( uint state, float clock, uint curveBase )
+float3 _PainterFloat3( uint word )
 {
-    float ticksLeft = float( state >> PAINTER_ALIVE_BRUSH_BITS ) - clock;
-    if( state == 0 || ticksLeft <= 0.0 )
-    {
-        return 0;
-    }
-    uint brush = state & ( ( 1u << PAINTER_ALIVE_BRUSH_BITS ) - 1 );
-    uint curve = curveBase + brush * PAINTER_BRUSH_CURVE_WORDS;
-    float samplesPerTick = asfloat( PainterData[curve] );
-    if( samplesPerTick <= 0.0 )
-    {
-        return 0;
-    }
-    float position = float( PAINTER_CURVE_SAMPLES - 1 ) - ticksLeft * samplesPerTick;
-    uint nearest = uint( clamp( position + 0.5, 0.0, float( PAINTER_CURVE_SAMPLES - 1 ) ) );
-    return _PainterUnpackAlive( PainterData[curve + 1 + 2 * nearest], PainterData[curve + 2 + 2 * nearest] );
+    return asfloat( uint3( PainterData[word], PainterData[word + 1], PainterData[word + 2] ) );
 }
 
-// Samples both layers at an object-space position, filtered trilinearly within the brick. Use the
-// undisplaced position, or paint drifts with the displacement. Returns zeros where nothing is painted,
-// and reads nothing when painterIndex is 0. Costs the header and two index loads, then 8 loads where
-// the position has stain paint (or, where its brick's stain was evicted and the painter keeps coarse
-// stain, the coarse region's start and 8 corners), and where it has alive paint the clock, the curve
-// region's start, and per texel its state and, if alive, its brush's samples per tick and one curve
-// sample (two words).
-PainterSample PainterSampleVolume( uint painterIndex, float3 posObj )
+// Distance from a point to a segment, measured from the segment's start as EveChildPainter does
+float PainterSegmentDistance( float3 position, float3 p0, float3 p1 )
 {
-    PainterSample result;
-    result.alive = 0;
-    result.stain = 0;
-    if( painterIndex == 0 )
+    float3 v = position - p0;
+    float3 direction = p1 - p0;
+    float length2 = dot( direction, direction );
+    float t = length2 > 1e-18 ? saturate( dot( v, direction ) / length2 ) : 0.0;
+    return length( v - direction * t );
+}
+
+// Steps of the stain clock until a stain palette entry expires: above 0 while it shows. The clock wraps every 256 steps
+// and a stain lasts at most 120, so the difference is taken within -128 to 128.
+float PainterStainStepsLeft( uint stain )
+{
+    float left = float( stain >> 8 ) - asfloat( PainterData[PAINTER_STAIN_CLOCK] );
+    if( left <= -128.0 )
     {
-        return result;
+        left += 256.0;
     }
+    else if( left > 128.0 )
+    {
+        left -= 256.0;
+    }
+    return left;
+}
 
-    uint header = painterIndex;
-    float3 origin = asfloat( uint3( PainterData[header + PAINTER_HEADER_ORIGIN], PainterData[header + PAINTER_HEADER_ORIGIN + 1], PainterData[header + PAINTER_HEADER_ORIGIN + 2] ) );
-    float invTexel = asfloat( PainterData[header + PAINTER_HEADER_INVERSE_TEXEL] );
-    uint3 topDimensions = uint3( PainterData[header + PAINTER_HEADER_TOP_DIMENSIONS], PainterData[header + PAINTER_HEADER_TOP_DIMENSIONS + 1], PainterData[header + PAINTER_HEADER_TOP_DIMENSIONS + 2] );
+void _PainterSampleImpacts( uint painterIndex, float3 posObj, inout PainterSample result )
+{
+    uint start = PainterData[painterIndex + PAINTER_IMPACT_START];
+    uint count = PainterData[painterIndex + PAINTER_IMPACT_START + 1];
+    for( uint i = 0; i < count; ++i )
+    {
+        uint impact = start + i * PAINTER_IMPACT_WORDS;
+        float radius = asfloat( PainterData[impact + 3] );
+        float distance = PainterSegmentDistance( posObj, _PainterFloat3( impact ), _PainterFloat3( impact + 4 ) );
+        if( distance < radius )
+        {
+            // pow( 0, 0 ) is NaN on the GPU: a falloff of 0 is a flat weight of 1
+            float falloff = asfloat( PainterData[impact + 7] );
+            float weight = falloff > 0.0 ? pow( saturate( 1.0 - distance / radius ), falloff ) : 1.0;
+            uint type = PainterData[impact + 8];
+            if( type == 0 )
+            {
+                result.impactColour += weight * _PainterUnpackHalf4( PainterData[impact + 10], PainterData[impact + 11] );
+            }
+            else if( weight > result.impactWeight )
+            {
+                result.brushType = type;
+                result.impactAge = asfloat( PainterData[impact + 9] );
+                result.impactWeight = weight;
+            }
+        }
+    }
+}
 
-    // Position in texels from the volume origin, then the brick and the position within it ([0, BRICK_SPAN))
-    float3 texels = ( posObj - origin ) * invTexel;
+void _PainterSampleStain( uint painterIndex, float3 posObj, inout PainterSample result )
+{
+    // The brick the position is in, and its top-level entry
+    float3 origin = _PainterFloat3( painterIndex );
+    float3 texels = ( posObj - origin ) * asfloat( PainterData[painterIndex + 3] );
     float3 brickF = floor( texels / float( PAINTER_BRICK_SPAN ) );
-    if( any( brickF < 0.0 ) )
+    uint3 topDimensions = uint3( PainterData[painterIndex + 4], PainterData[painterIndex + 5], PainterData[painterIndex + 6] );
+    uint depth = PainterData[painterIndex + PAINTER_DEPTH];
+    uint3 brick = uint3( max( brickF, 0.0 ) );
+    uint3 top = brick >> ( PAINTER_NODE_SIDE_BITS * depth );
+    if( any( brickF < 0.0 ) || any( top >= topDimensions ) )
     {
-        return result;
+        return;
     }
-    uint3 brick = uint3( brickF );
-    uint3 top = brick / PAINTER_PAGE_BRICKS;
-    if( any( top >= topDimensions ) )
+    uint entry = PainterData[painterIndex + PAINTER_HEADER_WORDS + top.x + topDimensions.x * ( top.y + topDimensions.y * top.z )];
+    // Down the nodes to the brick's page, whose entry is the brick's stain slot + 1
+    uint nodeBase = PainterData[PAINTER_NODE_BASE];
+    [loop]
+    for( uint level = depth; level > 0 && entry != 0; --level )
     {
-        return result;
+        uint3 index = ( brick >> ( PAINTER_NODE_SIDE_BITS * ( level - 1 ) ) ) & ( PAINTER_NODE_SIDE - 1 );
+        entry = PainterData[nodeBase + ( entry - 1 ) * PAINTER_NODE_WORDS + index.x + PAINTER_NODE_SIDE * ( index.y + PAINTER_NODE_SIDE * index.z )];
     }
-    uint topStart = header + PAINTER_HEADER_WORDS;
-    uint topEntry = PainterData[topStart + top.x + topDimensions.x * ( top.y + topDimensions.y * top.z )];
-    uint page = topEntry & ( ( 1u << PAINTER_TOP_PAGE_BITS ) - 1 );
-    uint coarse = topEntry >> PAINTER_TOP_PAGE_BITS;
-    if( page == 0 )
+    if( entry == 0 )
     {
-        return result;
+        return;
     }
-    uint3 inPage = brick % PAINTER_PAGE_BRICKS;
-    uint entry = PainterData[PainterData[PAINTER_POOL_PAGE_BASE] + ( page - 1 ) * PAINTER_PAGE_WORDS + inPage.x + PAINTER_PAGE_BRICKS * ( inPage.y + PAINTER_PAGE_BRICKS * inPage.z )];
-    if( entry == 0 && coarse == 0 )
-    {
-        return result;
-    }
-    uint stainSlot = entry & ( ( 1u << PAINTER_PAGE_ENTRY_SLOT_BITS ) - 1 );
-    uint aliveSlot = entry >> PAINTER_PAGE_ENTRY_SLOT_BITS;
+    uint stainStart = PainterData[PAINTER_STAIN_BASE] + ( entry - 1 ) * PAINTER_STAIN_SLOT_WORDS;
 
-    // The 8 texels around the position, all inside the brick thanks to the shared faces
+    // The 8 texels around the position, all in the brick thanks to the shared faces, each with its trilinear weight
+    float fadeSteps = asfloat( PainterData[PAINTER_STAIN_FADE_STEPS] );
     float3 local = texels - float( PAINTER_BRICK_SPAN ) * brickF;
     uint3 base = min( uint3( local ), PAINTER_BRICK_SPAN - 1 );
     float3 fraction = local - float3( base );
-    uint stainStart = stainSlot != 0 ? PainterData[PAINTER_POOL_STAIN_BASE] + ( stainSlot - 1 ) * PAINTER_BRICK_TEXEL_COUNT : 0;
-    uint aliveStart = 0;
-    float clock = 0.0;
-    uint curveBase = 0;
-    if( aliveSlot != 0 )
-    {
-        aliveStart = PainterData[PAINTER_POOL_ALIVE_BASE] + ( aliveSlot - 1 ) * PAINTER_BRICK_TEXEL_COUNT;
-        clock = asfloat( PainterData[header + PAINTER_HEADER_CLOCK] );
-        curveBase = PainterData[PAINTER_POOL_CURVE_BASE];
-    }
-
+    // The x-rows of indices and of distances they are in: (y, z), (y + 1, z), (y, z + 1) and (y + 1, z + 1)
+    uint rowStart = stainStart + PAINTER_STAIN_PALETTE_WORDS + base.y + PAINTER_BRICK_TEXELS * base.z;
+    uint rows[4];
+    rows[0] = PainterData[rowStart];
+    rows[1] = PainterData[rowStart + 1];
+    rows[2] = PainterData[rowStart + PAINTER_BRICK_TEXELS];
+    rows[3] = PainterData[rowStart + PAINTER_BRICK_TEXELS + 1];
+    uint distanceStart = rowStart + PAINTER_STAIN_INDEX_WORDS;
+    uint distanceRows[4];
+    distanceRows[0] = PainterData[distanceStart];
+    distanceRows[1] = PainterData[distanceStart + 1];
+    distanceRows[2] = PainterData[distanceStart + PAINTER_BRICK_TEXELS];
+    distanceRows[3] = PainterData[distanceStart + PAINTER_BRICK_TEXELS + 1];
+    uint types[8];
+    float distances[8];
+    float weights[8];
+    float fades[8];
     [unroll]
     for( uint corner = 0; corner < 8; ++corner )
     {
         uint3 offset = uint3( corner & 1, ( corner >> 1 ) & 1, corner >> 2 );
-        float3 weights = lerp( 1.0 - fraction, fraction, float3( offset ) );
-        float weight = weights.x * weights.y * weights.z;
-        uint3 coord = base + offset;
-        uint texel = coord.x + PAINTER_BRICK_TEXELS * ( coord.y + PAINTER_BRICK_TEXELS * coord.z );
-        if( stainSlot != 0 )
-        {
-            result.stain += weight * _PainterUnpackStain( PainterData[stainStart + texel] );
-        }
-        if( aliveSlot != 0 )
-        {
-            result.alive += weight * _PainterDecodeAlive( PainterData[aliveStart + texel], clock, curveBase );
-        }
+        float3 axisWeights = lerp( 1.0 - fraction, fraction, float3( offset ) );
+        // Its palette index, and the palette entry it points at: none for index 0
+        uint shift = PAINTER_STAIN_INDEX_BITS * ( base.x + offset.x );
+        uint index = ( rows[corner >> 1] >> shift ) & PAINTER_STAIN_INDEX_MASK;
+        uint stain = index != 0 ? ( PainterData[stainStart + index / 2] >> ( 16 * ( index & 1 ) ) ) & 0xffff : 0;
+        float left = PainterStainStepsLeft( stain );
+        types[corner] = left > 0.0 ? stain & 0xff : 0;
+        distances[corner] = PainterStainDistance( distanceRows[corner >> 1] >> shift );
+        weights[corner] = axisWeights.x * axisWeights.y * axisWeights.z;
+        fades[corner] = fadeSteps > 0.0 ? saturate( left / fadeSteps ) : 1.0;
     }
-
-    if( stainSlot == 0 && coarse != 0 )
+    // The type the position is deepest in: each type's distance interpolated, with the texels of other types and the
+    // empty ones as outside (1). Its fade is its texels' average.
+    [unroll]
+    for( uint i = 0; i < 8; ++i )
     {
-        // The brick's stain was evicted (or never painted): blend the coarse stain at its 8 corners
-        uint coarseStart = PainterData[PAINTER_POOL_COARSE_BASE] + ( coarse - 1 ) * PAINTER_COARSE_BLOCK_WORDS;
-        float3 coarseFraction = saturate( local / float( PAINTER_BRICK_SPAN ) );
+        float distance = 0.0;
+        float fade = 0.0;
+        float weight = 0.0;
         [unroll]
-        for( uint corner = 0; corner < 8; ++corner )
+        for( uint j = 0; j < 8; ++j )
         {
-            uint3 offset = uint3( corner & 1, ( corner >> 1 ) & 1, corner >> 2 );
-            float3 weights = lerp( 1.0 - coarseFraction, coarseFraction, float3( offset ) );
-            uint3 coord = inPage + offset;
-            uint index = coord.x + PAINTER_COARSE_CORNERS * ( coord.y + PAINTER_COARSE_CORNERS * coord.z );
-            result.stain += weights.x * weights.y * weights.z * _PainterUnpackStain( PainterData[coarseStart + index] );
+            bool same = types[j] == types[i];
+            distance += weights[j] * ( same ? distances[j] : 1.0 );
+            fade += same ? weights[j] * fades[j] : 0.0;
+            weight += same ? weights[j] : 0.0;
+        }
+        if( types[i] != 0 && distance < result.stainDistance )
+        {
+            result.stainType = types[i];
+            result.stainDistance = distance;
+            result.stainFade = fade / max( weight, 1e-6 );
         }
     }
-    return result;
 }
 
-// PainterSampleVolume with both layers multiplied by fade: pass PerObjectPS.PainterFade, which the
-// object lowers to 0 as it gets small on screen (passing painter index 0 once it is 0), so the paint
-// fades out rather than popping.
+// Samples the impacts and the stain at an object-space position, times fade. Use the undisplaced position, or paint
+// drifts with the displacement. Returns no paint (zeros, and a stain distance of 1) where nothing is painted, and reads
+// nothing when painterIndex is 0 or
+// fade is 0.
 PainterSample PainterSampleVolume( uint painterIndex, float3 posObj, float fade )
 {
-    PainterSample result = PainterSampleVolume( painterIndex, posObj );
-    result.alive *= fade;
-    result.stain *= fade;
+    PainterSample result;
+    result.impactColour = 0;
+    result.brushType = 0;
+    result.impactAge = 0;
+    result.impactWeight = 0;
+    result.stainType = 0;
+    result.stainDistance = 1;
+    result.stainFade = 0;
+    if( painterIndex == 0 || fade <= 0.0 )
+    {
+        return result;
+    }
+    _PainterSampleImpacts( painterIndex, posObj, result );
+    _PainterSampleStain( painterIndex, posObj, result );
+    result.impactColour *= fade;
+    result.impactWeight *= fade;
+    result.stainFade *= fade;
     return result;
 }
 

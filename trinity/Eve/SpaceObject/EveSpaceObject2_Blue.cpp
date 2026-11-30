@@ -8,7 +8,6 @@
 #include "Utilities/MatrixUtils.h"
 #include "Eve/SpaceObject/Utils/EveLocator2.h"
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
-#include "Painter/Tr2Painter.h"
 
 BLUE_DEFINE_INTERFACE( IEveSpaceObjectChild );
 BLUE_DEFINE_INTERFACE( IEveSpaceObject2 );
@@ -328,7 +327,6 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_PROPERTY( "audioGeometry", GetAudioGeometry, SetAudioGeometry, "Audio geometry interface for Wwise Spatial Audio occlusion and diffraction processing." )
 
 		MAP_ATTRIBUTE( "impactOverlay", m_impactOverlay, "object for rendering damage/impact fx on this space object.", Be::READWRITE | Be::PERSIST )
-		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object, in its object space. Its index goes to PerObjectPS.PainterIndex for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "decals", m_decals, "list of all decals on this space object.", Be::READ | Be::PERSIST )
 
 		MAP_ATTRIBUTE(

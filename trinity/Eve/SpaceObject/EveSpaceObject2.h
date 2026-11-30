@@ -77,8 +77,6 @@ BLUE_DECLARE_VECTOR( Tr2GPUParticleEmitter );
 
 BLUE_DECLARE( Tr2BindingVector3 );
 
-BLUE_DECLARE( Tr2Painter );
-
 BLUE_DECLARE( Tr2Light );
 BLUE_DECLARE_VECTOR( Tr2Light );
 
@@ -144,21 +142,12 @@ struct EveSpaceObjectPSData
 
 	Vector4 customData = { 0, 0, 0, 0 };
 
-	// Tr2Painter::GetBufferIndex of the object's painter, 0 = none or faded out (PainterIndex in Painter.fxh's terms)
+	// EveChildPainter::GetBufferIndex of the object's EveChildPainter child, 0 = none (PainterIndex in Painter.fxh)
 	uint32_t painterIndex = 0;
-	// How much of the paint shows by the object's size on screen (Tr2Painter::GetScreenFade); shaders multiply by it
+	// How much of the paint shows by the object's size on screen (EveSpaceObject2::UpdatePainterVisibility); shaders
+	// multiply by it
 	float painterFade = 1.0f;
 	uint32_t painterPadding[2] = { 0, 0 };
-
-	/**
-	 * @brief Sets what shaders sample of the object's painter: its buffer index (0 for none) and fade. Where the paint
-	 * has faded out the index is 0, so shaders read nothing.
-	 */
-	void SetPainter( uint32_t bufferIndex, float fade )
-	{
-		painterIndex = fade > 0.0f ? bufferIndex : 0;
-		painterFade = fade;
-	}
 };
 
 struct EveSpacePerObjectData
@@ -293,6 +282,24 @@ public:
 		return m_mesh;
 	}
 	void SetMesh( Tr2MeshBase * mesh );
+
+	/**
+	 * @brief Called by the object's EveChildPainter every frame from its UpdateAsyncronous, with its buffer index (0
+	 * while it has nothing to sample).
+	 * @param metresPerPixel Set to the metres a pixel spans at the nearest point of the object, in the views that have
+	 * shown the paint since the last call, the smallest of them; 0 when none has.
+	 * @return Whether a view has shown the paint since the last call.
+	 */
+	bool AttachPainter( uint32_t bufferIndex, float& metresPerPixel )
+	{
+		m_psData.painterIndex = bufferIndex;
+		m_hasPainter = true;
+		bool shown = m_painterShown;
+		metresPerPixel = m_painterMetresPerPixel < std::numeric_limits<float>::max() ? m_painterMetresPerPixel : 0.0f;
+		m_painterShown = false;
+		m_painterMetresPerPixel = std::numeric_limits<float>::max();
+		return shown;
+	}
 
 	void PlayAnimation( const char* animName, bool replace, int loopCount, float start, float speed, Be::OptionalWithDefaultValue<bool, true> clearWhenDone );
 	void PlayAnimationOnce( const char* animName );
@@ -736,14 +743,18 @@ protected:
 	int m_lastDamageLocatorHit;
 
 	/////////////////////////////////////////////////////////////////////////////////////
-	// Paint on the object, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
-	Tr2PainterPtr m_painter;
-	// The painter's buffer index this frame, taken in UpdateAsyncronous; views where the paint has faded out pass 0
-	uint32_t m_painterBufferIndex = 0;
+	// Paint from an EveChildPainter child, sampled by the object's shaders through PerObjectPS.PainterIndex and PainterFade
+	// An EveChildPainter child attached itself this frame (AttachPainter)
+	bool m_hasPainter = false;
+	// A view has shown the EveChildPainter's paint since it last attached
+	bool m_painterShown = false;
+	// The metres a pixel spans at the nearest point of the object in those views, the smallest of them; the float maximum
+	// for none. Views run one after another, so a plain float does.
+	float m_painterMetresPerPixel = std::numeric_limits<float>::max();
 
 	/**
-	 * @brief Sets the painter's fade and index for the view whose visibility was just updated, and tells the painter
-	 * whether this view shows its paint.
+	 * @brief Sets the paint's fade for the view whose visibility was just updated and, where the view shows the paint,
+	 * notes that for the EveChildPainter along with how many metres a pixel spans there.
 	 * @param meshSized Whether this view estimated the mesh's pixel diameter, rather than only the bounds with children.
 	 */
 	void UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized );
