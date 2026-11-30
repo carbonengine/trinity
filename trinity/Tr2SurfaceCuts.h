@@ -89,6 +89,7 @@ private:
 
 	float GetFacetCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const;
 	float GetCleaveCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const;
+	bool GetSeedIndex( const Int3& cell, size_t& index ) const;
 	const Facet* GetFacet( const Int3& cell ) const;
 	std::optional<Facet> CreateFacet( const Int3& cell ) const;
 	std::vector<Cleave> CreateCleaves() const;
@@ -111,6 +112,17 @@ private:
 	Int3 m_seedCount;
 	mutable std::vector<FacetState> m_facetStates;
 	mutable std::vector<Facet> m_facets;
+
+	// For each octant of each seed cell, the facets of the cell's 27 cell ring that reach into the octant, gathered on first
+	// use into a run of m_ringFacets. A point tests only those few, stored together, instead of walking the ring
+	static constexpr uint32_t s_unbuiltRing = ~0u;
+	struct FacetRing
+	{
+		uint32_t begin = 0;
+		uint32_t count = s_unbuiltRing;
+	};
+	mutable std::vector<FacetRing> m_facetRings;
+	mutable std::vector<Facet> m_ringFacets;
 
 	std::vector<Cleave> m_cleaves;
 };

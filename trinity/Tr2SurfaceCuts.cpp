@@ -100,6 +100,7 @@ Tr2SurfaceCuts::Tr2SurfaceCuts( const Tr2SignedDistanceField& field, const Tr2Vo
 		}
 		m_facetStates.resize( size_t( m_seedCount[0] ) * m_seedCount[1] * m_seedCount[2], FacetState::Unbuilt );
 		m_facets.resize( m_facetStates.size() );
+		m_facetRings.resize( m_facetStates.size() * 8 );
 	}
 	if( m_params.HasCleaves() )
 	{
@@ -123,49 +124,110 @@ Vector3 Tr2SurfaceCuts::GetCut( const Vector3& point, const Vector3& facing ) co
 float Tr2SurfaceCuts::GetFacetCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const
 {
 	const float spacing = m_params.facetSpacing;
-	const Int3 cell = { int32_t( std::floor( point.x / spacing ) ), int32_t( std::floor( point.y / spacing ) ), int32_t( std::floor( point.z / spacing ) ) };
+	const Vector3 scaled = point / spacing;
+	const Int3 cell = { int32_t( std::floor( scaled.x ) ), int32_t( std::floor( scaled.y ) ), int32_t( std::floor( scaled.z ) ) };
+	// A facet reaches one spacing from its seed. The margin keeps this bound outside the exact reach test below
+	const float reachSq = spacing * spacing * 1.001f;
 	float best = 0.f;
-	for( int32_t dx = -1; dx <= 1; ++dx )
-	{
-		for( int32_t dy = -1; dy <= 1; ++dy )
+	auto consider = [&]( const Facet& facet ) {
+		const Vector3 offset = point - facet.seed;
+		if( Dot( offset, offset ) >= reachSq )
 		{
-			for( int32_t dz = -1; dz <= 1; ++dz )
+			return;
+		}
+		float above = Dot( facet.normal, point ) - facet.offset;
+		if( above <= best )
+		{
+			return;
+		}
+		const float reach = Length( offset ) / spacing;
+		if( reach >= 1.f )
+		{
+			return;
+		}
+		if( reach > s_facetFade )
+		{
+			above *= 1.f - SmoothStep( ( reach - s_facetFade ) / ( 1.f - s_facetFade ) );
+		}
+		const float align = Dot( facet.normal, facing );
+		if( align <= s_facetAlignNone )
+		{
+			return;
+		}
+		if( align < s_facetAlignFull )
+		{
+			above *= SmoothStep( ( align - s_facetAlignNone ) / ( s_facetAlignFull - s_facetAlignNone ) );
+		}
+		if( above > best )
+		{
+			best = above;
+			normal = facet.normal;
+		}
+	};
+	auto forEachRingFacet = [&]( auto&& visit ) {
+		for( int32_t dx = -1; dx <= 1; ++dx )
+		{
+			for( int32_t dy = -1; dy <= 1; ++dy )
 			{
-				const Facet* facet = GetFacet( { cell[0] + dx, cell[1] + dy, cell[2] + dz } );
-				if( !facet )
+				for( int32_t dz = -1; dz <= 1; ++dz )
 				{
-					continue;
-				}
-				float above = Dot( facet->normal, point ) - facet->offset;
-				if( above <= best )
-				{
-					continue;
-				}
-				const float reach = Length( point - facet->seed ) / spacing;
-				if( reach >= 1.f )
-				{
-					continue;
-				}
-				if( reach > s_facetFade )
-				{
-					above *= 1.f - SmoothStep( ( reach - s_facetFade ) / ( 1.f - s_facetFade ) );
-				}
-				const float align = Dot( facet->normal, facing );
-				if( align <= s_facetAlignNone )
-				{
-					continue;
-				}
-				if( align < s_facetAlignFull )
-				{
-					above *= SmoothStep( ( align - s_facetAlignNone ) / ( s_facetAlignFull - s_facetAlignNone ) );
-				}
-				if( above > best )
-				{
-					best = above;
-					normal = facet->normal;
+					if( const Facet* facet = GetFacet( { cell[0] + dx, cell[1] + dy, cell[2] + dz } ) )
+					{
+						visit( *facet );
+					}
 				}
 			}
 		}
+	};
+
+	size_t index;
+	if( !GetSeedIndex( cell, index ) )
+	{
+		// Off the seed grid, which a dual vertex never is
+		forEachRingFacet( consider );
+		return std::min( best, m_params.facetMaxCut );
+	}
+	// The half of the cell the point sits in along each axis
+	uint32_t octant = 0;
+	for( int axis = 0; axis < 3; ++axis )
+	{
+		if( scaled[axis] - float( cell[axis] ) >= 0.5f )
+		{
+			octant |= 1u << axis;
+		}
+	}
+	FacetRing& ring = m_facetRings[index * 8 + octant];
+	if( ring.count == s_unbuiltRing )
+	{
+		// The ring's facets that reach into the octant, padded against rounding at its faces. Same order as the ring
+		// walk, so ties between equally deep cuts resolve the same way
+		Vector3 boxMin;
+		Vector3 boxMax;
+		for( int axis = 0; axis < 3; ++axis )
+		{
+			const float low = float( cell[axis] ) + ( octant >> axis & 1u ? 0.5f : 0.f );
+			boxMin[axis] = ( low - 0.01f ) * spacing;
+			boxMax[axis] = ( low + 0.51f ) * spacing;
+		}
+		ring.begin = uint32_t( m_ringFacets.size() );
+		forEachRingFacet( [&]( const Facet& facet ) {
+			float distanceSq = 0.f;
+			for( int axis = 0; axis < 3; ++axis )
+			{
+				const float d = std::max( { boxMin[axis] - facet.seed[axis], facet.seed[axis] - boxMax[axis], 0.f } );
+				distanceSq += d * d;
+			}
+			if( distanceSq < reachSq )
+			{
+				m_ringFacets.push_back( facet );
+			}
+		} );
+		ring.count = uint32_t( m_ringFacets.size() ) - ring.begin;
+	}
+	const Facet* facets = m_ringFacets.data() + ring.begin;
+	for( uint32_t i = 0; i < ring.count; ++i )
+	{
+		consider( facets[i] );
 	}
 	return std::min( best, m_params.facetMaxCut );
 }
@@ -195,19 +257,29 @@ float Tr2SurfaceCuts::GetCleaveCut( const Vector3& point, const Vector3& facing,
 	return std::min( best, m_params.cleaveDepth );
 }
 
-const Tr2SurfaceCuts::Facet* Tr2SurfaceCuts::GetFacet( const Int3& cell ) const
+bool Tr2SurfaceCuts::GetSeedIndex( const Int3& cell, size_t& index ) const
 {
-	size_t index = 0;
+	index = 0;
 	size_t stride = 1;
 	for( int axis = 0; axis < 3; ++axis )
 	{
 		const int32_t c = cell[axis] - m_seedMin[axis];
 		if( c < 0 || c >= m_seedCount[axis] )
 		{
-			return nullptr;
+			return false;
 		}
 		index += size_t( c ) * stride;
 		stride *= size_t( m_seedCount[axis] );
+	}
+	return true;
+}
+
+const Tr2SurfaceCuts::Facet* Tr2SurfaceCuts::GetFacet( const Int3& cell ) const
+{
+	size_t index;
+	if( !GetSeedIndex( cell, index ) )
+	{
+		return nullptr;
 	}
 	if( m_facetStates[index] == FacetState::Unbuilt )
 	{
