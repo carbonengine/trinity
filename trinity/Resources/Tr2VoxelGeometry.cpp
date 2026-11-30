@@ -331,12 +331,24 @@ protected:
 		}
 
 		// Allocate index buffer
-		const uint32_t indexStride = sizeof( uint32_t );
-		cmf::BufferView ibView = buffers.AllocateBuffer(
-			indices.data(),
-			uint32_t( indices.size() * indexStride ),
-			indexStride );
-
+		cmf::BufferView ibView;
+		if ( positions.size() <= std::numeric_limits<uint16_t>::max() )
+		{
+			const uint32_t indexStride = sizeof( uint16_t );
+			ibView = buffers.AllocateBuffer(
+				nullptr,
+				uint32_t( indices.size() * indexStride ),
+				indexStride );
+			std::copy( indices.begin(), indices.end(), reinterpret_cast<uint16_t*>( buffers.GetData( ibView ) ) );
+		}
+		else
+		{
+			const uint32_t indexStride = sizeof( uint32_t );
+			ibView = buffers.AllocateBuffer(
+				indices.data(),
+				uint32_t( indices.size() * indexStride ),
+				indexStride );
+		}
 		cmf::MeshLod lod = {};
 		lod.ib = ibView;
 		lod.vb = vbView;
