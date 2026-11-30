@@ -88,6 +88,13 @@ bool Tr2ShadowMap::OnModified( Be::Var* value )
 			m_lastFarClip = 0.0f;
 		}
 	}
+	if( IsMatch( value, m_splitCount ) )
+	{
+		m_splitCount = std::min<unsigned int>( std::max<unsigned int>( m_splitCount, 1u ), SHADOW_FRUSTUM_COUNT );
+		// dynamic split distances depend on the split count
+		m_lastNearClip = 0.0f;
+		m_lastFarClip = 0.0f;
+	}
 	m_perSplitData.SplitInfo.x = float( m_splitCount );
 	return true;
 }
