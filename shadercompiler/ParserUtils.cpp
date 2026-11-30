@@ -218,7 +218,7 @@ void MarkUsedSymbols( ASTNode* entryPoint, SymbolTable& symbols )
 	}
 }
 
-static bool HasUsedDeclarations( ASTNode* node )
+bool HasUsedMembers( ASTNode* node )
 {
 	for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
 	{
@@ -228,7 +228,7 @@ static bool HasUsedDeclarations( ASTNode* node )
 			if( child->GetNodeType() == NT_VAR_DECLARATION_LIST ||
 				child->GetNodeType() == NT_STRUCT_MEMBER )
 			{
-				if( HasUsedDeclarations( child ) )
+				if( HasUsedMembers( child ) )
 				{
 					return true;
 				}
@@ -253,7 +253,7 @@ static void MarkCBuffersAndStructsUsed( ASTNode* node, SymbolTable& symbols )
 	}
 	if( node->GetNodeType() == NT_STRUCT )
 	{
-		if( HasUsedDeclarations( node ) )
+		if( HasUsedMembers( node ) )
 		{
 			MarkUsedSymbols( node, symbols );
 		}
@@ -272,7 +272,7 @@ static void MarkCBuffersAndStructsUsed( ASTNode* node, SymbolTable& symbols )
 	};
 	if( node->GetNodeType() == NT_CBUFFER && !IsGlobals() )
 	{
-		if( HasUsedDeclarations( node ) )
+		if( HasUsedMembers( node ) )
 		{
 			MarkUsedSymbols( node, symbols );
 		}

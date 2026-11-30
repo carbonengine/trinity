@@ -48,31 +48,6 @@ CodeStream& operator<<( CodeStream& os, const Children<XSL>& children )
 	return os;
 }
 
-bool HasUsedDeclarations( ASTNode* node )
-{
-	for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
-	{
-		if( node->GetChild( i ) )
-		{
-			if( node->GetChild( i )->GetNodeType() == NT_VAR_DECLARATION_LIST )
-			{
-				if( HasUsedDeclarations( node->GetChild( i ) ) )
-				{
-					return true;
-				}
-			}
-			else if( node->GetChild( i )->GetNodeType() == NT_NAME_DECLARATION )
-			{
-				if( node->GetChild( i )->GetSymbol() && node->GetChild( i )->GetSymbol()->used )
-				{
-					return true;
-				}
-			}
-		}
-	}
-	return false;
-}
-
 std::map<int, std::string> s_operators = {
 	{ OP_MUL_ASSIGN, "*=" },
 	{ OP_DIV_ASSIGN, "/=" },
@@ -1146,7 +1121,7 @@ CodeStream& operator<<( CodeStream& os, const HLSL& hlsl )
 		os << ";" << Endl();
 		break;
 	case NT_CBUFFER: {
-		if( !HasUsedDeclarations( node ) )
+		if( !HasUsedMembers( node ) )
 		{
 			break;
 		}
