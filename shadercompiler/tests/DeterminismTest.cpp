@@ -55,9 +55,9 @@ TEST( Determinism, SourceHashIgnoresLineEndings )
 
 TEST( Determinism, MetalPatchedShaderDoesNotDependOnEarlierStrings )
 {
-	// Metal shares one compile between permutations whose patched shader is the same, so patching
-	// must generate the same code for them. Token pasting allocates strings in the parser, which
-	// used to change the numbers of the names that patching generates.
+	// Patching must not depend on the parser's string count. Macro expansion is used in this test
+	// to allocate additional strings in the parser, which are then checked to not have any impact
+	// on the output.
 	if( !g_metalCompilerAvailable )
 	{
 		GTEST_SKIP() << "Skipping test: Metal compiler is not available.";
@@ -107,9 +107,10 @@ technique t0 { pass p0 { vertexshader = compile vs_3_0 vs(); pixelshader = compi
 
 TEST( Determinism, MetalPatchedShaderDoesNotDependOnEarlierStages )
 {
-	// Patching numbers its names from zero for every stage. Otherwise a stage's names would depend
-	// on how many names the patches of earlier stages generated, which differs between
-	// permutations that share the stage's compile.
+	// Patching must produce patched names that are consistent and deterministic for every shader
+	// stage, regardless of any previous stages. Otherwise, a stage's names would depend on how many
+	// names the earlier stages of the same permutation generated. This could lead to e.g. a shared
+	// pixel shader getting different names assigned if the vertex shaders are different.
 	if( !g_metalCompilerAvailable )
 	{
 		GTEST_SKIP() << "Skipping test: Metal compiler is not available.";

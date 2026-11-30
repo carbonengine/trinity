@@ -217,16 +217,16 @@ public:
 	InlineString AllocateName( const char* name );
 	InlineString AllocateName( const InlineString& name );
 
-	// Generated names that are unique within the whole permutation: "_new_symbol_0012" or, with
-	// a prefix, "__cbuffer_0013". Numbered by their own counter, so other string allocations
-	// (e.g. token pasting) don't renumber them.
+	// Used to generate names that are "global", i.e. the same for all stages in the permutation.
+	// These are globally available things, such as textures, cbuffers, entrypoints, etc.
 	InlineString AllocateGlobalName();
 	InlineString AllocateGlobalName( const char* prefix );
 
-	// Generated names numbered from the last ResetLocalNames(): "_new_symbol_p0000" or, with a
-	// prefix, "__pos_p0003". The "p" keeps them from matching any global name. Used by the Metal
-	// compiler's stage patching: permutations whose stage is the same before patching share one
-	// compile, so the names patching generates must not depend on the rest of the permutation.
+	// Used to generate names that are local to a specific shader stage. The name allocator is reset
+	// between each stage. This ensures that the names generated for later shader stages are not
+	// affected by allocations in earlier stages. Otherwise, two permutations with identical pixel
+	// shaders but different vertex shaders can allocate different names for the pixel shaders,
+	// causing a cache miss on otherwise identical shaders.
 	void ResetLocalNames();
 	InlineString AllocateLocalName();
 	InlineString AllocateLocalName( const char* prefix );

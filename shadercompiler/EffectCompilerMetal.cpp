@@ -2800,9 +2800,8 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 {
 	ZoneScoped;
 
-	// Permutations whose stage is the same before patching share one compile (see
-	// EffectCompilerMetal::CompileEffect), so the names generated here must not depend on the
-	// rest of the permutation: they are numbered from zero for every patch.
+	// Reset the per-stage local name allocator so that the name allocation is consistent for later
+	// stages (e.g. pixel shader), even if the previous stages are different (e.g. vertex).
 	state.ResetLocalNames();
 
 	Symbol* entryPointSymbol = callNode->GetSymbol();
