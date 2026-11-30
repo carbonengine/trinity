@@ -635,13 +635,23 @@ protected:
 			}
 		}
 
-		uint8_t GetOccupancy( const Int3& cell ) const
+		/**
+		 * @brief Whether every cell of a cube (-1..dims per axis) has the same occupancy, and which.
+		 */
+		bool GetUniformOccupancy( size_t cube, uint8_t& value ) const
 		{
-			size_t cube;
-			size_t local;
-			Locate( cell, cube, local );
 			const uint32_t brick = bricks[cube];
-			return brick == s_noBrick ? solid[cube] : occupancy[size_t( brick ) * brickSize + local];
+			if( brick == s_noBrick )
+			{
+				value = solid[cube];
+				return true;
+			}
+			if( !uniformBricks[brick] )
+			{
+				return false;
+			}
+			value = occupancy[size_t( brick ) * brickSize];
+			return true;
 		}
 
 		/**
@@ -713,6 +723,7 @@ protected:
 		std::vector<uint8_t> solid; // per cube, the occupancy of all its cells when it has no brick
 		std::vector<uint32_t> rowOffsets; // per row of cubes, its first entry in bandCubes
 		std::vector<BandCube> bandCubes; // the band cubes row by row; a band cube's brick is its position here
+		std::vector<uint8_t> uniformBricks; // per brick, 1 when all its cells have the same occupancy
 		std::vector<uint8_t> occupancy; // per brick cell
 		std::vector<float> field; // per brick cell, NaN where the cell has no field value
 		std::vector<Vector3> gradient; // per brick cell, interpolated field gradient, NaN where not filled; empty unless requested
@@ -822,6 +833,7 @@ protected:
 		const size_t cellCount = window.bandCubes.size() * window.brickSize;
 		const float nan = std::numeric_limits<float>::quiet_NaN();
 		window.occupancy.assign( cellCount, 0 );
+		window.uniformBricks.assign( window.bandCubes.size(), 1 );
 		window.field.assign( cellCount, nan );
 		withGradients = withGradients && scale > 1;
 		if( withGradients )
@@ -863,6 +875,8 @@ protected:
 					const float s011 = field.GetValue( cx, cy + 1, cz + 1 );
 					const float s111 = field.GetValue( cx + 1, cy + 1, cz + 1 );
 					size_t index = brickBase;
+					uint8_t anySolid = 0;
+					uint8_t allSolid = 1;
 					for( int32_t iz = 0; iz < scale; ++iz )
 					{
 						const float tz = t[iz];
@@ -878,11 +892,15 @@ protected:
 							for( int32_t ix = 0; ix < scale; ++ix, ++index )
 							{
 								const float value = f0 + ( f1 - f0 ) * t[ix];
+								const uint8_t occupied = value <= 0.0 ? 1 : 0;
 								window.field[index] = value;
-								window.occupancy[index] = value <= 0.0 ? 1 : 0;
+								window.occupancy[index] = occupied;
+								anySolid |= occupied;
+								allSolid &= occupied;
 							}
 						}
 					}
+					window.uniformBricks[bandCube->brick] = anySolid == allSolid ? 1 : 0;
 					if( withGradients )
 					{
 						// Same hierarchy over the corner gradients, so each grid gradient is evaluated once per cube rather than per lattice cell
@@ -986,9 +1004,40 @@ protected:
 					for( auto bandCube = first; bandCube != last; ++bandCube )
 					{
 						const int32_t cubeX = bandCube->x * scale;
-						const int32_t xBegin = std::max( cubeX, lo[0] );
+						int32_t xBegin = std::max( cubeX, lo[0] );
 						const int32_t xEnd = std::min( cubeX + scale, lattice[0] );
-						const size_t rowBase = size_t( bandCube->brick ) * window.brickSize + window.localStrides[1] * size_t( ly ) + window.localStrides[2] * size_t( lz );
+						if( xBegin >= xEnd )
+						{
+							continue;
+						}
+						// Most band cubes are only there as the dilation's ring and are uniform. A uniform cube has no sign change
+						// inside, only on the edges leaving its last layer across its +axis face, and none there either when the cube
+						// beyond is uniform the same way
+						const size_t cube = window.CubeIndex( bandCube->x, cy, cz );
+						// The cube across the +axis face, holding the high cells of the edges leaving the cube's last layer
+						const size_t neighborCube = cube + window.cubeStrides[axis];
+						uint8_t cubeOccupancy;
+						if( window.GetUniformOccupancy( cube, cubeOccupancy ) )
+						{
+							const int32_t layer = axis == 0 ? scale - 1 : axis == 1 ? ly : lz;
+							uint8_t neighborOccupancy;
+							if( layer + 1 < scale || ( window.GetUniformOccupancy( neighborCube, neighborOccupancy ) && neighborOccupancy == cubeOccupancy ) )
+							{
+								continue;
+							}
+							if( axis == 0 )
+							{
+								xBegin = std::max( xBegin, cubeX + scale - 1 );
+							}
+						}
+						const size_t brickBase = size_t( bandCube->brick ) * window.brickSize;
+						const size_t rowBase = brickBase + window.localStrides[1] * size_t( ly ) + window.localStrides[2] * size_t( lz );
+						// A high cell across the face sits at its low cell's in-brick offset less the last layer's along the axis, in the
+						// neighbor's brick; without a brick the neighbor is uniform. The shift wraps, as unsigned arithmetic does
+						const uint32_t neighborBrick = window.bricks[neighborCube];
+						const bool neighborHasBrick = neighborBrick != Window::s_noBrick;
+						const size_t neighborShift = size_t( neighborBrick ) * window.brickSize - brickBase - neighborStride * size_t( scale - 1 );
+						const uint8_t neighborSolid = window.solid[neighborCube];
 						for( int32_t x = xBegin; x < xEnd; ++x )
 						{
 							const int32_t lx = x - cubeX;
@@ -998,7 +1047,7 @@ protected:
 							Int3 highCell = lowCell;
 							++highCell[axis];
 							const uint8_t low = window.occupancy[index];
-							const uint8_t high = local + 1 < scale ? window.occupancy[index + neighborStride] : window.GetOccupancy( highCell );
+							const uint8_t high = local + 1 < scale ? window.occupancy[index + neighborStride] : neighborHasBrick ? window.occupancy[index + neighborShift] : neighborSolid;
 							if( low == high )
 							{
 								continue;
