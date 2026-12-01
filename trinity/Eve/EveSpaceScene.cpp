@@ -1832,6 +1832,10 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 		GPU_REGION( renderContext, "Impostor Update" );
 
 		auto spaceObject = m_impostorManager->BeginImpostorUpdate( i, renderContext );
+		if( !spaceObject )
+		{
+			continue;
+		}
 		Matrix transform;
 		spaceObject->GetLocalToWorldTransform( transform );
 
@@ -1858,6 +1862,10 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 			Tr2PushPopRT colorTarget( *item.color, renderContext );
 			renderContext.m_esm.PushDepthStencilBuffer( itemDepth );
 			renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET | Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0, 0.f );
+			{
+				Tr2PushPopRT normalTarget( *item.normal, renderContext, 1 );
+				renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0.f, 0, 1 );
+			}
 
 			PopulatePerFramePSData( m_perFramePS, renderContext );
 			PopulatePerFrameVSData( m_perFrameVS, renderContext );

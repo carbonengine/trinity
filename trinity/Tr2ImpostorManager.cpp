@@ -234,6 +234,7 @@ void Tr2ImpostorManager::SetItemSize( uint32_t width, uint32_t height )
 void Tr2ImpostorManager::Reset()
 {
 	m_objects.clear();
+	m_renderQueue.clear();
 	m_atlas.Resize( m_width, m_height, m_itemWidth, m_itemHeight );
 }
 
@@ -449,7 +450,7 @@ void Tr2ImpostorManager::EndUpdateAtlas( Tr2RenderContext& )
 // --------------------------------------------------------------------------------------
 ITr2ImpostorSource* Tr2ImpostorManager::BeginImpostorUpdate( size_t index, Tr2RenderContext& )
 {
-	if( !m_rt || !m_rt->IsValid() || index > m_renderQueue.size() )
+	if( !m_rt || !m_rt->IsValid() || index >= m_renderQueue.size() )
 	{
 		return nullptr;
 	}
