@@ -9,38 +9,20 @@ Options placed in the toolchain files apply to both this top level project and i
 While it is desierable for all dependencies to share the same build flags and other settings provided by the toolchain,
 we do not want 3rd party dependencies to be configured with the settings provided by this file.
 ]]
-# this applies to multi-configuration build system, e.g. XCode, Visual Studio, Ninja Multi-Config
+# Every flavor a Carbon component is published in. The published package holds one build of each.
+set(CCP_BUILD_FLAVORS Debug TrinityDev Internal Release)
 
-set(CMAKE_CONFIGURATION_TYPES Debug TrinityDev Internal Release)
-
-get_property(is_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(is_multi_config)
-    set(CMAKE_CONFIGURATION_TYPES "${CMAKE_CONFIGURATION_TYPES}"
-        CACHE
-        STRING
-        "Reset the configurations to what we need"
-        FORCE
-        )
-else()
-    if (NOT CMAKE_BUILD_TYPE)
-        message(STATUS "No CMAKE_BUILD_TYPE was specified, defaulting to 'Debug'")
-        set(CMAKE_BUILD_TYPE "Debug")
-    endif()
-    # Update the documentation string of CMAKE_BUILD_TYPE for GUIs
-    set(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}"
-        CACHE
-        STRING
-        "Choose the type of build, options are: ${CMAKE_CONFIGURATION_TYPES}."
-        FORCE
-        )
-
-    # check if a valid build type was supplied
-    if (CMAKE_BUILD_TYPE IN_LIST CMAKE_CONFIGURATION_TYPES)
-        message(STATUS "Building configuration ${CMAKE_BUILD_TYPE}")
-    else()
-        message(FATAL_ERROR "Invalid configuration ${CMAKE_BUILD_TYPE}. Available options are: ${CMAKE_CONFIGURATION_TYPES}")
-    endif()
+# A build folder holds one flavor: the one its preset's vcpkg triplet installed dependencies for.
+# This applies to multi-config generators too (Visual Studio, Xcode, Ninja Multi-Config): any other configuration
+# would build against that flavor's dependencies.
+if (NOT CMAKE_BUILD_TYPE IN_LIST CCP_BUILD_FLAVORS)
+    message(FATAL_ERROR "CMAKE_BUILD_TYPE is '${CMAKE_BUILD_TYPE}', expected one of: ${CCP_BUILD_FLAVORS}. "
+        "Configure with a preset, e.g. cmake --preset x64-windows-trinitydev")
 endif()
+set(CMAKE_BUILD_TYPE "${CMAKE_BUILD_TYPE}" CACHE STRING "Build flavor, one of: ${CCP_BUILD_FLAVORS}" FORCE)
+message(STATUS "Building configuration ${CMAKE_BUILD_TYPE}")
+
+set(CMAKE_CONFIGURATION_TYPES ${CMAKE_BUILD_TYPE} CACHE STRING "The build flavor only" FORCE)
 
 # Create a new configuration based on an existing one
 function(create_new_build_config config prototype)
