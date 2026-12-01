@@ -1297,6 +1297,9 @@ static bool ShouldWriteToMSL( ASTNode* node )
 	case NT_STRUCT:
 	case NT_NAME_DECLARATION:
 		return !node->GetSymbol() || node->GetSymbol()->used;
+	case NT_FUNCTION_PARAMETER:
+		// System value fields that stage patching adds to the stage input and output structs.
+		return true;
 	case NT_VAR_DECLARATION_LIST:
 	case NT_STRUCT_MEMBER:
 		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
@@ -1308,7 +1311,11 @@ static bool ShouldWriteToMSL( ASTNode* node )
 		}
 		return false;
 	default:
-		return true;
+		// Writing a declaration that isn't needed would make otherwise identical permutations
+		// differ, breaking deduplication without any error. Every declaration type must be
+		// handled explicitly above, so fail loudly instead.
+		assert( false && "ShouldWriteToMSL: unhandled node type" );
+		return false;
 	}
 }
 
