@@ -1455,6 +1455,8 @@ set(_SOURCES
     Utilities/Tr2MaterialBoundsAdjustment.h
     Utilities/Vector3d.h
     Utilities/Vector4d.h
+    Utilities/VoxelGeometryHelpers.cpp
+    Utilities/VoxelGeometryHelpers.h
     Wod/WodBakingScene.cpp
     Wod/WodBakingScene.h
     Wod/WodBakingScene_Blue.cpp

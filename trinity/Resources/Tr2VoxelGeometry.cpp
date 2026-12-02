@@ -5,6 +5,7 @@
 #include "../Utilities/Vector3d.h"
 #include "../Tr2SignedDistanceField.h"
 #include "../Tr2SurfaceCuts.h"
+#include "../Utilities/VoxelGeometryHelpers.h"
 #include <cmf/writer.h>
 #include <cmf/bounds.h>
 #include <cmf/bufferstreams.h>
@@ -332,7 +333,7 @@ protected:
 
 		// Allocate index buffer
 		cmf::BufferView ibView;
-		if ( positions.size() <= std::numeric_limits<uint16_t>::max() )
+		if( positions.size() <= std::numeric_limits<uint16_t>::max() )
 		{
 			const uint32_t indexStride = sizeof( uint16_t );
 			ibView = buffers.AllocateBuffer(
@@ -491,32 +492,6 @@ public:
 
 protected:
 	using Int3 = std::array<int32_t, 3>;
-
-	/**
-	 * @brief Per-vertex quad-perimeter adjacency in compressed form: the neighbours of vertex v are
-	 * neighbors[offsets[v]..offsets[v + 1]), unique and sorted ascending.
-	 */
-	struct QuadNeighbors
-	{
-		struct Ring
-		{
-			const uint32_t* first;
-			const uint32_t* last;
-			const uint32_t* begin() const { return first; }
-			const uint32_t* end() const { return last; }
-			size_t size() const { return size_t( last - first ); }
-			bool empty() const { return first == last; }
-		};
-
-		Ring operator[]( size_t vertex ) const
-		{
-			const uint32_t* data = neighbors.data();
-			return { data + offsets[vertex], data + offsets[vertex + 1] };
-		}
-
-		std::vector<uint32_t> offsets;
-		std::vector<uint32_t> neighbors;
-	};
 
 	static bool NeedsCurvature( EnumFilter<Tr2VoxelGeometryComponents> outputComponents )
 	{
@@ -1074,7 +1049,8 @@ protected:
 						uint8_t cubeOccupancy;
 						if( window.GetUniformOccupancy( cube, cubeOccupancy ) )
 						{
-							const int32_t layer = axis == 0 ? scale - 1 : axis == 1 ? ly : lz;
+							const int32_t layer = axis == 0 ? scale - 1 : axis == 1 ? ly :
+																					  lz;
 							uint8_t neighborOccupancy;
 							if( layer + 1 < scale || ( window.GetUniformOccupancy( neighborCube, neighborOccupancy ) && neighborOccupancy == cubeOccupancy ) )
 							{
@@ -1097,12 +1073,14 @@ protected:
 						{
 							const int32_t lx = x - cubeX;
 							const size_t index = rowBase + size_t( lx );
-							const int32_t local = axis == 0 ? lx : axis == 1 ? ly : lz;
+							const int32_t local = axis == 0 ? lx : axis == 1 ? ly :
+																			   lz;
 							const Int3 lowCell = { x, y, z };
 							Int3 highCell = lowCell;
 							++highCell[axis];
 							const uint8_t low = window.occupancy[index];
-							const uint8_t high = local + 1 < scale ? window.occupancy[index + neighborStride] : neighborHasBrick ? window.occupancy[index + neighborShift] : neighborSolid;
+							const uint8_t high = local + 1 < scale ? window.occupancy[index + neighborStride] : neighborHasBrick ? window.occupancy[index + neighborShift] :
+																																   neighborSolid;
 							if( low == high )
 							{
 								continue;
@@ -1335,77 +1313,6 @@ protected:
 	}
 
 	/**
-	 * @brief Splits each quad along the diagonal whose two triangles are closer to coplanar.
-	 * @param positions The positions of the vertices.
-	 * @param quads The indices of the quads.
-	 * @return A vector of triangle indices.
-	 */
-	static std::vector<uint32_t> Triangulate( const std::vector<Vector3>& positions, const std::vector<uint32_t>& quads )
-	{
-		std::vector<uint32_t> indices;
-		indices.reserve( quads.size() / 4 * 6 );
-		for( size_t q = 0; q < quads.size(); q += 4 )
-		{
-			const uint32_t i0 = quads[q];
-			const uint32_t i1 = quads[q + 1];
-			const uint32_t i2 = quads[q + 2];
-			const uint32_t i3 = quads[q + 3];
-			const auto& p0 = positions[i0];
-			const auto& p1 = positions[i1];
-			const auto& p2 = positions[i2];
-			const auto& p3 = positions[i3];
-			const float fold02 = GetFoldCosine( GetTriangleNormal( p0, p1, p2 ), GetTriangleNormal( p0, p2, p3 ) );
-			const float fold13 = GetFoldCosine( GetTriangleNormal( p0, p1, p3 ), GetTriangleNormal( p1, p2, p3 ) );
-			if( fold02 >= fold13 )
-			{
-				indices.insert( indices.end(), { i0, i1, i2, i0, i2, i3 } );
-			}
-			else
-			{
-				indices.insert( indices.end(), { i0, i1, i3, i1, i2, i3 } );
-			}
-		}
-		return indices;
-	}
-
-	/**
-	 * @brief Computes area-weighted vertex normals.
-	 * @param positions The positions of the vertices.
-	 * @param indices The indices of the triangles.
-	 * @return A vector of vertex normals.
-	 */
-	static std::vector<Vector3> ComputeNormals( const std::vector<Vector3>& positions, const std::vector<uint32_t>& indices )
-	{
-		std::vector<Vector3> normals( positions.size(), Vector3{ 0.0, 0.0, 0.0 } );
-		for( size_t t = 0; t < indices.size(); t += 3 )
-		{
-			const Vector3 n = GetTriangleNormal( positions[indices[t]], positions[indices[t + 1]], positions[indices[t + 2]] );
-			for( size_t i = 0; i < 3; ++i )
-			{
-				auto& normal = normals[indices[t + i]];
-				for( int j = 0; j < 3; ++j )
-				{
-					normal[j] += n[j];
-				}
-			}
-		}
-		for( auto& normal : normals )
-		{
-			const float length = std::sqrt( normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2] );
-			if( length > 1e-12 )
-			{
-				normal = { normal[0] / length, normal[1] / length, normal[2] / length };
-			}
-			else
-			{
-				// Degenerate 1-ring; arbitrary but deterministic
-				normal = { 0.0, 0.0, 1.0 };
-			}
-		}
-		return normals;
-	}
-
-	/**
 	 * @brief Shading normals with hard edges. The triangles around a vertex fall into fans, joined across the edges they share
 	 * where the two fold less than s_shadingSplitDegrees, and every fan gets its own copy of the vertex shaded with the
 	 * fan's area-weighted normal; every copy keeps the smooth normal for displacement. Triangles under s_minShadingArea
@@ -1417,141 +1324,19 @@ protected:
 	static std::vector<Vector3> SplitNormals( std::vector<Vector3>& positions, std::vector<Vector3>& normals, std::vector<float>& curvature, std::vector<float>& smoothedCurvature, std::vector<DataTag>& dataTags, std::vector<uint32_t>& indices )
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
-		const size_t vertexCount = positions.size();
-		const size_t triangleCount = indices.size() / 3;
 
-		// Per triangle: normal, and its length, or a negative length for triangles too tiny to split
-		std::vector<Vector3> triangleNormals( triangleCount );
-		std::vector<float> triangleLengths( triangleCount );
-		for( size_t t = 0; t < triangleCount; ++t )
+		auto split = ::SplitNormals( positions, normals, indices, s_shadingSplitDegrees, s_minShadingArea );
+		if( split.remapping.empty() )
 		{
-			triangleNormals[t] = GetTriangleNormal( positions[indices[t * 3]], positions[indices[t * 3 + 1]], positions[indices[t * 3 + 2]] );
-			const float length = Length( triangleNormals[t] );
-			triangleLengths[t] = length * 0.5f < s_minShadingArea ? -1.f : length;
+			return split.normals;
 		}
-
-		// Triangles around each vertex, as corner indices into indices
-		std::vector<uint32_t> firstCorner( vertexCount + 1, 0 );
-		for( auto vertex : indices )
-		{
-			++firstCorner[vertex + 1];
-		}
-		for( size_t v = 0; v < vertexCount; ++v )
-		{
-			firstCorner[v + 1] += firstCorner[v];
-		}
-		// Corners grouped by vertex, each with its triangle and the triangle's two other vertices
-		struct VertexCorner
-		{
-			uint32_t corner;
-			uint32_t triangle;
-			uint32_t others[2];
-		};
-		std::vector<VertexCorner> vertexCorners( indices.size() );
-		{
-			auto next = firstCorner;
-			for( uint32_t triangle = 0; triangle < triangleCount; ++triangle )
-			{
-				const uint32_t* vertices = &indices[triangle * 3];
-				for( uint32_t k = 0; k < 3; ++k )
-				{
-					vertexCorners[next[vertices[k]]++] = { triangle * 3 + k, triangle, { vertices[( k + 1 ) % 3], vertices[( k + 2 ) % 3] } };
-				}
-			}
-		}
-
-		// Two corners on the same vertex share an edge when their triangles have another vertex in common
-		auto sharesEdge = []( const VertexCorner& a, const VertexCorner& b ) {
-			return a.others[0] == b.others[0] || a.others[0] == b.others[1] || a.others[1] == b.others[0] || a.others[1] == b.others[1];
-		};
-
-		// Each output vertex is a copy of sourceVertices[copy]; the attributes are only rewritten if some vertex splits
-		std::vector<uint32_t> sourceVertices;
-		std::vector<Vector3> shadingNormals;
-		sourceVertices.reserve( vertexCount );
-		shadingNormals.reserve( vertexCount );
-		std::vector<uint32_t> splitIndices( indices.size() );
-		const auto shadingSplitCos = cosf( s_shadingSplitDegrees * 3.14159265358979323846 / 180.0 );
-
-		// Union-find over the corners of one vertex
-		std::vector<uint32_t> parent;
-		std::vector<Vector3> sums;
-		std::vector<uint32_t> copies;
-		auto find = [&]( uint32_t i ) {
-			while( parent[i] != i )
-			{
-				parent[i] = parent[parent[i]];
-				i = parent[i];
-			}
-			return i;
-		};
-		bool unchanged = true;
-		for( size_t v = 0; v < vertexCount; ++v )
-		{
-			const uint32_t first = firstCorner[v];
-			const uint32_t count = firstCorner[v + 1] - first;
-			parent.resize( count );
-			std::iota( parent.begin(), parent.end(), 0u );
-			for( uint32_t i = 0; i < count; ++i )
-			{
-				const VertexCorner& a = vertexCorners[first + i];
-				const Vector3& na = triangleNormals[a.triangle];
-				const float la = triangleLengths[a.triangle];
-				for( uint32_t j = 0; j < i; ++j )
-				{
-					const VertexCorner& b = vertexCorners[first + j];
-					if( !sharesEdge( a, b ) )
-					{
-						continue;
-					}
-					const float lb = triangleLengths[b.triangle];
-					if( la < 0 || lb < 0 || Dot( na, triangleNormals[b.triangle] ) >= shadingSplitCos * la * lb )
-					{
-						parent[find( i )] = find( j );
-					}
-				}
-			}
-
-			sums.assign( count, Vector3( 0.f, 0.f, 0.f ) );
-			for( uint32_t i = 0; i < count; ++i )
-			{
-				sums[find( i )] += triangleNormals[vertexCorners[first + i].triangle];
-			}
-			copies.assign( count, std::numeric_limits<uint32_t>::max() );
-			for( uint32_t i = 0; i < count; ++i )
-			{
-				const uint32_t root = find( i );
-				if( copies[root] == std::numeric_limits<uint32_t>::max() )
-				{
-					// A degenerate fan shades with the smooth normal
-					Vector3 shading = normals[v];
-					const float length = Length( sums[root] );
-					if( length > 1e-12 )
-					{
-						shading = sums[root] / length;
-					}
-					copies[root] = uint32_t( sourceVertices.size() );
-					sourceVertices.push_back( uint32_t( v ) );
-					shadingNormals.push_back( shading );
-				}
-				splitIndices[vertexCorners[first + i].corner] = copies[root];
-			}
-			// A vertex with no triangles has no copy, one with several fans has several
-			unchanged = unchanged && sourceVertices.size() == v + 1;
-		}
-
-		// When every vertex is its own only copy, the attributes and indices are unchanged
-		if( unchanged )
-		{
-			return shadingNormals;
-		}
-		positions = Gather( positions, sourceVertices );
-		normals = Gather( normals, sourceVertices );
-		curvature = Gather( curvature, sourceVertices );
-		smoothedCurvature = Gather( smoothedCurvature, sourceVertices );
-		dataTags = Gather( dataTags, sourceVertices );
-		indices.swap( splitIndices );
-		return shadingNormals;
+		positions = Gather( positions, split.remapping );
+		normals = Gather( normals, split.remapping );
+		curvature = Gather( curvature, split.remapping );
+		smoothedCurvature = Gather( smoothedCurvature, split.remapping );
+		dataTags = Gather( dataTags, split.remapping );
+		indices.swap( split.indices );
+		return split.normals;
 	}
 
 	/**
@@ -1585,72 +1370,29 @@ protected:
 	 * @param normals The normals of the vertices.
 	 * @param neighbors The quad-perimeter adjacency of the vertices.
 	 * @param outputComponents The components to compute; curvature and/or smoothed curvature.
-	 * @param curvature The output vector of raw curvature values.
-	 * @param smoothedCurvature The output vector of smoothed curvature values.
+	 * @return A pair of vectors: the first is the raw curvature values, the second is the smoothed curvature values.
 	 */
-	static void ComputeCurvature( const std::vector<Vector3>& positions, const std::vector<Vector3>& normals, const QuadNeighbors& neighbors, EnumFilter<Tr2VoxelGeometryComponents> outputComponents, std::vector<float>& curvature, std::vector<float>& smoothedCurvature )
+	std::pair<std::vector<float>, std::vector<float>> ComputeCurvature( const std::vector<Vector3>& positions, const std::vector<Vector3>& normals, const PolygonNeighbors& neighbors, EnumFilter<Tr2VoxelGeometryComponents> outputComponents )
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
-		if( !NeedsCurvature( outputComponents ) )
-		{
-			return;
-		}
 
-		const size_t vertexCount = positions.size();
+		std::vector<float> curvature;
+		std::vector<float> smoothedCurvature;
 
-		std::vector<float> level( vertexCount, 0.f );
-		for( size_t i = 0; i < vertexCount; ++i )
+		if( NeedsCurvature( outputComponents ) )
 		{
-			const auto& ring = neighbors[i];
-			if( ring.empty() )
+			std::vector<Curvature> curvatures;
+			if( outputComponents.HasBit( Tr2VoxelGeometryComponents::Curvature ) )
 			{
-				continue;
+				curvatures.push_back( { &curvature, s_curvaturePasses } );
 			}
-			const Vector3& p = positions[i];
-			Vector3 centroid = { 0.0, 0.0, 0.0 };
-			float edge = 0;
-			for( auto neighbor : ring )
+			if( outputComponents.HasBit( Tr2VoxelGeometryComponents::SmoothedCurvature ) )
 			{
-				centroid += positions[neighbor];
-				edge += Length( positions[neighbor] - p );
+				curvatures.push_back( { &smoothedCurvature, s_smoothedCurvaturePasses } );
 			}
-			const float count = float( ring.size() );
-			edge /= count;
-			if( edge > 1e-9f )
-			{
-				level[i] = Dot( p - centroid / count, normals[i] ) / edge;
-			}
+			::ComputeCurvature( positions, normals, neighbors, curvatures );
 		}
-
-		std::vector<float> below( vertexCount );
-		for( uint32_t pass = 1; pass <= s_smoothedCurvaturePasses; ++pass )
-		{
-			level.swap( below );
-			for( size_t i = 0; i < vertexCount; ++i )
-			{
-				const auto& ring = neighbors[i];
-				if( ring.empty() )
-				{
-					level[i] = below[i];
-					continue;
-				}
-				float sum = 0;
-				for( auto neighbor : ring )
-				{
-					sum += below[neighbor];
-				}
-				level[i] = 0.5f * below[i] + 0.5f * sum / float( ring.size() );
-			}
-			if( pass == s_curvaturePasses && outputComponents.HasBit( Tr2VoxelGeometryComponents::Curvature ) )
-			{
-				curvature = CentreOnMedian( level );
-				if( !outputComponents.HasBit( Tr2VoxelGeometryComponents::SmoothedCurvature ) )
-				{
-					return;
-				}
-			}
-		}
-		smoothedCurvature = CentreOnMedian( level );
+		return { std::move( curvature ), std::move( smoothedCurvature ) };
 	}
 
 	/**
@@ -1659,7 +1401,7 @@ protected:
 	 * @param neighbors The quad-perimeter adjacency of the vertices.
 	 * @param cancel A flag to cancel the operation.
 	 */
-	void Relax( std::vector<Vector3>& positions, const QuadNeighbors& neighbors, const std::atomic<bool>& cancel ) const
+	void Relax( std::vector<Vector3>& positions, const PolygonNeighbors& neighbors, const std::atomic<bool>& cancel ) const
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
 		if( m_relaxIterations == 0 )
@@ -1762,10 +1504,10 @@ protected:
 				return { lods, decl };
 			}
 			// Relax and curvature share the adjacency; surface cuts move vertices but keep the topology
-			QuadNeighbors neighbors;
+			PolygonNeighbors neighbors;
 			if( m_relaxIterations > 0 || NeedsCurvature( m_outputSettings.components ) )
 			{
-				neighbors = GetQuadNeighbors( positions.size(), quads );
+				neighbors = PolygonNeighbors( positions.size(), 4, quads );
 			}
 			Relax( positions, neighbors, cancel );
 			if( cancel )
@@ -1779,9 +1521,7 @@ protected:
 			}
 			auto indices = Triangulate( positions, quads );
 			auto normals = ComputeNormals( positions, indices );
-			std::vector<float> curvature;
-			std::vector<float> smoothedCurvature;
-			ComputeCurvature( positions, normals, neighbors, m_outputSettings.components, curvature, smoothedCurvature );
+			auto [curvature, smoothedCurvature] = ComputeCurvature( positions, normals, neighbors, m_outputSettings.components );
 			std::vector<Vector3> shadingNormals;
 			if( m_outputSettings.components.HasBit( Tr2VoxelGeometryComponents::SplitNormals ) )
 			{
@@ -1861,85 +1601,6 @@ private:
 	static constexpr uint32_t s_smoothedCurvaturePasses = 8; // smoothing passes of the smoothed curvature element, wide enough to hide per-cell ripple
 
 	/**
-	 * @brief Builds the per-vertex adjacency from a quad index buffer.
-	 * @param vertexCount The total number of vertices.
-	 * @param quads A flat array of vertex indices where each consecutive group of 4 indices defines one quad.
-	 * @return The adjacency, with each vertex's neighbours unique and sorted in ascending order.
-	 */
-	static QuadNeighbors GetQuadNeighbors( size_t vertexCount, const std::vector<uint32_t>& quads )
-	{
-		TRINITY_STATS_ZONE( __FUNCTION__ );
-		QuadNeighbors result;
-		auto& offsets = result.offsets;
-		auto& neighbors = result.neighbors;
-
-		// Every quad edge adds each endpoint to the other's ring
-		offsets.assign( vertexCount + 1, 0 );
-		for( size_t q = 0; q < quads.size(); q += 4 )
-		{
-			for( size_t i = 0; i < 4; ++i )
-			{
-				++offsets[quads[q + i] + 1];
-				++offsets[quads[q + ( ( i + 1 ) & 3 )] + 1];
-			}
-		}
-		for( size_t v = 0; v < vertexCount; ++v )
-		{
-			offsets[v + 1] += offsets[v];
-		}
-		neighbors.resize( offsets[vertexCount] );
-		{
-			std::vector<uint32_t> cursor( offsets.begin(), offsets.end() - 1 );
-			for( size_t q = 0; q < quads.size(); q += 4 )
-			{
-				for( size_t i = 0; i < 4; ++i )
-				{
-					const uint32_t a = quads[q + i];
-					const uint32_t b = quads[q + ( ( i + 1 ) & 3 )];
-					neighbors[cursor[a]++] = b;
-					neighbors[cursor[b]++] = a;
-				}
-			}
-		}
-
-		// Sort and dedupe each ring, compacting the rings toward the front in place
-		uint32_t write = 0;
-		for( size_t v = 0; v < vertexCount; ++v )
-		{
-			const auto first = neighbors.begin() + offsets[v];
-			const auto last = neighbors.begin() + offsets[v + 1];
-			std::sort( first, last );
-			const auto unique = std::unique( first, last );
-			offsets[v] = write;
-			write = uint32_t( std::copy( first, unique, neighbors.begin() + write ) - neighbors.begin() );
-		}
-		offsets[vertexCount] = write;
-		neighbors.resize( write );
-		return result;
-	}
-
-	/**
-	 * @brief Returns a copy of the input values shifted so their median becomes 0.
-	 * @param values The input vector of float values to center on the median.
-	 * @return A vector where each element is the original value minus the median; returns the input unchanged if the vector is empty.
-	 */
-	static std::vector<float> CentreOnMedian( std::vector<float> values )
-	{
-		if( values.empty() )
-		{
-			return values;
-		}
-		auto sorted = values;
-		std::nth_element( sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end() );
-		const float median = sorted[sorted.size() / 2];
-		for( auto& value : values )
-		{
-			value -= median;
-		}
-		return values;
-	}
-
-	/**
 	 * @brief Computes the area-weighted normal of a quad from its diagonals, outward by the emitted winding.
 	 * @param positions A vector of vertex positions.
 	 * @param quads A flat array of vertex indices where each consecutive group of 4 indices defines one quad.
@@ -1953,36 +1614,6 @@ private:
 		const Vector3& p2 = positions[quads[q * 4 + 2]];
 		const Vector3& p3 = positions[quads[q * 4 + 3]];
 		return Cross( p2 - p0, p3 - p1 );
-	}
-
-	/**
-	 * @brief Computes the normal of a triangle defined by three points.
-	 * @param p0 The first vertex of the triangle.
-	 * @param p1 The second vertex of the triangle.
-	 * @param p2 The third vertex of the triangle.
-	 * @return The normal vector of the triangle.
-	 */
-	static Vector3 GetTriangleNormal( const Vector3& p0, const Vector3& p1, const Vector3& p2 )
-	{
-		const Vector3 a = { p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2] };
-		const Vector3 b = { p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2] };
-		return { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
-	}
-
-	/**
-	 * @brief Computes the cosine of the angle between the normals of a quad's two triangles.
-	 * @param n0 The normal vector of the first triangle.
-	 * @param n1 The normal vector of the second triangle.
-	 * @return The cosine of the angle between the two normals, or -2 if either normal is degenerate.
-	 */
-	static float GetFoldCosine( const Vector3& n0, const Vector3& n1 )
-	{
-		const float lengths = std::sqrt( ( n0[0] * n0[0] + n0[1] * n0[1] + n0[2] * n0[2] ) * ( n1[0] * n1[0] + n1[1] * n1[1] + n1[2] * n1[2] ) );
-		if( lengths <= 1e-12 )
-		{
-			return -2.0;
-		}
-		return ( n0[0] * n1[0] + n0[1] * n1[1] + n0[2] * n1[2] ) / lengths;
 	}
 };
 

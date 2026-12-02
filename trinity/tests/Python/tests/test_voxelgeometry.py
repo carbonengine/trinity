@@ -1,6 +1,7 @@
 import contextlib
 import json
 import math
+import time
 import unittest
 
 import blue
@@ -369,3 +370,61 @@ class TestVoxelGeometry(unittest.TestCase):
             geometry.dataTagChannelIndex = 1
             _, tagged = _build(geometry, "res:/voxels2.cmf")
         self.assertEqual(tagged, untagged)
+
+    # TODO: temporary profiling test, remove before merging
+    def test_profileDualContouringBuild(self):
+        import subprocess
+
+        filename = '%s' % time.time()
+        capture = subprocess.Popen([r'd:\perforce\frontier1\vendor\github.com\ccpgames\carbon-port\v2.0.0-0-gf88e886\Windows\x64\v145\tools\tracy\tracy-capture.exe', '-o', r'd:\temp\asteroid_captures\%s.tracy' % filename])
+
+        size = 64
+        radius = float(size / 2 - 1)
+        center = (size - 1) / 2.0
+
+        def distance(coord):
+            return math.sqrt(sum((c - center) ** 2 for c in coord)) - radius
+
+        def tag(coord):
+            return (coord[0] * 4 // size) + (coord[1] * 4 // size) * 4
+
+        coords = [(x, y, z) for x in range(size) for y in range(size) for z in range(size)]
+        data = trinity.Tr2VoxelData((size, size, size), [FLOAT, BOOL, INT8])
+        data.SetVoxels(range(3), [(coord, distance(coord), distance(coord) < 0, tag(coord)) for coord in coords])
+
+        geometry = trinity.Tr2VoxelGeometry(data, 0, 1)
+        geometry.LockBuild()
+        try:
+            geometry.dataTagChannelIndex = 2
+            geometry.method = trinity.Tr2VoxelGeometryMethod.DualContouring
+            geometry.subdivision = 5
+            geometry.relaxIterations = 2
+            geometry.lodLevels = 6
+            geometry.facetDepth = 0.1
+            geometry.cleaveDepth = 0.1
+            geometry.components = trinity.Tr2VoxelGeometryComponents.SmoothNormals | \
+                                  trinity.Tr2VoxelGeometryComponents.SplitNormals | \
+                                  trinity.Tr2VoxelGeometryComponents.Curvature | \
+                                  trinity.Tr2VoxelGeometryComponents.SmoothedCurvature | \
+                                  trinity.Tr2VoxelGeometryComponents.DataTags
+        finally:
+            geometry.UnlockBuild()
+
+        blue.statistics.SetActiveTelemetryCategories(blue.statistics.GetRegisteredTelemetryCategories())
+        blue.statistics.isCppCaptureEnabled = True
+
+        blue.statistics.StartTelemetry("localhost")
+        blue.synchro.Yield()
+
+        iterations = 10
+        timings = []
+        with TempRes():
+            for i in range(iterations):
+                start = time.perf_counter()
+                geometry.TestBuildFile("res:/voxels.cmf")
+                timings.append(time.perf_counter() - start)
+                blue.synchro.Yield()
+                print("TestBuildFile iteration %d: %.3f s" % (i, timings[-1]))
+        print("TestBuildFile min %.3f s, avg %.3f s, max %.3f s" % (min(timings), sum(timings) / len(timings), max(timings)))
+
+        #capture.wait()
