@@ -797,52 +797,68 @@ protected:
 		{
 			return;
 		}
-		const size_t vertexCount = positions.size();
-		const size_t quadCount = quads.size() / 4;
-
-		std::vector<Vector3> quadNormals( quadCount );
-		for( size_t q = 0; q < quadCount; ++q )
+		// Normals of the uncut quads, which the cuts must not turn over
+		std::vector<Vector3> quadNormals( quads.size() / 4 );
+		for( size_t q = 0; q < quadNormals.size(); ++q )
 		{
 			quadNormals[q] = GetQuadNormal( positions, quads, q );
 		}
+		const VertexCorners corners( positions.size(), quads );
 
-		// Quads around each vertex, as corner indices into quads
-		std::vector<uint32_t> firstCorner( vertexCount + 1, 0 );
-		for( auto vertex : quads )
+		std::vector<Vector3> facing;
+		std::vector<uint8_t> feature;
+		ClassifyVertices( quadNormals, corners, facing, feature );
+		// Past this distance from a feature the ramp no longer limits even the deepest cut
+		const float rampReach = m_cutParams.GetMaxCut() / s_cutRampSlope;
+		const std::vector<float> featureDistance = GetFeatureDistances( positions, quads, corners, feature, positionScale, rampReach );
+		if( cancel )
 		{
-			++firstCorner[vertex + 1];
+			return;
 		}
+		const std::vector<Vector3> cuts = GetCuts( surfaceCuts, positionScale, positions, facing, feature, featureDistance );
+		if( cancel )
+		{
+			return;
+		}
+		PlaceCuts( quads, quadNormals, cuts, positions );
+	}
+
+	/**
+	 * @brief Finds each vertex's facing, the normalized sum of its quads' normals (area-weighted, as quad normals are), and
+	 * whether it is a feature: a vertex where two of its quads part wider than s_featureCos, or whose facing is degenerate.
+	 * @param quadNormals Per quad, its unnormalized normal (GetQuadNormal).
+	 * @param corners The quad corners of each vertex.
+	 * @param facing Output: per vertex, its unit facing, or zero where it is degenerate.
+	 * @param feature Output: per vertex, 1 when it is a feature.
+	 */
+	static void ClassifyVertices( const std::vector<Vector3>& quadNormals, const VertexCorners& corners, std::vector<Vector3>& facing, std::vector<uint8_t>& feature )
+	{
+		const size_t vertexCount = corners.size();
+		std::vector<float> quadNormalLengths( quadNormals.size() );
+		for( size_t q = 0; q < quadNormals.size(); ++q )
+		{
+			quadNormalLengths[q] = Length( quadNormals[q] );
+		}
+
+		facing.assign( vertexCount, Vector3( 0.f, 0.f, 0.f ) );
+		feature.assign( vertexCount, 0 );
 		for( size_t v = 0; v < vertexCount; ++v )
 		{
-			firstCorner[v + 1] += firstCorner[v];
-		}
-		std::vector<uint32_t> vertexCorners( quads.size() );
-		{
-			auto next = firstCorner;
-			for( size_t corner = 0; corner < quads.size(); ++corner )
-			{
-				vertexCorners[next[quads[corner]]++] = uint32_t( corner );
-			}
-		}
-
-		// Facing is the area-weighted mean of the quad normals; a vertex is a feature where two of its quads part too far
-		std::vector<Vector3> facing( vertexCount, Vector3( 0.f, 0.f, 0.f ) );
-		std::vector<uint8_t> feature( vertexCount, 0 );
-		for( size_t v = 0; v < vertexCount; ++v )
-		{
+			const auto vertexCorners = corners[v];
 			Vector3 sum( 0.f, 0.f, 0.f );
+			// The smallest cosine between any two of the vertex's quads
 			float spread = 1;
-			for( uint32_t i = firstCorner[v]; i < firstCorner[v + 1]; ++i )
+			for( size_t i = 0; i < vertexCorners.size(); ++i )
 			{
-				const Vector3& a = quadNormals[vertexCorners[i] / 4];
-				sum += a;
-				for( uint32_t j = i + 1; j < firstCorner[v + 1]; ++j )
+				const uint32_t qa = vertexCorners[i] / 4;
+				sum += quadNormals[qa];
+				for( size_t j = i + 1; j < vertexCorners.size(); ++j )
 				{
-					const Vector3& b = quadNormals[vertexCorners[j] / 4];
-					const float lengths = Length( a ) * Length( b );
+					const uint32_t qb = vertexCorners[j] / 4;
+					const float lengths = quadNormalLengths[qa] * quadNormalLengths[qb];
 					if( lengths > 1e-12 )
 					{
-						spread = std::min( spread, Dot( a, b ) / lengths );
+						spread = std::min( spread, Dot( quadNormals[qa], quadNormals[qb] ) / lengths );
 					}
 				}
 			}
@@ -853,49 +869,75 @@ protected:
 				facing[v] = sum / length;
 			}
 		}
+	}
 
-		// Mesh distance in grid cells to the nearest feature vertex, out to where the ramp no longer limits the deepest cut
-		const float rampReach = m_cutParams.GetMaxCut() / s_cutRampSlope;
-		std::vector<float> featureDistance( vertexCount, std::numeric_limits<float>::infinity() );
+	/**
+	 * @brief Mesh distance in grid cells from each vertex to the nearest feature vertex, along quad edges (Dijkstra). Distances
+	 * of maxDistance and beyond are left infinite.
+	 * @param positions The mesh vertex positions.
+	 * @param quads Quad index buffer, 4 indices per quad.
+	 * @param corners The quad corners of each vertex.
+	 * @param feature Per vertex, 1 when it is a feature; features are the sources, at distance 0.
+	 * @param positionScale Grid cells per position unit, converting edge lengths to grid cells.
+	 * @param maxDistance The distance, in grid cells, at which the search stops.
+	 * @return Per vertex, its distance in grid cells, or infinity when it is maxDistance or more.
+	 */
+	static std::vector<float> GetFeatureDistances( const std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const VertexCorners& corners, const std::vector<uint8_t>& feature, float positionScale, float maxDistance )
+	{
+		const size_t vertexCount = positions.size();
+		std::vector<float> distances( vertexCount, std::numeric_limits<float>::infinity() );
 		using QueueEntry = std::pair<float, uint32_t>;
 		std::priority_queue<QueueEntry, std::vector<QueueEntry>, std::greater<QueueEntry>> queue;
 		for( size_t v = 0; v < vertexCount; ++v )
 		{
 			if( feature[v] )
 			{
-				featureDistance[v] = 0;
-				queue.push( { float( 0 ), uint32_t( v ) } );
+				distances[v] = 0;
+				queue.push( { 0.f, uint32_t( v ) } );
 			}
 		}
 		while( !queue.empty() )
 		{
 			const auto [distance, v] = queue.top();
 			queue.pop();
-			if( distance > featureDistance[v] )
+			if( distance > distances[v] )
 			{
+				// Stale entry, the vertex was reached shorter since
 				continue;
 			}
-			for( uint32_t i = firstCorner[v]; i < firstCorner[v + 1]; ++i )
+			for( uint32_t corner : corners[v] )
 			{
-				const uint32_t corner = vertexCorners[i];
-				const size_t base = corner & ~uint32_t( 3 );
-				for( uint32_t side : { 1u, 3u } )
+				// The vertex's edge neighbours in this quad: the next and previous corners
+				const uint32_t quadStart = corner & ~3u;
+				for( uint32_t step : { 1u, 3u } )
 				{
-					const uint32_t neighbor = quads[base + ( ( corner + side ) & 3 )];
+					const uint32_t neighbor = quads[quadStart + ( ( corner + step ) & 3 )];
 					const float d = distance + Length( positions[neighbor] - positions[v] ) * positionScale;
-					if( d < featureDistance[neighbor] && d < rampReach )
+					if( d < distances[neighbor] && d < maxDistance )
 					{
-						featureDistance[neighbor] = d;
+						distances[neighbor] = d;
 						queue.push( { d, neighbor } );
 					}
 				}
 			}
 		}
-		if( cancel )
-		{
-			return;
-		}
+		return distances;
+	}
 
+	/**
+	 * @brief The full cut of each vertex, in position units: the surface cut along its facing, limited to s_cutRampSlope per
+	 * grid cell of distance from the nearest feature. Features are not cut.
+	 * @param surfaceCuts The cuts of the full resolution field.
+	 * @param positionScale Grid cells per position unit; positions p sit at p * positionScale + ( positionScale - 1 ) / 2 in grid space.
+	 * @param positions The uncut mesh vertex positions.
+	 * @param facing Per vertex, its unit facing (ClassifyVertices), the direction the surface cut is looked up along.
+	 * @param feature Per vertex, 1 when it is a feature (ClassifyVertices).
+	 * @param featureDistance Per vertex, its distance in grid cells to the nearest feature (GetFeatureDistances).
+	 * @return Per vertex, its full cut in position units; zero for features.
+	 */
+	static std::vector<Vector3> GetCuts( const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::vector<Vector3>& positions, const std::vector<Vector3>& facing, const std::vector<uint8_t>& feature, const std::vector<float>& featureDistance )
+	{
+		const size_t vertexCount = positions.size();
 		const float gridOffset = ( positionScale - 1.f ) * 0.5f;
 		std::vector<Vector3> cuts( vertexCount, Vector3( 0.f, 0.f, 0.f ) );
 		for( size_t v = 0; v < vertexCount; ++v )
@@ -914,55 +956,83 @@ protected:
 			}
 			cuts[v] = cut / positionScale;
 		}
-		if( cancel )
-		{
-			return;
-		}
+		return cuts;
+	}
 
-		const auto uncut = positions;
+	/**
+	 * @brief Moves each vertex by a fraction of its cut, s_cutFractions[step], stepping vertices down until no quad is turned
+	 * over against its uncut normal. Each round, every turned over quad steps down its corner with the most cut left; a round
+	 * only reads the previous round's placement. In the final round (s_unfoldRounds), every corner of a quad still turned
+	 * over goes uncut instead.
+	 * @param quads Quad index buffer, 4 indices per quad.
+	 * @param quadNormals Per quad, its unnormalized normal before cutting (GetQuadNormal).
+	 * @param cuts Per vertex, its full cut in position units (GetCuts).
+	 * @param positions Input: the uncut vertex positions. Output: the positions with the placed fractions of their cuts.
+	 */
+	static void PlaceCuts( const std::vector<uint32_t>& quads, const std::vector<Vector3>& quadNormals, const std::vector<Vector3>& cuts, std::vector<Vector3>& positions )
+	{
+		const size_t vertexCount = positions.size();
+		const std::vector<Vector3> uncut = positions;
+		constexpr uint8_t uncutStep = uint8_t( s_cutFractions.size() - 1 );
 		std::vector<uint8_t> steps( vertexCount, 0 );
-		const uint8_t lastStep = uint8_t( s_cutFractions.size() - 1 );
-		auto place = [&]( size_t v ) {
+		const auto place = [&]( size_t v ) {
 			positions[v] = uncut[v] + cuts[v] * s_cutFractions[steps[v]];
 		};
+		const auto hasCutLeft = [&]( uint32_t v ) {
+			return steps[v] != uncutStep && Dot( cuts[v], cuts[v] ) != 0;
+		};
+		const auto isTurnedOver = [&]( size_t q ) {
+			const Vector3& uncutNormal = quadNormals[q];
+			if( Dot( uncutNormal, uncutNormal ) <= 1e-24 )
+			{
+				// A degenerate uncut quad has no side to keep
+				return false;
+			}
+			// Written so a NaN normal counts as turned over
+			return !( Dot( GetQuadNormal( positions, quads, q ), uncutNormal ) > 0 );
+		};
+
 		for( size_t v = 0; v < vertexCount; ++v )
 		{
 			place( v );
 		}
-		std::vector<uint8_t> lower( vertexCount, 0 );
+		// Per vertex, the step it moves to at the end of the round; 0 when it stays
+		std::vector<uint8_t> nextSteps( vertexCount, 0 );
 		for( int round = 0; round <= s_unfoldRounds; ++round )
 		{
-			// Each round reads the previous round's placement only
+			const bool finalRound = round == s_unfoldRounds;
 			bool changed = false;
-			for( size_t q = 0; q < quadCount; ++q )
+			for( size_t q = 0; q < quadNormals.size(); ++q )
 			{
-				const Vector3& before = quadNormals[q];
-				if( Dot( before, before ) <= 1e-24 || Dot( GetQuadNormal( positions, quads, q ), before ) > 0 )
+				if( !isTurnedOver( q ) )
 				{
 					continue;
 				}
-				// The corner keeping the largest fraction of its cut steps down; past the last round every corner goes uncut
-				int32_t pick = -1;
+				const uint32_t* quad = &quads[q * 4];
+				if( finalRound )
+				{
+					for( size_t i = 0; i < 4; ++i )
+					{
+						if( hasCutLeft( quad[i] ) )
+						{
+							nextSteps[quad[i]] = uncutStep;
+							changed = true;
+						}
+					}
+					continue;
+				}
+				// The corner with the most cut left, i.e. on the lowest step
+				int64_t pick = -1;
 				for( size_t i = 0; i < 4; ++i )
 				{
-					const uint32_t v = quads[q * 4 + i];
-					if( steps[v] == lastStep || Dot( cuts[v], cuts[v] ) == 0 )
+					if( hasCutLeft( quad[i] ) && ( pick < 0 || steps[quad[i]] < steps[pick] ) )
 					{
-						continue;
-					}
-					if( round == s_unfoldRounds )
-					{
-						lower[v] = lastStep;
-						changed = true;
-					}
-					else if( pick < 0 || steps[v] < steps[pick] )
-					{
-						pick = int32_t( v );
+						pick = quad[i];
 					}
 				}
 				if( pick >= 0 )
 				{
-					lower[pick] = uint8_t( steps[pick] + 1 );
+					nextSteps[pick] = uint8_t( steps[pick] + 1 );
 					changed = true;
 				}
 			}
@@ -972,12 +1042,12 @@ protected:
 			}
 			for( size_t v = 0; v < vertexCount; ++v )
 			{
-				if( lower[v] > steps[v] )
+				if( nextSteps[v] > steps[v] )
 				{
-					steps[v] = lower[v];
+					steps[v] = nextSteps[v];
 					place( v );
 				}
-				lower[v] = 0;
+				nextSteps[v] = 0;
 			}
 		}
 	}

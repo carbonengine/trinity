@@ -5,6 +5,25 @@
 #include <numeric>
 
 
+VertexCorners::VertexCorners( size_t vertexCount, const std::vector<uint32_t>& polygons )
+{
+	m_offsets.assign( vertexCount + 1, 0 );
+	for( auto vertex : polygons )
+	{
+		++m_offsets[vertex + 1];
+	}
+	for( size_t v = 0; v < vertexCount; ++v )
+	{
+		m_offsets[v + 1] += m_offsets[v];
+	}
+	m_neighbors.resize( polygons.size() );
+	std::vector<uint32_t> cursor( m_offsets.begin(), m_offsets.end() - 1 );
+	for( size_t corner = 0; corner < polygons.size(); ++corner )
+	{
+		m_neighbors[cursor[polygons[corner]]++] = uint32_t( corner );
+	}
+}
+
 PolygonNeighbors::PolygonNeighbors( size_t vertexCount, size_t polygonVertexCount, const std::vector<uint32_t>& polygons )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
@@ -139,9 +158,9 @@ struct Corner
 	uint32_t others[2];
 };
 
-struct VertexCorners : public VertexNeighbors<Corner>
+struct TriangleCorners : public VertexNeighbors<Corner>
 {
-	VertexCorners( size_t vertexCount, const std::vector<uint32_t>& indices )
+	TriangleCorners( size_t vertexCount, const std::vector<uint32_t>& indices )
 	{
 		const size_t triangleCount = indices.size() / 3;
 		m_offsets.resize( vertexCount + 1, 0 );
@@ -153,13 +172,6 @@ struct VertexCorners : public VertexNeighbors<Corner>
 		{
 			m_offsets[v + 1] += m_offsets[v];
 		}
-		// Corners grouped by vertex, each with its triangle and the triangle's two other vertices
-		struct VertexCorner
-		{
-			uint32_t corner;
-			uint32_t triangle;
-			uint32_t others[2];
-		};
 		m_neighbors.resize( indices.size() );
 		{
 			auto next = m_offsets;
@@ -194,7 +206,7 @@ std::vector<TriangleNormal> ComputeTriangleNormals( const std::vector<Vector3>& 
 	return triangleNormals;
 }
 
-void GroupTriangles( std::vector<uint32_t>& parent, const std::vector<TriangleNormal>& triangleNormals, const VertexCorners::Span& corners, float shadingSplitCos )
+void GroupTriangles( std::vector<uint32_t>& parent, const std::vector<TriangleNormal>& triangleNormals, const TriangleCorners::Span& corners, float shadingSplitCos )
 {
 	auto find = [&]( uint32_t i ) {
 		while( parent[i] != i )
@@ -241,7 +253,7 @@ SplitNormalInfo SplitNormals( const std::vector<Vector3>& positions, const std::
 	const size_t vertexCount = positions.size();
 
 	const auto triangleNormals = ComputeTriangleNormals( positions, indices, minShadingArea );
-	const auto vertexCorners = VertexCorners( vertexCount, indices );
+	const auto vertexCorners = TriangleCorners( vertexCount, indices );
 
 	// Two corners on the same vertex share an edge when their triangles have another vertex in common
 	auto sharesEdge = []( const Corner& a, const Corner& b ) {

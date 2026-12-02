@@ -42,6 +42,11 @@ public:
 		const auto* data = m_neighbors.data();
 		return { data + m_offsets[vertex], data + m_offsets[vertex + 1] };
 	}
+	/// @brief The number of vertices.
+	size_t size() const
+	{
+		return m_offsets.empty() ? 0 : m_offsets.size() - 1;
+	}
 
 protected:
 	/// @brief The offsets into the neighbors array for each vertex.
@@ -65,6 +70,19 @@ struct PolygonNeighbors : public VertexNeighbors<uint32_t>
 	 * @param polygons A flat array of vertex indices defining all polygons.
 	 */
 	PolygonNeighbors( size_t vertexCount, size_t polygonVertexCount, const std::vector<uint32_t>& polygons );
+};
+
+/**
+ * @brief Per-vertex polygon corners in compressed form: the corners of vertex v, as indices into the polygon index array, in
+ * ascending order. A corner c belongs to polygon c / polygonVertexCount.
+ */
+struct VertexCorners : public VertexNeighbors<uint32_t>
+{
+	/**
+	 * @param vertexCount The total number of vertices in the mesh.
+	 * @param polygons A flat array of vertex indices defining all polygons.
+	 */
+	VertexCorners( size_t vertexCount, const std::vector<uint32_t>& polygons );
 };
 
 
