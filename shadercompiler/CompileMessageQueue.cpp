@@ -4,7 +4,8 @@
 #include "CompileMessageQueue.h"
 
 
-CompileMessageQueue::CompileMessageQueue()
+CompileMessageQueue::CompileMessageQueue() :
+	m_stop( false )
 {
 	m_thread = std::thread( [this] { this->Run(); } );
 }
