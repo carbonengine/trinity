@@ -30,9 +30,10 @@ private:
 	void Run();
 	void OutputMessages( const char* messages, size_t length );
 
-	// Message queue
+	// Message queue. m_messages and m_stop are guarded by m_messagesMutex.
 	std::queue<std::string> m_messages;
 	std::mutex m_messagesMutex;
+	// Signalled when messages are added or a stop is requested
 	std::condition_variable m_queueEvent;
 	std::thread m_thread;
 
@@ -41,7 +42,7 @@ private:
 	// Entry point file name (for fixing compiler messages)
 	std::string m_entryFileName;
 	// Flag to stop the message processing thread
-	std::atomic<bool> m_stop;
+	bool m_stop = false;
 };
 
 #endif // CompileMessageQueue_H
