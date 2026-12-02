@@ -511,7 +511,7 @@ protected:
 		int32_t axis;
 		Int3 lo;
 		Int3 hi;
-		int32_t loCorner; // lo and hi as Window::BlockCells corner indices
+		int32_t loCorner; // lo and hi as SparseGrid::BlockCells corner indices
 		int32_t hiCorner;
 	};
 
@@ -541,232 +541,6 @@ protected:
 		return edges;
 	}();
 
-	/**
-	 * @brief Occupancy and field over the lattice plus a one cell ring of empty cells (lattice coordinates -1..lattice), stored
-	 * sparsely. The lattice is tiled by cubes of scale^3 cells, one per grid cube (-1..dims per axis; cube c holds cells
-	 * c * scale..c * scale + scale - 1, so the cubes -1 and dims hold only ring cells). Only band cubes, the ones a sign change
-	 * can touch, have a brick of cell data; every other cube is uniformly solid or empty, with no field value.
-	 */
-	struct Window
-	{
-		/**
-		 * @brief The 2x2x2 cells of a block, indexed by corner bits x = 1, y = 2, z = 4.
-		 */
-		struct BlockCells
-		{
-			std::array<uint8_t, 8> occupancy;
-			std::array<float, 8> field; // NaN where the cell has no field value
-		};
-
-		/**
-		 * @brief A band cube within a row of cubes, with its brick.
-		 */
-		struct BandCube
-		{
-			int32_t x;
-			uint32_t brick;
-		};
-
-		static constexpr uint32_t s_noBrick = std::numeric_limits<uint32_t>::max();
-
-		Window( const Int3& dims_, int32_t scale_ ) :
-			dims( dims_ ),
-			scale( scale_ ),
-			lattice( { dims_[0] * scale_, dims_[1] * scale_, dims_[2] * scale_ } ),
-			cubeStrides( { 1, size_t( dims_[0] + 2 ), size_t( dims_[0] + 2 ) * size_t( dims_[1] + 2 ) } ),
-			localStrides( { 1, size_t( scale_ ), size_t( scale_ ) * size_t( scale_ ) } ),
-			brickSize( localStrides[2] * size_t( scale_ ) ),
-			bricks( cubeStrides[2] * size_t( dims_[2] + 2 ), s_noBrick ),
-			solid( bricks.size(), 0 )
-		{
-		}
-
-		/**
-		 * @brief The cube holding a lattice coordinate, valid from -scale up.
-		 */
-		int32_t FloorDiv( int32_t c ) const
-		{
-			return ( c + scale ) / scale - 1;
-		}
-
-		size_t CubeIndex( int32_t x, int32_t y, int32_t z ) const
-		{
-			return size_t( x + 1 ) + cubeStrides[1] * size_t( y + 1 ) + cubeStrides[2] * size_t( z + 1 );
-		}
-
-		/**
-		 * @brief Finds the cube of a cell (-1..lattice per axis) and the cell's index within the cube's brick.
-		 */
-		void Locate( const Int3& cell, size_t& cube, size_t& local ) const
-		{
-			cube = 0;
-			local = 0;
-			for( int axis = 0; axis < 3; ++axis )
-			{
-				const int32_t c = FloorDiv( cell[axis] );
-				cube += size_t( c + 1 ) * cubeStrides[axis];
-				local += size_t( cell[axis] - c * scale ) * localStrides[axis];
-			}
-		}
-
-		/**
-		 * @brief Whether every cell of a cube (-1..dims per axis) has the same occupancy, and which.
-		 */
-		bool GetUniformOccupancy( size_t cube, uint8_t& value ) const
-		{
-			const uint32_t brick = bricks[cube];
-			if( brick == s_noBrick )
-			{
-				value = solid[cube];
-				return true;
-			}
-			if( !uniformBricks[brick] )
-			{
-				return false;
-			}
-			value = occupancy[size_t( brick ) * brickSize];
-			return true;
-		}
-
-		/**
-		 * @brief Per axis, the cube and in-cube offset of a block's low and high cells.
-		 */
-		struct BlockAxes
-		{
-			std::array<std::array<int32_t, 2>, 3> cube;
-			std::array<std::array<int32_t, 2>, 3> local;
-		};
-
-		/**
-		 * @brief Splits a block, keyed by its minimum cell (-1..lattice-1 per axis), into its BlockAxes.
-		 */
-		BlockAxes GetBlockAxes( const Int3& block ) const
-		{
-			BlockAxes axes;
-			for( int axis = 0; axis < 3; ++axis )
-			{
-				const int32_t c = FloorDiv( block[axis] );
-				const int32_t l = block[axis] - c * scale;
-				axes.cube[axis][0] = c;
-				axes.local[axis][0] = l;
-				const bool wraps = l + 1 == scale;
-				axes.cube[axis][1] = wraps ? c + 1 : c;
-				axes.local[axis][1] = wraps ? 0 : l + 1;
-			}
-			return axes;
-		}
-
-		/**
-		 * @brief Gathers the cells of a block, keyed by its minimum cell (-1..lattice-1 per axis).
-		 */
-		BlockCells GetBlock( const Int3& block ) const
-		{
-			return GetBlock( GetBlockAxes( block ) );
-		}
-
-		BlockCells GetBlock( const BlockAxes& axes ) const
-		{
-			// Per axis, the cube and in-brick offsets of the block's low and high cells
-			std::array<std::array<size_t, 2>, 3> cubeOffsets;
-			std::array<std::array<size_t, 2>, 3> localOffsets;
-			for( int axis = 0; axis < 3; ++axis )
-			{
-				for( int side = 0; side < 2; ++side )
-				{
-					cubeOffsets[axis][side] = size_t( axes.cube[axis][side] + 1 ) * cubeStrides[axis];
-					localOffsets[axis][side] = size_t( axes.local[axis][side] ) * localStrides[axis];
-				}
-			}
-			BlockCells cells;
-			for( int32_t corner = 0; corner < 8; ++corner )
-			{
-				const int32_t bx = corner & 1;
-				const int32_t by = ( corner >> 1 ) & 1;
-				const int32_t bz = corner >> 2;
-				const size_t cube = cubeOffsets[0][bx] + cubeOffsets[1][by] + cubeOffsets[2][bz];
-				const uint32_t brick = bricks[cube];
-				if( brick == s_noBrick )
-				{
-					cells.occupancy[corner] = solid[cube];
-					cells.field[corner] = std::numeric_limits<float>::quiet_NaN();
-				}
-				else
-				{
-					const size_t index = size_t( brick ) * brickSize + localOffsets[0][bx] + localOffsets[1][by] + localOffsets[2][bz];
-					cells.occupancy[corner] = occupancy[index];
-					cells.field[corner] = field[index];
-				}
-			}
-			return cells;
-		}
-
-		/**
-		 * @brief The trilinear interpolation of the sample gradients at a block corner (indexed as in BlockCells) that lies in a
-		 * band cube inside the grid, lerped in the same order as the field. False where the window has no sample gradients for it.
-		 */
-		bool GetGradient( const BlockAxes& axes, int32_t corner, Vector3& gradient ) const
-		{
-			if( sampleGradients.empty() )
-			{
-				return false;
-			}
-			Int3 cube;
-			Int3 local;
-			for( int axis = 0; axis < 3; ++axis )
-			{
-				const int32_t bit = ( corner >> axis ) & 1;
-				cube[axis] = axes.cube[axis][bit];
-				if( cube[axis] < 0 || cube[axis] >= dims[axis] )
-				{
-					return false;
-				}
-				local[axis] = axes.local[axis][bit];
-			}
-			if( bricks[CubeIndex( cube[0], cube[1], cube[2] )] == s_noBrick )
-			{
-				return false;
-			}
-			const Vector3* g = &sampleGradients[size_t( cube[0] ) + gradientStrides[1] * size_t( cube[1] ) + gradientStrides[2] * size_t( cube[2] )];
-			const size_t sy = gradientStrides[1];
-			const size_t sz = gradientStrides[2];
-			const float tz = lerpWeights[local[2]];
-			const Vector3 e00 = g[0] + ( g[sz] - g[0] ) * tz;
-			const Vector3 e10 = g[1] + ( g[sz + 1] - g[1] ) * tz;
-			const Vector3 e01 = g[sy] + ( g[sy + sz] - g[sy] ) * tz;
-			const Vector3 e11 = g[sy + 1] + ( g[sy + sz + 1] - g[sy + 1] ) * tz;
-			const float ty = lerpWeights[local[1]];
-			const Vector3 f0 = e00 + ( e01 - e00 ) * ty;
-			const Vector3 f1 = e10 + ( e11 - e10 ) * ty;
-			gradient = f0 + ( f1 - f0 ) * lerpWeights[local[0]];
-			return true;
-		}
-
-		/**
-		 * @brief The band cubes of a row of cubes (-1..dims per axis), in ascending x.
-		 */
-		std::pair<const BandCube*, const BandCube*> GetBandRow( int32_t y, int32_t z ) const
-		{
-			const size_t row = size_t( y + 1 ) + size_t( dims[1] + 2 ) * size_t( z + 1 );
-			return { bandCubes.data() + rowOffsets[row], bandCubes.data() + rowOffsets[row + 1] };
-		}
-
-		const Int3 dims; // grid cubes per axis, not counting the ring cubes
-		const int32_t scale; // lattice cells per cube and axis
-		const Int3 lattice;
-		const std::array<size_t, 3> cubeStrides;
-		const std::array<size_t, 3> localStrides; // cell strides within a brick
-		const size_t brickSize;
-		std::vector<uint32_t> bricks; // per cube, its brick or s_noBrick
-		std::vector<uint8_t> solid; // per cube, the occupancy of all its cells when it has no brick
-		std::vector<uint32_t> rowOffsets; // per row of cubes, its first entry in bandCubes
-		std::vector<BandCube> bandCubes; // the band cubes row by row; a band cube's brick is its position here
-		std::vector<uint8_t> uniformBricks; // per brick, 1 when all its cells have the same occupancy
-		std::vector<uint8_t> occupancy; // per brick cell
-		std::vector<float> field; // per brick cell, NaN where the cell has no field value
-		std::vector<float> lerpWeights; // per in-cube cell offset, its weight toward the cube's high corner
-		std::array<size_t, 3> gradientStrides = {}; // of sampleGradients
-		std::vector<Vector3> sampleGradients; // per grid sample 0..dims, its gradient where a band cube has it as a corner; empty unless requested
-	};
 
 	static Int3 DimensionsToInt3( const Tr2VoxelData::Dimensions& dims )
 	{
@@ -774,198 +548,20 @@ protected:
 	}
 
 	/**
-	 * @brief Creates the window over the field's grid subdivided scale-fold, whose field is the trilinear interpolation of the SDF.
-	 * Cells are only filled in band cubes: the grid cubes whose corners are mixed and their Chebyshev-1 neighbours, which is
+	 * @brief Creates the sparse grid over the field subdivided scale-fold, whose field is the trilinear interpolation of the SDF.
+	 * Cells are only filled in band bricks: the bricks whose corner samples are mixed and their Chebyshev-1 neighbours, which is
 	 * where every sign change and every crossing partner lives.
-	 * @param field The signed distance field to use for creating the window.
-	 * @param scale The subdivision scale factor; each grid cell is subdivided into scale^3 cells.
-	 * @param withGradients Also cache the sample gradients at the band cubes' corners, which Window::GetGradient interpolates
+	 * @param field The signed distance field to subdivide.
+	 * @param scale The subdivision scale factor; each grid cell becomes a brick of scale^3 lattice cells.
+	 * @param withGradients Also cache the sample gradients at the band bricks' corners, which SparseGrid::GetGradient interpolates
 	 * (Tr2SignedDistanceField::SampleGradient at the cell). Ignored at scale 1, where the sample gradients are read directly.
 	 * @param cancel An atomic boolean flag that can be used to cancel the operation.
-	 * @return The window.
+	 * @return The sparse grid.
 	 */
-	Window CreateLatticeWindow( const Tr2SignedDistanceField& field, int32_t scale, bool withGradients, const std::atomic<bool>& cancel ) const
+	static SparseGrid CreateSparseGrid( const Tr2SignedDistanceField& field, int32_t scale, bool withGradients, const std::atomic<bool>& cancel )
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
-		const Int3 dims = DimensionsToInt3( field.GetDimensions() );
-		Window window( dims, scale );
-
-		// Occupancy of the grid samples -1..dim+1 per axis, the corners of the cubes -1..dim
-		const std::array<size_t, 3> sampleStrides = { 1, size_t( dims[0] + 3 ), size_t( dims[0] + 3 ) * size_t( dims[1] + 3 ) };
-		std::vector<uint8_t> sampleSolid( sampleStrides[2] * size_t( dims[2] + 3 ) );
-		{
-			size_t i = 0;
-			for( int32_t z = -1; z <= dims[2] + 1; ++z )
-			{
-				for( int32_t y = -1; y <= dims[1] + 1; ++y )
-				{
-					for( int32_t x = -1; x <= dims[0] + 1; ++x, ++i )
-					{
-						sampleSolid[i] = field.GetValue( x, y, z ) <= 0.0 ? 1 : 0;
-					}
-				}
-			}
-		}
-
-		// A cube is solid when all its corners are, and in the band when they are mixed
-		std::vector<uint8_t> band( window.bricks.size(), 0 );
-		for( int32_t z = -1; z <= dims[2]; ++z )
-		{
-			for( int32_t y = -1; y <= dims[1]; ++y )
-			{
-				for( int32_t x = -1; x <= dims[0]; ++x )
-				{
-					const size_t sample = size_t( x + 1 ) + sampleStrides[1] * size_t( y + 1 ) + sampleStrides[2] * size_t( z + 1 );
-					int32_t count = 0;
-					for( int32_t corner = 0; corner < 8; ++corner )
-					{
-						count += sampleSolid[sample + sampleStrides[0] * ( corner & 1 ) + sampleStrides[1] * ( ( corner >> 1 ) & 1 ) + sampleStrides[2] * ( corner >> 2 )];
-					}
-					const size_t cube = window.CubeIndex( x, y, z );
-					window.solid[cube] = count == 8 ? 1 : 0;
-					band[cube] = count > 0 && count < 8 ? 1 : 0;
-				}
-			}
-		}
-		// Chebyshev-1 dilation of the band, which is where the crossing partners of a band cell live
-		for( int axis = 0; axis < 3; ++axis )
-		{
-			const auto mask = band;
-			for( int32_t z = -1; z <= dims[2]; ++z )
-			{
-				for( int32_t y = -1; y <= dims[1]; ++y )
-				{
-					for( int32_t x = -1; x <= dims[0]; ++x )
-					{
-						const Int3 coord = { x, y, z };
-						const size_t i = window.CubeIndex( x, y, z );
-						if( ( coord[axis] > -1 && mask[i - window.cubeStrides[axis]] ) || ( coord[axis] < dims[axis] && mask[i + window.cubeStrides[axis]] ) )
-						{
-							band[i] = 1;
-						}
-					}
-				}
-			}
-		}
-
-		// A brick per band cube, numbered row by row
-		window.rowOffsets.reserve( size_t( dims[1] + 2 ) * size_t( dims[2] + 2 ) + 1 );
-		for( int32_t z = -1; z <= dims[2]; ++z )
-		{
-			for( int32_t y = -1; y <= dims[1]; ++y )
-			{
-				window.rowOffsets.push_back( uint32_t( window.bandCubes.size() ) );
-				for( int32_t x = -1; x <= dims[0]; ++x )
-				{
-					const size_t cube = window.CubeIndex( x, y, z );
-					if( band[cube] )
-					{
-						window.bricks[cube] = uint32_t( window.bandCubes.size() );
-						window.bandCubes.push_back( { x, window.bricks[cube] } );
-					}
-				}
-			}
-		}
-		window.rowOffsets.push_back( uint32_t( window.bandCubes.size() ) );
-
-		// Bricks of the ring cubes keep these: empty, no field value
-		const size_t cellCount = window.bandCubes.size() * window.brickSize;
-		const float nan = std::numeric_limits<float>::quiet_NaN();
-		window.occupancy.assign( cellCount, 0 );
-		window.uniformBricks.assign( window.bandCubes.size(), 1 );
-		window.field.assign( cellCount, nan );
-		withGradients = withGradients && scale > 1;
-		std::vector<uint8_t> sampleGradientLoaded;
-		if( withGradients )
-		{
-			window.gradientStrides = { 1, size_t( dims[0] + 1 ), size_t( dims[0] + 1 ) * size_t( dims[1] + 1 ) };
-			window.sampleGradients.resize( window.gradientStrides[2] * size_t( dims[2] + 1 ) );
-			sampleGradientLoaded.resize( window.sampleGradients.size(), 0 );
-		}
-
-		window.lerpWeights.resize( scale );
-		for( int32_t i = 0; i < scale; ++i )
-		{
-			window.lerpWeights[i] = i / float( scale );
-		}
-		const std::vector<float>& t = window.lerpWeights;
-
-		// Only cubes 0..dim-1 cover lattice cells
-		for( int32_t cz = 0; cz < dims[2]; ++cz )
-		{
-			if( cancel )
-			{
-				return window;
-			}
-			for( int32_t cy = 0; cy < dims[1]; ++cy )
-			{
-				const auto [first, last] = window.GetBandRow( cy, cz );
-				for( auto bandCube = first; bandCube != last; ++bandCube )
-				{
-					const int32_t cx = bandCube->x;
-					if( cx < 0 || cx >= dims[0] )
-					{
-						continue;
-					}
-					const size_t brickBase = size_t( bandCube->brick ) * window.brickSize;
-					// Lerped hierarchically so each cube costs 4k + 2k^2 + k^3 lerps
-					const float s000 = field.GetValue( cx, cy, cz );
-					const float s100 = field.GetValue( cx + 1, cy, cz );
-					const float s010 = field.GetValue( cx, cy + 1, cz );
-					const float s110 = field.GetValue( cx + 1, cy + 1, cz );
-					const float s001 = field.GetValue( cx, cy, cz + 1 );
-					const float s101 = field.GetValue( cx + 1, cy, cz + 1 );
-					const float s011 = field.GetValue( cx, cy + 1, cz + 1 );
-					const float s111 = field.GetValue( cx + 1, cy + 1, cz + 1 );
-					size_t index = brickBase;
-					uint8_t anySolid = 0;
-					uint8_t allSolid = 1;
-					for( int32_t iz = 0; iz < scale; ++iz )
-					{
-						const float tz = t[iz];
-						const float e00 = s000 + ( s001 - s000 ) * tz;
-						const float e10 = s100 + ( s101 - s100 ) * tz;
-						const float e01 = s010 + ( s011 - s010 ) * tz;
-						const float e11 = s110 + ( s111 - s110 ) * tz;
-						for( int32_t iy = 0; iy < scale; ++iy )
-						{
-							const float ty = t[iy];
-							const float f0 = e00 + ( e01 - e00 ) * ty;
-							const float f1 = e10 + ( e11 - e10 ) * ty;
-							for( int32_t ix = 0; ix < scale; ++ix, ++index )
-							{
-								const float value = f0 + ( f1 - f0 ) * t[ix];
-								const uint8_t occupied = value <= 0.0 ? 1 : 0;
-								window.field[index] = value;
-								window.occupancy[index] = occupied;
-								anySolid |= occupied;
-								allSolid &= occupied;
-							}
-						}
-					}
-					window.uniformBricks[bandCube->brick] = anySolid == allSolid ? 1 : 0;
-					if( withGradients )
-					{
-						// The cube's corner gradients, each grid sample evaluated once; cells interpolate them on demand
-						// (Window::GetGradient), as few are crossing ends
-						const size_t base = size_t( cx ) + window.gradientStrides[1] * size_t( cy ) + window.gradientStrides[2] * size_t( cz );
-						for( int32_t corner = 0; corner < 8; ++corner )
-						{
-							const int32_t bx = corner & 1;
-							const int32_t by = ( corner >> 1 ) & 1;
-							const int32_t bz = corner >> 2;
-							const size_t sample = base + size_t( bx ) + window.gradientStrides[1] * size_t( by ) + window.gradientStrides[2] * size_t( bz );
-							if( !sampleGradientLoaded[sample] )
-							{
-								sampleGradientLoaded[sample] = 1;
-								window.sampleGradients[sample] = field.GetGradient( cx + bx, cy + by, cz + bz );
-							}
-						}
-					}
-				}
-			}
-		}
-		return window;
+		return SparseGrid( field, scale, withGradients, cancel );
 	}
 
 	/**
@@ -973,7 +569,7 @@ protected:
 	 * getDualVertex), wound counter-clockwise seen from the empty side.
 	 * @tparam GetDualVertex The callable type used to compute a vertex position from a block coordinate.
 	 * @tparam AddVertexData The callable type used to record per-vertex data of a newly created vertex.
-	 * @param window The sampling window whose band cubes are scanned for surface crossings.
+	 * @param grid The sparse grid whose band bricks are scanned for surface crossings.
 	 * @param cancel An atomic cancellation flag; if set during processing, the function stops early and returns.
 	 * @param getDualVertex A callable that takes a block coordinate and returns the corresponding dual vertex position.
 	 * @param addVertexData A callable invoked once per new dual vertex with the solid and empty lattice cells of the sign change edge that created it.
@@ -981,22 +577,22 @@ protected:
 	 * @param quads Output index array for quads. For each emitted face, four vertex indices are appended in winding order.
 	 */
 	template <typename GetDualVertex, typename AddVertexData>
-	static void Sweep( const Window& window, const std::atomic<bool>& cancel, GetDualVertex getDualVertex, AddVertexData addVertexData, std::vector<Vector3>& positions, std::vector<uint32_t>& quads )
+	static void Sweep( const SparseGrid& grid, const std::atomic<bool>& cancel, GetDualVertex getDualVertex, AddVertexData addVertexData, std::vector<Vector3>& positions, std::vector<uint32_t>& quads )
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
-		const Int3& lattice = window.lattice;
-		const int32_t scale = window.scale;
-		// Blocks are keyed by their minimum cell, -1..lattice-1 per axis, and stored in the brick of the cube holding it. Such a
-		// cube is always in the band, the map only keeps the sweep whole if one is not
-		std::vector<uint32_t> blockVertices( window.bandCubes.size() * window.brickSize, std::numeric_limits<uint32_t>::max() );
+		const Int3& lattice = grid.m_latticeDims;
+		const int32_t scale = grid.m_scale;
+		// Blocks are keyed by their minimum cell, -1..lattice-1 per axis, and stored in the slot of the brick holding it. Such a
+		// brick is always in the band, the map only keeps the sweep whole if one is not
+		std::vector<uint32_t> blockVertices( grid.m_bandBricks.size() * grid.m_cellsPerBrick, std::numeric_limits<uint32_t>::max() );
 		std::unordered_map<size_t, uint32_t> otherBlockVertices;
 
 		auto getVertex = [&]( const Int3& block, const Int3& solidCell, const Int3& emptyCell ) {
-			size_t cube;
+			size_t brick;
 			size_t local;
-			window.Locate( block, cube, local );
-			const uint32_t brick = window.bricks[cube];
-			auto& vertex = brick != Window::s_noBrick ? blockVertices[size_t( brick ) * window.brickSize + local] : otherBlockVertices.try_emplace( cube * window.brickSize + local, std::numeric_limits<uint32_t>::max() ).first->second;
+			grid.Locate( block, brick, local );
+			const uint32_t slot = grid.m_brickSlots[brick];
+			auto& vertex = slot != SparseGrid::s_noSlot ? blockVertices[size_t( slot ) * grid.m_cellsPerBrick + local] : otherBlockVertices.try_emplace( brick * grid.m_cellsPerBrick + local, std::numeric_limits<uint32_t>::max() ).first->second;
 			if( vertex == std::numeric_limits<uint32_t>::max() )
 			{
 				vertex = uint32_t( positions.size() );
@@ -1013,7 +609,7 @@ protected:
 		{
 			const int u = s_axisUV[axis][0];
 			const int v = s_axisUV[axis][1];
-			const size_t neighborStride = window.localStrides[axis];
+			const size_t neighborStride = grid.m_cellStrides[axis];
 			// Edges between a cell and its +axis neighbor; the axis coordinate runs -1..lattice-1 so boundary faces are emitted
 			Int3 lo = { 0, 0, 0 };
 			lo[axis] = -1;
@@ -1023,64 +619,64 @@ protected:
 				{
 					return;
 				}
-				const int32_t cz = window.FloorDiv( z );
-				const int32_t lz = z - cz * scale;
+				const int32_t bz = grid.GetBrickCoord( z );
+				const int32_t lz = z - bz * scale;
 				for( int32_t y = lo[1]; y < lattice[1]; ++y )
 				{
-					const int32_t cy = window.FloorDiv( y );
-					const int32_t ly = y - cy * scale;
-					// The low cell of a sign change always sits in a band cube; cubes are visited in x order, so edges come in lattice order
-					const auto [first, last] = window.GetBandRow( cy, cz );
-					for( auto bandCube = first; bandCube != last; ++bandCube )
+					const int32_t by = grid.GetBrickCoord( y );
+					const int32_t ly = y - by * scale;
+					// The low cell of a sign change always sits in a band brick; bricks are visited in x order, so edges come in lattice order
+					const auto [first, last] = grid.GetBandRow( by, bz );
+					for( auto bandBrick = first; bandBrick != last; ++bandBrick )
 					{
-						const int32_t cubeX = bandCube->x * scale;
-						int32_t xBegin = std::max( cubeX, lo[0] );
-						const int32_t xEnd = std::min( cubeX + scale, lattice[0] );
+						const int32_t brickX = bandBrick->x * scale;
+						int32_t xBegin = std::max( brickX, lo[0] );
+						const int32_t xEnd = std::min( brickX + scale, lattice[0] );
 						if( xBegin >= xEnd )
 						{
 							continue;
 						}
-						// Most band cubes are only there as the dilation's ring and are uniform. A uniform cube has no sign change
-						// inside, only on the edges leaving its last layer across its +axis face, and none there either when the cube
+						// Most band bricks are only there as the dilation's ring and are uniform. A uniform brick has no sign change
+						// inside, only on the edges leaving its last layer across its +axis face, and none there either when the brick
 						// beyond is uniform the same way
-						const size_t cube = window.CubeIndex( bandCube->x, cy, cz );
-						// The cube across the +axis face, holding the high cells of the edges leaving the cube's last layer
-						const size_t neighborCube = cube + window.cubeStrides[axis];
-						uint8_t cubeOccupancy;
-						if( window.GetUniformOccupancy( cube, cubeOccupancy ) )
+						const size_t brick = grid.GetBrickIndex( bandBrick->x, by, bz );
+						// The brick across the +axis face, holding the high cells of the edges leaving the brick's last layer
+						const size_t neighborBrick = brick + grid.m_brickStrides[axis];
+						uint8_t brickOccupancy;
+						if( grid.GetUniformOccupancy( brick, brickOccupancy ) )
 						{
 							const int32_t layer = axis == 0 ? scale - 1 : axis == 1 ? ly :
 																					  lz;
 							uint8_t neighborOccupancy;
-							if( layer + 1 < scale || ( window.GetUniformOccupancy( neighborCube, neighborOccupancy ) && neighborOccupancy == cubeOccupancy ) )
+							if( layer + 1 < scale || ( grid.GetUniformOccupancy( neighborBrick, neighborOccupancy ) && neighborOccupancy == brickOccupancy ) )
 							{
 								continue;
 							}
 							if( axis == 0 )
 							{
-								xBegin = std::max( xBegin, cubeX + scale - 1 );
+								xBegin = std::max( xBegin, brickX + scale - 1 );
 							}
 						}
-						const size_t brickBase = size_t( bandCube->brick ) * window.brickSize;
-						const size_t rowBase = brickBase + window.localStrides[1] * size_t( ly ) + window.localStrides[2] * size_t( lz );
-						// A high cell across the face sits at its low cell's in-brick offset less the last layer's along the axis, in the
-						// neighbor's brick; without a brick the neighbor is uniform. The shift wraps, as unsigned arithmetic does
-						const uint32_t neighborBrick = window.bricks[neighborCube];
-						const bool neighborHasBrick = neighborBrick != Window::s_noBrick;
-						const size_t neighborShift = size_t( neighborBrick ) * window.brickSize - brickBase - neighborStride * size_t( scale - 1 );
-						const uint8_t neighborSolid = window.solid[neighborCube];
+						const size_t slotBase = size_t( bandBrick->slot ) * grid.m_cellsPerBrick;
+						const size_t rowBase = slotBase + grid.m_cellStrides[1] * size_t( ly ) + grid.m_cellStrides[2] * size_t( lz );
+						// A high cell across the face sits at its low cell's local offset less the last layer's along the axis, in the
+						// neighbor's slot; without a slot the neighbor is uniform. The shift wraps, as unsigned arithmetic does
+						const uint32_t neighborSlot = grid.m_brickSlots[neighborBrick];
+						const bool neighborHasSlot = neighborSlot != SparseGrid::s_noSlot;
+						const size_t neighborShift = size_t( neighborSlot ) * grid.m_cellsPerBrick - slotBase - neighborStride * size_t( scale - 1 );
+						const uint8_t neighborSolid = grid.m_brickSolid[neighborBrick];
 						for( int32_t x = xBegin; x < xEnd; ++x )
 						{
-							const int32_t lx = x - cubeX;
+							const int32_t lx = x - brickX;
 							const size_t index = rowBase + size_t( lx );
 							const int32_t local = axis == 0 ? lx : axis == 1 ? ly :
 																			   lz;
 							const Int3 lowCell = { x, y, z };
 							Int3 highCell = lowCell;
 							++highCell[axis];
-							const uint8_t low = window.occupancy[index];
-							const uint8_t high = local + 1 < scale ? window.occupancy[index + neighborStride] : neighborHasBrick ? window.occupancy[index + neighborShift] :
-																																   neighborSolid;
+							const uint8_t low = grid.m_cellOccupancy[index];
+							const uint8_t high = local + 1 < scale ? grid.m_cellOccupancy[index + neighborStride] : neighborHasSlot ? grid.m_cellOccupancy[index + neighborShift] :
+																																	   neighborSolid;
 							if( low == high )
 							{
 								continue;
@@ -1467,7 +1063,7 @@ protected:
 
 		for( uint32_t lod = 0; lod < m_outputSettings.lodLevels; ++lod )
 		{
-			auto window = CreateLatticeWindow( *lodField, scale, withGradients, cancel );
+			auto grid = CreateSparseGrid( *lodField, scale, withGradients, cancel );
 			if( cancel )
 			{
 				return {};
@@ -1480,9 +1076,9 @@ protected:
 			const bool sampleDataTags = m_outputSettings.components.HasBit( Tr2VoxelGeometryComponents::DataTags ) && m_inputSettings.HasDataTagChannel();
 			const int32_t fieldScale = int32_t( positionScale );
 			Sweep(
-				window,
+				grid,
 				cancel,
-				[&]( const Int3& block ) { return getDualVertex( window, *lodField, block, scale ); },
+				[&]( const Int3& block ) { return getDualVertex( grid, *lodField, block, scale ); },
 				[&]( const Int3& solidCell, const Int3& emptyCell ) {
 					if( sampleDataTags )
 					{
@@ -1535,7 +1131,7 @@ protected:
 			if( lod > 0 )
 			{
 				auto& lastLod = lods[lod];
-				lastLod.threshold = std::max( { window.lattice[0], window.lattice[1], window.lattice[2] } ) * scale * 3;
+				lastLod.threshold = std::max( { grid.m_latticeDims[0], grid.m_latticeDims[1], grid.m_latticeDims[2] } ) * scale * 3;
 			}
 			if( scale == 1 )
 			{
@@ -1642,15 +1238,15 @@ private:
 
 	/**
 	 * @brief Calculates the position of a new vertex based on the dual contouring algorithm, which places the vertex at the average of the edge crossings of a block in a signed distance field.
-	 * @param window The window containing the field and occupancy data.
+	 * @param grid The sparse grid containing the field and occupancy data.
 	 * @param sdf The signed distance field.
 	 * @param block The coordinates of the block.
 	 * @param scale The scale factor.
 	 * @return The position of the new vertex.
 	 */
-	static Vector3 GetDualVertex( const Window& window, const Tr2SignedDistanceField&, const Int3& block, int32_t scale )
+	static Vector3 GetDualVertex( const SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block, int32_t scale )
 	{
-		const Window::BlockCells cells = window.GetBlock( block );
+		const SparseGrid::BlockCells cells = grid.GetBlock( block );
 		Vector3 sum = { 0.0, 0.0, 0.0 };
 		int32_t count = 0;
 		for( const BlockEdge& edge : s_blockEdges )
@@ -1721,24 +1317,24 @@ private:
 	static constexpr int s_flatPowerIterations = 2; // power iterations for the dominant eigenvector of a flat QEF
 
 	/**
-	 * @brief Computes a gradient vector from a signed distance field at a given cell, using direct lookup at scale 1 or the window's
-	 * interpolated sample gradients for other scales, falling back to sampled lookup for cells the window has none for.
-	 * @param window The window, whose sample gradients are used where it has them.
-	 * @param axes The block's split into cubes (Window::GetBlockAxes).
-	 * @param corner The cell's corner of the block, indexed as in Window::BlockCells.
+	 * @brief Computes a gradient vector from a signed distance field at a given cell, using direct lookup at scale 1 or the grid's
+	 * interpolated sample gradients for other scales, falling back to sampled lookup for cells the grid has none for.
+	 * @param grid The sparse grid, whose cached sample gradients are used where it has them.
+	 * @param axes The block's split into bricks (SparseGrid::GetBlockAxes).
+	 * @param corner The cell's corner of the block, indexed as in SparseGrid::BlockCells.
 	 * @param field The signed distance field to query.
 	 * @param cell The integer cell coordinates used as the gradient sample position.
 	 * @param scale The sampling scale factor. A value of 1 uses direct cell gradient lookup; other values use scaled sampling.
 	 * @return The gradient vector at the requested position, obtained either directly or via scaled sampling.
 	 */
-	static Vector3 GetGradient( const Window& window, const Window::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const Int3& cell, int32_t scale )
+	static Vector3 GetGradient( const SparseGrid& grid, const SparseGrid::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const Int3& cell, int32_t scale )
 	{
 		if( scale == 1 )
 		{
 			return field.GetGradient( cell[0], cell[1], cell[2] );
 		}
 		Vector3 gradient;
-		if( window.GetGradient( axes, corner, gradient ) )
+		if( grid.GetGradient( axes, corner, gradient ) )
 		{
 			return gradient;
 		}
@@ -1797,13 +1393,13 @@ private:
 	/**
 	 * @brief Computes a dual-contouring vertex for a voxel block by finding sign-change edge crossings, fitting a local QEF with normal-equation/eigendecomposition 
 	 * stabilization, and clamping the result inside the block before converting to scaled space.
-	 * @param window Precomputed local sampling window containing occupancy, field values, indexing, and axis strides for the block neighborhood.
+	 * @param grid The sparse grid containing occupancy, field values and cached sample gradients.
 	 * @param field Signed-distance field used to evaluate gradients at crossing endpoints.
 	 * @param block Integer block coordinate (minimum cell corner) where the dual vertex is generated.
 	 * @param scale Grid-to-output scale factor used to map block-local coordinates to final position.
 	 * @return A Vector3 position of the block's dual vertex in scaled coordinates, constrained to remain within the block interior margin.
 	 */
-	static Vector3 GetDualVertex( const Window& window, const Tr2SignedDistanceField& field, const Int3& block, int32_t scale )
+	static Vector3 GetDualVertex( const SparseGrid& grid, const Tr2SignedDistanceField& field, const Int3& block, int32_t scale )
 	{
 		// Minimiser of the quadric error sum( ( n_i . ( x - p_i ) )^2 ) over the sign crossings p_i on the block's 12 edges with
 		// unit SDF gradients n_i. Solved about the crossings' mass point with a truncated pseudo-inverse, so flat and edge-like
@@ -1811,8 +1407,8 @@ private:
 		// cube and scaled back into grid cell space
 
 		// Crossings are relative to the block's minimum cell to keep the solve well conditioned
-		const Window::BlockAxes axes = window.GetBlockAxes( block );
-		const Window::BlockCells cells = window.GetBlock( axes );
+		const SparseGrid::BlockAxes axes = grid.GetBlockAxes( block );
+		const SparseGrid::BlockCells cells = grid.GetBlock( axes );
 
 		// Each corner is shared by three edges, so its gradient is looked up at most once
 		std::array<Vector3, 8> gradients;
@@ -1822,7 +1418,7 @@ private:
 			{
 				loadedGradients |= 1u << corner;
 				const Int3 cell = { block[0] + ( corner & 1 ), block[1] + ( ( corner >> 1 ) & 1 ), block[2] + ( corner >> 2 ) };
-				gradients[corner] = GetGradient( window, axes, corner, field, cell, scale );
+				gradients[corner] = GetGradient( grid, axes, corner, field, cell, scale );
 			}
 			return gradients[corner];
 		};
