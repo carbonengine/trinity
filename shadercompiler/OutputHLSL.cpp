@@ -48,31 +48,6 @@ CodeStream& operator<<( CodeStream& os, const Children<XSL>& children )
 	return os;
 }
 
-bool HasUsedDeclarations( ASTNode* node )
-{
-	for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
-	{
-		if( node->GetChild( i ) )
-		{
-			if( node->GetChild( i )->GetNodeType() == NT_VAR_DECLARATION_LIST )
-			{
-				if( HasUsedDeclarations( node->GetChild( i ) ) )
-				{
-					return true;
-				}
-			}
-			else if( node->GetChild( i )->GetNodeType() == NT_NAME_DECLARATION )
-			{
-				if( node->GetChild( i )->GetSymbol() && node->GetChild( i )->GetSymbol()->used )
-				{
-					return true;
-				}
-			}
-		}
-	}
-	return false;
-}
-
 std::map<int, std::string> s_operators = {
 	{ OP_MUL_ASSIGN, "*=" },
 	{ OP_DIV_ASSIGN, "/=" },
@@ -1146,7 +1121,7 @@ CodeStream& operator<<( CodeStream& os, const HLSL& hlsl )
 		os << ";" << Endl();
 		break;
 	case NT_CBUFFER: {
-		if( !HasUsedDeclarations( node ) )
+		if( !HasUsedMembers( node ) )
 		{
 			break;
 		}
@@ -1303,11 +1278,56 @@ static const char* MSLCompareFunc( uint8_t func )
 	}
 }
 
+// Returns true for declarations (top-level or struct members) that the MSL writer needs to
+// include in the generated MSL code. For declarations that return false for this function,
+// nothing must be emitted at all to ensure consistent, cacheable MSL source code is generated.
+static bool ShouldWriteToMSL( ASTNode* node )
+{
+	if( !node )
+	{
+		return true;
+	}
+	switch( node->GetNodeType() )
+	{
+	case NT_TECHNIQUE:
+		return false;
+	case NT_FUNCTION_DEFINITION:
+		return node->GetChild( 0 )->GetSymbol()->used;
+	case NT_FUNCTION_HEADER:
+	case NT_STRUCT:
+	case NT_NAME_DECLARATION:
+		return !node->GetSymbol() || node->GetSymbol()->used;
+	case NT_FUNCTION_PARAMETER:
+		// System value fields that stage patching adds to the stage input and output structs.
+		return true;
+	case NT_VAR_DECLARATION_LIST:
+	case NT_STRUCT_MEMBER:
+		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
+		{
+			if( ShouldWriteToMSL( node->GetChild( i ) ) )
+			{
+				return true;
+			}
+		}
+		return false;
+	default:
+		// Writing a declaration that isn't needed would make otherwise identical permutations
+		// differ, breaking deduplication without any error. Every declaration type must be
+		// handled explicitly above, so fail loudly instead.
+		assert( false && "ShouldWriteToMSL: unhandled node type" );
+		return false;
+	}
+}
+
 CodeStream& operator<<( CodeStream& os, const MSL& msl )
 {
 	auto node = msl.node;
 
-	os << node->GetLocation();
+	// Children write their own locations, so the program's location (that of its first declaration) is never needed.
+	if( node->GetNodeType() != NT_PROGRAM )
+	{
+		os << node->GetLocation();
+	}
 
 	auto Child = [&]( size_t index ) -> MSL { return XSLChild( msl, index ); };
 
@@ -1880,7 +1900,15 @@ CodeStream& operator<<( CodeStream& os, const MSL& msl )
 		{
 			os << "struct " << " " << node->GetSymbol()->name << Endl();
 			os << "{" << Endl();
-			os << Indent() << Children<MSL>( msl, "" ) << Unindent() << Endl();
+			os << Indent();
+			for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
+			{
+				if( ShouldWriteToMSL( node->GetChild( i ) ) )
+				{
+					os << Child( i );
+				}
+			}
+			os << Unindent() << Endl();
 			os << "};" << Endl();
 		}
 		break;
@@ -1901,6 +1929,10 @@ CodeStream& operator<<( CodeStream& os, const MSL& msl )
 	case NT_PROGRAM:
 		for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
 		{
+			if( !ShouldWriteToMSL( node->GetChild( i ) ) )
+			{
+				continue;
+			}
 			os << Child( i );
 			if( node->GetChild( i ) && node->GetChild( i )->GetNodeType() == NT_FUNCTION_HEADER )
 			{

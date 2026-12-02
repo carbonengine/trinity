@@ -213,11 +213,25 @@ public:
 
 	FileLocation& GetCurrentLocation();
 
-	InlineString AllocateName();
+	// Copies of existing names.
 	InlineString AllocateName( const char* name );
 	InlineString AllocateName( const InlineString& name );
-	InlineString AllocateNameWithPrefix( const char* prefix );
-	InlineString AllocateNameWithPrefix( const InlineString& prefix );
+
+	// Used to generate names that are "global", i.e. the same for all stages in the permutation.
+	// These are globally available things, such as textures, cbuffers, entrypoints, etc.
+	InlineString AllocateGlobalName();
+	InlineString AllocateGlobalName( const char* prefix );
+
+	// Used to generate names that are local to a specific shader stage. The name allocator is reset
+	// between each stage. This ensures that the names generated for later shader stages are not
+	// affected by allocations in earlier stages. Otherwise, two permutations with identical pixel
+	// shaders but different vertex shaders can allocate different names for the pixel shaders,
+	// causing a cache miss on otherwise identical shaders.
+	void ResetLocalNames();
+	InlineString AllocateLocalName();
+	InlineString AllocateLocalName( const char* prefix );
+	InlineString AllocateLocalName( const InlineString& prefix );
+
 	char* AllocateString( size_t size );
 
 	void ShowMessage( const FileLocation& location, int32_t errorCode, ... );
@@ -299,6 +313,8 @@ private:
 	bool m_inDiscoverMode;
 
 	std::vector<char*> m_strings;
+	unsigned m_globalNameCount = 0;
+	unsigned m_localNameCount = 0;
 	std::set<Symbol*> m_dx9TextureFunctions;
 	std::map<const char*, Symbol*> m_dx9Functions;
 };
