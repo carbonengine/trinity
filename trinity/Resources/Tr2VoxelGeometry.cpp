@@ -564,6 +564,60 @@ protected:
 		return SparseGrid( field, scale, withGradients, cancel );
 	}
 
+	// The four blocks sharing an edge, as (u, v) offsets of their minimum cells from the edge's low cell, counter-clockwise seen
+	// from +axis
+	static constexpr std::array<std::array<int32_t, 2>, 4> s_quadUV = { { { -1, -1 }, { 0, -1 }, { 0, 0 }, { -1, 0 } } };
+
+	/**
+	 * @brief The dual vertices of the blocks, each created on first use. A block's vertex index is stored at its minimum cell's
+	 * place in the cell data of the grid. A block next to a crossing always has that cell in a band brick; the map is a fallback
+	 * that keeps the sweep whole if one does not.
+	 */
+	template <typename GetDualVertex, typename AddVertexData>
+	class DualVertices
+	{
+	public:
+		DualVertices( const SparseGrid& grid, GetDualVertex& getDualVertex, AddVertexData& addVertexData, std::vector<Vector3>& positions ) :
+			m_grid( grid ),
+			m_getDualVertex( getDualVertex ),
+			m_addVertexData( addVertexData ),
+			m_positions( positions ),
+			m_slotVertices( grid.m_bandBricks.size() * grid.m_cellsPerBrick, s_none )
+		{
+		}
+
+		/**
+		 * @brief The index of a block's dual vertex. A new vertex is placed by getDualVertex and given the solid and empty cells
+		 * of the crossing edge that asked for it.
+		 */
+		uint32_t Get( const Int3& block, const Int3& solidCell, const Int3& emptyCell )
+		{
+			size_t brick;
+			size_t cell;
+			m_grid.Locate( block, brick, cell );
+			const uint32_t slot = m_grid.m_brickSlots[brick];
+			uint32_t& vertex = slot != SparseGrid::s_noSlot ? m_slotVertices[size_t( slot ) * m_grid.m_cellsPerBrick + cell] :
+															  m_otherVertices.try_emplace( brick * m_grid.m_cellsPerBrick + cell, s_none ).first->second;
+			if( vertex == s_none )
+			{
+				vertex = uint32_t( m_positions.size() );
+				m_positions.push_back( m_getDualVertex( block ) );
+				m_addVertexData( solidCell, emptyCell );
+			}
+			return vertex;
+		}
+
+	private:
+		static constexpr uint32_t s_none = std::numeric_limits<uint32_t>::max();
+
+		const SparseGrid& m_grid;
+		GetDualVertex& m_getDualVertex;
+		AddVertexData& m_addVertexData;
+		std::vector<Vector3>& m_positions;
+		std::vector<uint32_t> m_slotVertices; // per cell of a slot, the vertex of the block with that minimum cell
+		std::unordered_map<size_t, uint32_t> m_otherVertices; // keyed by brick index * cells per brick + cell index
+	};
+
 	/**
 	 * @brief Emits a quad for every occupancy sign change, as 4 indices into shared dual vertices (one per block, placed by
 	 * getDualVertex), wound counter-clockwise seen from the empty side.
@@ -580,129 +634,149 @@ protected:
 	static void Sweep( const SparseGrid& grid, const std::atomic<bool>& cancel, GetDualVertex getDualVertex, AddVertexData addVertexData, std::vector<Vector3>& positions, std::vector<uint32_t>& quads )
 	{
 		TRINITY_STATS_ZONE( __FUNCTION__ );
-		const Int3& lattice = grid.m_latticeDims;
+		DualVertices<GetDualVertex, AddVertexData> vertices( grid, getDualVertex, addVertexData, positions );
+		SweepAxis<0>( grid, cancel, vertices, quads );
+		SweepAxis<1>( grid, cancel, vertices, quads );
+		SweepAxis<2>( grid, cancel, vertices, quads );
+	}
+
+	/**
+	 * @brief Emits the quads of the sign changes on the edges along one axis (see Sweep). Each edge joins a low cell to its
+	 * +Axis neighbour, the high cell. Low cells are visited row by row (cells sharing y and z), and within a row only in band
+	 * bricks, since every sign change has its low cell in one.
+	 * @tparam Axis The axis of the edges: 0 = x, 1 = y, 2 = z.
+	 */
+	template <int Axis, typename Vertices>
+	static void SweepAxis( const SparseGrid& grid, const std::atomic<bool>& cancel, Vertices& vertices, std::vector<uint32_t>& quads )
+	{
+		const Int3& latticeDims = grid.m_latticeDims;
 		const int32_t scale = grid.m_scale;
-		// Blocks are keyed by their minimum cell, -1..lattice-1 per axis, and stored in the slot of the brick holding it. Such a
-		// brick is always in the band, the map only keeps the sweep whole if one is not
-		std::vector<uint32_t> blockVertices( grid.m_bandBricks.size() * grid.m_cellsPerBrick, std::numeric_limits<uint32_t>::max() );
-		std::unordered_map<size_t, uint32_t> otherBlockVertices;
+		const uint8_t* cellOccupancy = grid.m_cellOccupancy.data();
+		// Cell data index step from a cell to its +Axis neighbour in the same brick
+		const size_t axisStride = grid.m_cellStrides[Axis];
+		// Low cells start at -1 along Axis, so the ring cell below the lattice gives the faces on its low boundary. Along the
+		// other axes they start at 0: a row of ring cells is all empty, so none of its edges cross
+		Int3 firstCell = { 0, 0, 0 };
+		firstCell[Axis] = -1;
 
-		auto getVertex = [&]( const Int3& block, const Int3& solidCell, const Int3& emptyCell ) {
-			size_t brick;
-			size_t local;
-			grid.Locate( block, brick, local );
-			const uint32_t slot = grid.m_brickSlots[brick];
-			auto& vertex = slot != SparseGrid::s_noSlot ? blockVertices[size_t( slot ) * grid.m_cellsPerBrick + local] : otherBlockVertices.try_emplace( brick * grid.m_cellsPerBrick + local, std::numeric_limits<uint32_t>::max() ).first->second;
-			if( vertex == std::numeric_limits<uint32_t>::max() )
-			{
-				vertex = uint32_t( positions.size() );
-				positions.push_back( getDualVertex( block ) );
-				addVertexData( solidCell, emptyCell );
-			}
-			return vertex;
-		};
-
-		// Block fan around the edge, counter-clockwise seen from +axis
-		static const std::array<std::array<int32_t, 2>, 4> s_quadUV = { { { -1, -1 }, { 0, -1 }, { 0, 0 }, { -1, 0 } } };
-
-		for( int axis = 0; axis < 3; ++axis )
+		for( int32_t z = firstCell[2]; z < latticeDims[2]; ++z )
 		{
-			const int u = s_axisUV[axis][0];
-			const int v = s_axisUV[axis][1];
-			const size_t neighborStride = grid.m_cellStrides[axis];
-			// Edges between a cell and its +axis neighbor; the axis coordinate runs -1..lattice-1 so boundary faces are emitted
-			Int3 lo = { 0, 0, 0 };
-			lo[axis] = -1;
-			for( int32_t z = lo[2]; z < lattice[2]; ++z )
+			if( cancel )
 			{
-				if( cancel )
+				return;
+			}
+			const int32_t brickZ = grid.GetBrickCoord( z );
+			const int32_t localZ = z - brickZ * scale;
+			for( int32_t y = firstCell[1]; y < latticeDims[1]; ++y )
+			{
+				const int32_t brickY = grid.GetBrickCoord( y );
+				const int32_t localY = y - brickY * scale;
+				// Band bricks come in ascending x, so quads are emitted in lattice order
+				const auto [first, last] = grid.GetBandRow( brickY, brickZ );
+				for( auto bandBrick = first; bandBrick != last; ++bandBrick )
 				{
-					return;
-				}
-				const int32_t bz = grid.GetBrickCoord( z );
-				const int32_t lz = z - bz * scale;
-				for( int32_t y = lo[1]; y < lattice[1]; ++y )
-				{
-					const int32_t by = grid.GetBrickCoord( y );
-					const int32_t ly = y - by * scale;
-					// The low cell of a sign change always sits in a band brick; bricks are visited in x order, so edges come in lattice order
-					const auto [first, last] = grid.GetBandRow( by, bz );
-					for( auto bandBrick = first; bandBrick != last; ++bandBrick )
+					// The row's low cells within this brick, clipped to firstCell[0]..latticeDims[0]-1
+					const int32_t brickFirstX = bandBrick->x * scale;
+					int32_t xBegin = std::max( brickFirstX, firstCell[0] );
+					const int32_t xEnd = std::min( brickFirstX + scale, latticeDims[0] );
+					if( xBegin >= xEnd )
 					{
-						const int32_t brickX = bandBrick->x * scale;
-						int32_t xBegin = std::max( brickX, lo[0] );
-						const int32_t xEnd = std::min( brickX + scale, lattice[0] );
-						if( xBegin >= xEnd )
+						continue;
+					}
+					const size_t brickIndex = grid.GetBrickIndex( bandBrick->x, brickY, brickZ );
+					// The brick across this brick's +Axis face, holding the high cells of the edges leaving its last layer
+					const size_t nextBrickIndex = brickIndex + grid.m_brickStrides[Axis];
+
+					// Most band bricks are only there because of the band's dilation, and are uniform. A uniform brick has no sign
+					// changes inside, so only the edges from its last layer along Axis into the next brick can cross, and none of
+					// them when the next brick is uniform the same way
+					uint8_t brickOccupancy;
+					if( grid.GetUniformOccupancy( brickIndex, brickOccupancy ) )
+					{
+						if constexpr( Axis != 0 )
+						{
+							// The whole row lies in one layer along y or z; skip it unless that is the last layer
+							if( ( Axis == 1 ? localY : localZ ) != scale - 1 )
+							{
+								continue;
+							}
+						}
+						uint8_t nextBrickOccupancy;
+						if( grid.GetUniformOccupancy( nextBrickIndex, nextBrickOccupancy ) && nextBrickOccupancy == brickOccupancy )
 						{
 							continue;
 						}
-						// Most band bricks are only there as the dilation's ring and are uniform. A uniform brick has no sign change
-						// inside, only on the edges leaving its last layer across its +axis face, and none there either when the brick
-						// beyond is uniform the same way
-						const size_t brick = grid.GetBrickIndex( bandBrick->x, by, bz );
-						// The brick across the +axis face, holding the high cells of the edges leaving the brick's last layer
-						const size_t neighborBrick = brick + grid.m_brickStrides[axis];
-						uint8_t brickOccupancy;
-						if( grid.GetUniformOccupancy( brick, brickOccupancy ) )
+						if constexpr( Axis == 0 )
 						{
-							const int32_t layer = axis == 0 ? scale - 1 : axis == 1 ? ly :
-																					  lz;
-							uint8_t neighborOccupancy;
-							if( layer + 1 < scale || ( grid.GetUniformOccupancy( neighborBrick, neighborOccupancy ) && neighborOccupancy == brickOccupancy ) )
-							{
-								continue;
-							}
-							if( axis == 0 )
-							{
-								xBegin = std::max( xBegin, brickX + scale - 1 );
-							}
+							// Along x the last layer is the row's last cell in the brick
+							xBegin = brickFirstX + scale - 1;
 						}
-						const size_t slotBase = size_t( bandBrick->slot ) * grid.m_cellsPerBrick;
-						const size_t rowBase = slotBase + grid.m_cellStrides[1] * size_t( ly ) + grid.m_cellStrides[2] * size_t( lz );
-						// A high cell across the face sits at its low cell's local offset less the last layer's along the axis, in the
-						// neighbor's slot; without a slot the neighbor is uniform. The shift wraps, as unsigned arithmetic does
-						const uint32_t neighborSlot = grid.m_brickSlots[neighborBrick];
-						const bool neighborHasSlot = neighborSlot != SparseGrid::s_noSlot;
-						const size_t neighborShift = size_t( neighborSlot ) * grid.m_cellsPerBrick - slotBase - neighborStride * size_t( scale - 1 );
-						const uint8_t neighborSolid = grid.m_brickSolid[neighborBrick];
-						for( int32_t x = xBegin; x < xEnd; ++x )
+					}
+
+					// Cell data index of the brick's first cell, and of the row's first cell in the brick
+					const size_t slotStart = size_t( bandBrick->slot ) * grid.m_cellsPerBrick;
+					const size_t rowStart = slotStart + grid.m_cellStrides[1] * size_t( localY ) + grid.m_cellStrides[2] * size_t( localZ );
+
+					// A high cell is usually the low cell's neighbour in the same brick. For a low cell on the brick's last layer, it
+					// is on the next brick's first layer instead: in the next brick's slot at the same local offset less
+					// ( scale - 1 ) along Axis, or of the next brick's uniform occupancy when it has no slot. nextSlotOffset is the
+					// cell data index step between the two; it may wrap, as unsigned arithmetic does, and is only used when the
+					// next brick has a slot
+					const uint32_t nextSlot = grid.m_brickSlots[nextBrickIndex];
+					const size_t nextSlotOffset = size_t( nextSlot ) * grid.m_cellsPerBrick - slotStart - axisStride * size_t( scale - 1 );
+					const uint8_t nextBrickSolid = grid.m_brickSolid[nextBrickIndex];
+					const auto getHighOccupancy = [&]( size_t lowCellIndex, int32_t lowLocalAlongAxis ) -> uint8_t {
+						if( lowLocalAlongAxis + 1 < scale )
 						{
-							const int32_t lx = x - brickX;
-							const size_t index = rowBase + size_t( lx );
-							const int32_t local = axis == 0 ? lx : axis == 1 ? ly :
-																			   lz;
-							const Int3 lowCell = { x, y, z };
-							Int3 highCell = lowCell;
-							++highCell[axis];
-							const uint8_t low = grid.m_cellOccupancy[index];
-							const uint8_t high = local + 1 < scale ? grid.m_cellOccupancy[index + neighborStride] : neighborHasSlot ? grid.m_cellOccupancy[index + neighborShift] :
-																																	   neighborSolid;
-							if( low == high )
-							{
-								continue;
-							}
-							const bool lowSolid = low != 0;
-							const Int3& solidCell = lowSolid ? lowCell : highCell;
-							const Int3& emptyCell = lowSolid ? highCell : lowCell;
-							std::array<uint32_t, 4> quad;
-							for( size_t i = 0; i < 4; ++i )
-							{
-								Int3 block = lowCell;
-								block[u] += s_quadUV[i][0];
-								block[v] += s_quadUV[i][1];
-								quad[i] = getVertex( block, solidCell, emptyCell );
-							}
-							if( !lowSolid )
-							{
-								// Low cell is the empty side, so the normal points -axis
-								std::reverse( quad.begin(), quad.end() );
-							}
-							quads.insert( quads.end(), quad.begin(), quad.end() );
+							return cellOccupancy[lowCellIndex + axisStride];
+						}
+						return nextSlot != SparseGrid::s_noSlot ? cellOccupancy[lowCellIndex + nextSlotOffset] : nextBrickSolid;
+					};
+
+					for( int32_t x = xBegin; x < xEnd; ++x )
+					{
+						const int32_t localX = x - brickFirstX;
+						const size_t lowCellIndex = rowStart + size_t( localX );
+						const uint8_t lowOccupancy = cellOccupancy[lowCellIndex];
+						const uint8_t highOccupancy = getHighOccupancy( lowCellIndex, Axis == 0 ? localX : Axis == 1 ? localY :
+																												   localZ );
+						if( lowOccupancy != highOccupancy )
+						{
+							EmitQuad<Axis>( { x, y, z }, lowOccupancy != 0, vertices, quads );
 						}
 					}
 				}
 			}
 		}
+	}
+
+	/**
+	 * @brief Emits the quad of a sign change on the edge from lowCell to its +Axis neighbour: the dual vertices of the four
+	 * blocks sharing the edge, wound counter-clockwise seen from the empty side.
+	 */
+	template <int Axis, typename Vertices>
+	static void EmitQuad( const Int3& lowCell, bool lowSolid, Vertices& vertices, std::vector<uint32_t>& quads )
+	{
+		constexpr int u = s_axisUV[Axis][0];
+		constexpr int v = s_axisUV[Axis][1];
+		Int3 highCell = lowCell;
+		++highCell[Axis];
+		const Int3& solidCell = lowSolid ? lowCell : highCell;
+		const Int3& emptyCell = lowSolid ? highCell : lowCell;
+		std::array<uint32_t, 4> quad;
+		for( size_t i = 0; i < 4; ++i )
+		{
+			Int3 block = lowCell;
+			block[u] += s_quadUV[i][0];
+			block[v] += s_quadUV[i][1];
+			quad[i] = vertices.Get( block, solidCell, emptyCell );
+		}
+		if( !lowSolid )
+		{
+			// The low cell is the empty side, so the quad faces -Axis
+			std::reverse( quad.begin(), quad.end() );
+		}
+		quads.insert( quads.end(), quad.begin(), quad.end() );
 	}
 
 	/**
