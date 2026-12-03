@@ -510,13 +510,6 @@ void EveSpaceScene::SetCamera( const EveSceneView::Camera& camera )
 	m_updateContext.m_raytracingEnabled = m_shadowQuality == ShadowQuality::SHADOW_RAYTRACED && m_enableShadows;
 }
 
-// --------------------------------------------------------------------------------------
-// Description:
-//   Tells audio where the scene origin is. Every position this scene hands audio is relative
-//   to it, and it follows the player, so without it a still mesh moves for audio whenever
-//   the player does. Only a scene with a ballpark has an origin, which keeps scenes without
-//   one, such as previews, from moving audio's origin back and forth.
-// --------------------------------------------------------------------------------------
 void EveSpaceScene::UpdateAudioWorld()
 {
 	if( !IEveReferencePointPtr( m_ballpark ) )
@@ -524,14 +517,10 @@ void EveSpaceScene::UpdateAudioWorld()
 		return;
 	}
 
-	// A ballpark without an ego ball, such as during a jump or before the ego arrives, puts the origin on the
-	// sun, and every position this frame is relative to it, so audio gets that origin too.
 	const Vector3d origin = m_updateContext.GetOrigin();
 
 	if( !m_audioWorld )
 	{
-		// An audio build without AudWorld keeps getting positions relative to the player. It is looked for again
-		// now and then, not on every frame, in case carbon-audio loads after the scene started.
 		constexpr uint32_t retryFrames = 600;
 		if( m_audioWorldRetryFrames > 0 )
 		{

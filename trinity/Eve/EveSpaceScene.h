@@ -524,9 +524,9 @@ protected:
 	// ballpark of this scene
 	IEveBallparkPtr m_ballpark;
 
-	// Tells audio where the scene origin is, so audio can keep still what holds still in the world while the player moves.
+	/// carbon-audio's AudWorld, null when unavailable.
 	ITr2AudWorldPtr m_audioWorld;
-	// Frames left before AudWorld is looked for again, after carbon-audio did not have one
+	/// Frames until AudWorld creation is retried.
 	uint32_t m_audioWorldRetryFrames = 0;
 
 	PTr2ExternalParameterVector m_externalParameters;
@@ -615,6 +615,7 @@ protected:
 	virtual bool OnPrepareResources();
 
 	void UpdateFrame( Be::Time realTime, Be::Time simTime );
+	/// @brief Passes the scene origin to ITr2AudWorld when the scene has a ballpark.
 	void UpdateAudioWorld();
 	void EnsureVisualizerEffect();
 	void ResolveLightingOverrides();

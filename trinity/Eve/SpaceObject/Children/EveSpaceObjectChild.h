@@ -267,7 +267,7 @@ public:
 	virtual void SetOwner( IEveSpaceObject2* owner );
 
 	/**
-	 * @brief Removes the audio geometry of the child. Descendent classes that have audio geometry or own other children should override this method to remove theirs.
+	 * @brief Removes the audio geometry of this child and its children.
 	 */
 	virtual void UnregisterAudioGeometry();
 
