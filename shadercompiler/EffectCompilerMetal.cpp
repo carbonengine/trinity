@@ -3605,13 +3605,13 @@ void CalculateSizeAndOffset( const Type& type, size_t& size, size_t& offset )
 	offset -= offset % typeAlignment;
 }
 
-bool CollectConstants( ParserState& state, StageData& stage, ASTNode* node, std::map<StringReference, ParameterAnnotation>& annotations )
+bool CollectStructConstants( ParserState& state, StageData& stage, ASTNode* node, std::map<StringReference, ParameterAnnotation>& annotations )
 {
 	assert( node->GetNodeType() == NT_STRUCT );
 
 	size_t offset = 0;
 
-	for( ASTNode* childNode : GetUsedConstants( node ) )
+	for( ASTNode* childNode : GetUsedMemberDeclarations( node ) )
 	{
 		Symbol* symbol = childNode->GetSymbol();
 
@@ -3677,7 +3677,7 @@ bool CollectConstants( ParserState& state, StageData& stage, ASTNode* node, std:
 		ASTNode* defaultValueNode = childNode->GetChildOrNull( 1 );
 		if( defaultValueNode )
 		{
-			if( !FillConstantDefaultValues( state, defaultValueNode, type, stage.defaultValues.data() + constant.offset, size / elementCount ) )
+			if( !WriteConstantInitializer( state, defaultValueNode, type, stage.defaultValues.data() + constant.offset, size / elementCount ) )
 			{
 				return false;
 			}
@@ -3852,7 +3852,7 @@ bool ExtractAnnotations( const InlineString& name, ParserState& state, Parameter
 	return !paramAnnotations.annotations.empty();
 }
 
-bool CollectConstants( ParserState& state, StageData& stage, std::map<StringReference, ParameterAnnotation>& annotations )
+bool CollectStageConstants( ParserState& state, StageData& stage, std::map<StringReference, ParameterAnnotation>& annotations )
 {
 	const InlineString globalsStructName = MakeInlineString( "GlobalsData" );
 
@@ -3866,7 +3866,7 @@ bool CollectConstants( ParserState& state, StageData& stage, std::map<StringRefe
 			if( node && node->GetNodeType() == NT_STRUCT &&
 				node->GetSymbol() && node->GetSymbol()->name == globalsStructName )
 			{
-				if( !CollectConstants( state, stage, node, annotations ) )
+				if( !CollectStructConstants( state, stage, node, annotations ) )
 				{
 					return false;
 				}
@@ -3878,7 +3878,7 @@ bool CollectConstants( ParserState& state, StageData& stage, std::map<StringRefe
 
 bool GetStageData( ParserState& state, StageData& stage, std::vector<Symbol*> rtConstantBuffers, std::map<StringReference, ParameterAnnotation>& annotations )
 {
-	if( !CollectConstants( state, stage, annotations ) )
+	if( !CollectStageConstants( state, stage, annotations ) )
 	{
 		return false;
 	}
@@ -4176,7 +4176,7 @@ bool GetStageDataForNode( ParserState& state, StageData& stage, ASTNode* functio
 
 bool GetStageData( ParserState& state, StageData& stage, ASTNode* callNode, std::map<StringReference, ParameterAnnotation>& annotations )
 {
-	if( !CollectConstants( state, stage, annotations ) )
+	if( !CollectStageConstants( state, stage, annotations ) )
 	{
 		return false;
 	}
@@ -5200,7 +5200,7 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 
 				if( !stage.defaultValues.empty() )
 				{
-					stage.defaultValuesStr = g_stringTable.AddString( &stage.defaultValues[0], stage.defaultValues.size() );
+					stage.defaultValuesPointer = g_stringTable.AddString( &stage.defaultValues[0], stage.defaultValues.size() );
 				}
 				stage.source = os.str();
 
@@ -5312,11 +5312,11 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 
 					if( !library.globalInputs.defaultValues.empty() )
 					{
-						library.globalInputs.defaultValuesStr = g_stringTable.AddString( &library.globalInputs.defaultValues[0], library.globalInputs.defaultValues.size() );
+						library.globalInputs.defaultValuesPointer = g_stringTable.AddString( &library.globalInputs.defaultValues[0], library.globalInputs.defaultValues.size() );
 					}
 					if( !library.localInputs.defaultValues.empty() )
 					{
-						library.localInputs.defaultValuesStr = g_stringTable.AddString( &library.localInputs.defaultValues[0], library.localInputs.defaultValues.size() );
+						library.localInputs.defaultValuesPointer = g_stringTable.AddString( &library.localInputs.defaultValues[0], library.localInputs.defaultValues.size() );
 					}
 
 					shaderExport.name = g_stringTable.AddString( ToString( childNode->GetChild( 1 )->GetSymbol()->name ).c_str() );

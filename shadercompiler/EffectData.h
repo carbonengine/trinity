@@ -650,7 +650,7 @@ struct StageData
 		}
 
 		stream.Save( uint32_t( defaultValues.size() ) );
-		stream.Save( defaultValuesStr );
+		stream.Save( defaultValuesPointer );
 
 		stream.Save( uint8_t( textures.size() ) );
 		for( auto it = textures.begin(); it != textures.end(); ++it )
@@ -679,7 +679,7 @@ struct StageData
 	std::vector<StaticSampler> staticSamplers;
 	std::vector<Constant> constants;
 	std::vector<BYTE> defaultValues;
-	StringReference defaultValuesStr;
+	StringReference defaultValuesPointer;
 	std::map<uint8_t, Texture> textures;
 	std::map<uint8_t, Sampler> samplers;
 	std::map<uint8_t, Uav> uavs;

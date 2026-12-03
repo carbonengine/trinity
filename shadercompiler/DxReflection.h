@@ -221,7 +221,7 @@ enum class ReflectionTarget
 
 // Writes a constant's default value from its initializer in the source, at the offset reflection
 // reports for it. The compiler's reflection isn't used for this: DXC never reports default values.
-inline bool FillConstantDefaultValue( ParserState& parserState, const char* name, const Constant& constant, StageData& stage )
+inline bool FillReflectedConstantDefaultValues( ParserState& parserState, const char* name, const Constant& constant, StageData& stage )
 {
 	Symbol* symbol = parserState.GetSymbolTable().LookupGlobal( name );
 	if( !symbol || !symbol->definition || symbol->definition->GetNodeType() != NT_NAME_DECLARATION )
@@ -237,7 +237,7 @@ inline bool FillConstantDefaultValue( ParserState& parserState, const char* name
 	stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
 	// Each array element starts on a new 16 byte register in a constant buffer.
 	size_t elementStride = ( size_t( symbol->type.width ) * symbol->type.height * 4 + 15 ) & ~size_t( 15 );
-	return FillConstantDefaultValues( parserState, initializer, symbol->type, &stage.defaultValues[constant.offset], elementStride );
+	return WriteConstantInitializer( parserState, initializer, symbol->type, &stage.defaultValues[constant.offset], elementStride );
 }
 
 template <typename Traits>
@@ -347,7 +347,7 @@ static bool ProcessReflection( ParserState& parserState, typename Traits::Reflec
 			constant.isSRGB = false;
 			constant.isAutoregister = false;
 
-			if( !FillConstantDefaultValue( parserState, varDesc.Name, constant, stage ) )
+			if( !FillReflectedConstantDefaultValues( parserState, varDesc.Name, constant, stage ) )
 			{
 				return false;
 			}

@@ -10,7 +10,7 @@
 #include "Type.h"
 
 
-std::vector<ASTNode*> GetUsedConstants( ASTNode* structNode )
+std::vector<ASTNode*> GetUsedMemberDeclarations( ASTNode* structNode )
 {
 	assert( structNode->GetNodeType() == NT_STRUCT );
 
@@ -37,7 +37,7 @@ std::vector<ASTNode*> GetUsedConstants( ASTNode* structNode )
 	return result;
 }
 
-static bool FillDefaults( ParserState& state, ASTNode* node, void* outDefaultValues, const Type& type )
+static bool WriteInitializerValue( ParserState& state, ASTNode* node, void* outDefaultValues, const Type& type )
 {
 	Type expectedType = type;
 	ExpressionValue value;
@@ -82,17 +82,17 @@ static bool FillDefaults( ParserState& state, ASTNode* node, void* outDefaultVal
 	return false;
 }
 
-bool FillConstantDefaultValues( ParserState& state, ASTNode* initializer, const Type& type, uint8_t* outDefaultValues, size_t elementStride )
+bool WriteConstantInitializer( ParserState& state, ASTNode* initializer, const Type& type, uint8_t* outDefaultValues, size_t elementStride )
 {
 	if( type.arrayDimensions == 0 )
 	{
-		return FillDefaults( state, initializer, outDefaultValues, type );
+		return WriteInitializerValue( state, initializer, outDefaultValues, type );
 	}
 	if( type.arrayDimensions == 1 )
 	{
 		for( size_t i = 0, n = initializer->GetChildrenCount(); i < n; ++i )
 		{
-			if( !FillDefaults( state, initializer->GetChild( i ), outDefaultValues + i * elementStride, type ) )
+			if( !WriteInitializerValue( state, initializer->GetChild( i ), outDefaultValues + i * elementStride, type ) )
 			{
 				return false;
 			}

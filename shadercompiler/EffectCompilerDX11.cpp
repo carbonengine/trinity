@@ -1550,7 +1550,7 @@ bool EffectCompilerDX11::CompileEffect( const char* source, size_t sourceLength,
 
 				if( !stage.defaultValues.empty() )
 				{
-					stage.defaultValuesStr = g_stringTable.AddString( &stage.defaultValues[0], stage.defaultValues.size() );
+					stage.defaultValuesPointer = g_stringTable.AddString( &stage.defaultValues[0], stage.defaultValues.size() );
 				}
 
 				if( listing.enabled() )
@@ -1894,11 +1894,11 @@ bool EffectCompilerDX11::CompileEffect( const char* source, size_t sourceLength,
 
 			if( !library.globalInputs.defaultValues.empty() )
 			{
-				library.globalInputs.defaultValuesStr = g_stringTable.AddString( &library.globalInputs.defaultValues[0], library.globalInputs.defaultValues.size() );
+				library.globalInputs.defaultValuesPointer = g_stringTable.AddString( &library.globalInputs.defaultValues[0], library.globalInputs.defaultValues.size() );
 			}
 			if( !library.localInputs.defaultValues.empty() )
 			{
-				library.localInputs.defaultValuesStr = g_stringTable.AddString( &library.localInputs.defaultValues[0], library.localInputs.defaultValues.size() );
+				library.localInputs.defaultValuesPointer = g_stringTable.AddString( &library.localInputs.defaultValues[0], library.localInputs.defaultValues.size() );
 			}
 
 			technique.libraries.push_back( library );

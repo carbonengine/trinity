@@ -13,9 +13,9 @@ struct Type;
 
 // Returns the declarations of the constants in a struct that the current stage uses (see MarkUsedSymbols),
 // in declaration order.
-std::vector<ASTNode*> GetUsedConstants( ASTNode* structNode );
+std::vector<ASTNode*> GetUsedMemberDeclarations( ASTNode* structNode );
 
 // Writes the value of a constant's initializer to outDefaultValues, laid out as in the constant buffer, with
 // array elements elementStride bytes apart. Supports float and int scalars, vectors and one-dimensional
 // arrays; reports an error for other types.
-bool FillConstantDefaultValues( ParserState& state, ASTNode* initializer, const Type& type, uint8_t* outDefaultValues, size_t elementStride );
+bool WriteConstantInitializer( ParserState& state, ASTNode* initializer, const Type& type, uint8_t* outDefaultValues, size_t elementStride );
