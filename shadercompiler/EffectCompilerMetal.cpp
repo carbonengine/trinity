@@ -5202,10 +5202,6 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 				{
 					stage.defaultValuesStr = g_stringTable.AddString( &stage.defaultValues[0], stage.defaultValues.size() );
 				}
-				else
-				{
-					stage.defaultValuesStr = INVALID_REFERENCE;
-				}
 				stage.source = os.str();
 
 				listing.dict()
@@ -5259,8 +5255,6 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 			Library library;
 			library.payloadSize = 0;
 			library.hitGroupName = g_stringTable.AddString( "" );
-			library.globalInputs.defaultValuesStr = INVALID_REFERENCE;
-			library.localInputs.defaultValuesStr = INVALID_REFERENCE;
 
 			std::map<std::string, std::string> shaders;
 			std::vector<GlobalInputElement> globalInputs;
