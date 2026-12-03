@@ -2,9 +2,9 @@
 
 #pragma once
 
-#include "Tr2ProceduralGeometryProvider.h"
-#include "../Tr2VoxelData.h"
-#include "../Tr2SignedDistanceField.h"
+#include "../Resources/Tr2ProceduralGeometryProvider.h"
+#include "Tr2VoxelData.h"
+#include "Utilities/Tr2SignedDistanceField.h"
 #include "../EnumFilter.h"
 
 /**

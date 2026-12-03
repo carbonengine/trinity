@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "../Tr2SignedDistanceField.h"
+#include "Tr2SignedDistanceField.h"
 
 /**
  * @brief Helper class for vertex neighbor information. Contains per-vertex spans of neighbors.

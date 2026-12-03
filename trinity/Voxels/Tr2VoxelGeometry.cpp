@@ -3,9 +3,9 @@
 #include "StdAfx.h"
 #include "Tr2VoxelGeometry.h"
 #include "../Utilities/Vector3d.h"
-#include "../Tr2SignedDistanceField.h"
-#include "../Tr2SurfaceCuts.h"
-#include "../Utilities/VoxelGeometryHelpers.h"
+#include "Utilities/Tr2SignedDistanceField.h"
+#include "Utilities/Tr2SurfaceCuts.h"
+#include "Utilities/VoxelGeometryHelpers.h"
 #include <cmf/writer.h>
 #include <cmf/bounds.h>
 #include <cmf/bufferstreams.h>

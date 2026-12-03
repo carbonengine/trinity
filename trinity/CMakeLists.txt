@@ -1283,9 +1283,6 @@ set(_SOURCES
     Resources/Tr2TextureLodManager.cpp
     Resources/Tr2TextureLodManager.h
     Resources/Tr2TextureLodManager_Blue.cpp
-    Resources/Tr2VoxelGeometry.cpp
-    Resources/Tr2VoxelGeometry.h
-    Resources/Tr2VoxelGeometry_Blue.cpp
     Resources/TriGeometryRes.cpp
     Resources/TriGeometryRes.h
     Resources/TriGeometryRes_Blue.cpp
@@ -1455,8 +1452,21 @@ set(_SOURCES
     Utilities/Tr2MaterialBoundsAdjustment.h
     Utilities/Vector3d.h
     Utilities/Vector4d.h
-    Utilities/VoxelGeometryHelpers.cpp
-    Utilities/VoxelGeometryHelpers.h
+    Voxels/Utilities/Tr2SignedDistanceField.cpp
+    Voxels/Utilities/Tr2SignedDistanceField.h
+    Voxels/Utilities/Tr2SurfaceCuts.cpp
+    Voxels/Utilities/Tr2SurfaceCuts.h
+    Voxels/Utilities/VoxelGeometryHelpers.cpp
+    Voxels/Utilities/VoxelGeometryHelpers.h
+    Voxels/Tr2VoxelData.cpp
+    Voxels/Tr2VoxelData.h
+    Voxels/Tr2VoxelData_Blue.cpp
+    Voxels/Tr2VoxelGeometry.cpp
+    Voxels/Tr2VoxelGeometry.h
+    Voxels/Tr2VoxelGeometry_Blue.cpp
+    Voxels/Tr2VoxelTexture.cpp
+    Voxels/Tr2VoxelTexture.h
+    Voxels/Tr2VoxelTexture_Blue.cpp
     Wod/WodBakingScene.cpp
     Wod/WodBakingScene.h
     Wod/WodBakingScene_Blue.cpp
@@ -1701,10 +1711,6 @@ set(_SOURCES
     Tr2ShadowMap.cpp
     Tr2ShadowMap.h
     Tr2ShadowMap_Blue.cpp
-    Tr2SignedDistanceField.cpp
-    Tr2SignedDistanceField.h
-    Tr2SurfaceCuts.cpp
-    Tr2SurfaceCuts.h
     Tr2ShLightingManager.cpp
     Tr2ShLightingManager.h
     Tr2ShLightingManager_Blue.cpp
@@ -1776,12 +1782,6 @@ set(_SOURCES
     Tr2VolumetricsRenderer.cpp
     Tr2VolumetricsRenderer.h
     Tr2VolumetricsRenderer_Blue.cpp
-    Tr2VoxelData.cpp
-    Tr2VoxelData.h
-    Tr2VoxelData_Blue.cpp
-    Tr2VoxelTexture.cpp
-    Tr2VoxelTexture.h
-    Tr2VoxelTexture_Blue.cpp
     TriColor.cpp
     TriColor_Blue.cpp
     TriConstants.cpp

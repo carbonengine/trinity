@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Tr2VoxelData.h"
+#include "../Tr2VoxelData.h"
 
 
 /**
