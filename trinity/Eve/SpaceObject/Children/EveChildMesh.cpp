@@ -28,6 +28,20 @@ bool IsAffineTransform( const Matrix& m )
 	return m._14 == 0.f && m._24 == 0.f && m._34 == 0.f && m._44 == 1.f;
 }
 
+uint64_t GetAudioGeometryId( TriGeometryRes* geometry, unsigned int meshIndex )
+{
+	if( !geometry || !geometry->IsGood() )
+	{
+		return 0;
+	}
+	const AudioGeometryResData* audioGeometry = geometry->GetAudioGeometry( meshIndex );
+	if( !audioGeometry )
+	{
+		return 0;
+	}
+	return audioGeometry->m_id;
+}
+
 }
 
 Tr2SuballocatedBuffer g_bakedMorphTargetBuffer( "Baked Morph Target Buffer", Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, SHARED_BUFFER_BLOCK_SIZE, SHARED_BUFFER_MAX_SIZE );
@@ -1253,6 +1267,12 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
 
+	if( !m_audioGeometry )
+	{
+		UnregisterAudioGeometry();
+		return;
+	}
+
 	if( !m_instancedMesh )
 	{
 		m_audioInstanceOccluders.clear();
@@ -1264,15 +1284,16 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	m_audioOccluder.Release();
 
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
-	const AudioGeometryResData* audioGeometry = geometry && geometry->IsGood() ? geometry->GetAudioGeometry( m_mesh->GetMeshIndex() ) : nullptr;
-	const uint64_t geometryId = audioGeometry ? audioGeometry->m_id : 0;
+	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
-	if( !m_audioInstancesDirty && m_audioGeometry && m_audioInstancesGeometryId == geometryId && m_audioInstancesMinSize == minSize
-		&& m_audioInstancesRegisteredTransform == m_worldTransform )
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize
+		|| m_audioInstancesRegisteredTransform != m_worldTransform;
+	if( !changed )
 	{
 		return;
 	}
-	m_audioInstancesDirty = !m_audioGeometry;
+
+	m_audioInstancesDirty = false;
 	m_audioInstancesGeometryId = geometryId;
 	m_audioInstancesMinSize = minSize;
 	m_audioInstancesRegisteredTransform = m_worldTransform;

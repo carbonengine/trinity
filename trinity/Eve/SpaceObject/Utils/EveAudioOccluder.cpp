@@ -16,13 +16,18 @@ static std::atomic<uint64_t> s_nextInstanceId{ 1 };
 
 float GetEveAudioOcclusionMinSize()
 {
-	return s_eveAudioOcclusionMinSize > 0.0f ? s_eveAudioOcclusionMinSize : 0.0f;
+	if( s_eveAudioOcclusionMinSize > 0.0f )
+	{
+		return s_eveAudioOcclusionMinSize;
+	}
+	return 0.0f;
 }
 
 static float OccluderSize( const Tr2AudGeometryData& data, const Matrix& m )
 {
 	const Vector3 box = data.m_maxBounds - data.m_minBounds;
-	if( !( box.x >= 0.0f && box.y >= 0.0f && box.z >= 0.0f ) )
+	const bool hasBounds = box.x >= 0.0f && box.y >= 0.0f && box.z >= 0.0f;
+	if( !hasBounds )
 	{
 		return std::numeric_limits<float>::max();
 	}
@@ -87,12 +92,7 @@ void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry,
 		audioGeometry = geometry->GetAudioGeometry( meshIndex );
 	}
 
-	if( audioGeometry && OccluderSize( audioGeometry->m_data, worldTransform ) < GetEveAudioOcclusionMinSize() )
-	{
-		audioGeometry = nullptr;
-	}
-
-	if( !audioGeometry )
+	if( !audioGeometry || OccluderSize( audioGeometry->m_data, worldTransform ) < GetEveAudioOcclusionMinSize() )
 	{
 		Release();
 		return;
