@@ -3,8 +3,6 @@
 #include "StdAfx.h"
 #include "EveSpaceScene.h"
 
-BLUE_DEFINE_INTERFACE( ITr2AudWorld );
-
 #include "TriProjection.h"
 #include "TriPythonContext.h"
 #include "TriView.h"
@@ -18,6 +16,7 @@ BLUE_DEFINE_INTERFACE( ITr2AudWorld );
 BLUE_DEFINE( EveSpaceScene );
 BLUE_DEFINE_INTERFACE( IEveReferencePoint );
 BLUE_DEFINE_INTERFACE( IEveBallpark );
+BLUE_DEFINE_INTERFACE( ITr2AudWorld );
 
 Be::VarChooser EveVisualizerChooser[] = {
 	{ "None",

@@ -519,8 +519,7 @@ void EveSpaceScene::SetCamera( const EveSceneView::Camera& camera )
 // --------------------------------------------------------------------------------------
 void EveSpaceScene::UpdateAudioWorld()
 {
-	IEveReferencePointPtr referencePoint( m_ballpark );
-	if( !referencePoint )
+	if( !IEveReferencePointPtr( m_ballpark ) )
 	{
 		return;
 	}

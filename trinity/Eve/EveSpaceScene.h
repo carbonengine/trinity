@@ -528,7 +528,6 @@ protected:
 	ITr2AudWorldPtr m_audioWorld;
 	// Frames left before AudWorld is looked for again, after carbon-audio did not have one
 	uint32_t m_audioWorldRetryFrames = 0;
-	void UpdateAudioWorld();
 
 	PTr2ExternalParameterVector m_externalParameters;
 
@@ -616,6 +615,7 @@ protected:
 	virtual bool OnPrepareResources();
 
 	void UpdateFrame( Be::Time realTime, Be::Time simTime );
+	void UpdateAudioWorld();
 	void EnsureVisualizerEffect();
 	void ResolveLightingOverrides();
 	void GatherDynamicLights( Tr2RenderContext& renderContext );
