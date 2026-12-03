@@ -45,7 +45,7 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	virtual bool OnModified( Be::Var * value );
+	virtual bool OnModified( Be::Var* value );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// EveEntity
@@ -55,26 +55,26 @@ public:
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IEveEffectChildrenOwner
 	EveSpaceObjectChildPtr GetEffectChildByName( const char* name ) const;
-	void AddToEffectChildrenList( EveSpaceObjectChild * child );
-	void RemoveFromEffectChildrenList( EveSpaceObjectChild * child );
+	void AddToEffectChildrenList( EveSpaceObjectChild* child );
+	void RemoveFromEffectChildrenList( EveSpaceObjectChild* child );
 	void SetProceduralContainerVariable( const char* name, float value ) override;
 
 	void UpdateVisibility( const EveUpdateContext& updateContext, const Matrix& parentTransform, Tr2Lod parentLod );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables );
-	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
-	void RegisterWithQuadRenderer( Tr2QuadRenderer & quadRenderer );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables );
+	bool GetBoundingSphere( Vector4& sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
+	void RegisterWithQuadRenderer( Tr2QuadRenderer& quadRenderer );
 	void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const;
 
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 
-	void GetLocalToWorldTransform( Matrix & transform ) const;
+	void GetLocalToWorldTransform( Matrix& transform ) const;
 
 	void SetShaderOption( const BlueSharedString& name, const BlueSharedString& value ) override;
 
 	void Setup( const Vector3* scale, const Quaternion* rotation, const Vector3* translation, Tr2Lod lowestLodVisible );
 
-	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void SetOwner( IEveSpaceObject2* owner ) override;
 	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
@@ -93,8 +93,8 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2DebugRenderable
-	void GetDebugOptions( Tr2DebugRendererOptions & options );
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer );
+	void GetDebugOptions( Tr2DebugRendererOptions& options );
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2SoundEmitterOwner
