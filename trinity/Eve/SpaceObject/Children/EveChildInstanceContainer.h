@@ -72,6 +72,7 @@ public:
 	void Setup( const Vector3* scale, const Quaternion* rotation, const Vector3* translation, Tr2Lod lowestLodVisible );
 	void AddTransformModifier( IEveChildTransformModifier * modifier ) override;
 	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	/////////////////////////////////////////////////////////////////////////////////////

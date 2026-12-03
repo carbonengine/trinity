@@ -72,6 +72,7 @@ public:
 	void AddTransformModifier( IEveChildTransformModifier * modifier ) override;
 	void SetProceduralContainerVariable( const char* name, float value ) override;
 	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	/////////////////////////////////////////////////////////////////////////////////////

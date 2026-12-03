@@ -525,6 +525,10 @@ void EveSpaceObject2::UpdateSyncronous( const EveUpdateContext& updateContext )
 
 	if( !m_update )
 	{
+		for( auto& child : m_effectChildren )
+		{
+			child->UnregisterAudioGeometry();
+		}
 		return;
 	}
 

@@ -517,6 +517,14 @@ void EveChildSocket::SetOwner( IEveSpaceObject2* owner )
 	}
 }
 
+void EveChildSocket::UnregisterAudioGeometry()
+{
+	if( m_plug )
+	{
+		m_plug->UnregisterAudioGeometry();
+	}
+}
+
 void EveChildSocket::SetPartTag( PartTag tag )
 {
 	if( GetPartTag() != tag )

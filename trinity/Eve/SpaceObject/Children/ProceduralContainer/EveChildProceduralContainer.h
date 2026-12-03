@@ -82,6 +82,7 @@ public:
 	ITr2AudEmitterPtr FindSoundEmitter( const char* name ) override;
 	void SetInheritProperties( const Color* colorSet ) override;
 	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
