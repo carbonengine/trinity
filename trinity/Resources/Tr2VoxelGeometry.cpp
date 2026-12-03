@@ -142,6 +142,15 @@ protected:
 	{
 		float solid = {};
 		float empty = {};
+
+		DataTag operator*( float weight ) const
+		{
+			return { solid * weight, empty * weight };
+		}
+		DataTag operator+( const DataTag& other ) const
+		{
+			return { solid + other.solid, empty + other.empty };
+		}
 	};
 
 	/**
@@ -249,6 +258,7 @@ protected:
 		const std::vector<DataTag>& dataTags,
 		const std::vector<uint32_t>& indices ) const
 	{
+		TRINITY_STATS_ZONE( __FUNCTION__ );
 		const auto vertexStride = std::accumulate( decl.begin(), decl.end(), 0u, []( uint32_t size, const cmf::VertexElement& element ) {
 			return std::max( size, element.offset + cmf::GetVertexElementSize( element ) );
 		} );
@@ -482,9 +492,10 @@ protected:
 class DualGridBuilder : public VoxelBuilder
 {
 public:
-	DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+	DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
 		VoxelBuilder( std::move( inputSettings ), outputSettings ),
 		m_subdivision( subdivision ),
+		m_tessellation( tessellation ),
 		m_cutParams( cutParams ),
 		m_relaxIterations( relaxIterations )
 	{
@@ -1102,6 +1113,283 @@ protected:
 	}
 
 	/**
+	 * @brief A finished triangle mesh with its per-vertex attributes. Attributes that were not computed are empty.
+	 */
+	struct TriangleMesh
+	{
+		std::vector<Vector3> positions;
+		std::vector<Vector3> normals;
+		std::vector<Vector3> shadingNormals;
+		std::vector<float> curvature;
+		std::vector<float> smoothedCurvature;
+		std::vector<DataTag> dataTags;
+		std::vector<uint32_t> indices;
+	};
+
+	/**
+	 * @brief The edges of a triangle mesh. Side k of triangle t joins its corners k and ( k + 1 ) % 3.
+	 */
+	struct MeshEdges
+	{
+		std::vector<uint32_t> triangleEdges; // edge of every triangle side, 3 per triangle
+		std::vector<std::array<uint32_t, 2>> endpoints; // lower and higher vertex index of every edge
+	};
+
+	/**
+	 * @brief Numbers the edges of a triangle mesh. The sides are bucketed by their lower vertex (counting sort), and the sides
+	 * of a bucket sharing their higher vertex are one edge; a bucket holds about as many sides as the vertex has neighbours,
+	 * so the lookups are short linear scans over contiguous memory. Edges are numbered by lower vertex, then first use.
+	 * @param indices The triangle indices.
+	 * @param vertexCount The number of vertices.
+	 * @return The edges.
+	 */
+	static MeshEdges FindEdges( const std::vector<uint32_t>& indices, size_t vertexCount )
+	{
+		TRINITY_STATS_ZONE( __FUNCTION__ );
+
+		struct Side
+		{
+			uint32_t hi;
+			uint32_t side;
+		};
+		const size_t sideCount = indices.size();
+		auto sideEnds = [&]( size_t side ) {
+			const uint32_t u = indices[side];
+			const uint32_t v = indices[side % 3 == 2 ? side - 2 : side + 1];
+			return std::array<uint32_t, 2>{ std::min( u, v ), std::max( u, v ) };
+		};
+
+		// ends[v] first counts the sides whose lower vertex is v, then is the end of v's bucket in sides
+		std::vector<uint32_t> ends( vertexCount + 1, 0 );
+		for( size_t side = 0; side < sideCount; ++side )
+		{
+			++ends[sideEnds( side )[0] + 1];
+		}
+		std::partial_sum( ends.begin(), ends.end(), ends.begin() );
+		std::vector<Side> sides( sideCount );
+		for( size_t side = 0; side < sideCount; ++side )
+		{
+			const auto [lo, hi] = sideEnds( side );
+			sides[ends[lo]++] = { hi, uint32_t( side ) };
+		}
+		// The fill moved each bucket start to the next bucket's start, so bucket v is now [ ends[v - 1], ends[v] )
+
+		MeshEdges edges;
+		edges.triangleEdges.resize( sideCount );
+		edges.endpoints.reserve( sideCount / 2 + 1 );
+		uint32_t begin = 0;
+		for( uint32_t lo = 0; lo < vertexCount; ++lo )
+		{
+			const uint32_t end = ends[lo];
+			for( uint32_t p = begin; p < end; ++p )
+			{
+				uint32_t q = begin;
+				while( q < p && sides[q].hi != sides[p].hi )
+				{
+					++q;
+				}
+				if( q < p )
+				{
+					edges.triangleEdges[sides[p].side] = edges.triangleEdges[sides[q].side];
+				}
+				else
+				{
+					edges.triangleEdges[sides[p].side] = uint32_t( edges.endpoints.size() );
+					edges.endpoints.push_back( { lo, sides[p].hi } );
+				}
+			}
+			begin = end;
+		}
+		return edges;
+	}
+
+	/**
+	 * @brief The layout shared by every triangle tessellated factor-fold. A triangle's vertices are numbered by slot: its 3
+	 * corners, then factor - 1 vertices along each side k stepping away from corner k, then the interior vertices. Grid point
+	 * ( i, j ) sits at barycentric weights ( ( factor - i - j ) / factor, i / factor, j / factor ) of the corners.
+	 */
+	struct TessellationPattern
+	{
+		explicit TessellationPattern( uint32_t n ) :
+			factor( n ),
+			interiorCount( ( n - 1 ) * ( n - 2 ) / 2 )
+		{
+			const float invN = 1.0f / float( n );
+			for( uint32_t s = 0; s <= n; ++s )
+			{
+				edgeWeights[s] = float( s ) * invN;
+			}
+
+			const uint8_t interiorStart = uint8_t( 3 + 3 * ( n - 1 ) );
+			auto slot = [&]( uint32_t i, uint32_t j ) -> uint8_t {
+				if( j == 0 )
+				{
+					return uint8_t( i == 0 ? 0 : i == n ? 1 : 3 + ( i - 1 ) ); // side 0, a to b
+				}
+				if( i == 0 )
+				{
+					return uint8_t( j == n ? 2 : 3 + 2 * ( n - 1 ) + ( n - j - 1 ) ); // side 2, c to a
+				}
+				if( i + j == n )
+				{
+					return uint8_t( 3 + ( n - 1 ) + ( j - 1 ) ); // side 1, b to c
+				}
+				// Interior points are numbered row by row, rows j = 1.. holding i = 1..n - j - 1
+				return uint8_t( interiorStart + ( j - 1 ) * ( n - 2 ) - ( j - 1 ) * ( j - 2 ) / 2 + ( i - 1 ) );
+			};
+
+			for( uint32_t j = 1; j < n; ++j )
+			{
+				for( uint32_t i = 1; i + j < n; ++i )
+				{
+					interiorWeights.push_back( { edgeWeights[n - i - j], edgeWeights[i], edgeWeights[j] } );
+				}
+			}
+			// Both sub-triangle kinds keep the winding of the corners
+			for( uint32_t j = 0; j < n; ++j )
+			{
+				for( uint32_t i = 0; i + j < n; ++i )
+				{
+					triangles.insert( triangles.end(), { slot( i, j ), slot( i + 1, j ), slot( i, j + 1 ) } );
+					if( i + j + 1 < n )
+					{
+						triangles.insert( triangles.end(), { slot( i + 1, j ), slot( i + 1, j + 1 ), slot( i, j + 1 ) } );
+					}
+				}
+			}
+		}
+
+		uint32_t factor;
+		uint32_t interiorCount;
+		std::array<float, Tr2VoxelGeometry::s_maxTessellation + 1> edgeWeights = {}; // s / factor
+		std::vector<std::array<float, 3>> interiorWeights; // corner weights of the interior slots, in slot order
+		std::vector<uint8_t> triangles; // slots of the sub-triangles, 3 each
+	};
+
+	/**
+	 * @brief Writes one attribute of the tessellated mesh: the source vertices, then the vertices of every edge, then the
+	 * interior vertices of every triangle, in the order Tessellate numbers them. An attribute that was not computed stays empty.
+	 * @param in The attribute of the source vertices.
+	 * @param edges The edges of the source mesh.
+	 * @param indices The source triangle indices.
+	 * @param pattern The tessellation layout.
+	 * @param vertexCount The vertex count of the tessellated mesh.
+	 * @param finish Maps a blended value and the value of its first source to the stored value.
+	 * @return The attribute of the tessellated mesh.
+	 */
+	template <typename T, typename Finish>
+	static std::vector<T> TessellateAttribute( const std::vector<T>& in, const MeshEdges& edges, const std::vector<uint32_t>& indices, const TessellationPattern& pattern, size_t vertexCount, Finish finish )
+	{
+		std::vector<T> out;
+		if( in.empty() )
+		{
+			return out;
+		}
+		const uint32_t n = pattern.factor;
+		out.reserve( vertexCount );
+		out.insert( out.end(), in.begin(), in.end() );
+		// Weights depend only on the step from the lower vertex, and the two-way sum commutes, so an edge whose endpoints are
+		// copies of another edge's (SplitNormals) blends bit-identical values whichever way round its copies are numbered
+		for( const auto& [lo, hi] : edges.endpoints )
+		{
+			for( uint32_t s = 1; s < n; ++s )
+			{
+				out.push_back( finish( in[lo] * pattern.edgeWeights[n - s] + in[hi] * pattern.edgeWeights[s], in[lo] ) );
+			}
+		}
+		if( pattern.interiorCount > 0 )
+		{
+			for( size_t t = 0; t < indices.size(); t += 3 )
+			{
+				const T& a = in[indices[t]];
+				const T& b = in[indices[t + 1]];
+				const T& c = in[indices[t + 2]];
+				for( const auto& w : pattern.interiorWeights )
+				{
+					out.push_back( finish( a * w[0] + b * w[1] + c * w[2], a ) );
+				}
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * @brief Uniformly tessellates every triangle into factor^2 by splitting each edge into factor segments. The new vertices
+	 * interpolate every attribute linearly (normals renormalized), so the surface stays flat; they are there for vertex
+	 * shaders that displace at high frequency, not to follow the field or the cuts. Edge vertices are shared by the triangles
+	 * using the same edge, and the copies SplitNormals makes along hard edges get bit-identical positions and smooth normals,
+	 * so displacement opens no cracks. The vertex count is known from the edges up front, so every attribute is written in
+	 * one pass of its own.
+	 * @param mesh The mesh to tessellate; its vertices keep their indices in the result.
+	 * @param edges The edges of the mesh, from FindEdges; they can be shared by every factor the mesh is tessellated with.
+	 * @param factor Segments per edge, 2..Tr2VoxelGeometry::s_maxTessellation.
+	 * @param cancel A flag to cancel the operation.
+	 * @return The tessellated mesh.
+	 */
+	static TriangleMesh Tessellate( const TriangleMesh& mesh, const MeshEdges& edges, uint32_t factor, const std::atomic<bool>& cancel )
+	{
+		TRINITY_STATS_ZONE( __FUNCTION__ );
+		CCP_ASSERT( factor >= 2 && factor <= Tr2VoxelGeometry::s_maxTessellation );
+
+		const TessellationPattern pattern( factor );
+		const uint32_t n = factor;
+		const size_t triangleCount = mesh.indices.size() / 3;
+		const size_t edgeStart = mesh.positions.size();
+		const size_t interiorStart = edgeStart + edges.endpoints.size() * ( n - 1 );
+		const size_t vertexCount = interiorStart + triangleCount * pattern.interiorCount;
+		CCP_ASSERT( vertexCount <= std::numeric_limits<uint32_t>::max() );
+
+		TriangleMesh out;
+		out.indices.resize( mesh.indices.size() * n * n );
+		uint32_t* dst = out.indices.data();
+		std::array<uint32_t, ( Tr2VoxelGeometry::s_maxTessellation + 1 ) * ( Tr2VoxelGeometry::s_maxTessellation + 2 ) / 2> slots;
+		for( size_t t = 0; t < triangleCount; ++t )
+		{
+			if( ( t & 4095 ) == 0 && cancel )
+			{
+				return {};
+			}
+			for( uint32_t k = 0; k < 3; ++k )
+			{
+				const uint32_t corner = mesh.indices[t * 3 + k];
+				slots[k] = corner;
+				const uint32_t edge = edges.triangleEdges[t * 3 + k];
+				const uint32_t first = uint32_t( edgeStart + size_t( edge ) * ( n - 1 ) );
+				// Edge vertices run from the lower vertex; walk them from this side's first corner
+				const bool forward = corner == edges.endpoints[edge][0];
+				for( uint32_t s = 1; s < n; ++s )
+				{
+					slots[3 + k * ( n - 1 ) + s - 1] = first + ( forward ? s : n - s ) - 1;
+				}
+			}
+			const uint32_t interior = uint32_t( interiorStart + t * pattern.interiorCount );
+			for( uint32_t m = 0; m < pattern.interiorCount; ++m )
+			{
+				slots[3 + 3 * ( n - 1 ) + m] = interior + m;
+			}
+			for( const uint8_t slot : pattern.triangles )
+			{
+				*dst++ = slots[slot];
+			}
+		}
+
+		auto keep = []( const auto& value, const auto& ) {
+			return value;
+		};
+		auto normalize = []( const Vector3& value, const Vector3& fallback ) {
+			const float lengthSq = Dot( value, value );
+			return lengthSq > 1e-12f ? value * ( 1.0f / std::sqrt( lengthSq ) ) : fallback;
+		};
+		out.positions = TessellateAttribute( mesh.positions, edges, mesh.indices, pattern, vertexCount, keep );
+		out.normals = TessellateAttribute( mesh.normals, edges, mesh.indices, pattern, vertexCount, normalize );
+		out.shadingNormals = TessellateAttribute( mesh.shadingNormals, edges, mesh.indices, pattern, vertexCount, normalize );
+		out.curvature = TessellateAttribute( mesh.curvature, edges, mesh.indices, pattern, vertexCount, keep );
+		out.smoothedCurvature = TessellateAttribute( mesh.smoothedCurvature, edges, mesh.indices, pattern, vertexCount, keep );
+		out.dataTags = TessellateAttribute( mesh.dataTags, edges, mesh.indices, pattern, vertexCount, keep );
+		return out;
+	}
+
+	/**
 	 * @brief Computes signed curvature per vertex: how far the vertex stands out of its quad-perimeter ring along its normal, over the ring's
 	 * mean edge length, so positive on ridges and negative in crevices. Each output is that raw value after its own number
 	 * of smoothing passes (half the vertex plus half its ring's mean), centered on the mesh's median so a gently convex
@@ -1204,8 +1492,9 @@ protected:
 		cmf::Span<cmf::VertexElement> decl = CreateVertexDeclaration( allocator );
 		cmf::Span<cmf::MeshLod> lods;
 		float positionScale = 1.0f;
+		uint32_t tessellation = std::max( m_tessellation, 1u );
 
-		for( uint32_t lod = 0; lod < m_outputSettings.lodLevels; ++lod )
+		for( uint32_t lod = 0; lod < m_outputSettings.lodLevels; )
 		{
 			auto grid = CreateSparseGrid( *lodField, scale, withGradients, cancel );
 			if( cancel )
@@ -1259,30 +1548,52 @@ protected:
 			{
 				return {};
 			}
-			auto indices = Triangulate( positions, quads );
-			auto normals = ComputeNormals( positions, indices );
-			auto [curvature, smoothedCurvature] = ComputeCurvature( positions, normals, neighbors, m_outputSettings.components );
-			std::vector<Vector3> shadingNormals;
+			TriangleMesh mesh;
+			mesh.indices = Triangulate( positions, quads );
+			mesh.normals = ComputeNormals( positions, mesh.indices );
+			std::tie( mesh.curvature, mesh.smoothedCurvature ) = ComputeCurvature( positions, mesh.normals, neighbors, m_outputSettings.components );
 			if( m_outputSettings.components.HasBit( Tr2VoxelGeometryComponents::SplitNormals ) )
 			{
-				shadingNormals = SplitNormals( positions, normals, curvature, smoothedCurvature, dataTags, indices );
+				mesh.shadingNormals = SplitNormals( positions, mesh.normals, mesh.curvature, mesh.smoothedCurvature, dataTags, mesh.indices );
 			}
+			mesh.positions = std::move( positions );
+			mesh.dataTags = std::move( dataTags );
 
 			// A downsampled cell centre sits in the middle of the full resolution cells it merged
 			const float gridOffset = ( positionScale - 1.f ) * 0.5f;
 			const Vector3 offset = Vector3( float( m_dimensions.width ), float( m_dimensions.height ), float( m_dimensions.depth ) ) * -0.5f + Vector3( 0.5f, 0.5f, 0.5f ) + Vector3( gridOffset, gridOffset, gridOffset );
-			cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, positionScale, offset, decl, positions, normals, shadingNormals, curvature, smoothedCurvature, dataTags, indices ) );
-			if( lod > 0 )
+			const uint32_t latticeSize = uint32_t( std::max( { grid.m_latticeDims[0], grid.m_latticeDims[1], grid.m_latticeDims[2] } ) * scale );
+
+			// Tessellation LODs share this mesh and its edges and come before any coarser geometry; each halves the factor down to
+			// the bare mesh
+			const MeshEdges edges = tessellation > 1 ? FindEdges( mesh.indices, mesh.positions.size() ) : MeshEdges{};
+			for( ; lod < m_outputSettings.lodLevels; ++lod )
 			{
-				auto& lastLod = lods[lod];
-				lastLod.threshold = std::max( { grid.m_latticeDims[0], grid.m_latticeDims[1], grid.m_latticeDims[2] } ) * scale * 3;
-			}
-			if( scale == 1 )
-			{
-				if( lod + 1 == m_outputSettings.lodLevels )
+				const TriangleMesh tessellated = tessellation > 1 ? Tessellate( mesh, edges, tessellation, cancel ) : TriangleMesh{};
+				if( cancel )
 				{
+					return {};
+				}
+				const TriangleMesh& emitted = tessellation > 1 ? tessellated : mesh;
+				cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, positionScale, offset, decl, emitted.positions, emitted.normals, emitted.shadingNormals, emitted.curvature, emitted.smoothedCurvature, emitted.dataTags, emitted.indices ) );
+				if( lod > 0 )
+				{
+					lods[lod].threshold = latticeSize * tessellation * 3;
+				}
+				if( tessellation == 1 )
+				{
+					++lod;
 					break;
 				}
+				tessellation /= 2;
+			}
+			if( lod == m_outputSettings.lodLevels )
+			{
+				break;
+			}
+
+			if( scale == 1 )
+			{
 				if( !downsampledField )
 				{
 					downsampledField = field;
@@ -1326,6 +1637,7 @@ protected:
 	}
 
 	const uint32_t m_subdivision;
+	const uint32_t m_tessellation;
 	const Tr2SurfaceCutParams m_cutParams;
 	const uint32_t m_relaxIterations;
 
@@ -1364,8 +1676,8 @@ private:
 class SurfaceNetsBuilder : public DualGridBuilder
 {
 public:
-	SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
-		DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, relaxIterations, cutParams )
+	SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+		DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, tessellation, relaxIterations, cutParams )
 	{
 	}
 
@@ -1437,8 +1749,8 @@ private:
 class DualContouringBuilder : public DualGridBuilder
 {
 public:
-	DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
-		DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, relaxIterations, cutParams )
+	DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+		DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, tessellation, relaxIterations, cutParams )
 	{
 	}
 
@@ -1933,6 +2245,22 @@ void Tr2VoxelGeometry::SetSubdivision( uint32_t subdivision )
 	TryRebuild();
 }
 
+uint32_t Tr2VoxelGeometry::GetTessellation() const
+{
+	return m_tessellation;
+}
+
+void Tr2VoxelGeometry::SetTessellation( uint32_t tessellation )
+{
+	tessellation = std::clamp( tessellation, uint32_t( 1 ), s_maxTessellation );
+	if( m_tessellation == tessellation )
+	{
+		return;
+	}
+	m_tessellation = tessellation;
+	TryRebuild();
+}
+
 uint32_t Tr2VoxelGeometry::GetRelaxIterations() const
 {
 	return m_relaxIterations;
@@ -2148,14 +2476,17 @@ std::unique_ptr<Tr2ProceduralGeometryBuilder> Tr2VoxelGeometry::CreateBuilder() 
 		m_components, m_lodLevels, m_packedTangents
 	};
 
+	// The persisted attribute bypasses the setter's clamp
+	const uint32_t tessellation = std::clamp( m_tessellation, uint32_t( 1 ), s_maxTessellation );
+
 	switch( m_method )
 	{
 	case Method::Simple:
 		return std::make_unique<SimpleBuilder>( std::move( inputSettings ), outputSettings );
 	case Method::SurfaceNets:
-		return std::make_unique<SurfaceNetsBuilder>( std::move( inputSettings ), outputSettings, m_subdivision, m_relaxIterations, cutParams );
+		return std::make_unique<SurfaceNetsBuilder>( std::move( inputSettings ), outputSettings, m_subdivision, tessellation, m_relaxIterations, cutParams );
 	case Method::DualContouring:
-		return std::make_unique<DualContouringBuilder>( std::move( inputSettings ), outputSettings, m_subdivision, m_relaxIterations, cutParams );
+		return std::make_unique<DualContouringBuilder>( std::move( inputSettings ), outputSettings, m_subdivision, tessellation, m_relaxIterations, cutParams );
 	default:
 		return std::make_unique<EmptyBuilder>();
 	}

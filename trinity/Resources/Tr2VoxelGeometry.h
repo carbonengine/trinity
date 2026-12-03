@@ -41,6 +41,9 @@ public:
 		DualContouring,
 	};
 
+	/** @brief Largest tessellation factor; triangle count grows with its square. */
+	static constexpr uint32_t s_maxTessellation = 8;
+
 	/**
 	 * @brief Creates or initializes the target object using optional voxel data and channel index settings.
 	 * @param voxelData Optional pointer to voxel data used during creation.
@@ -73,6 +76,9 @@ public:
 
 	uint32_t GetSubdivision() const;
 	void SetSubdivision( uint32_t subdivision );
+
+	uint32_t GetTessellation() const;
+	void SetTessellation( uint32_t tessellation );
 
 	uint32_t GetRelaxIterations() const;
 	void SetRelaxIterations( uint32_t relaxIterations );
@@ -133,6 +139,7 @@ private:
 	int32_t m_occupancyChannelIndex = -1;
 	int32_t m_dataTagChannelIndex = -1;
 	uint32_t m_subdivision = 1;
+	uint32_t m_tessellation = 1;
 	uint32_t m_relaxIterations = 0;
 	Method m_method = Method::Simple;
 	uint32_t m_cutSeed = 0;

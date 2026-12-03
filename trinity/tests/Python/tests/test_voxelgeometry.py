@@ -275,6 +275,53 @@ class TestVoxelGeometry(unittest.TestCase):
                     fine, _ = _build(geometry, "res:/voxels2.cmf")
                     self.assertGreater(fine.GetMeshTriangleCount(0), coarse.GetMeshTriangleCount(0))
 
+    def test_tessellationIncreasesTriangleCount(self):
+        data = _sphereData()
+        for method in DUAL_METHODS:
+            for factor in (2, 3, 4):
+                with _case(method=method, tessellation=factor):
+                    geometry = trinity.Tr2VoxelGeometry(data, 0)
+                    geometry.method = method
+                    with TempRes():
+                        base, _ = _build(geometry, "res:/voxels1.cmf")
+                        geometry.tessellation = factor
+                        tessellated, _ = _build(geometry, "res:/voxels2.cmf")
+                        self.assertEqual(tessellated.GetMeshTriangleCount(0), base.GetMeshTriangleCount(0) * factor * factor)
+
+    def test_tessellationIsClampedTo1To8(self):
+        geometry = trinity.Tr2VoxelGeometry()
+        self.assertEqual(geometry.tessellation, 1)
+        geometry.tessellation = 0
+        self.assertEqual(geometry.tessellation, 1)
+        geometry.tessellation = 100
+        self.assertEqual(geometry.tessellation, 8)
+
+    def test_tessellationAddsLodsBeforeGeometryLods(self):
+        # Only LOD 0 is observable from script; it must stay the fully tessellated base mesh however many LODs follow
+        data = _sphereData()
+        for method in DUAL_METHODS:
+            with _case(method=method):
+                geometry = trinity.Tr2VoxelGeometry(data, 0)
+                geometry.method = method
+                with TempRes():
+                    base, _ = _build(geometry, "res:/voxels1.cmf")
+                    geometry.LockBuild()
+                    geometry.tessellation = 4
+                    geometry.lodLevels = 3
+                    geometry.UnlockBuild()
+                    tessellated, _ = _build(geometry, "res:/voxels2.cmf")
+                    self.assertEqual(tessellated.GetMeshTriangleCount(0), base.GetMeshTriangleCount(0) * 16)
+
+    def test_tessellationIgnoredBySimple(self):
+        data = _sphereData()
+        geometry = trinity.Tr2VoxelGeometry(data, 0)
+        geometry.method = trinity.Tr2VoxelGeometryMethod.Simple
+        with TempRes():
+            base, _ = _build(geometry, "res:/voxels1.cmf")
+            geometry.tessellation = 4
+            tessellated, _ = _build(geometry, "res:/voxels2.cmf")
+            self.assertEqual(tessellated.GetMeshTriangleCount(0), base.GetMeshTriangleCount(0))
+
     def test_relaxIterationsMoveVertices(self):
         data = _sphereData()
         for method in DUAL_METHODS:
