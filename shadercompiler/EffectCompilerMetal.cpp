@@ -12,6 +12,7 @@
 #include "OutputHLSL.h"
 #include "ParserState.h"
 #include "ParserUtils.h"
+#include "ShaderConstants.h"
 #include "StringTable.h"
 #include "TextureFunctionConversionDX11.h"
 #include "YamlOutput.h"
@@ -3604,204 +3605,127 @@ void CalculateSizeAndOffset( const Type& type, size_t& size, size_t& offset )
 	offset -= offset % typeAlignment;
 }
 
-bool FillDefaults( ParserState& state, ASTNode* node, void* outDefaultValues, const Type& type )
-{
-	Type expectedType = type;
-	ExpressionValue value;
-
-	if( type.IsMatrix() )
-	{
-		state.ShowMessage( node->GetLocation(), EC_UNSUPPORTED_TYPE, type.ToString().c_str() );
-		return false;
-	}
-
-	if( EvaluateInitializer( state, node, expectedType, value, nullptr ) )
-	{
-		uint32_t count = type.width * type.height;
-		assert( count == value.size() );
-
-		if( type.builtInType == OP_FLOAT )
-		{
-			float* floatValues = (float*)outDefaultValues;
-			for( size_t i = 0; i < count; ++i )
-			{
-				*floatValues++ = float( value[i].floatValue );
-			}
-		}
-		else if( type.builtInType == OP_INT )
-		{
-			int32_t* intValues = (int32_t*)outDefaultValues;
-			for( size_t i = 0; i < count; ++i )
-			{
-				*intValues++ = int32_t( value[i].intValue );
-			}
-		}
-		else
-		{
-			// Type not supported.
-			state.ShowMessage( node->GetLocation(), EC_UNSUPPORTED_TYPE, type.ToString().c_str() );
-			return false;
-		}
-
-		return true;
-	}
-
-	return false;
-}
-
 bool CollectConstants( ParserState& state, StageData& stage, ASTNode* node, std::map<StringReference, ParameterAnnotation>& annotations )
 {
 	assert( node->GetNodeType() == NT_STRUCT );
 
 	size_t offset = 0;
 
-	for( auto memberNode : node->GetChildren() )
+	for( ASTNode* childNode : GetUsedConstants( node ) )
 	{
-		assert( memberNode && memberNode->GetNodeType() == NT_STRUCT_MEMBER );
+		Symbol* symbol = childNode->GetSymbol();
 
-		for( auto childNode : memberNode->GetChildren() )
+		const Type& type = symbol->type;
+
+		// Multi-dimensional arrays are not supported yet.
+		assert( type.arrayDimensions <= 1 );
+
+		size_t size = 0;
+		CalculateSizeAndOffset( type, size, offset );
+
+		int elementCount = 1;
+		for( int i = 0; i < type.arrayDimensions; ++i )
 		{
-			assert( childNode && childNode->GetNodeType() == NT_NAME_DECLARATION );
-
-			Symbol* symbol = childNode->GetSymbol();
-			assert( symbol );
-
-			if( !symbol->used )
-			{
-				continue;
-			}
-
-			const Type& type = symbol->type;
-
-			// Multi-dimensional arrays are not supported yet.
-			assert( type.arrayDimensions <= 1 );
-
-			size_t size = 0;
-			CalculateSizeAndOffset( type, size, offset );
-
-			int elementCount = 1;
-			for( int i = 0; i < type.arrayDimensions; ++i )
-			{
-				elementCount *= type.arraySizes[i];
-			}
-
-			// Note: This calculation is correct only when type can be tightly packed in an array,
-			// i.e. type size divisible by alignment.
-			size *= elementCount;
-
-			Constant constant;
-			constant.name = g_stringTable.AddString( symbol->name );
-			constant.offset = (uint32_t)offset;
-			constant.size = (uint32_t)size;
-
-			offset += size;
-
-			switch( type.builtInType )
-			{
-			case OP_FLOAT:
-				constant.type = CONSTANT_TYPE_FLOAT;
-				break;
-			case OP_INT:
-				constant.type = CONSTANT_TYPE_INT;
-				break;
-			case OP_UINT:
-			case OP_BINDLESSHANDLETEXTURE2D:
-			case OP_BINDLESSHANDLETEXTURE3D:
-			case OP_BINDLESSHANDLETEXTURECUBE:
-			case OP_BINDLESSHANDLESAMPLER:
-				constant.type = CONSTANT_TYPE_UINT;
-				break;
-			case OP_BOOL:
-				constant.type = CONSTANT_TYPE_BOOL;
-				break;
-			default:
-				constant.type = CONSTANT_TYPE_OTHER;
-				break;
-			}
-
-			constant.dimension = uint8_t( type.width * type.height );
-			constant.elements = (uint32_t)elementCount;
-			constant.isSRGB = false;
-			constant.isAutoregister = false;
-
-			stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
-
-			// Init with zeroes.
-			memset( &stage.defaultValues[constant.offset], 0, constant.size );
-
-			// Has default value?
-			ASTNode* defaultValueNode = childNode->GetChildOrNull( 1 );
-			if( defaultValueNode )
-			{
-				if( type.arrayDimensions == 0 )
-				{
-					if( !FillDefaults( state, defaultValueNode, stage.defaultValues.data() + constant.offset, type ) )
-					{
-						return false;
-					}
-				}
-				else if( type.arrayDimensions == 1 )
-				{
-					for( size_t i = 0, n = defaultValueNode->GetChildrenCount(); i < n; ++i )
-					{
-						size_t elementOffset = constant.offset + i * size / elementCount;
-						if( !FillDefaults( state, defaultValueNode->GetChild( i ), stage.defaultValues.data() + elementOffset, type ) )
-						{
-							return false;
-						}
-					}
-				}
-				else
-				{
-					state.ShowMessage( defaultValueNode->GetLocation(), EC_UNSUPPORTED_TYPE, type.ToString().c_str() );
-					return false;
-				}
-			}
-
-			if( annotations.find( constant.name ) == annotations.end() )
-			{
-				ParameterAnnotation paramAnnotations;
-
-				if( symbol->annotations )
-				{
-					for( auto a = symbol->annotations->begin(); a != symbol->annotations->end(); ++a )
-					{
-						Annotation result;
-						if( MakeEffectAnnotationFromSymbolAnnotation( *a, result, constant.isSRGB, constant.isAutoregister ) )
-						{
-							paramAnnotations.annotations[g_stringTable.AddString( a->name )] = result;
-						}
-					}
-				}
-				if( symbol->type.IsBindlessHandle() )
-				{
-					Annotation symbolAnnotation;
-					symbolAnnotation.type = ANNOTATION_TYPE_INT;
-					symbolAnnotation.intValue = symbol->type.builtInType == OP_BINDLESSHANDLESAMPLER ? 100 : BindlessTextureType( symbol->type.builtInType );
-					paramAnnotations.annotations[g_stringTable.AddString( "BindlessHandleType" )] = symbolAnnotation;
-				}
-				if( !paramAnnotations.annotations.empty() )
-				{
-					annotations[constant.name] = paramAnnotations;
-				}
-			}
-
-			if( type.builtInType == OP_BINDLESSHANDLESAMPLER )
-			{
-				auto found = std::find_if( begin( state.m_bindlessSamplers ), end( state.m_bindlessSamplers ), [symbol]( const auto& bs ) { return bs.name == symbol; } );
-				if( found != end( state.m_bindlessSamplers ) )
-				{
-					Sampler sampler;
-					if( GetSamplerState( state, found->definition, sampler ) )
-					{
-						sampler.name = constant.name;
-						stage.samplers[uint8_t( 100 + ( found - begin( state.m_bindlessSamplers ) ) )] = sampler;
-					}
-				}
-			}
-
-			stage.constants.push_back( constant );
+			elementCount *= type.arraySizes[i];
 		}
+
+		// Note: This calculation is correct only when type can be tightly packed in an array,
+		// i.e. type size divisible by alignment.
+		size *= elementCount;
+
+		Constant constant;
+		constant.name = g_stringTable.AddString( symbol->name );
+		constant.offset = (uint32_t)offset;
+		constant.size = (uint32_t)size;
+
+		offset += size;
+
+		switch( type.builtInType )
+		{
+		case OP_FLOAT:
+			constant.type = CONSTANT_TYPE_FLOAT;
+			break;
+		case OP_INT:
+			constant.type = CONSTANT_TYPE_INT;
+			break;
+		case OP_UINT:
+		case OP_BINDLESSHANDLETEXTURE2D:
+		case OP_BINDLESSHANDLETEXTURE3D:
+		case OP_BINDLESSHANDLETEXTURECUBE:
+		case OP_BINDLESSHANDLESAMPLER:
+			constant.type = CONSTANT_TYPE_UINT;
+			break;
+		case OP_BOOL:
+			constant.type = CONSTANT_TYPE_BOOL;
+			break;
+		default:
+			constant.type = CONSTANT_TYPE_OTHER;
+			break;
+		}
+
+		constant.dimension = uint8_t( type.width * type.height );
+		constant.elements = (uint32_t)elementCount;
+		constant.isSRGB = false;
+		constant.isAutoregister = false;
+
+		stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
+
+		// Init with zeroes.
+		memset( &stage.defaultValues[constant.offset], 0, constant.size );
+
+		// Has default value?
+		ASTNode* defaultValueNode = childNode->GetChildOrNull( 1 );
+		if( defaultValueNode )
+		{
+			if( !FillConstantDefaultValues( state, defaultValueNode, type, stage.defaultValues.data() + constant.offset, size / elementCount ) )
+			{
+				return false;
+			}
+		}
+
+		if( annotations.find( constant.name ) == annotations.end() )
+		{
+			ParameterAnnotation paramAnnotations;
+
+			if( symbol->annotations )
+			{
+				for( auto a = symbol->annotations->begin(); a != symbol->annotations->end(); ++a )
+				{
+					Annotation result;
+					if( MakeEffectAnnotationFromSymbolAnnotation( *a, result, constant.isSRGB, constant.isAutoregister ) )
+					{
+						paramAnnotations.annotations[g_stringTable.AddString( a->name )] = result;
+					}
+				}
+			}
+			if( symbol->type.IsBindlessHandle() )
+			{
+				Annotation symbolAnnotation;
+				symbolAnnotation.type = ANNOTATION_TYPE_INT;
+				symbolAnnotation.intValue = symbol->type.builtInType == OP_BINDLESSHANDLESAMPLER ? 100 : BindlessTextureType( symbol->type.builtInType );
+				paramAnnotations.annotations[g_stringTable.AddString( "BindlessHandleType" )] = symbolAnnotation;
+			}
+			if( !paramAnnotations.annotations.empty() )
+			{
+				annotations[constant.name] = paramAnnotations;
+			}
+		}
+
+		if( type.builtInType == OP_BINDLESSHANDLESAMPLER )
+		{
+			auto found = std::find_if( begin( state.m_bindlessSamplers ), end( state.m_bindlessSamplers ), [symbol]( const auto& bs ) { return bs.name == symbol; } );
+			if( found != end( state.m_bindlessSamplers ) )
+			{
+				Sampler sampler;
+				if( GetSamplerState( state, found->definition, sampler ) )
+				{
+					sampler.name = constant.name;
+					stage.samplers[uint8_t( 100 + ( found - begin( state.m_bindlessSamplers ) ) )] = sampler;
+				}
+			}
+		}
+
+		stage.constants.push_back( constant );
 	}
 	return true;
 }

@@ -53,6 +53,8 @@ set(_SOURCES
     ${GENERATED_SOURCES_DIR}/Preprocessor.h
     Preprocessor.y
     ShaderCompiler.cpp
+    ShaderConstants.cpp
+    ShaderConstants.h
     stdafx.cpp
     stdafx.h
     StringTable.cpp
