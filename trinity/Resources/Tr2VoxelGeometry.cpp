@@ -1127,83 +1127,6 @@ protected:
 	};
 
 	/**
-	 * @brief The edges of a triangle mesh. Side k of triangle t joins its corners k and ( k + 1 ) % 3.
-	 */
-	struct MeshEdges
-	{
-		std::vector<uint32_t> triangleEdges; // edge of every triangle side, 3 per triangle
-		std::vector<std::array<uint32_t, 2>> endpoints; // lower and higher vertex index of every edge
-	};
-
-	/**
-	 * @brief Numbers the edges of a triangle mesh. The sides are bucketed by their lower vertex (counting sort), and the sides
-	 * of a bucket sharing their higher vertex are one edge; a bucket holds about as many sides as the vertex has neighbours,
-	 * so the lookups are short linear scans over contiguous memory. Edges are numbered by lower vertex, then first use.
-	 * @param indices The triangle indices.
-	 * @param vertexCount The number of vertices.
-	 * @return The edges.
-	 */
-	static MeshEdges FindEdges( const std::vector<uint32_t>& indices, size_t vertexCount )
-	{
-		TRINITY_STATS_ZONE( __FUNCTION__ );
-
-		struct Side
-		{
-			uint32_t hi;
-			uint32_t side;
-		};
-		const size_t sideCount = indices.size();
-		auto sideEnds = [&]( size_t side ) {
-			const uint32_t u = indices[side];
-			const uint32_t v = indices[side % 3 == 2 ? side - 2 : side + 1];
-			return std::array<uint32_t, 2>{ std::min( u, v ), std::max( u, v ) };
-		};
-
-		// ends[v] first counts the sides whose lower vertex is v, then is the end of v's bucket in sides
-		std::vector<uint32_t> ends( vertexCount + 1, 0 );
-		for( size_t side = 0; side < sideCount; ++side )
-		{
-			++ends[sideEnds( side )[0] + 1];
-		}
-		std::partial_sum( ends.begin(), ends.end(), ends.begin() );
-		std::vector<Side> sides( sideCount );
-		for( size_t side = 0; side < sideCount; ++side )
-		{
-			const auto [lo, hi] = sideEnds( side );
-			sides[ends[lo]++] = { hi, uint32_t( side ) };
-		}
-		// The fill moved each bucket start to the next bucket's start, so bucket v is now [ ends[v - 1], ends[v] )
-
-		MeshEdges edges;
-		edges.triangleEdges.resize( sideCount );
-		edges.endpoints.reserve( sideCount / 2 + 1 );
-		uint32_t begin = 0;
-		for( uint32_t lo = 0; lo < vertexCount; ++lo )
-		{
-			const uint32_t end = ends[lo];
-			for( uint32_t p = begin; p < end; ++p )
-			{
-				uint32_t q = begin;
-				while( q < p && sides[q].hi != sides[p].hi )
-				{
-					++q;
-				}
-				if( q < p )
-				{
-					edges.triangleEdges[sides[p].side] = edges.triangleEdges[sides[q].side];
-				}
-				else
-				{
-					edges.triangleEdges[sides[p].side] = uint32_t( edges.endpoints.size() );
-					edges.endpoints.push_back( { lo, sides[p].hi } );
-				}
-			}
-			begin = end;
-		}
-		return edges;
-	}
-
-	/**
 	 * @brief The layout shared by every triangle tessellated factor-fold. A triangle's vertices are numbered by slot: its 3
 	 * corners, then factor - 1 vertices along each side k stepping away from corner k, then the interior vertices. Grid point
 	 * ( i, j ) sits at barycentric weights ( ( factor - i - j ) / factor, i / factor, j / factor ) of the corners.
@@ -1214,10 +1137,9 @@ protected:
 			factor( n ),
 			interiorCount( ( n - 1 ) * ( n - 2 ) / 2 )
 		{
-			const float invN = 1.0f / float( n );
 			for( uint32_t s = 0; s <= n; ++s )
 			{
-				edgeWeights[s] = float( s ) * invN;
+				edgeWeights[s] = float( s ) / float( n );
 			}
 
 			const uint8_t interiorStart = uint8_t( 3 + 3 * ( n - 1 ) );
@@ -1907,12 +1829,12 @@ private:
 			for( int j = 0; j < 3; ++j )
 			{
 				point[j] = lo[j] + t * ( hi[j] - lo[j] );
-				normal[j] = ga[j] + t * ( gb[j] - ga[j] );
 			}
-			const float length = std::sqrt( normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2] );
+			normal = ga + t * ( gb - ga );
+			const float length = Length( normal );
 			if( length > 1e-6 )
 			{
-				normal = { normal[0] / length, normal[1] / length, normal[2] / length };
+				normal /= length;
 			}
 			else
 			{
@@ -1925,10 +1847,7 @@ private:
 		Vector3 massPoint = { 0.0, 0.0, 0.0 };
 		for( int32_t i = 0; i < count; ++i )
 		{
-			for( int j = 0; j < 3; ++j )
-			{
-				massPoint[j] += points[i][j] / count;
-			}
+			massPoint += points[i] / static_cast<float>( count );
 		}
 
 		// Normal equations A^T A x = A^T b about the mass point, b_i = n_i . ( p_i - massPoint )

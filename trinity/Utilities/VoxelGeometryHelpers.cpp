@@ -778,3 +778,64 @@ std::pair<const SparseGrid::BandBrick*, const SparseGrid::BandBrick*> SparseGrid
 	const size_t row = size_t( y + 1 ) + size_t( m_brickDims[1] + 2 ) * size_t( z + 1 );
 	return { m_bandBricks.data() + m_bandRowOffsets[row], m_bandBricks.data() + m_bandRowOffsets[row + 1] };
 }
+
+
+MeshEdges FindEdges( const std::vector<uint32_t>& indices, size_t vertexCount )
+{
+	TRINITY_STATS_ZONE( __FUNCTION__ );
+
+	struct Side
+	{
+		uint32_t hi;
+		uint32_t side;
+	};
+	const size_t sideCount = indices.size();
+	auto sideEnds = [&]( size_t side ) {
+		const uint32_t u = indices[side];
+		const uint32_t v = indices[side % 3 == 2 ? side - 2 : side + 1];
+		return std::array<uint32_t, 2>{ std::min( u, v ), std::max( u, v ) };
+	};
+
+	// ends[v] first counts the sides whose lower vertex is v, then is the end of v's bucket in sides
+	std::vector<uint32_t> ends( vertexCount + 1, 0 );
+	for( size_t side = 0; side < sideCount; ++side )
+	{
+		++ends[sideEnds( side )[0] + 1];
+	}
+	std::partial_sum( ends.begin(), ends.end(), ends.begin() );
+	std::vector<Side> sides( sideCount );
+	for( size_t side = 0; side < sideCount; ++side )
+	{
+		const auto [lo, hi] = sideEnds( side );
+		sides[ends[lo]++] = { hi, uint32_t( side ) };
+	}
+	// The fill moved each bucket start to the next bucket's start, so bucket v is now [ ends[v - 1], ends[v] )
+
+	MeshEdges edges;
+	edges.triangleEdges.resize( sideCount );
+	edges.endpoints.reserve( sideCount / 2 + 1 );
+	uint32_t begin = 0;
+	for( uint32_t lo = 0; lo < vertexCount; ++lo )
+	{
+		const uint32_t end = ends[lo];
+		for( uint32_t p = begin; p < end; ++p )
+		{
+			uint32_t q = begin;
+			while( q < p && sides[q].hi != sides[p].hi )
+			{
+				++q;
+			}
+			if( q < p )
+			{
+				edges.triangleEdges[sides[p].side] = edges.triangleEdges[sides[q].side];
+			}
+			else
+			{
+				edges.triangleEdges[sides[p].side] = uint32_t( edges.endpoints.size() );
+				edges.endpoints.push_back( { lo, sides[p].hi } );
+			}
+		}
+		begin = end;
+	}
+	return edges;
+}

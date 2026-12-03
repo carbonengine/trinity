@@ -357,3 +357,22 @@ private:
 	 */
 	void CacheCornerGradients( const Tr2SignedDistanceField& field, const Int3& brick, std::vector<uint8_t>& cached );
 };
+
+/**
+ * @brief The edges of a triangle mesh. Side k of triangle t joins its corners k and ( k + 1 ) % 3.
+ */
+struct MeshEdges
+{
+	std::vector<uint32_t> triangleEdges; // edge of every triangle side, 3 per triangle
+	std::vector<std::array<uint32_t, 2>> endpoints; // lower and higher vertex index of every edge
+};
+
+/**
+ * @brief Numbers the edges of a triangle mesh. The sides are bucketed by their lower vertex (counting sort), and the sides
+ * of a bucket sharing their higher vertex are one edge; a bucket holds about as many sides as the vertex has neighbours,
+ * so the lookups are short linear scans over contiguous memory. Edges are numbered by lower vertex, then first use.
+ * @param indices The triangle indices.
+ * @param vertexCount The number of vertices.
+ * @return The edges.
+ */
+MeshEdges FindEdges( const std::vector<uint32_t>& indices, size_t vertexCount );
