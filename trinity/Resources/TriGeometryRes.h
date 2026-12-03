@@ -281,6 +281,7 @@ public:
 	int GetLodIndexForScreenSize( unsigned int meshIx, float screenSize ) const;
 
 
+	// Null when the mesh has none, including when the CMF marks it as not occluding (bounds, no mesh).
 	const AudioGeometryResData* GetAudioGeometry( unsigned int meshIx ) const;
 
 	unsigned int GetSkeletonCount() const;

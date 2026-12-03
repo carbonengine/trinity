@@ -6,9 +6,8 @@
 
 BLUE_DECLARE( TriGeometryRes );
 
-// Smallest a mesh can be and still be handed to carbon-audio, in meters: the eveAudioOcclusionMinSize setting, with
-// anything that is not a positive number read as 0, no limit. The size is the middle side of the mesh's bounding box
-// in the world, so a long thin mesh counts as small. Can change while the scene runs.
+// The eveAudioOcclusionMinSize setting in meters, 0 (no limit) when not positive. A mesh's size is the middle side of
+// its world bounding box, so long thin meshes count as small. Meshes with unset bounds always pass.
 float GetEveAudioOcclusionMinSize();
 
 // Represents one instance of a mesh's audio geometry in carbon-audio and keeps its transform up to date.

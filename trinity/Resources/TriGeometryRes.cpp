@@ -24,7 +24,7 @@ std::atomic<uint64_t> AudioGeometryResData::s_nextId{ 1 };
 bool g_eveIsAudioOcclusionGeometryEnabled = false;
 TRI_REGISTER_SETTING( "eveIsAudioOcclusionGeometryEnabled", g_eveIsAudioOcclusionGeometryEnabled );
 
-// Meshes without an authored audio occlusion mesh use their lowest LOD instead, unless the CMF marks them as not occluding
+// Meshes without an authored audio occlusion mesh use their lowest LOD instead
 bool g_eveAudioOcclusionLodFallback = true;
 TRI_REGISTER_SETTING( "eveAudioOcclusionLodFallback", g_eveAudioOcclusionLodFallback );
 
@@ -2324,9 +2324,6 @@ static std::unique_ptr<AudioGeometryResData> ExtractAudioGeometry( Tr2CmfContent
 	const cmf::AudioOcclusionMesh& occlusionMesh = cmfMesh.audioOcclusionMesh;
 	if( occlusionMesh.vertices.empty() && occlusionMesh.indices.empty() && occlusionMesh.bounds.IsInitialized() )
 	{
-		// The asset pipeline looked at the mesh and found it does not block sound (a pole, lattice or debris): it wrote
-		// bounds and no mesh. There is no occlusion mesh to send, and no render LOD stands in for one. A mesh that was
-		// simplified down to vertices without triangles is not marked this way and still falls back.
 		return nullptr;
 	}
 

@@ -23,7 +23,6 @@ namespace
 {
 constexpr float s_instanceScreenSizeThreshold = 1.f;
 
-// An instance transform only places a copy of the mesh when it is an affine matrix
 bool IsAffineTransform( const Matrix& m )
 {
 	return m._14 == 0.f && m._24 == 0.f && m._34 == 0.f && m._44 == 1.f;
@@ -1262,11 +1261,8 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 		return;
 	}
 
-	// The mesh is drawn once for each instance transform and not at the child's own transform, so each copy
-	// occludes where it is drawn, and without copies nothing occludes.
 	m_audioOccluder.Release();
 
-	// Every copy is looked at again only when something its occluder depends on changed
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
 	const AudioGeometryResData* audioGeometry = geometry && geometry->IsGood() ? geometry->GetAudioGeometry( m_mesh->GetMeshIndex() ) : nullptr;
 	const uint64_t geometryId = audioGeometry ? audioGeometry->m_id : 0;
@@ -1276,7 +1272,6 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	{
 		return;
 	}
-	// Without carbon-audio nothing registers, so it is tried again until there is one
 	m_audioInstancesDirty = !m_audioGeometry;
 	m_audioInstancesGeometryId = geometryId;
 	m_audioInstancesMinSize = minSize;
@@ -1301,7 +1296,6 @@ void EveChildMesh::UpdateAudioGeometryTransforms()
 {
 	m_audioOccluder.SetTransform( m_worldTransform );
 
-	// The copies move with the child. New instance transforms wait for the synchronous update, which registers them.
 	if( m_audioInstanceOccluders.empty() || m_audioInstancesPlacedTransform == m_worldTransform )
 	{
 		return;
