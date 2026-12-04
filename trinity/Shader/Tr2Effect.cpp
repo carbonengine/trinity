@@ -1833,8 +1833,8 @@ void Tr2Effect::MapPassParameters(
 		}
 	}
 
-	unsigned int constantDefaultValueSize = stageInputDesc.m_constantValueSize;
-	const void* constantDefaultValues = stageInputDesc.constantValues;
+	unsigned int constantDefaultValueSize = unsigned( stageInputDesc.constantValues.size() );
+	const void* constantDefaultValues = stageInputDesc.constantValues.data();
 
 	CCP_ASSERT( constantSize >= constantDefaultValueSize );
 

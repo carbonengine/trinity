@@ -11,16 +11,15 @@ const BlueSharedString ANY_TECHNIQUE = BlueSharedString();
 
 
 Tr2EffectStageInput::Tr2EffectStageInput() :
-	m_exists( false ), samplers( "Tr2EffectStageInput::samplers" ), resources( "Tr2EffectStageInput::resources" ), uavs( "Tr2EffectStageInput::uavs" ), constants( "Tr2EffectStageInput::constants" ), annotation( "Tr2EffectStageInput::annotation" ), m_shader( INVALID ), m_constantValueSize( 0 )
+	m_exists( false ), samplers( "Tr2EffectStageInput::samplers" ), resources( "Tr2EffectStageInput::resources" ), uavs( "Tr2EffectStageInput::uavs" ), constants( "Tr2EffectStageInput::constants" ), constantValues( "Tr2EffectStageInput::constantValues" ), annotation( "Tr2EffectStageInput::annotation" ), m_shader( INVALID )
 {
-	constantValues[0] = 0;
 }
 
 void Tr2EffectStageInput::ReadConstantValue( uint32_t offset, void* value, size_t size ) const
 {
-	if( offset + size <= m_constantValueSize )
+	if( offset + size <= constantValues.size() )
 	{
-		memcpy( value, constantValues + offset, size );
+		memcpy( value, constantValues.data() + offset, size );
 	}
 	else
 	{
@@ -389,21 +388,17 @@ void ReadInput( Tr2EffectStageInput& input, EffectStream& stream, unsigned versi
 
 	unsigned constantValueSize = stream.Read<uint32_t>();
 
-	input.m_constantValueSize = constantValueSize;
-	if( constantValueSize > SHADER_CONSTANTS_MAX )
-	{
-		input.m_constantValueSize = SHADER_CONSTANTS_MAX;
-	}
+	input.constantValues.resize( constantValueSize );
 	if( version < 5 )
 	{
 		if( constantValueSize )
 		{
-			memcpy( input.constantValues, stream.ReadRaw( constantValueSize ), input.m_constantValueSize );
+			memcpy( input.constantValues.data(), stream.ReadRaw( constantValueSize ), constantValueSize );
 		}
 	}
-	else
+	else if( const char* values = stream.ReadStringOptional( constantValueSize ) )
 	{
-		memcpy( input.constantValues, stream.ReadStringOptional( constantValueSize ), input.m_constantValueSize );
+		memcpy( input.constantValues.data(), values, constantValueSize );
 	}
 
 	uint8_t textureCount = SanityCheck( stream.Read<uint8_t>(), 64u );
@@ -532,7 +527,7 @@ bool Tr2EffectDescription::Read( const void* data,
 				{
 					pass.stageInputs[stageIx].m_exists = false;
 					pass.stageInputs[stageIx].m_shader = Tr2EffectStageInput::INVALID;
-					pass.stageInputs[stageIx].m_constantValueSize = 0;
+					pass.stageInputs[stageIx].constantValues.clear();
 				}
 
 				uint8_t stageCount = SanityCheck( stream.Read<uint8_t>(), Tr2RenderContextEnum::SHADER_TYPE_COUNT );
@@ -632,12 +627,11 @@ bool Tr2EffectDescription::Read( const void* data,
 
 						if( auto sampler = FindSamplerByName( pass.stageInputs[type].samplers, c.name.c_str() ) )
 						{
-							if( c.offset + c.size > pass.stageInputs[type].m_constantValueSize )
+							if( c.offset + c.size > pass.stageInputs[type].constantValues.size() )
 							{
-								std::fill( pass.stageInputs[type].constantValues + pass.stageInputs[type].m_constantValueSize, pass.stageInputs[type].constantValues + c.offset + c.size, 0 );
-								pass.stageInputs[type].m_constantValueSize = c.offset + c.size;
+								pass.stageInputs[type].constantValues.resize( c.offset + c.size );
 							}
-							reinterpret_cast<uint32_t*>( pass.stageInputs[type].constantValues + c.offset )[0] = sampler->second.sampler.GetIndexInHeap();
+							reinterpret_cast<uint32_t*>( pass.stageInputs[type].constantValues.data() + c.offset )[0] = sampler->second.sampler.GetIndexInHeap();
 						}
 					}
 				}
