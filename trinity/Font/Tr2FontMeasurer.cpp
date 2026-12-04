@@ -93,6 +93,7 @@ Tr2FontMeasurer::Tr2FontMeasurer( IRoot* lockobj /*= NULL */ ) :
 	m_indices( nullptr ),
 	m_fontSize( 12 ),
 	m_letterSpace( 1 ),
+	m_limit( 0 ),
 	m_color( 0xffffffff ),
 	m_underline( false ),
 	m_fadeLeftStart( -FLT_MAX ),
