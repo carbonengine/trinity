@@ -40,11 +40,6 @@ std::pair<Tr2SharedConstantBuffers::Key, Tr2ConstantBufferAL> Tr2SharedConstantB
 		return std::make_pair( found->first, value.buffer );
 	}
 
-	if( size % sizeof( Vector4 ) )
-	{
-		size += sizeof( Vector4 ) - size % sizeof( Vector4 );
-	}
-
 	Value value;
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
@@ -159,12 +154,6 @@ void Tr2MaterialStageInput::AllocateConstants( uint32_t size )
 
 	if( size )
 	{
-		// fix the size to be multiple of Vector4s
-		if( size % sizeof( Vector4 ) )
-		{
-			size += sizeof( Vector4 ) - size % sizeof( Vector4 );
-		}
-
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		m_constantBuffer.Create(
 			size,
