@@ -137,16 +137,6 @@ void Tr2EffectPassParameters::AddReroutable( ITriReroutable* reroutable )
 	m_reroutedParameters.push_back( reroutable );
 }
 
-void Tr2EffectPassParameters::AllocateConstantMirror( Tr2RenderContextEnum::ShaderType type, unsigned int size )
-{
-	m_stageInput[type].AllocateConstants( size );
-}
-
-void Tr2EffectPassParameters::GetSharedConstantBuffer( Tr2RenderContextEnum::ShaderType type, const void* contents, unsigned int size )
-{
-	m_stageInput[type].GetSharedConstantBuffer( contents, size );
-}
-
 void Tr2MaterialStageInput::AllocateConstants( uint32_t size )
 {
 	g_sharedConstantBuffers.ReleaseBuffer( m_sharedBufferKey );

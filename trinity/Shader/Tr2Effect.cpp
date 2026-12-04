@@ -1906,7 +1906,6 @@ void Tr2Effect::MapPassParameters(
 
 		PopulateBindlessSamplers( mirror.get() );
 
-		//pp.GetSharedConstantBuffer( stage, mirror.get(), constantSize );
 		stageInput.GetSharedConstantBuffer( mirror.get(), constantSize );
 	}
 	else
