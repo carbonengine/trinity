@@ -86,7 +86,7 @@ void Tr2SharedConstantBuffers::ReleaseBuffer( const Key& key )
 }
 
 Tr2MaterialStageInput::Tr2MaterialStageInput() :
-	m_constantBufferDirty( false )
+	m_constantMirror( "StageInput::m_constantMirror" ), m_constantBufferDirty( false )
 {
 }
 
@@ -171,7 +171,8 @@ void Tr2MaterialStageInput::AllocateConstants( uint32_t size )
 			Tr2ConstantUsageAL::ONE_SHOT,
 			nullptr,
 			renderContext );
-		m_constantMirror.resize( "StageInput::m_constantMirror", size );
+		// Zero, so constants that neither a default value nor a parameter sets read as zero.
+		m_constantMirror.assign( size, 0 );
 		m_constantBufferDirty = true;
 	}
 	else
@@ -189,7 +190,9 @@ void Tr2MaterialStageInput::GetSharedConstantBuffer( const void* contents, uint3
 	m_constantBuffer = cb.second;
 	m_sharedBufferKey = cb.first;
 
+	// The shared buffer is immutable, so the stage needs no mirror.
 	m_constantMirror.clear();
+	m_constantMirror.shrink_to_fit();
 	m_constantBufferDirty = false;
 }
 
@@ -272,8 +275,8 @@ void Tr2Material::UpdateConstants( Tr2RenderContextEnum::ShaderType shaderType, 
 	{
 		if( input.m_constantBufferDirty || hasReroutables || !input.m_shaderParameters.empty() )
 		{
-			uint8_t* const mirror = reinterpret_cast<uint8_t*>( input.m_constantMirror.get() );
-			if( mirror )
+			uint8_t* const mirror = input.m_constantMirror.data();
+			if( !input.m_constantMirror.empty() )
 			{
 				const auto end = input.m_shaderParameters.cend();
 				for( auto it = input.m_shaderParameters.cbegin(); it != end; ++it )
@@ -443,8 +446,8 @@ void Tr2Material::ApplyConstantBuffers( uint32_t techniqueIndex, unsigned int pa
 			{
 				if( input.m_constantBufferDirty || !pp.m_reroutedParameters.empty() || !input.m_shaderParameters.empty() )
 				{
-					uint8_t* const mirror = reinterpret_cast<uint8_t*>( input.m_constantMirror.get() );
-					if( mirror )
+					uint8_t* const mirror = input.m_constantMirror.data();
+					if( !input.m_constantMirror.empty() )
 					{
 						const auto endVS = input.m_shaderParameters.cend();
 						for( auto it = input.m_shaderParameters.cbegin(); it != endVS; ++it )

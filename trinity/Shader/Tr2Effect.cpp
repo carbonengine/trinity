@@ -1917,11 +1917,11 @@ void Tr2Effect::MapPassParameters(
 		{
 			return;
 		}
-		void* mirror = stageInput.m_constantMirror.get();
-		if( !mirror )
+		if( stageInput.m_constantMirror.empty() )
 		{
 			return;
 		}
+		void* mirror = stageInput.m_constantMirror.data();
 
 		memcpy( mirror, constantDefaultValues, constantDefaultValueSize );
 

@@ -96,7 +96,7 @@ struct Tr2MaterialStageInput
 	Tr2EffectParamVector m_textures;
 	Tr2EffectParamVector m_uavs;
 	Tr2ConstantBufferAL m_constantBuffer;
-	CcpMallocBuffer m_constantMirror;
+	TrackableStdVector<uint8_t> m_constantMirror;
 	bool m_constantBufferDirty;
 	Tr2SharedConstantBuffers::Key m_sharedBufferKey;
 	//Tr2SamplerOverrideDataVector m_samplers;
