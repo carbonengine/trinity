@@ -90,7 +90,14 @@ bool WriteConstantInitializer( ParserState& state, ASTNode* initializer, const T
 	}
 	if( type.arrayDimensions == 1 )
 	{
-		for( size_t i = 0, n = initializer->GetChildrenCount(); i < n; ++i )
+		// One initializer per element: the default values only have room for the array's elements.
+		size_t elementCount = size_t( type.arraySizes[0] );
+		if( initializer->GetChildrenCount() != elementCount )
+		{
+			state.ShowMessage( initializer->GetLocation(), EC_CUSTOM_ERROR, "array initializer has %zu elements, but the array has %zu", initializer->GetChildrenCount(), elementCount );
+			return false;
+		}
+		for( size_t i = 0; i < elementCount; ++i )
 		{
 			if( !WriteInitializerValue( state, initializer->GetChild( i ), outDefaultValues + i * elementStride, type ) )
 			{
