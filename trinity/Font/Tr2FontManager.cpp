@@ -709,7 +709,7 @@ std::pair<int, int> Tr2FontManager::LookupFaceIDAndGlyphIndex( const std::string
 	std::string faceNameUsed;
 	if( faceName.empty() )
 	{
-		faceNameUsed = TR2_FONT_FALLBACK;
+		faceNameUsed = GetFallbackFont();
 		CCP_LOGWARN( "trinity.fontMan.LookupGlyphIndex - no font given, using fallback font" );
 	}
 	else
@@ -723,7 +723,7 @@ std::pair<int, int> Tr2FontManager::LookupFaceIDAndGlyphIndex( const std::string
 
 	if( glyphIndex <= 0 )
 	{
-		faceID = g_fontManager->GetFaceID( TR2_FONT_FALLBACK );
+		faceID = g_fontManager->GetFaceID( GetFallbackFont() );
 		glyphIndex = g_fontManager->LookupGlyphIndex( faceID, charCode );
 	}
 
