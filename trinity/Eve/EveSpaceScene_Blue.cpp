@@ -16,6 +16,7 @@
 BLUE_DEFINE( EveSpaceScene );
 BLUE_DEFINE_INTERFACE( IEveReferencePoint );
 BLUE_DEFINE_INTERFACE( IEveBallpark );
+BLUE_DEFINE_INTERFACE( ITr2AudWorld );
 
 Be::VarChooser EveVisualizerChooser[] = {
 	{ "None",

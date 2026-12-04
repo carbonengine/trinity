@@ -31,6 +31,7 @@
 
 #include <ITriFunction.h>
 #include <IEveBallpark.h>
+#include <ITr2AudWorld.h>
 
 class TriProjection;
 class TriView;
@@ -523,6 +524,11 @@ protected:
 	// ballpark of this scene
 	IEveBallparkPtr m_ballpark;
 
+	/// carbon-audio's AudWorld, null when unavailable.
+	ITr2AudWorldPtr m_audioWorld;
+	/// Frames until AudWorld creation is retried.
+	uint32_t m_audioWorldRetryFrames = 0;
+
 	PTr2ExternalParameterVector m_externalParameters;
 
 	Tr2DebugRendererPtr m_debugRenderer;
@@ -609,6 +615,8 @@ protected:
 	virtual bool OnPrepareResources();
 
 	void UpdateFrame( Be::Time realTime, Be::Time simTime );
+	/// @brief Passes the scene origin to ITr2AudWorld when the scene has a ballpark.
+	void UpdateAudioWorld();
 	void EnsureVisualizerEffect();
 	void ResolveLightingOverrides();
 	void GatherDynamicLights( Tr2RenderContext& renderContext );

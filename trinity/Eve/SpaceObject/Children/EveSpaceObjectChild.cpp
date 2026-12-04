@@ -112,6 +112,10 @@ void EveSpaceObjectChild::SetOwner( IEveSpaceObject2* owner )
 	m_owner = owner;
 }
 
+void EveSpaceObjectChild::UnregisterAudioGeometry()
+{
+}
+
 IEveSpaceObject2* EveSpaceObjectChild::GetOwner() const
 {
 	return m_owner;

@@ -41,6 +41,7 @@ public:
 	void Setup( const Vector3* scale, const Quaternion* rotation, const Vector3* translation, Tr2Lod lowestLodVisible ) override;
 	void SetShaderOption( const BlueSharedString& name, const BlueSharedString& value ) override;
 	bool IsAlwaysOn() const override;
+	void UnregisterAudioGeometry() override;
 
 
 	//////////////////////////////////////////////////////////////////////////////////////
@@ -214,7 +215,6 @@ private:
 	};
 
 	void UpdateAudioGeometry( bool allowAudioGeometry );
-	void UnregisterAudioGeometry();
 
 	ITr2AudGeometryPtr m_audioGeometry;
 	std::vector<AudioInstance> m_audioInstances;

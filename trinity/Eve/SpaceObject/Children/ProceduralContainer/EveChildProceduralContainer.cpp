@@ -395,6 +395,14 @@ void EveChildProceduralContainer::SetOwner( IEveSpaceObject2* owner )
 	}
 }
 
+void EveChildProceduralContainer::UnregisterAudioGeometry()
+{
+	if( m_selectedObject )
+	{
+		m_selectedObject->UnregisterAudioGeometry();
+	}
+}
+
 void EveChildProceduralContainer::SetPartTag( PartTag tag )
 {
 	if( GetPartTag() != tag )

@@ -96,6 +96,7 @@ public:
 	void RegisterWithQuadRenderer( Tr2QuadRenderer& quadRenderer ) override;
 	void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const override;
 	void SetOwner( IEveSpaceObject2* owner ) override;
+	void UnregisterAudioGeometry() override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// EveEntity
@@ -301,7 +302,6 @@ protected:
 	EveAudioOccluder m_audioOccluder;
 
 	void UpdateAudioGeometry( bool allowAudioGeometry );
-	void UnregisterAudioGeometry();
 
 	void UpdateRtMesh();
 	void UpdateRtSkeleton();

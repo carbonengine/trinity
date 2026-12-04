@@ -40,7 +40,7 @@ public:
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	bool OnModified( Be::Var * value ) override;
+	bool OnModified( Be::Var* value ) override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// IListNotify
@@ -48,7 +48,7 @@ public:
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// EveSpaceObjectChildOwner
-	void AddTransformModifier( IEveChildTransformModifier * modifier ) override;
+	void AddTransformModifier( IEveChildTransformModifier* modifier ) override;
 	void SetProceduralContainerVariable( const char* name, float value );
 
 	/////////////////////////////////////////////////////////////////////////////////////
@@ -70,18 +70,19 @@ public:
 	/////////////////////////////////////////////////////////////////////////////////////
 	// EveSpaceObjectChild
 	void UpdateVisibility( const EveUpdateContext& updateContext, const Matrix& parentTransform, Tr2Lod parentLod ) override;
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables ) override;
-	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
-	void RegisterWithQuadRenderer( Tr2QuadRenderer & quadRenderer ) override;
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables ) override;
+	bool GetBoundingSphere( Vector4& sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
+	void RegisterWithQuadRenderer( Tr2QuadRenderer& quadRenderer ) override;
 	void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const override;
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params ) override;
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params ) override;
-	void GetLocalToWorldTransform( Matrix & transform ) const override;
+	void GetLocalToWorldTransform( Matrix& transform ) const override;
 	void SetShaderOption( const BlueSharedString& name, const BlueSharedString& value ) override;
 	void ChangeLOD( Tr2Lod lod ) override;
 	ITr2AudEmitterPtr FindSoundEmitter( const char* name ) override;
 	void SetInheritProperties( const Color* colorSet ) override;
-	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void SetOwner( IEveSpaceObject2* owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
@@ -95,8 +96,8 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	//  ITr2DebugRenderable
-	void GetDebugOptions( Tr2DebugRendererOptions & options ) override;
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer ) override;
+	void GetDebugOptions( Tr2DebugRendererOptions& options ) override;
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer ) override;
 
 protected:
 	EveSpaceObjectChildPtr m_selectedObject;
