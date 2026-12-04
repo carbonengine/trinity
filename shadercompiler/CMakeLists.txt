@@ -71,6 +71,7 @@ set(_SOURCES
 
 set(_TEST_SOURCES
     tests/Bindless.cpp
+    tests/DefaultValuesTest.cpp
     tests/DeterminismTest.cpp
     tests/ForwardDeclarationTest.cpp
     tests/GlobalInputTest.cpp
