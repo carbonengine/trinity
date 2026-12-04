@@ -158,8 +158,18 @@ class Constant(object):
         if self.type == 0:
             value = []
             if self.elements > 1:
+                # A flat list with dimension floats per element. Each DX element starts on a new 16 byte register and
+                # takes whole registers; only the last one is shortened, by less than a register. An element without a
+                # default value reads as zeros.
+                stride = ((self.size + 15) & ~15) // self.elements
+                count = min(self.dimension, stride // 4)
                 for i in range(self.elements):
-                    value.append(struct.unpack_from('f', data, self.offset + 4 * i)[0])
+                    offset = self.offset + i * stride
+                    if offset + 4 * count <= len(data):
+                        value.extend(struct.unpack_from('%df' % count, data, offset))
+                    else:
+                        value.extend([0.0] * count)
+                    value.extend([0.0] * (self.dimension - count))
                 self.default_value = value
             else:
                 for i in range(self.dimension):
@@ -168,7 +178,7 @@ class Constant(object):
                     except struct.error:
                         value.append(0.0)
                 if self.dimension == 16:
-                    self.default_value = tuple(value[0:4]), tuple(value[4:9]), tuple(value[8:13]), tuple(value[12:16])
+                    self.default_value = tuple(value[0:4]), tuple(value[4:8]), tuple(value[8:12]), tuple(value[12:16])
                 elif self.dimension == 1:
                     self.default_value = value[0]
                 else:
