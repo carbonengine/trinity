@@ -22,12 +22,11 @@ constexpr int s_flatPowerIterations = 2; // power iterations for the dominant ei
  * @param corner The cell's corner of the block, indexed as in SparseGrid::BlockCells.
  * @param field The signed distance field to query.
  * @param cell The integer cell coordinates used as the gradient sample position.
- * @param scale The sampling scale factor. A value of 1 uses direct cell gradient lookup; other values use scaled sampling.
  * @return The gradient vector at the requested position, obtained either directly or via scaled sampling.
  */
-Vector3 GetGradient( const voxelUtils::SparseGrid& grid, const voxelUtils::SparseGrid::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& cell, int32_t scale )
+Vector3 GetGradient( const voxelUtils::SparseGrid& grid, const voxelUtils::SparseGrid::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& cell )
 {
-	if( scale == 1 )
+	if( grid.m_scale == 1 )
 	{
 		return field.GetGradient( cell[0], cell[1], cell[2] );
 	}
@@ -36,7 +35,7 @@ Vector3 GetGradient( const voxelUtils::SparseGrid& grid, const voxelUtils::Spars
 	{
 		return gradient;
 	}
-	return field.SampleGradient( Vector3( float( cell[0] ), float( cell[1] ), float( cell[2] ) ) / float( scale ) );
+	return field.SampleGradient( Vector3( float( cell[0] ), float( cell[1] ), float( cell[2] ) ) / float( grid.m_scale ) );
 }
 
 /**
@@ -210,7 +209,7 @@ DualContouringBuilder::GeneratedMesh DualContouringBuilder::CreateBuffers( cmf::
  * @param scale Grid-to-output scale factor used to map block-local coordinates to final position.
  * @return A Vector3 position of the block's dual vertex in scaled coordinates, constrained to remain within the block interior margin.
  */
-Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block, int32_t scale )
+Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block )
 {
 	// Minimiser of the quadric error sum( ( n_i . ( x - p_i ) )^2 ) over the sign crossings p_i on the block's 12 edges with
 	// unit SDF gradients n_i. Solved about the crossings' mass point with a truncated pseudo-inverse, so flat and edge-like
@@ -229,7 +228,7 @@ Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid
 		{
 			loadedGradients |= 1u << corner;
 			const Int3 cell = { block[0] + ( corner & 1 ), block[1] + ( ( corner >> 1 ) & 1 ), block[2] + ( corner >> 2 ) };
-			gradients[corner] = GetGradient( grid, axes, corner, field, cell, scale );
+			gradients[corner] = GetGradient( grid, axes, corner, field, cell );
 		}
 		return gradients[corner];
 	};
@@ -311,7 +310,7 @@ Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid
 	for( int j = 0; j < 3; ++j )
 	{
 		const float position = std::min( std::max( massPoint[j] + offset[j], s_roamMargin ), float( 1.0 - s_roamMargin ) );
-		result[j] = ( block[j] + position ) / scale;
+		result[j] = ( block[j] + position ) / grid.m_scale;
 	}
 	return result;
 }

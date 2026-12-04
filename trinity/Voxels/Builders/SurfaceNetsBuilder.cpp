@@ -18,7 +18,7 @@ SurfaceNetsBuilder::GeneratedMesh SurfaceNetsBuilder::CreateBuffers( cmf::Memory
 	return CreateBuffersImpl( GetDualVertex, false, allocator, buffers, cancel );
 }
 
-Vector3 SurfaceNetsBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block, int32_t scale )
+Vector3 SurfaceNetsBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block )
 {
 	const voxelUtils::SparseGrid::BlockCells cells = grid.GetBlock( block );
 	Vector3 sum = { 0.0, 0.0, 0.0 };
@@ -54,7 +54,7 @@ Vector3 SurfaceNetsBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, c
 	for( int j = 0; j < 3; ++j )
 	{
 		const float position = block[j] + sum[j] / count;
-		result[j] = std::min( std::max( position, block[j] + s_roamMargin ), block[j] + 1 - s_roamMargin ) / scale;
+		result[j] = std::min( std::max( position, block[j] + s_roamMargin ), block[j] + 1 - s_roamMargin ) / grid.m_scale;
 	}
 	return result;
 }

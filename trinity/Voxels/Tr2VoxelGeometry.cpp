@@ -220,7 +220,7 @@ uint32_t Tr2VoxelGeometry::GetTessellation() const
 
 void Tr2VoxelGeometry::SetTessellation( uint32_t tessellation )
 {
-	tessellation = std::clamp( tessellation, uint32_t( 1 ), s_maxTessellation );
+	tessellation = std::clamp( tessellation, uint32_t( 1 ), voxelUtils::DualGridBuilder::s_maxTessellation );
 	if( m_tessellation == tessellation )
 	{
 		return;
@@ -445,7 +445,7 @@ std::unique_ptr<Tr2ProceduralGeometryBuilder> Tr2VoxelGeometry::CreateBuilder() 
 	};
 
 	// The persisted attribute bypasses the setter's clamp
-	const uint32_t tessellation = std::clamp( m_tessellation, uint32_t( 1 ), s_maxTessellation );
+	const uint32_t tessellation = std::clamp( m_tessellation, uint32_t( 1 ), voxelUtils::DualGridBuilder::s_maxTessellation );
 
 	switch( m_method )
 	{

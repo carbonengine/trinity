@@ -43,18 +43,16 @@ BaseMeshBuilder::GeneratedMesh SimpleBuilder::CreateBuffers( cmf::MemoryAllocato
 
 	// Vertices are shared between faces only if they have the same grid corner and the same normal (hard edges)
 	std::unordered_map<uint64_t, uint32_t> indicesMap;
-	std::vector<uint32_t> indices;
-	std::vector<Vector3> vertices;
-	std::vector<Vector3> normals;
+	TriangleMesh mesh;
 
 	auto addVertex = [&]( const Tr2VoxelData::Coord& corner, size_t faceIndex ) {
 		uint64_t cornerIndex = uint64_t( corner.x ) + uint64_t( width + 1 ) * ( uint64_t( corner.y ) + uint64_t( height + 1 ) * uint64_t( corner.z ) );
-		auto [iter, inserted] = indicesMap.try_emplace( cornerIndex * s_faces.size() + faceIndex, uint32_t( vertices.size() ) );
+		auto [iter, inserted] = indicesMap.try_emplace( cornerIndex * s_faces.size() + faceIndex, uint32_t( mesh.positions.size() ) );
 		if( inserted )
 		{
 			Vector3 position = Vector3( float( corner.x ), float( corner.y ), float( corner.z ) );
-			vertices.push_back( position );
-			normals.push_back( s_faces[faceIndex].normal );
+			mesh.positions.push_back( position );
+			mesh.normals.push_back( s_faces[faceIndex].normal );
 		}
 		return iter->second;
 	};
@@ -85,13 +83,13 @@ BaseMeshBuilder::GeneratedMesh SimpleBuilder::CreateBuffers( cmf::MemoryAllocato
 					{
 						quad[i] = addVertex( { x + face.corners[i].x, y + face.corners[i].y, z + face.corners[i].z }, faceIndex );
 					}
-					indices.insert( indices.end(), { quad[0], quad[2], quad[1], quad[0], quad[3], quad[2] } );
+					mesh.indices.insert( mesh.indices.end(), { quad[0], quad[2], quad[1], quad[0], quad[3], quad[2] } );
 				}
 			}
 		}
 	}
 
-	if( cancel || vertices.empty() || indices.empty() )
+	if( cancel || mesh.positions.empty() || mesh.indices.empty() )
 	{
 		return {};
 	}
@@ -101,7 +99,11 @@ BaseMeshBuilder::GeneratedMesh SimpleBuilder::CreateBuffers( cmf::MemoryAllocato
 
 	const Vector3 offset = Vector3( float( m_dimensions.width ), float( m_dimensions.height ), float( m_dimensions.depth ) ) * -0.5f;
 
-	cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, 1.0f, offset, decl, vertices, normals, normals, {}, {}, {}, indices ) );
+	if( m_outputSettings.components.HasBit( GeometryComponents::SplitNormals ) )
+	{
+		mesh.shadingNormals = mesh.normals;
+	}
+	cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, 1.0f, offset, decl, mesh ) );
 
 	return { lods, decl };
 }

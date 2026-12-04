@@ -27,10 +27,9 @@ private:
 	 * @param grid The sparse grid containing the field and occupancy data.
 	 * @param sdf The signed distance field.
 	 * @param block The coordinates of the block.
-	 * @param scale The scale factor.
 	 * @return The position of the new vertex.
 	 */
-	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block, int32_t scale );
+	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block );
 };
 
 }

@@ -25,10 +25,9 @@ private:
 	 * @param grid The sparse grid containing occupancy, field values and cached sample gradients.
 	 * @param field Signed-distance field used to evaluate gradients at crossing endpoints.
 	 * @param block Integer block coordinate (minimum cell corner) where the dual vertex is generated.
-	 * @param scale Grid-to-output scale factor used to map block-local coordinates to final position.
 	 * @return A Vector3 position of the block's dual vertex in scaled coordinates, constrained to remain within the block interior margin.
 	 */
-	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block, int32_t scale );
+	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block );
 };
 
 }

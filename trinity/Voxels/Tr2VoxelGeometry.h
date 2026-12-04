@@ -35,9 +35,6 @@ public:
 		DualContouring,
 	};
 
-	/** @brief Largest tessellation factor; triangle count grows with its square. */
-	static constexpr uint32_t s_maxTessellation = 8;
-
 	/**
 	 * @brief Creates or initializes the target object using optional voxel data and channel index settings.
 	 * @param voxelData Optional pointer to voxel data used during creation.

@@ -11,7 +11,7 @@ namespace voxelUtils
 {
 
 /**
- * @brief Common ground of the dual methods. Cell centers sit at integer lattice coordinates, a dual vertex lives in every 2x2x2
+ * @brief Base class for dual vertex builders. Cell centers sit at integer lattice coordinates, a dual vertex lives in every 2x2x2
  * block of cells with mixed occupancy, and every occupancy sign-change edge emits the quad joining the four blocks sharing
  * it. Cells outside the grid read as empty, so the surface closes at the grid boundary. m_subdivision > 1 runs the
  * construction on a lattice subdivided k-fold whose field is the trilinear interpolation of the SDF. Derived builders
@@ -22,6 +22,7 @@ class DualGridBuilder : public BaseMeshBuilder
 public:
 	DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams );
 
+	/// Maximum tessellation level allowed for dual vertex builders.
 	static constexpr uint32_t s_maxTessellation = 8;
 
 	using Int3 = std::array<int32_t, 3>;
@@ -38,6 +39,11 @@ protected:
 		int32_t hiCorner;
 	};
 
+	/**
+	 * @brief Determines whether curvature data is required based on the requested geometry output components.
+	 * @param outputComponents A filter specifying which GeometryComponents are requested for output.
+	 * @return true if curvature should be computed for the selected output components; otherwise, false.
+	 */
 	static bool NeedsCurvature( EnumFilter<GeometryComponents> outputComponents );
 
 	static constexpr float s_roamMargin = 0.015; // dual vertex clamp cube inset, keeps neighboring vertices apart
@@ -71,8 +77,6 @@ protected:
 		return edges;
 	}();
 
-
-	static Int3 DimensionsToInt3( const Tr2VoxelData::Dimensions& dims );
 
 	// The four blocks sharing an edge, as (u, v) offsets of their minimum cells from the edge's low cell, counter-clockwise seen
 	// from +axis
@@ -301,20 +305,6 @@ protected:
 	static std::vector<Vector3> SplitNormals( std::vector<Vector3>& positions, std::vector<Vector3>& normals, std::vector<float>& curvature, std::vector<float>& smoothedCurvature, std::vector<DataTag>& dataTags, std::vector<uint32_t>& indices );
 
 	/**
-	 * @brief A finished triangle mesh with its per-vertex attributes. Attributes that were not computed are empty.
-	 */
-	struct TriangleMesh
-	{
-		std::vector<Vector3> positions;
-		std::vector<Vector3> normals;
-		std::vector<Vector3> shadingNormals;
-		std::vector<float> curvature;
-		std::vector<float> smoothedCurvature;
-		std::vector<DataTag> dataTags;
-		std::vector<uint32_t> indices;
-	};
-
-	/**
 	 * @brief The layout shared by every triangle tessellated factor-fold. A triangle's vertices are numbered by slot: its 3
 	 * corners, then factor - 1 vertices along each side k stepping away from corner k, then the interior vertices. Grid point
 	 * ( i, j ) sits at barycentric weights ( ( factor - i - j ) / factor, i / factor, j / factor ) of the corners.
@@ -460,6 +450,18 @@ protected:
 	 */
 	void Relax( std::vector<Vector3>& positions, const voxelUtils::PolygonNeighbors& neighbors, const std::atomic<bool>& cancel ) const;
 
+	/**
+	 * @brief Builds a triangle mesh from quad topology, optionally relaxes vertices, applies surface cuts, and computes derived mesh attributes.
+	 * @param positions Input vertex positions to consume and transform into mesh vertex data.
+	 * @param dataTags Per-vertex data tags to consume; may be resized or sampled depending on output settings.
+	 * @param quads Quad index buffer defining mesh topology used for triangulation and adjacency.
+	 * @param surfaceCuts Surface cut data applied to vertex positions before triangulation.
+	 * @param positionScale Scale factor used when applying surface cut adjustments to positions.
+	 * @param cancel Cancellation flag checked during processing; if set, mesh creation stops early.
+	 * @return A TriangleMesh containing generated positions, indices, normals, curvature, optional split shading normals, and data tags; returns an empty mesh if input quads are empty or cancellation occurs.
+	 */
+	TriangleMesh CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel );
+
 	template <typename GetDualVertex>
 	GeneratedMesh CreateBuffersImpl( GetDualVertex getDualVertex, bool withGradients, cmf::MemoryAllocator& allocator, cmf::BufferManager& buffers, const std::atomic<bool>& cancel )
 	{
@@ -504,7 +506,7 @@ protected:
 			Sweep(
 				grid,
 				cancel,
-				[&]( const Int3& block ) { return getDualVertex( grid, *lodField, block, scale ); },
+				[&]( const Int3& block ) { return getDualVertex( grid, *lodField, block ); },
 				[&]( const Int3& solidCell, const Int3& emptyCell ) {
 					if( sampleDataTags )
 					{
@@ -517,40 +519,15 @@ protected:
 			{
 				return {};
 			}
-			if( m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && !sampleDataTags )
-			{
-				dataTags.assign( positions.size(), {} );
-			}
 			if( quads.empty() )
 			{
 				return { lods, decl };
 			}
-			// Relax and curvature share the adjacency; surface cuts move vertices but keep the topology
-			voxelUtils::PolygonNeighbors neighbors;
-			if( m_relaxIterations > 0 || NeedsCurvature( m_outputSettings.components ) )
-			{
-				neighbors = voxelUtils::PolygonNeighbors( positions.size(), 4, quads );
-			}
-			Relax( positions, neighbors, cancel );
+			auto mesh = CreateTriangleMesh( std::move( positions ), std::move( dataTags ), quads, surfaceCuts, positionScale, cancel );
 			if( cancel )
 			{
 				return {};
 			}
-			ApplySurfaceCuts( surfaceCuts, m_cutParams, positionScale, positions, quads, cancel );
-			if( cancel )
-			{
-				return {};
-			}
-			TriangleMesh mesh;
-			mesh.indices = voxelUtils::Triangulate( positions, quads );
-			mesh.normals = voxelUtils::ComputeNormals( positions, mesh.indices );
-			std::tie( mesh.curvature, mesh.smoothedCurvature ) = ComputeCurvature( positions, mesh.normals, neighbors, m_outputSettings.components );
-			if( m_outputSettings.components.HasBit( GeometryComponents::SplitNormals ) )
-			{
-				mesh.shadingNormals = SplitNormals( positions, mesh.normals, mesh.curvature, mesh.smoothedCurvature, dataTags, mesh.indices );
-			}
-			mesh.positions = std::move( positions );
-			mesh.dataTags = std::move( dataTags );
 
 			// A downsampled cell centre sits in the middle of the full resolution cells it merged
 			const float gridOffset = ( positionScale - 1.f ) * 0.5f;
@@ -568,7 +545,7 @@ protected:
 					return {};
 				}
 				const TriangleMesh& emitted = tessellation > 1 ? tessellated : mesh;
-				cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, positionScale, offset, decl, emitted.positions, emitted.normals, emitted.shadingNormals, emitted.curvature, emitted.smoothedCurvature, emitted.dataTags, emitted.indices ) );
+				cmf::Modify( lods, allocator ).emplace_back( AllocateBuffers( allocator, buffers, positionScale, offset, decl, emitted ) );
 				if( lod > 0 )
 				{
 					lods[lod].threshold = latticeSize * tessellation * 3;
@@ -619,7 +596,6 @@ protected:
 	const uint32_t m_relaxIterations;
 
 private:
-	static constexpr float s_cutRampSlope = 0.6f; // a cut grows at most this much per cell of mesh distance from a feature
 	static constexpr float s_relaxAlpha = 0.5; // Laplacian relaxation strength per iteration
 	static constexpr float s_shadingSplitDegrees = 120.f; // adjacent triangles folding wider than this split the shading normal
 	static constexpr float s_minShadingArea = 0.05f; // triangles smaller than this, in grid cell units, shade with the smooth normal

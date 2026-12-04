@@ -47,6 +47,11 @@ Vector3 GetQuadNormal( const std::vector<Vector3>& positions, const std::vector<
 	return Cross( p2 - p0, p3 - p1 );
 }
 
+voxelUtils::DualGridBuilder::Int3 DimensionsToInt3( const Tr2VoxelData::Dimensions& dims )
+{
+	return { int32_t( dims.width ), int32_t( dims.height ), int32_t( dims.depth ) };
+}
+
 }
 
 namespace voxelUtils
@@ -64,11 +69,6 @@ DualGridBuilder::DualGridBuilder( InputSettings inputSettings, OutputSettings ou
 bool DualGridBuilder::NeedsCurvature( EnumFilter<GeometryComponents> outputComponents )
 {
 	return outputComponents.HasBit( GeometryComponents::Curvature ) || outputComponents.HasBit( GeometryComponents::SmoothedCurvature );
-}
-
-DualGridBuilder::Int3 DualGridBuilder::DimensionsToInt3( const Tr2VoxelData::Dimensions& dims )
-{
-	return { int32_t( dims.width ), int32_t( dims.height ), int32_t( dims.depth ) };
 }
 
 std::vector<Vector3> DualGridBuilder::SplitNormals( std::vector<Vector3>& positions, std::vector<Vector3>& normals, std::vector<float>& curvature, std::vector<float>& smoothedCurvature, std::vector<DataTag>& dataTags, std::vector<uint32_t>& indices )
@@ -229,6 +229,46 @@ float DualGridBuilder::GetDataTag( const Int3& cell, int32_t scale, int32_t fiel
 	}
 	const auto value = reinterpret_cast<const int8_t*>( m_inputSettings.tags.m_data )[index];
 	return float( std::max( float( value ) / float( std::numeric_limits<int8_t>::max() ), -1.0f ) );
+}
+
+DualGridBuilder::TriangleMesh DualGridBuilder::CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel )
+{
+	const bool sampleDataTags = m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && m_inputSettings.HasDataTagChannel();
+	if( m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && !sampleDataTags )
+	{
+		dataTags.assign( positions.size(), {} );
+	}
+	if( quads.empty() )
+	{
+		return {};
+	}
+	// Relax and curvature share the adjacency; surface cuts move vertices but keep the topology
+	voxelUtils::PolygonNeighbors neighbors;
+	if( m_relaxIterations > 0 || NeedsCurvature( m_outputSettings.components ) )
+	{
+		neighbors = voxelUtils::PolygonNeighbors( positions.size(), 4, quads );
+	}
+	Relax( positions, neighbors, cancel );
+	if( cancel )
+	{
+		return {};
+	}
+	ApplySurfaceCuts( surfaceCuts, m_cutParams, positionScale, positions, quads, cancel );
+	if( cancel )
+	{
+		return {};
+	}
+	TriangleMesh mesh;
+	mesh.positions = std::move( positions );
+	mesh.indices = voxelUtils::Triangulate( mesh.positions, quads );
+	mesh.normals = voxelUtils::ComputeNormals( mesh.positions, mesh.indices );
+	std::tie( mesh.curvature, mesh.smoothedCurvature ) = ComputeCurvature( mesh.positions, mesh.normals, neighbors, m_outputSettings.components );
+	if( m_outputSettings.components.HasBit( GeometryComponents::SplitNormals ) )
+	{
+		mesh.shadingNormals = SplitNormals( mesh.positions, mesh.normals, mesh.curvature, mesh.smoothedCurvature, dataTags, mesh.indices );
+	}
+	mesh.dataTags = std::move( dataTags );
+	return mesh;
 }
 
 }

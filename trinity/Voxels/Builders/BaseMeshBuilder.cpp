@@ -143,13 +143,7 @@ cmf::MeshLod BaseMeshBuilder::AllocateBuffers(
 	float scale,
 	const Vector3& offset,
 	const cmf::Span<cmf::VertexElement>& decl,
-	const std::vector<Vector3>& positions,
-	const std::vector<Vector3>& normals,
-	const std::vector<Vector3>& shadingNormals,
-	const std::vector<float>& curvature,
-	const std::vector<float>& smoothedCurvature,
-	const std::vector<DataTag>& dataTags,
-	const std::vector<uint32_t>& indices ) const
+	const TriangleMesh& mesh ) const
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	const auto vertexStride = std::accumulate( decl.begin(), decl.end(), 0u, []( uint32_t size, const cmf::VertexElement& element ) {
@@ -163,7 +157,7 @@ cmf::MeshLod BaseMeshBuilder::AllocateBuffers(
 	// Allocate vertex buffer
 	cmf::BufferView vbView = buffers.AllocateBuffer(
 		nullptr,
-		uint32_t( positions.size() * vertexStride ),
+		uint32_t( mesh.positions.size() * vertexStride ),
 		vertexStride );
 	// The elements have the layout CreateVertexDeclaration gives them, so the vertices are written directly rather than
 	// through cmf::BufferElementStream, which converts every scalar through a function pointer.
@@ -172,9 +166,9 @@ cmf::MeshLod BaseMeshBuilder::AllocateBuffers(
 	CCP_ASSERT( !shadingNormalElement || ( shadingNormalElement->type == cmf::ElementType::Float16 && shadingNormalElement->elementCount == 4 ) );
 	CCP_ASSERT( !extraElement || ( extraElement->type == cmf::ElementType::Int8Norm && extraElement->elementCount == 4 ) );
 	const bool packedTangents = m_outputSettings.packedTangents;
-	const bool writeCurvature = m_outputSettings.components.HasBit( GeometryComponents::Curvature ) && !curvature.empty();
-	const bool writeSmoothedCurvature = m_outputSettings.components.HasBit( GeometryComponents::SmoothedCurvature ) && !smoothedCurvature.empty();
-	const bool writeDataTags = m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && !dataTags.empty();
+	const bool writeCurvature = m_outputSettings.components.HasBit( GeometryComponents::Curvature ) && !mesh.curvature.empty();
+	const bool writeSmoothedCurvature = m_outputSettings.components.HasBit( GeometryComponents::SmoothedCurvature ) && !mesh.smoothedCurvature.empty();
+	const bool writeDataTags = m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && !mesh.dataTags.empty();
 
 	auto writeNormal = []( uint8_t* dest, const Vector3& n ) {
 		const DirectX::PackedVector::HALF halves[3] = {
@@ -189,26 +183,27 @@ cmf::MeshLod BaseMeshBuilder::AllocateBuffers(
 	};
 
 	uint8_t* vertex = static_cast<uint8_t*>( buffers.GetData( vbView ) );
-	for( size_t i = 0; i < positions.size(); ++i, vertex += vertexStride )
+	for( size_t i = 0; i < mesh.positions.size(); ++i )
 	{
-		const Vector3 position = positions[i] * scale + offset;
+		const Vector3 position = mesh.positions[i] * scale + offset;
 		std::memcpy( vertex + positionElement->offset, &position, sizeof( Vector3 ) );
 		if( normalElement && !packedTangents )
 		{
-			writeNormal( vertex + normalElement->offset, normals[i] );
+			writeNormal( vertex + normalElement->offset, mesh.normals[i] );
 		}
 		if( shadingNormalElement && !packedTangents )
 		{
-			writeNormal( vertex + shadingNormalElement->offset, shadingNormals[i] );
+			writeNormal( vertex + shadingNormalElement->offset, mesh.shadingNormals[i] );
 		}
 		if( extraElement )
 		{
 			int8_t* extra = reinterpret_cast<int8_t*>( vertex + extraElement->offset );
-			extra[0] = toInt8Norm( writeCurvature ? curvature[i] : 0.0f );
-			extra[1] = toInt8Norm( writeSmoothedCurvature ? smoothedCurvature[i] : 0.0f );
-			extra[2] = toInt8Norm( writeDataTags ? dataTags[i].solid : 0.0f );
-			extra[3] = toInt8Norm( writeDataTags ? dataTags[i].empty : 0.0f );
+			extra[0] = toInt8Norm( writeCurvature ? mesh.curvature[i] : 0.0f );
+			extra[1] = toInt8Norm( writeSmoothedCurvature ? mesh.smoothedCurvature[i] : 0.0f );
+			extra[2] = toInt8Norm( writeDataTags ? mesh.dataTags[i].solid : 0.0f );
+			extra[3] = toInt8Norm( writeDataTags ? mesh.dataTags[i].empty : 0.0f );
 		}
+		vertex += vertexStride;
 	}
 
 	// Packed tangents stay on the stream: the packing is discontinuous, so recompiling the tangent frame elsewhere can
@@ -227,36 +222,36 @@ cmf::MeshLod BaseMeshBuilder::AllocateBuffers(
 	};
 	if( packedTangents && normalElement )
 	{
-		populatePackedTangents( normals, normalElement );
+		populatePackedTangents( mesh.normals, normalElement );
 	}
 	if( packedTangents && shadingNormalElement )
 	{
-		populatePackedTangents( shadingNormals, shadingNormalElement );
+		populatePackedTangents( mesh.shadingNormals, shadingNormalElement );
 	}
 
 	// Allocate index buffer
 	cmf::BufferView ibView;
-	if( positions.size() <= std::numeric_limits<uint16_t>::max() )
+	if( mesh.positions.size() <= std::numeric_limits<uint16_t>::max() )
 	{
 		const uint32_t indexStride = sizeof( uint16_t );
 		ibView = buffers.AllocateBuffer(
 			nullptr,
-			uint32_t( indices.size() * indexStride ),
+			uint32_t( mesh.indices.size() * indexStride ),
 			indexStride );
-		std::copy( indices.begin(), indices.end(), reinterpret_cast<uint16_t*>( buffers.GetData( ibView ) ) );
+		std::copy( mesh.indices.begin(), mesh.indices.end(), reinterpret_cast<uint16_t*>( buffers.GetData( ibView ) ) );
 	}
 	else
 	{
 		const uint32_t indexStride = sizeof( uint32_t );
 		ibView = buffers.AllocateBuffer(
-			indices.data(),
-			uint32_t( indices.size() * indexStride ),
+			mesh.indices.data(),
+			uint32_t( mesh.indices.size() * indexStride ),
 			indexStride );
 	}
 	cmf::MeshLod lod = {};
 	lod.ib = ibView;
 	lod.vb = vbView;
-	cmf::Modify( lod.areas, allocator ).emplace_back( cmf::LodMeshArea{ 0, uint32_t( indices.size() / 3 ) } );
+	cmf::Modify( lod.areas, allocator ).emplace_back( cmf::LodMeshArea{ 0, uint32_t( mesh.indices.size() / 3 ) } );
 	return lod;
 }
 }
