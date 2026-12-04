@@ -3663,7 +3663,8 @@ bool CollectStructConstants( ParserState& state, StageData& stage, ASTNode* node
 			break;
 		}
 
-		constant.dimension = uint8_t( type.width * type.height );
+		// Every matrix is 16, as on DX: the runtime tells matrices from vectors by this alone.
+		constant.dimension = uint8_t( type.IsMatrix() ? 16 : type.width * type.height );
 		constant.elements = (uint32_t)elementCount;
 		constant.isSRGB = false;
 		constant.isAutoregister = false;
