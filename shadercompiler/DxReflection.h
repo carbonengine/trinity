@@ -341,7 +341,8 @@ static bool ProcessReflection( ParserState& parserState, typename Traits::Reflec
 				constant.dimension = 1;
 				break;
 			case D3D_SVC_VECTOR:
-				constant.dimension = uint8_t( varDesc.Size / 4 );
+				// Per element, like Metal: the size of an array covers all its elements.
+				constant.dimension = uint8_t( typeDesc.Columns );
 				break;
 			case D3D_SVC_MATRIX_ROWS:
 			case D3D_SVC_MATRIX_COLUMNS:
