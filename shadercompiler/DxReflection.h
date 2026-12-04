@@ -234,7 +234,14 @@ inline bool FillReflectedConstantDefaultValues( ParserState& parserState, const 
 		return true;
 	}
 
-	stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
+	size_t end = constant.offset + constant.size;
+	if( symbol->type.arrayDimensions > 0 )
+	{
+		// The last element of an array isn't padded, so its size ends inside its register. Store the whole
+		// register, so that reading any element as a full register stays within the default values.
+		end = ( end + 15 ) & ~size_t( 15 );
+	}
+	stage.defaultValues.resize( std::max( stage.defaultValues.size(), end ) );
 	// Each array element starts on a new 16 byte register in a constant buffer.
 	size_t elementStride = ( size_t( symbol->type.width ) * symbol->type.height * 4 + 15 ) & ~size_t( 15 );
 	return WriteConstantInitializer( parserState, initializer, symbol->type, &stage.defaultValues[constant.offset], elementStride );
