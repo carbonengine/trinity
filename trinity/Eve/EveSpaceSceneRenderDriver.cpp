@@ -544,6 +544,8 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 		renderContext.m_esm.PopRenderTarget( 0 );
 	} );
 
+	Tr2Renderer::SetUpscalingContextID( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+
 	PrepareLightManager();
 
 	RenderInfo mainView = {
