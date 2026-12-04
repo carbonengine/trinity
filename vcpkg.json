@@ -19,7 +19,7 @@
     },
     {
       "name": "libsquish",
-      "version>=": "1.15"
+      "version>=": "1.15#14"
     },
     {
       "name": "amd-fidelityfx-cas",
@@ -67,7 +67,7 @@
     },
     {
       "name": "libpng",
-      "version>=": "1.6.37"
+      "version>=": "1.6.47"
     },
     {
       "name": "libjpeg-turbo",
