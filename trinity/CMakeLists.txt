@@ -1452,6 +1452,18 @@ set(_SOURCES
     Utilities/Tr2MaterialBoundsAdjustment.h
     Utilities/Vector3d.h
     Utilities/Vector4d.h
+    Voxels/Builders/BaseMeshBuilder.cpp
+    Voxels/Builders/BaseMeshBuilder.h
+    Voxels/Builders/DualContouringBuilder.cpp
+    Voxels/Builders/DualContouringBuilder.h
+    Voxels/Builders/DualGridBuilder.cpp
+    Voxels/Builders/DualGridBuilder.h
+    Voxels/Builders/SimpleBuilder.cpp
+    Voxels/Builders/SimpleBuilder.h
+    Voxels/Builders/SurfaceNetsBuilder.cpp
+    Voxels/Builders/SurfaceNetsBuilder.h
+    Voxels/Utilities/SparseGrid.cpp
+    Voxels/Utilities/SparseGrid.h
     Voxels/Utilities/Tr2SignedDistanceField.cpp
     Voxels/Utilities/Tr2SignedDistanceField.h
     Voxels/Utilities/Tr2SurfaceCuts.cpp

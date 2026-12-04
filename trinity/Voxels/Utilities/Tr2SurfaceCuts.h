@@ -126,3 +126,17 @@ private:
 
 	std::vector<Cleave> m_cleaves;
 };
+
+
+/**
+ * @brief Applies signed-distance-based surface cut offsets to mesh vertex positions, limits cuts near geometric features, and iteratively reduces cuts to avoid quad flips.
+ * Only smooth vertices are cut: a vertex whose quads spread wider than s_featureCos sits on a real edge is unaffected. 
+ * 
+ * @param surfaceCuts The cuts of the full resolution field, shared by every LOD so their cuts line up.
+ * @param cutParams The cut parameters, which control the depth and spacing of facets and cleaves.
+ * @param positionScale Grid cells per position unit; positions p sit at p * positionScale + ( positionScale - 1 ) / 2 in grid space.
+ * @param positions The mesh vertex positions. Input positions are analyzed and then updated in place with the computed cuts.
+ * @param quads Quad index buffer (4 indices per quad) defining mesh connectivity used for normals, feature detection, and neighborhood traversal.
+ * @param cancel Cancellation flag checked at key stages; if set, the function exits early without further processing.
+ */
+void ApplySurfaceCuts( const Tr2SurfaceCuts& surfaceCuts, const Tr2SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel );
