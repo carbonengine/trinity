@@ -16,6 +16,18 @@ Tr2EffectStageInput::Tr2EffectStageInput() :
 	constantValues[0] = 0;
 }
 
+void Tr2EffectStageInput::ReadConstantValue( uint32_t offset, void* value, size_t size ) const
+{
+	if( offset + size <= m_constantValueSize )
+	{
+		memcpy( value, constantValues + offset, size );
+	}
+	else
+	{
+		memset( value, 0, size );
+	}
+}
+
 Tr2EffectDescription::Tr2EffectDescription() :
 	techniques( "Tr2EffectDescription::techniques" ),
 	annotations( "Tr2EffectDescription::annotations" )

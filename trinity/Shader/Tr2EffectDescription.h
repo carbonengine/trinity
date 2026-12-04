@@ -173,6 +173,10 @@ struct Tr2EffectStageInput
 		INVALID = 0xffFFffFFu
 	};
 
+	// Reads size bytes of default constant values at offset. Default values are only stored up to the last
+	// constant with an initializer, so a value that isn't stored reads as zero.
+	void ReadConstantValue( uint32_t offset, void* value, size_t size ) const;
+
 	// If the stage was loaded from effect file
 	bool m_exists;
 	// Textures used in this stage

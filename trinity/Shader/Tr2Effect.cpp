@@ -118,11 +118,11 @@ BlueStructureDefinition Tr2ShaderOptionStructureDef[] = {
 //   Look at the constant and build an ITriEffectParameter out of it
 // Arguments:
 //   constant - constant being analyzed
-//   constantValues - blob with the default value for the constant
+//   input - stage input with the default value for the constant
 //   adder - callback function that's in charge of actually adding the newly created parameter
 // --------------------------------------------------------------------------------------
 void ConvertEffectConstant( const Tr2EffectConstant& constant,
-							const char* constantValues,
+							const Tr2EffectStageInput& input,
 							std::function<void( ITriEffectParameter* )> adder )
 {
 	if( constant.type != Tr2EffectConstant::FLOAT )
@@ -149,7 +149,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 		{
 			OTr2Matrix4Parameter* p = new OTr2Matrix4Parameter();
 			p->m_name = BlueSharedString( constant.name );
-			p->m_value = *reinterpret_cast<const Matrix*>( constantValues + constant.offset );
+			input.ReadConstantValue( constant.offset, &p->m_value, sizeof( p->m_value ) );
 			adder( p );
 			p->Unlock();
 		}
@@ -158,7 +158,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector2Parameter* newVector2 = new OTr2Vector2Parameter(); // Creates object with 1 lock
 		newVector2->m_name = BlueSharedString( constant.name );
-		newVector2->m_value = *reinterpret_cast<const Vector2*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector2->m_value, sizeof( newVector2->m_value ) );
 		adder( newVector2 );
 		newVector2->Unlock();
 	}
@@ -166,7 +166,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector3Parameter* newVector3 = new OTr2Vector3Parameter(); // Creates object with 1 lock
 		newVector3->m_name = BlueSharedString( constant.name );
-		newVector3->m_value = *reinterpret_cast<const Vector3*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector3->m_value, sizeof( newVector3->m_value ) );
 		adder( newVector3 );
 		newVector3->Unlock();
 	}
@@ -174,7 +174,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector4Parameter* newVector4 = new OTr2Vector4Parameter(); // Creates object with 1 lock
 		newVector4->m_name = BlueSharedString( constant.name );
-		newVector4->m_value = *reinterpret_cast<const Vector4*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector4->m_value, sizeof( newVector4->m_value ) );
 		adder( newVector4 );
 		newVector4->Unlock();
 	}
@@ -182,7 +182,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2FloatParameter* newFloat = new OTr2FloatParameter();
 		newFloat->m_name = BlueSharedString( constant.name );
-		newFloat->m_value = *reinterpret_cast<const float*>( static_cast<const void*>( constantValues + constant.offset ) );
+		input.ReadConstantValue( constant.offset, &newFloat->m_value, sizeof( newFloat->m_value ) );
 		adder( newFloat );
 		newFloat->Unlock(); // Remove the original lock created by 'new'.
 	}
@@ -1012,7 +1012,7 @@ bool Tr2Effect::PopulateParameters()
 						}
 					}
 
-					ConvertEffectConstant( *constant, input.constantValues, paramAdder );
+					ConvertEffectConstant( *constant, input, paramAdder );
 				}
 
 				for( auto sampler = input.resources.begin(); sampler != input.resources.end(); ++sampler )
