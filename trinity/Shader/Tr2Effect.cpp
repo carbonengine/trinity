@@ -1833,6 +1833,10 @@ void Tr2Effect::MapPassParameters(
 		}
 	}
 
+	// Constant buffers are made of whole 16 byte registers: D3D11 refuses any other size, and the buffer is
+	// created from the mirror below, so the mirror has to be the full size too.
+	constantSize = ( constantSize + 15 ) & ~15u;
+
 	unsigned int constantDefaultValueSize = unsigned( stageInputDesc.constantValues.size() );
 	const void* constantDefaultValues = stageInputDesc.constantValues.data();
 
