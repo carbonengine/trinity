@@ -2,13 +2,15 @@
 
 #pragma once
 
-#include "Tr2SignedDistanceField.h"
+#include "SignedDistanceField.h"
 
+namespace voxelUtils
+{
 
 /**
- * @brief Parameters of the surface cuts (Tr2SurfaceCuts). Lengths are in grid cells.
+ * @brief Parameters of the surface cuts (SurfaceCuts). Lengths are in grid cells.
  */
-struct Tr2SurfaceCutParams
+struct SurfaceCutParams
 {
 	uint32_t seed = 0; // seeds facet and cleave placement, so a shape cuts the same way on every build
 	float facetSpacing = 3.f; // one facet seed per cube of this size
@@ -51,7 +53,7 @@ struct Tr2SurfaceCutParams
  *
  * Facet planes are built lazily on first use, so an instance must not be shared between threads.
  */
-class Tr2SurfaceCuts
+class SurfaceCuts
 {
 public:
 	/**
@@ -59,7 +61,7 @@ public:
 	 * @param dimensions Dimensions of the field's grid.
 	 * @param params Cut parameters.
 	 */
-	Tr2SurfaceCuts( const Tr2SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const Tr2SurfaceCutParams& params );
+	SurfaceCuts( const SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const SurfaceCutParams& params );
 
 	/**
 	 * @brief Offset moving a surface point onto the plane that cuts it deepest, or zero where nothing cuts it.
@@ -89,14 +91,15 @@ private:
 
 	float GetFacetCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const;
 	float GetCleaveCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const;
+	bool GetSeedIndex( const Int3& cell, size_t& index ) const;
 	const Facet* GetFacet( const Int3& cell ) const;
 	std::optional<Facet> CreateFacet( const Int3& cell ) const;
 	std::vector<Cleave> CreateCleaves() const;
 	std::optional<Vector3> FindAnchor( const Vector3& direction ) const;
 	std::optional<Vector3> GetSurfaceNormal( const Vector3& point ) const;
 
-	const Tr2SignedDistanceField& m_field;
-	const Tr2SurfaceCutParams m_params;
+	const SignedDistanceField& m_field;
+	const SurfaceCutParams m_params;
 	Vector3 m_center; // grid center, where the cleave anchor search starts
 	float m_searchRadius; // grid half diagonal, how far the cleave anchor search runs
 
@@ -112,5 +115,32 @@ private:
 	mutable std::vector<FacetState> m_facetStates;
 	mutable std::vector<Facet> m_facets;
 
+	// For each octant of each seed cell, the facets of the cell's 27 cell ring that reach into the octant, gathered on first
+	// use into a run of m_ringFacets. A point tests only those few, stored together, instead of walking the ring
+	static constexpr uint32_t s_unbuiltRing = ~0u;
+	struct FacetRing
+	{
+		uint32_t begin = 0;
+		uint32_t count = s_unbuiltRing;
+	};
+	mutable std::vector<FacetRing> m_facetRings;
+	mutable std::vector<Facet> m_ringFacets;
+
 	std::vector<Cleave> m_cleaves;
 };
+
+
+/**
+ * @brief Applies signed-distance-based surface cut offsets to mesh vertex positions, limits cuts near geometric features, and iteratively reduces cuts to avoid quad flips.
+ * Only smooth vertices are cut: a vertex whose quads spread wider than s_featureCos sits on a real edge is unaffected. 
+ * 
+ * @param surfaceCuts The cuts of the full resolution field, shared by every LOD so their cuts line up.
+ * @param cutParams The cut parameters, which control the depth and spacing of facets and cleaves.
+ * @param positionScale Grid cells per position unit; positions p sit at p * positionScale + ( positionScale - 1 ) / 2 in grid space.
+ * @param positions The mesh vertex positions. Input positions are analyzed and then updated in place with the computed cuts.
+ * @param quads Quad index buffer (4 indices per quad) defining mesh connectivity used for normals, feature detection, and neighborhood traversal.
+ * @param cancel Cancellation flag checked at key stages; if set, the function exits early without further processing.
+ */
+void ApplySurfaceCuts( const SurfaceCuts& surfaceCuts, const SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel );
+
+}

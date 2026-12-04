@@ -2,14 +2,16 @@
 
 #pragma once
 
-#include "Tr2VoxelData.h"
+#include "../Tr2VoxelData.h"
 
+namespace voxelUtils
+{
 
 /**
  * @brief Signed distance field representation of a voxel grid. Provides methods to compute and access the signed distance values at each voxel cell.
  * The field is constructed from either a supplied SDF channel or computed from the occupancy channel of the voxel data.
  */
-class Tr2SignedDistanceField
+class SignedDistanceField
 {
 public:
 	/**
@@ -33,14 +35,14 @@ public:
 	 * @param transform The linear transform to apply to the SDF values.
 	 * @param cancel An atomic flag to signal cancellation of the operation.
 	 */
-	Tr2SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& sdf, const LinearTransform& transform, const std::atomic<bool>& cancel );
+	SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& sdf, const LinearTransform& transform, const std::atomic<bool>& cancel );
 
 	/**
 	 * @brief Constructs a signed distance field from the supplied occupancy channel.
 	 * @param occupancy The occupancy channel snapshot to construct the field from.
 	 * @param cancel An atomic flag to signal cancellation of the operation.
 	 */
-	Tr2SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& occupancy, const std::atomic<bool>& cancel );
+	SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& occupancy, const std::atomic<bool>& cancel );
 
 	/**
 	 * @brief Indicates whether the current object is in a valid state. The SDF may be invalid if the input channels were not of the expected type.
@@ -90,14 +92,14 @@ public:
 	 * @param other The other signed distance field to compare with.
 	 * @return true if the field was modified; otherwise, false.
 	 */
-	bool Min( const Tr2SignedDistanceField& other );
+	bool Min( const SignedDistanceField& other );
 
 	/**
 	 * @brief Updates the current field to be the maximum of itself and another field. The other field must have the same dimensions as the current field.
 	 * @param other The other signed distance field to compare with.
 	 * @return true if the field was modified; otherwise, false.
 	 */
-	bool Max( const Tr2SignedDistanceField& other );
+	bool Max( const SignedDistanceField& other );
 
 	/**
 	 * @brief Gets the dimensions of the signed distance field grid.
@@ -144,3 +146,4 @@ private:
 	std::vector<float> CreateFieldFromOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const;
 	void BlurSdf( std::vector<float>& sdf, float alpha ) const;
 };
+}
