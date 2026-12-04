@@ -24,6 +24,7 @@ const Vector3 unitCube[8] = {
 
 using namespace Tr2RenderContextEnum;
 Tr2ShadowMap::Tr2ShadowMap( IRoot* lockobj ) :
+	m_perSplitData{},
 	m_size( SHADOW_MAP_SIZE ),
 	m_height( 2 ),
 	m_width( 8 ),
@@ -36,6 +37,7 @@ Tr2ShadowMap::Tr2ShadowMap( IRoot* lockobj ) :
 	m_lastFarClip( 0.0f ),
 	m_shadowSplitMode( Tr2ShadowMap::ShadowSplitMode::STATIC )
 {
+	m_perSplitData.SplitInfo.x = float( m_splitCount );
 	m_shadowEffect.CreateInstance();
 	m_shadowEffect->SetEffectPathName( "res:/graphics/effect/managed/space/system/ShadowDepth.fx" );
 	m_shadowEffect->SetParameter( BlueSharedString( "EveSpaceSceneCascadedShadowMap" ), Tr2TextureAL{} );
@@ -87,6 +89,13 @@ bool Tr2ShadowMap::OnModified( Be::Var* value )
 			m_lastNearClip = 0.0f;
 			m_lastFarClip = 0.0f;
 		}
+	}
+	if( IsMatch( value, m_splitCount ) )
+	{
+		m_splitCount = std::min<unsigned int>( std::max<unsigned int>( m_splitCount, 1u ), SHADOW_FRUSTUM_COUNT );
+		// dynamic split distances depend on the split count
+		m_lastNearClip = 0.0f;
+		m_lastFarClip = 0.0f;
 	}
 	m_perSplitData.SplitInfo.x = float( m_splitCount );
 	return true;
@@ -214,6 +223,19 @@ ShadowMap::SplitSetup Tr2ShadowMap::SetupShadowSplit( int splitIndex, Matrix inv
 
 	// 4th element of shadowMatrix is always the same
 	m_perSplitData.ShadowMatrixVal[splitIndex] = Transpose( splitSetup.lightViewProjection );
+
+	// The shader always walks all SHADOW_FRUSTUM_COUNT slots and takes the last slot's zFar as
+	// the shadow range, so slots past the split count repeat the last split. Selection then
+	// stops at the real last split and its edge fade still applies.
+	if( static_cast<unsigned int>( splitIndex ) + 1 == m_splitCount )
+	{
+		for( unsigned int unused = m_splitCount; unused < SHADOW_FRUSTUM_COUNT; ++unused )
+		{
+			m_perSplitData.ShadowMapValues[unused / 4][unused % 4] = zFar;
+			m_perSplitData.CascadeRanges[unused] = m_perSplitData.CascadeRanges[splitIndex];
+			m_perSplitData.ShadowMatrixVal[unused] = m_perSplitData.ShadowMatrixVal[splitIndex];
+		}
+	}
 
 	// create shadow frustum out from lightView, aabb.min, aabb.max
 	TriFrustumOrtho shadowFrustum;
