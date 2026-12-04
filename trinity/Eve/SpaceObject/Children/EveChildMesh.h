@@ -299,8 +299,19 @@ protected:
 
 	ITr2AudGeometryPtr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
+	// One per instance transform, in the same order
+	std::vector<EveAudioOccluder> m_audioInstanceOccluders;
+	Matrix m_audioInstancesRegisteredTransform = IdentityMatrix();
+	Matrix m_audioInstancesPlacedTransform = IdentityMatrix();
+	uint64_t m_audioInstancesGeometryId = 0;
+	float m_audioInstancesMinSize = 0.0f;
+	bool m_audioInstancesDirty = true;
 
+	// An instanced mesh gets one occluder per affine instance transform and none without instances. Its occluders are
+	// only updated when the child, instances, geometry or size limit changed, and retried until carbon-audio loads.
 	void UpdateAudioGeometry( bool allowAudioGeometry );
+	// Moves the occluders with the child. New instance transforms are registered by UpdateAudioGeometry().
+	void UpdateAudioGeometryTransforms();
 	void UnregisterAudioGeometry();
 
 	void UpdateRtMesh();

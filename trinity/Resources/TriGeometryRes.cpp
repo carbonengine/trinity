@@ -2322,6 +2322,11 @@ static std::unique_ptr<AudioGeometryResData> ExtractAudioGeometry( Tr2CmfContent
 	Tr2AudGeometryData& data = audioGeometry->m_data;
 
 	const cmf::AudioOcclusionMesh& occlusionMesh = cmfMesh.audioOcclusionMesh;
+	if( occlusionMesh.vertices.empty() && occlusionMesh.indices.empty() && occlusionMesh.bounds.IsInitialized() )
+	{
+		return nullptr;
+	}
+
 	if( !occlusionMesh.vertices.empty() && !occlusionMesh.indices.empty() )
 	{
 		data.m_vertices.assign( occlusionMesh.vertices.begin(), occlusionMesh.vertices.end() );
