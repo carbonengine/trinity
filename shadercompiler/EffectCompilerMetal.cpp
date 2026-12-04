@@ -3668,15 +3668,12 @@ bool CollectStructConstants( ParserState& state, StageData& stage, ASTNode* node
 		constant.isSRGB = false;
 		constant.isAutoregister = false;
 
-		stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
-
-		// Init with zeroes.
-		memset( &stage.defaultValues[constant.offset], 0, constant.size );
-
 		// Has default value?
 		ASTNode* defaultValueNode = childNode->GetChildOrNull( 1 );
 		if( defaultValueNode )
 		{
+			// Only stored up to the last constant with an initializer: resize fills anything before it with zeros.
+			stage.defaultValues.resize( std::max( stage.defaultValues.size(), size_t( constant.offset + constant.size ) ) );
 			if( !WriteConstantInitializer( state, defaultValueNode, type, stage.defaultValues.data() + constant.offset, size / elementCount ) )
 			{
 				return false;
