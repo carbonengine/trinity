@@ -555,7 +555,7 @@ protected:
 					++lod;
 					break;
 				}
-				tessellation /= 2;
+				tessellation -= 1;
 			}
 			if( lod == m_outputSettings.lodLevels )
 			{
