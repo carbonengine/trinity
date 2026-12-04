@@ -1,7 +1,7 @@
 // Copyright © 2026 CCP ehf.
 
 #include "StdAfx.h"
-#include "Tr2SurfaceCuts.h"
+#include "SurfaceCuts.h"
 #include "VoxelGeometryHelpers.h"
 #include <queue>
 
@@ -212,7 +212,7 @@ std::vector<float> GetFeatureDistances( const std::vector<Vector3>& positions, c
  * @param featureDistance Per vertex, its distance in grid cells to the nearest feature (GetFeatureDistances).
  * @return Per vertex, its full cut in position units; zero for features.
  */
-std::vector<Vector3> GetCuts( const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::vector<Vector3>& positions, const std::vector<Vector3>& facing, const std::vector<uint8_t>& feature, const std::vector<float>& featureDistance )
+std::vector<Vector3> GetCuts( const voxelUtils::SurfaceCuts& surfaceCuts, float positionScale, const std::vector<Vector3>& positions, const std::vector<Vector3>& facing, const std::vector<uint8_t>& feature, const std::vector<float>& featureDistance )
 {
 	const size_t vertexCount = positions.size();
 	const float gridOffset = ( positionScale - 1.f ) * 0.5f;
@@ -332,7 +332,10 @@ void PlaceCuts( const std::vector<uint32_t>& quads, const std::vector<Vector3>& 
 }
 
 
-Tr2SurfaceCuts::Tr2SurfaceCuts( const Tr2SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const Tr2SurfaceCutParams& params ) :
+namespace voxelUtils
+{
+
+SurfaceCuts::SurfaceCuts( const SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const SurfaceCutParams& params ) :
 	m_field( field ),
 	m_params( params ),
 	m_center( ( float( dimensions.width ) - 1.f ) * 0.5f, ( float( dimensions.height ) - 1.f ) * 0.5f, ( float( dimensions.depth ) - 1.f ) * 0.5f ),
@@ -360,7 +363,7 @@ Tr2SurfaceCuts::Tr2SurfaceCuts( const Tr2SignedDistanceField& field, const Tr2Vo
 	}
 }
 
-Vector3 Tr2SurfaceCuts::GetCut( const Vector3& point, const Vector3& facing ) const
+Vector3 SurfaceCuts::GetCut( const Vector3& point, const Vector3& facing ) const
 {
 	Vector3 facetNormal;
 	Vector3 cleaveNormal;
@@ -373,7 +376,7 @@ Vector3 Tr2SurfaceCuts::GetCut( const Vector3& point, const Vector3& facing ) co
 	return facetCut >= cleaveCut ? facetNormal * -facetCut : cleaveNormal * -cleaveCut;
 }
 
-float Tr2SurfaceCuts::GetFacetCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const
+float SurfaceCuts::GetFacetCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const
 {
 	const float spacing = m_params.facetSpacing;
 	const Vector3 scaled = point / spacing;
@@ -484,7 +487,7 @@ float Tr2SurfaceCuts::GetFacetCut( const Vector3& point, const Vector3& facing, 
 	return std::min( best, m_params.facetMaxCut );
 }
 
-float Tr2SurfaceCuts::GetCleaveCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const
+float SurfaceCuts::GetCleaveCut( const Vector3& point, const Vector3& facing, Vector3& normal ) const
 {
 	float best = 0.f;
 	for( const auto& cleave : m_cleaves )
@@ -509,7 +512,7 @@ float Tr2SurfaceCuts::GetCleaveCut( const Vector3& point, const Vector3& facing,
 	return std::min( best, m_params.cleaveDepth );
 }
 
-bool Tr2SurfaceCuts::GetSeedIndex( const Int3& cell, size_t& index ) const
+bool SurfaceCuts::GetSeedIndex( const Int3& cell, size_t& index ) const
 {
 	index = 0;
 	size_t stride = 1;
@@ -526,7 +529,7 @@ bool Tr2SurfaceCuts::GetSeedIndex( const Int3& cell, size_t& index ) const
 	return true;
 }
 
-const Tr2SurfaceCuts::Facet* Tr2SurfaceCuts::GetFacet( const Int3& cell ) const
+const SurfaceCuts::Facet* SurfaceCuts::GetFacet( const Int3& cell ) const
 {
 	size_t index;
 	if( !GetSeedIndex( cell, index ) )
@@ -545,7 +548,7 @@ const Tr2SurfaceCuts::Facet* Tr2SurfaceCuts::GetFacet( const Int3& cell ) const
 	return m_facetStates[index] == FacetState::Built ? &m_facets[index] : nullptr;
 }
 
-std::optional<Tr2SurfaceCuts::Facet> Tr2SurfaceCuts::CreateFacet( const Int3& cell ) const
+std::optional<SurfaceCuts::Facet> SurfaceCuts::CreateFacet( const Int3& cell ) const
 {
 	const float spacing = m_params.facetSpacing;
 	const uint32_t salt = m_params.seed & 0x7fffffff;
@@ -596,7 +599,7 @@ std::optional<Tr2SurfaceCuts::Facet> Tr2SurfaceCuts::CreateFacet( const Int3& ce
 	return Facet{ seed, normal, Dot( normal, surface ) - depth };
 }
 
-std::vector<Tr2SurfaceCuts::Cleave> Tr2SurfaceCuts::CreateCleaves() const
+std::vector<SurfaceCuts::Cleave> SurfaceCuts::CreateCleaves() const
 {
 	const uint32_t salt = ( m_params.seed & 0x7fffffff ) + s_cleaveSalt;
 	auto hash = [&]( uint32_t i, uint32_t offset ) {
@@ -630,7 +633,7 @@ std::vector<Tr2SurfaceCuts::Cleave> Tr2SurfaceCuts::CreateCleaves() const
 	return cleaves;
 }
 
-std::optional<Vector3> Tr2SurfaceCuts::FindAnchor( const Vector3& direction ) const
+std::optional<Vector3> SurfaceCuts::FindAnchor( const Vector3& direction ) const
 {
 	// The outermost solid to empty crossing on the ray from the grid center
 	std::optional<float> lastSolid;
@@ -662,7 +665,7 @@ std::optional<Vector3> Tr2SurfaceCuts::FindAnchor( const Vector3& direction ) co
 	return m_center + direction * ( 0.5f * ( lo + hi ) );
 }
 
-std::optional<Vector3> Tr2SurfaceCuts::GetSurfaceNormal( const Vector3& point ) const
+std::optional<Vector3> SurfaceCuts::GetSurfaceNormal( const Vector3& point ) const
 {
 	const Vector3 gradient = m_field.SampleGradient( point );
 	const float length = Length( gradient );
@@ -674,7 +677,7 @@ std::optional<Vector3> Tr2SurfaceCuts::GetSurfaceNormal( const Vector3& point ) 
 }
 
 
-void ApplySurfaceCuts( const Tr2SurfaceCuts& surfaceCuts, const Tr2SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel )
+void ApplySurfaceCuts( const SurfaceCuts& surfaceCuts, const SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	if( !cutParams.IsEnabled() || quads.empty() )
@@ -705,4 +708,6 @@ void ApplySurfaceCuts( const Tr2SurfaceCuts& surfaceCuts, const Tr2SurfaceCutPar
 		return;
 	}
 	PlaceCuts( quads, quadNormals, cuts, positions );
+}
+
 }

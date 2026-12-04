@@ -34,7 +34,7 @@ constexpr SparseGrid::Int3 GetCornerOffset( int32_t corner )
 }
 }
 
-SparseGrid::SparseGrid( const Tr2SignedDistanceField& field, int32_t scale_, bool withGradients, const std::atomic<bool>& cancel ) :
+SparseGrid::SparseGrid( const SignedDistanceField& field, int32_t scale_, bool withGradients, const std::atomic<bool>& cancel ) :
 	m_brickDims( { int32_t( field.GetDimensions().width ), int32_t( field.GetDimensions().height ), int32_t( field.GetDimensions().depth ) } ),
 	m_scale( scale_ ),
 	m_latticeDims( { m_brickDims[0] * scale_, m_brickDims[1] * scale_, m_brickDims[2] * scale_ } ),
@@ -93,7 +93,7 @@ SparseGrid::SparseGrid( const Tr2SignedDistanceField& field, int32_t scale_, boo
 	}
 }
 
-std::vector<uint8_t> SparseGrid::ClassifyBricks( const Tr2SignedDistanceField& field )
+std::vector<uint8_t> SparseGrid::ClassifyBricks( const SignedDistanceField& field )
 {
 	// Sample occupancy over -1..m_brickDims + 1 per axis, the corners of every brick including the ring
 	const std::array<size_t, 3> strides = { 1, size_t( m_brickDims[0] + 3 ), size_t( m_brickDims[0] + 3 ) * size_t( m_brickDims[1] + 3 ) };
@@ -169,7 +169,7 @@ void SparseGrid::AssignSlots( const std::vector<uint8_t>& band )
 	m_cellField.assign( cellCount, std::numeric_limits<float>::quiet_NaN() );
 }
 
-void SparseGrid::FillSlot( const Tr2SignedDistanceField& field, const Int3& brick, uint32_t slot, const std::vector<float>& weights )
+void SparseGrid::FillSlot( const SignedDistanceField& field, const Int3& brick, uint32_t slot, const std::vector<float>& weights )
 {
 	const auto [bx, by, bz] = brick;
 	const float s000 = field.GetValue( bx, by, bz );
@@ -212,7 +212,7 @@ void SparseGrid::FillSlot( const Tr2SignedDistanceField& field, const Int3& bric
 	m_slotUniform[slot] = anySolid == allSolid ? 1 : 0;
 }
 
-void SparseGrid::CacheCornerGradients( const Tr2SignedDistanceField& field, const Int3& brick, std::vector<uint8_t>& cached )
+void SparseGrid::CacheCornerGradients( const SignedDistanceField& field, const Int3& brick, std::vector<uint8_t>& cached )
 {
 	for( int32_t corner = 0; corner < 8; ++corner )
 	{

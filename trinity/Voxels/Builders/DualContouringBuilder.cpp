@@ -24,7 +24,7 @@ constexpr int s_flatPowerIterations = 2; // power iterations for the dominant ei
  * @param cell The integer cell coordinates used as the gradient sample position.
  * @return The gradient vector at the requested position, obtained either directly or via scaled sampling.
  */
-Vector3 GetGradient( const voxelUtils::SparseGrid& grid, const voxelUtils::SparseGrid::BlockAxes& axes, int32_t corner, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& cell )
+Vector3 GetGradient( const voxelUtils::SparseGrid& grid, const voxelUtils::SparseGrid::BlockAxes& axes, int32_t corner, const voxelUtils::SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& cell )
 {
 	if( grid.m_scale == 1 )
 	{
@@ -188,7 +188,7 @@ void SolveQef( Mat3& ata, const Vector3& atb, Vector3& offset )
 namespace voxelUtils
 {
 
-DualContouringBuilder::DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+DualContouringBuilder::DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams ) :
 	DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, tessellation, relaxIterations, cutParams )
 {
 }
@@ -209,7 +209,7 @@ DualContouringBuilder::GeneratedMesh DualContouringBuilder::CreateBuffers( cmf::
  * @param scale Grid-to-output scale factor used to map block-local coordinates to final position.
  * @return A Vector3 position of the block's dual vertex in scaled coordinates, constrained to remain within the block interior margin.
  */
-Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block )
+Vector3 DualContouringBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block )
 {
 	// Minimiser of the quadric error sum( ( n_i . ( x - p_i ) )^2 ) over the sign crossings p_i on the block's 12 edges with
 	// unit SDF gradients n_i. Solved about the crossings' mass point with a truncated pseudo-inverse, so flat and edge-like

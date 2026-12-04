@@ -2,13 +2,15 @@
 
 #pragma once
 
-#include "Tr2SignedDistanceField.h"
+#include "SignedDistanceField.h"
 
+namespace voxelUtils
+{
 
 /**
- * @brief Parameters of the surface cuts (Tr2SurfaceCuts). Lengths are in grid cells.
+ * @brief Parameters of the surface cuts (SurfaceCuts). Lengths are in grid cells.
  */
-struct Tr2SurfaceCutParams
+struct SurfaceCutParams
 {
 	uint32_t seed = 0; // seeds facet and cleave placement, so a shape cuts the same way on every build
 	float facetSpacing = 3.f; // one facet seed per cube of this size
@@ -51,7 +53,7 @@ struct Tr2SurfaceCutParams
  *
  * Facet planes are built lazily on first use, so an instance must not be shared between threads.
  */
-class Tr2SurfaceCuts
+class SurfaceCuts
 {
 public:
 	/**
@@ -59,7 +61,7 @@ public:
 	 * @param dimensions Dimensions of the field's grid.
 	 * @param params Cut parameters.
 	 */
-	Tr2SurfaceCuts( const Tr2SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const Tr2SurfaceCutParams& params );
+	SurfaceCuts( const SignedDistanceField& field, const Tr2VoxelData::Dimensions& dimensions, const SurfaceCutParams& params );
 
 	/**
 	 * @brief Offset moving a surface point onto the plane that cuts it deepest, or zero where nothing cuts it.
@@ -96,8 +98,8 @@ private:
 	std::optional<Vector3> FindAnchor( const Vector3& direction ) const;
 	std::optional<Vector3> GetSurfaceNormal( const Vector3& point ) const;
 
-	const Tr2SignedDistanceField& m_field;
-	const Tr2SurfaceCutParams m_params;
+	const SignedDistanceField& m_field;
+	const SurfaceCutParams m_params;
 	Vector3 m_center; // grid center, where the cleave anchor search starts
 	float m_searchRadius; // grid half diagonal, how far the cleave anchor search runs
 
@@ -139,4 +141,6 @@ private:
  * @param quads Quad index buffer (4 indices per quad) defining mesh connectivity used for normals, feature detection, and neighborhood traversal.
  * @param cancel Cancellation flag checked at key stages; if set, the function exits early without further processing.
  */
-void ApplySurfaceCuts( const Tr2SurfaceCuts& surfaceCuts, const Tr2SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel );
+void ApplySurfaceCuts( const SurfaceCuts& surfaceCuts, const SurfaceCutParams& cutParams, float positionScale, std::vector<Vector3>& positions, const std::vector<uint32_t>& quads, const std::atomic<bool>& cancel );
+
+}

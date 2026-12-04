@@ -3,7 +3,7 @@
 #pragma once
 
 #include "../Tr2VoxelData.h"
-#include "../Utilities/Tr2SignedDistanceField.h"
+#include "../Utilities/SignedDistanceField.h"
 #include "../../Resources/Tr2ProceduralGeometryProvider.h"
 #include "../../EnumFilter.h"
 
@@ -45,7 +45,7 @@ public:
 		// SDF shape channel, optional; if not present, occupancy channel is used for shape
 		Tr2VoxelData::PayloadSnapshot shape;
 		// Transform to apply to the shape channel's SDF values, allowing for scaling and offsetting of the SDF values.
-		Tr2SignedDistanceField::LinearTransform shapeTransform;
+		SignedDistanceField::LinearTransform shapeTransform;
 		// Occupancy channel, optional; if not present, shape channel is used for shape
 		Tr2VoxelData::PayloadSnapshot occupancy;
 		// Data tag channel, optional; if not present, data tags are not generated
@@ -109,9 +109,9 @@ protected:
 	 * The signed distance field is created from the explicit shape channel, or from the occupancy channel, or from a combination of both, 
 	 * depending on which channels are available. If both channels are available, the resulting signed distance field is an intersection of the two.
 	 * @param cancel A cancellation flag checked by signed-distance-field construction routines to allow early termination.
-	 * @return A reference to the internally stored `Tr2SignedDistanceField` instance.
+	 * @return A reference to the internally stored `SignedDistanceField` instance.
 	 */
-	Tr2SignedDistanceField& GetSignedDistanceField( const std::atomic<bool>& cancel );
+	SignedDistanceField& GetSignedDistanceField( const std::atomic<bool>& cancel );
 
 	/**
 	 * @brief Result type of the `CreateBuffers` method, containing vertex and index buffer views, vertex declaration, and the bounds of the generated vertices.
@@ -155,7 +155,7 @@ protected:
 	const InputSettings m_inputSettings;
 	const OutputSettings m_outputSettings;
 	const Tr2VoxelData::Dimensions m_dimensions;
-	std::unique_ptr<Tr2SignedDistanceField> m_signedDistanceField;
+	std::unique_ptr<SignedDistanceField> m_signedDistanceField;
 };
 
 }

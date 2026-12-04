@@ -4,7 +4,7 @@
 
 #include "../Resources/Tr2ProceduralGeometryProvider.h"
 #include "Tr2VoxelData.h"
-#include "Utilities/Tr2SignedDistanceField.h"
+#include "Utilities/SignedDistanceField.h"
 #include "../EnumFilter.h"
 #include "Builders/BaseMeshBuilder.h"
 
@@ -126,7 +126,7 @@ private:
 
 	Tr2VoxelDataPtr m_voxelData;
 	int32_t m_shapeChannelIndex = 0;
-	Tr2SignedDistanceField::LinearTransform m_shapeTransform;
+	voxelUtils::SignedDistanceField::LinearTransform m_shapeTransform;
 	int32_t m_occupancyChannelIndex = -1;
 	int32_t m_dataTagChannelIndex = -1;
 	uint32_t m_subdivision = 1;

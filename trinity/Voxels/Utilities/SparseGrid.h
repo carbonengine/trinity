@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Tr2SignedDistanceField.h"
+#include "SignedDistanceField.h"
 
 namespace voxelUtils
 {
@@ -68,7 +68,7 @@ struct SparseGrid
 	 * Ignored at scale 1.
 	 * @param cancel Cancellation flag; when set, construction stops early and leaves the grid incomplete.
 	 */
-	SparseGrid( const Tr2SignedDistanceField& field, int32_t scale, bool withGradients, const std::atomic<bool>& cancel );
+	SparseGrid( const SignedDistanceField& field, int32_t scale, bool withGradients, const std::atomic<bool>& cancel );
 
 	/**
 	 * @brief The brick coordinate holding a lattice cell coordinate along one axis (floor division by scale), valid from -scale up.
@@ -164,7 +164,7 @@ private:
 	 * @brief Sets m_brickSolid for every brick from its corner samples.
 	 * @return Per brick (indexed by GetBrickIndex), 1 when its corner samples have mixed signs.
 	 */
-	std::vector<uint8_t> ClassifyBricks( const Tr2SignedDistanceField& field );
+	std::vector<uint8_t> ClassifyBricks( const SignedDistanceField& field );
 
 	/**
 	 * @brief Grows a per-brick mask by one brick in every direction, diagonals included (Chebyshev-1 dilation).
@@ -182,14 +182,14 @@ private:
 	 * @param brick The brick coordinate, 0..m_brickDims-1 per axis.
 	 * @param weights GetLerpWeight per local offset.
 	 */
-	void FillSlot( const Tr2SignedDistanceField& field, const Int3& brick, uint32_t slot, const std::vector<float>& weights );
+	void FillSlot( const SignedDistanceField& field, const Int3& brick, uint32_t slot, const std::vector<float>& weights );
 
 	/**
 	 * @brief Caches the field gradients of a brick's corner samples, skipping samples already cached.
 	 * @param brick The brick coordinate, 0..m_brickDims-1 per axis.
 	 * @param cached Per sample, 1 once its gradient is in m_sampleGradients.
 	 */
-	void CacheCornerGradients( const Tr2SignedDistanceField& field, const Int3& brick, std::vector<uint8_t>& cached );
+	void CacheCornerGradients( const SignedDistanceField& field, const Int3& brick, std::vector<uint8_t>& cached );
 };
 
 }

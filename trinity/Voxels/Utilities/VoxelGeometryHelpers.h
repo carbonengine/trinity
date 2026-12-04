@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include "Tr2SignedDistanceField.h"
+#include "SignedDistanceField.h"
 
 namespace voxelUtils
 {

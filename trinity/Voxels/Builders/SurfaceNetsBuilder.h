@@ -3,7 +3,7 @@
 #pragma once
 
 #include "DualGridBuilder.h"
-#include "../Utilities/Tr2SurfaceCuts.h"
+#include "../Utilities/SurfaceCuts.h"
 #include "../Utilities/SparseGrid.h"
 
 namespace voxelUtils
@@ -14,7 +14,7 @@ namespace voxelUtils
 class SurfaceNetsBuilder : public DualGridBuilder
 {
 public:
-	SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams );
+	SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams );
 
 protected:
 	GeneratedMesh CreateBuffers( cmf::MemoryAllocator& allocator, cmf::BufferManager& buffers, const std::atomic<bool>& cancel ) override;
@@ -29,7 +29,7 @@ private:
 	 * @param block The coordinates of the block.
 	 * @return The position of the new vertex.
 	 */
-	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block );
+	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const SignedDistanceField& sdf, const Int3& block );
 };
 
 }

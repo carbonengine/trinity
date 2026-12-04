@@ -57,7 +57,7 @@ voxelUtils::DualGridBuilder::Int3 DimensionsToInt3( const Tr2VoxelData::Dimensio
 namespace voxelUtils
 {
 
-DualGridBuilder::DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+DualGridBuilder::DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams ) :
 	BaseMeshBuilder( std::move( inputSettings ), outputSettings ),
 	m_subdivision( subdivision ),
 	m_tessellation( tessellation ),
@@ -231,7 +231,7 @@ float DualGridBuilder::GetDataTag( const Int3& cell, int32_t scale, int32_t fiel
 	return float( std::max( float( value ) / float( std::numeric_limits<int8_t>::max() ), -1.0f ) );
 }
 
-DualGridBuilder::TriangleMesh DualGridBuilder::CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel )
+DualGridBuilder::TriangleMesh DualGridBuilder::CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel )
 {
 	const bool sampleDataTags = m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && m_inputSettings.HasDataTagChannel();
 	if( m_outputSettings.components.HasBit( GeometryComponents::DataTags ) && !sampleDataTags )

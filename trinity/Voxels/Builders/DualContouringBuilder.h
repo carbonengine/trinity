@@ -13,7 +13,7 @@ namespace voxelUtils
 class DualContouringBuilder : public DualGridBuilder
 {
 public:
-	DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams );
+	DualContouringBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams );
 
 protected:
 	GeneratedMesh CreateBuffers( cmf::MemoryAllocator& allocator, cmf::BufferManager& buffers, const std::atomic<bool>& cancel ) override;
@@ -27,7 +27,7 @@ private:
 	 * @param block Integer block coordinate (minimum cell corner) where the dual vertex is generated.
 	 * @return A Vector3 position of the block's dual vertex in scaled coordinates, constrained to remain within the block interior margin.
 	 */
-	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block );
+	static Vector3 GetDualVertex( const voxelUtils::SparseGrid& grid, const SignedDistanceField& field, const voxelUtils::DualGridBuilder::Int3& block );
 };
 
 }

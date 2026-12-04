@@ -6,7 +6,7 @@
 namespace voxelUtils
 {
 
-SurfaceNetsBuilder::SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams ) :
+SurfaceNetsBuilder::SurfaceNetsBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams ) :
 	DualGridBuilder( std::move( inputSettings ), outputSettings, subdivision, tessellation, relaxIterations, cutParams )
 {
 }
@@ -18,7 +18,7 @@ SurfaceNetsBuilder::GeneratedMesh SurfaceNetsBuilder::CreateBuffers( cmf::Memory
 	return CreateBuffersImpl( GetDualVertex, false, allocator, buffers, cancel );
 }
 
-Vector3 SurfaceNetsBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const Tr2SignedDistanceField&, const Int3& block )
+Vector3 SurfaceNetsBuilder::GetDualVertex( const voxelUtils::SparseGrid& grid, const SignedDistanceField&, const Int3& block )
 {
 	const voxelUtils::SparseGrid::BlockCells cells = grid.GetBlock( block );
 	Vector3 sum = { 0.0, 0.0, 0.0 };

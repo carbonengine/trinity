@@ -50,7 +50,7 @@ BlueStdResult Tr2VoxelGeometry::Create( Be::Optional<Tr2VoxelData*> voxelData, B
 			{
 				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Invalid shape channel index" );
 			}
-			if( !Tr2SignedDistanceField::IsValidSdfChannelType( voxelData.GetValue()->GetPayloadType( shapeChannel ) ) )
+			if( !voxelUtils::SignedDistanceField::IsValidSdfChannelType( voxelData.GetValue()->GetPayloadType( shapeChannel ) ) )
 			{
 				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Not supported shape channel type" );
 			}
@@ -62,7 +62,7 @@ BlueStdResult Tr2VoxelGeometry::Create( Be::Optional<Tr2VoxelData*> voxelData, B
 			{
 				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Invalid occupancy channel index" );
 			}
-			if( !Tr2SignedDistanceField::IsValidOccupancyChannelType( voxelData.GetValue()->GetPayloadType( occupancyChannel ) ) )
+			if( !voxelUtils::SignedDistanceField::IsValidOccupancyChannelType( voxelData.GetValue()->GetPayloadType( occupancyChannel ) ) )
 			{
 				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Not supported occupancy channel type" );
 			}
@@ -410,12 +410,12 @@ std::unique_ptr<Tr2ProceduralGeometryBuilder> Tr2VoxelGeometry::CreateBuilder() 
 
 	// Shape is defined by an SDF channel, or occupancy, or both.
 	auto shapeSnapshot = m_voxelData->GetPayloadSnapshot( m_shapeChannelIndex );
-	if( shapeSnapshot.m_data && !Tr2SignedDistanceField::IsValidSdfChannelType( shapeSnapshot.m_type ) )
+	if( shapeSnapshot.m_data && !voxelUtils::SignedDistanceField::IsValidSdfChannelType( shapeSnapshot.m_type ) )
 	{
 		return std::make_unique<EmptyBuilder>();
 	}
 	auto occupancySnapshot = m_voxelData->GetPayloadSnapshot( m_occupancyChannelIndex );
-	if( occupancySnapshot.m_data && !Tr2SignedDistanceField::IsValidOccupancyChannelType( occupancySnapshot.m_type ) )
+	if( occupancySnapshot.m_data && !voxelUtils::SignedDistanceField::IsValidOccupancyChannelType( occupancySnapshot.m_type ) )
 	{
 		return std::make_unique<EmptyBuilder>();
 	}
@@ -430,7 +430,7 @@ std::unique_ptr<Tr2ProceduralGeometryBuilder> Tr2VoxelGeometry::CreateBuilder() 
 		CCP_LOGWARN( "Tr2VoxelGeometry: data tag channel %d is not a one-component float channel", m_dataTagChannelIndex );
 	}
 
-	Tr2SurfaceCutParams cutParams;
+	voxelUtils::SurfaceCutParams cutParams;
 	cutParams.seed = m_cutSeed;
 	cutParams.facetSpacing = m_facetSpacing;
 	cutParams.facetDepth = m_facetDepth;

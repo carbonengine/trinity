@@ -1462,12 +1462,12 @@ set(_SOURCES
     Voxels/Builders/SimpleBuilder.h
     Voxels/Builders/SurfaceNetsBuilder.cpp
     Voxels/Builders/SurfaceNetsBuilder.h
+    Voxels/Utilities/SignedDistanceField.cpp
+    Voxels/Utilities/SignedDistanceField.h
     Voxels/Utilities/SparseGrid.cpp
     Voxels/Utilities/SparseGrid.h
-    Voxels/Utilities/Tr2SignedDistanceField.cpp
-    Voxels/Utilities/Tr2SignedDistanceField.h
-    Voxels/Utilities/Tr2SurfaceCuts.cpp
-    Voxels/Utilities/Tr2SurfaceCuts.h
+    Voxels/Utilities/SurfaceCuts.cpp
+    Voxels/Utilities/SurfaceCuts.h
     Voxels/Utilities/VoxelGeometryHelpers.cpp
     Voxels/Utilities/VoxelGeometryHelpers.h
     Voxels/Tr2VoxelData.cpp

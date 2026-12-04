@@ -16,12 +16,12 @@ bool IsValidDataTagChannelType( const Tr2VoxelData::PayloadType& type )
 
 bool BaseMeshBuilder::InputSettings::HasShapeChannel() const
 {
-	return shape && Tr2SignedDistanceField::IsValidSdfChannelType( shape.m_type );
+	return shape && SignedDistanceField::IsValidSdfChannelType( shape.m_type );
 }
 
 bool BaseMeshBuilder::InputSettings::HasOccupancyChannel() const
 {
-	return occupancy && Tr2SignedDistanceField::IsValidOccupancyChannelType( occupancy.m_type );
+	return occupancy && SignedDistanceField::IsValidOccupancyChannelType( occupancy.m_type );
 }
 
 bool BaseMeshBuilder::InputSettings::HasDataTagChannel() const
@@ -83,7 +83,7 @@ bool BaseMeshBuilder::BuildCmf( cmf::MemoryAllocator& allocator, cmf::BufferMana
 	return true;
 }
 
-Tr2SignedDistanceField& BaseMeshBuilder::GetSignedDistanceField( const std::atomic<bool>& cancel )
+SignedDistanceField& BaseMeshBuilder::GetSignedDistanceField( const std::atomic<bool>& cancel )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	if( m_signedDistanceField )
@@ -92,17 +92,17 @@ Tr2SignedDistanceField& BaseMeshBuilder::GetSignedDistanceField( const std::atom
 	}
 	if( m_inputSettings.HasShapeChannel() )
 	{
-		m_signedDistanceField = std::make_unique<Tr2SignedDistanceField>( m_inputSettings.shape, m_inputSettings.shapeTransform, cancel );
+		m_signedDistanceField = std::make_unique<SignedDistanceField>( m_inputSettings.shape, m_inputSettings.shapeTransform, cancel );
 
 		if( m_inputSettings.HasOccupancyChannel() )
 		{
-			Tr2SignedDistanceField occupancySdf( m_inputSettings.occupancy, cancel );
+			SignedDistanceField occupancySdf( m_inputSettings.occupancy, cancel );
 			m_signedDistanceField->Max( occupancySdf );
 		}
 	}
 	else
 	{
-		m_signedDistanceField = std::make_unique<Tr2SignedDistanceField>( m_inputSettings.occupancy, cancel );
+		m_signedDistanceField = std::make_unique<SignedDistanceField>( m_inputSettings.occupancy, cancel );
 	}
 	return *m_signedDistanceField;
 }

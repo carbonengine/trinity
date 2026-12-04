@@ -3,7 +3,7 @@
 #pragma once
 
 #include "BaseMeshBuilder.h"
-#include "../Utilities/Tr2SurfaceCuts.h"
+#include "../Utilities/SurfaceCuts.h"
 #include "../Utilities/SparseGrid.h"
 #include "../Utilities/VoxelGeometryHelpers.h"
 
@@ -20,7 +20,7 @@ namespace voxelUtils
 class DualGridBuilder : public BaseMeshBuilder
 {
 public:
-	DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const Tr2SurfaceCutParams& cutParams );
+	DualGridBuilder( InputSettings inputSettings, OutputSettings outputSettings, uint32_t subdivision, uint32_t tessellation, uint32_t relaxIterations, const SurfaceCutParams& cutParams );
 
 	/// Maximum tessellation level allowed for dual vertex builders.
 	static constexpr uint32_t s_maxTessellation = 8;
@@ -460,7 +460,7 @@ protected:
 	 * @param cancel Cancellation flag checked during processing; if set, mesh creation stops early.
 	 * @return A TriangleMesh containing generated positions, indices, normals, curvature, optional split shading normals, and data tags; returns an empty mesh if input quads are empty or cancellation occurs.
 	 */
-	TriangleMesh CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const Tr2SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel );
+	TriangleMesh CreateTriangleMesh( std::vector<Vector3>&& positions, std::vector<DataTag>&& dataTags, const std::vector<uint32_t>& quads, const SurfaceCuts& surfaceCuts, float positionScale, const std::atomic<bool>& cancel );
 
 	template <typename GetDualVertex>
 	GeneratedMesh CreateBuffersImpl( GetDualVertex getDualVertex, bool withGradients, cmf::MemoryAllocator& allocator, cmf::BufferManager& buffers, const std::atomic<bool>& cancel )
@@ -479,10 +479,10 @@ protected:
 			return {};
 		}
 		// Cuts come from the full resolution field for every LOD, so coarser LODs cut along the same planes
-		const Tr2SurfaceCuts surfaceCuts( field, m_dimensions, m_cutParams );
+		const SurfaceCuts surfaceCuts( field, m_dimensions, m_cutParams );
 		// Downsampled copy for the coarser LODs; the cached field stays at full resolution
-		std::optional<Tr2SignedDistanceField> downsampledField;
-		const Tr2SignedDistanceField* lodField = &field;
+		std::optional<SignedDistanceField> downsampledField;
+		const SignedDistanceField* lodField = &field;
 
 		cmf::Span<cmf::VertexElement> decl = CreateVertexDeclaration( allocator );
 		cmf::Span<cmf::MeshLod> lods;
@@ -592,7 +592,7 @@ protected:
 
 	const uint32_t m_subdivision;
 	const uint32_t m_tessellation;
-	const Tr2SurfaceCutParams m_cutParams;
+	const SurfaceCutParams m_cutParams;
 	const uint32_t m_relaxIterations;
 
 private:
