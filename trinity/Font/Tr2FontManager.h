@@ -20,7 +20,8 @@ BLUE_DECLARE( Tr2AtlasTexture );
 
 typedef uintptr_t FaceID;
 
-extern const char* TR2_FONT_FALLBACK;
+// The font used for characters the requested font lacks, and when no font is given. Resolved on first use.
+const char* GetFallbackFont();
 
 //////////////////////////////////////////////////////////////////////////
 // The Tr2FontManager class manages font handling in Trinity.

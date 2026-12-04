@@ -177,7 +177,7 @@ unsigned int Tr2FontMeasurer::AddText( const std::wstring& text )
 	}
 	else
 	{
-		font = TR2_FONT_FALLBACK;
+		font = GetFallbackFont();
 	}
 
 	while( !m_currentFace || !m_currentFtFace )
@@ -187,7 +187,7 @@ unsigned int Tr2FontMeasurer::AddText( const std::wstring& text )
 
 		if( !m_currentFtFace )
 		{
-			if( font == TR2_FONT_FALLBACK )
+			if( font == GetFallbackFont() )
 			{
 				// We've already tried the fallback, no point in continuing.
 				// If we get here something must be wrong with the installation.
@@ -199,7 +199,7 @@ unsigned int Tr2FontMeasurer::AddText( const std::wstring& text )
 			CCP_LOGERR( "%s: font %s not found", __FUNCTION__, font );
 
 			// Requested font not found, use the fallback instead.
-			font = TR2_FONT_FALLBACK;
+			font = GetFallbackFont();
 			m_currentFace = 0;
 			continue;
 		}
@@ -290,12 +290,12 @@ unsigned int Tr2FontMeasurer::AddText( const std::wstring& text )
 			if( !m_fallbackFace )
 			{
 				// Set up for handling fall back for characters not in the current font
-				m_fallbackFace = g_fontManager->GetFaceID( TR2_FONT_FALLBACK );
+				m_fallbackFace = g_fontManager->GetFaceID( GetFallbackFont() );
 				m_ftFallbackFace = g_fontManager->LookupFace( m_fallbackFace );
 
 				if( !m_ftFallbackFace )
 				{
-					CCP_LOGERR( "%s: fallback font %s not found - check your installation", __FUNCTION__, TR2_FONT_FALLBACK );
+					CCP_LOGERR( "%s: fallback font %s not found - check your installation", __FUNCTION__, GetFallbackFont() );
 					break;
 				}
 
