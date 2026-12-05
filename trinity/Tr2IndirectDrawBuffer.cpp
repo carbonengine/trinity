@@ -96,6 +96,7 @@ void Tr2IndirectDrawBufferWriter::SetPerObjectData( Tr2RenderContextEnum::Shader
 	auto addr = m_renderContext.UploadConstants( buffer );
 	m_buffer->perObject[stage] = addr;
 #endif
+	m_writtenPerObjectData |= 1u << stage;
 }
 
 void Tr2IndirectDrawBufferWriter::SetPerObjectData( Tr2RenderContextEnum::ShaderType stage, const void* data, size_t size )
@@ -111,6 +112,7 @@ void Tr2IndirectDrawBufferWriter::SetPerObjectData( Tr2RenderContextEnum::Shader
 	auto addr = m_renderContext.UploadConstants( data, size );
 	m_buffer->perObject[stage] = addr;
 #endif
+	m_writtenPerObjectData |= 1u << stage;
 }
 
 void Tr2IndirectDrawBufferWriter::DrawIndexed( uint32_t indexCountPerInstance, uint32_t instanceCount, uint32_t startIndexLocation, uint32_t baseVertexLocation, uint32_t startInstanceLocation )
@@ -136,6 +138,7 @@ void Tr2IndirectDrawBufferWriter::Next()
 	m_buffer++;
 	++m_commandCount;
 #endif
+	m_writtenPerObjectData = 0;
 }
 
 bool Tr2IndirectDrawBufferWriter::HasMaterialConstants( Tr2RenderContextEnum::ShaderType stage ) const
@@ -158,6 +161,11 @@ bool Tr2IndirectDrawBufferWriter::HasPerObjectData( Tr2RenderContextEnum::Shader
 #else
 	return false;
 #endif
+}
+
+bool Tr2IndirectDrawBufferWriter::IsPerObjectDataWritten( Tr2RenderContextEnum::ShaderType stage ) const
+{
+	return ( m_writtenPerObjectData & ( 1u << stage ) ) != 0;
 }
 
 
