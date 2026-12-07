@@ -55,6 +55,8 @@ struct Tr2EffectConstant
 	unsigned dimension;
 	// Number of elements (>1 if constant is an array)
 	unsigned elements;
+	// Distance in bytes between the starts of two array elements in the constant buffer; 0 if not an array
+	unsigned stride;
 	// Tr2SRGB annotation value
 	bool isSRGB;
 	// Autoregister annotation value

@@ -175,6 +175,26 @@ Tr2EffectConstant ReadConstant( EffectStream& stream, unsigned version )
 	}
 	constant.dimension = stream.Read<uint8_t>();
 	constant.elements = stream.Read<uint32_t>();
+	if( version >= 16 )
+	{
+		constant.stride = stream.Read<uint32_t>();
+	}
+	else if( constant.elements > 1 )
+	{
+		// Older files don't store the stride, so it's worked out from how the compiler lays out arrays.
+#if TRINITY_PLATFORM == TRINITY_METAL
+		// Metal packs array elements tightly: the compiler sizes an array as its element size times its elements.
+		constant.stride = constant.size / constant.elements;
+#else
+		// Each DX array element starts on a new 16 byte register and takes whole registers: a float4x4 takes 4, a float3x3
+		// 3. Only the last element is shortened, by less than a register, so rounding up the size gives every element's.
+		constant.stride = ( ( constant.size + 15 ) & ~15u ) / constant.elements;
+#endif
+	}
+	else
+	{
+		constant.stride = 0;
+	}
 	constant.isSRGB = stream.Read<uint8_t>() != 0;
 	constant.isAutoregister = stream.Read<uint8_t>() != 0;
 	return constant;
