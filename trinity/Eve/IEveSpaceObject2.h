@@ -16,6 +16,7 @@ class EveUpdateContext;
 class Tr2QuadRenderer;
 class Tr2LightManager;
 class Tr2ImpostorManager;
+class EveSpaceObjectChild;
 
 enum class LocatorInvalidationReason
 {
@@ -93,6 +94,16 @@ BLUE_INTERFACE( IEveSpaceObject2 ) :
 
 	virtual void GetParentData( IEveSpaceObject2::ParentData * pd ) const
 	{
+	}
+
+	/**
+	 * @brief The index a mesh's shaders sample the object's painter with (PerObjectPS.PainterIndex): the mesh's entry.
+	 * @param mesh A paintable child mesh; null for the object's own mesh.
+	 * @return 0 without a painter, or while the mesh has no entry.
+	 */
+	virtual uint32_t GetPainterIndex( const EveSpaceObjectChild* mesh ) const
+	{
+		return 0;
 	}
 
 	virtual void InvalidateMergedLocators( LocatorInvalidationReason reason )

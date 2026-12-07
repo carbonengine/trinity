@@ -378,7 +378,7 @@ void EveSpaceSceneRenderDriver::UpdateSceneFrame( const EveSceneView::Camera& ma
 		m_scene->Update( realTime, simTime );
 	}
 	UpdateGpuParticleSystem( renderContext );
-	// EveChildPainter paint: after the objects' updates, which painting happens before, and before any view renders.
+	// Tr2Painter paint: after the objects' updates, which painting happens before, and before any view renders.
 	// Once per frame however many scenes render, and only once a painter exists.
 	if( auto painterPool = Tr2PainterPool::GetIfCreated() )
 	{

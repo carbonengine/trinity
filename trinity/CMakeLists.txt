@@ -555,9 +555,6 @@ set(_SOURCES
     Eve/SpaceObject/Children/EveChildPartData.cpp
     Eve/SpaceObject/Children/EveChildPartData.h
     Eve/SpaceObject/Children/EveChildPartData_Blue.cpp
-    Eve/SpaceObject/Children/EveChildPainter.cpp
-    Eve/SpaceObject/Children/EveChildPainter.h
-    Eve/SpaceObject/Children/EveChildPainter_Blue.cpp
     Eve/SpaceObject/Children/EveChildParticleSphere.cpp
     Eve/SpaceObject/Children/EveChildParticleSphere.h
     Eve/SpaceObject/Children/EveChildParticleSphere_Blue.cpp
@@ -929,6 +926,12 @@ set(_SOURCES
     Painter/Tr2Brush.cpp
     Painter/Tr2Brush.h
     Painter/Tr2Brush_Blue.cpp
+    Painter/Tr2BrushStroke.cpp
+    Painter/Tr2BrushStroke.h
+    Painter/Tr2BrushStroke_Blue.cpp
+    Painter/Tr2Painter.cpp
+    Painter/Tr2Painter.h
+    Painter/Tr2Painter_Blue.cpp
     Painter/Tr2PainterPool.cpp
     Painter/Tr2PainterPool.h
     Painter/Tr2PainterPool_Blue.cpp

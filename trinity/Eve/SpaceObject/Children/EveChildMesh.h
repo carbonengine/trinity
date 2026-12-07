@@ -280,6 +280,8 @@ protected:
 	bool m_isVisible;
 	bool m_instancesVisible;
 	bool m_castShadow;
+	// The owner's painter paints it and it shows the paint; off, rays pass through it and it shows none
+	bool m_paintable = false;
 	bool m_updateAnimation;
 	bool m_bakeMorphs;
 	bool m_dirtyRtMesh;

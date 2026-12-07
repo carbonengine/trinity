@@ -1016,6 +1016,8 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 	{
 		params.spaceObjectParent->GetPerObjectStructs( m_vsData, m_psData );
 		params.spaceObjectParent->GetParentData( &m_parentData );
+		// Its own entry on the owner's painter, which takes its position into the painter's grid
+		m_psData.painterIndex = m_paintable ? params.spaceObjectParent->GetPainterIndex( this ) : 0;
 
 		if( m_inheritOverlayEffects )
 		{
@@ -2085,6 +2087,8 @@ void EveChildMesh::CollectOwnedGeometry( TriBatchType type, const Matrix& parent
 	source.areaStart = uint32_t( areaPool.size() );
 	EveCollectAreas( type, m_mesh, areaPool );
 	source.areaCount = uint32_t( areaPool.size() ) - source.areaStart;
+	source.paintable = m_paintable;
+	source.owner = this;
 	out.push_back( source );
 }
 

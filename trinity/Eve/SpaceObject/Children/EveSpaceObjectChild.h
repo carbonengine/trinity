@@ -47,6 +47,10 @@ struct EveChildGeometry
 	Matrix childToObject = IdentityMatrix();
 	uint32_t areaStart = 0;
 	uint32_t areaCount = 0;
+	// The owner's painter paints it: an EveChildMesh with paintable set
+	bool paintable = false;
+	// The child the geometry is of
+	const class EveSpaceObjectChild* owner = nullptr;
 };
 
 /**

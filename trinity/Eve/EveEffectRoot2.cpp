@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveEffectRoot2.h"
+#include "Painter/Tr2Painter.h"
 
 #include "Utilities/BoundingSphere.h"
 #include "Utilities/BoundingBox.h"
@@ -256,6 +257,20 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 	for( auto it = m_curveSets.begin(); it != m_curveSets.end(); it++ )
 	{
 		( *it )->Update( time, time );
+	}
+
+	if( m_painter )
+	{
+		// Before the children, which take its index from GetPerObjectStructs. No mesh of its own, so the bounds box is
+		// the surface; nothing reports on its visibility, so its paint always shows.
+		Matrix worldTransform;
+		GetLocalToWorldTransform( worldTransform );
+		Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+		if( !GetLocalBoundingBox( boxMin, boxMax ) )
+		{
+			boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
+		}
+		m_painter->UpdateOwner( worldTransform, boxMin, boxMax, nullptr, &m_effectChildren );
 	}
 
 	if( !m_effectChildren.empty() )
@@ -521,6 +536,14 @@ void EveEffectRoot2::GetPerObjectStructs( EveSpaceObjectVSData& vsData, EveSpace
 	psData.shipData.y = 1.f;
 	// boundingsphere
 	psData.shipData.w = 1.f;
+	// Effect roots don't measure their size on screen: their paint always shows
+	psData.painterIndex = GetPainterIndex( nullptr );
+	psData.painterFade = 1.f;
+}
+
+uint32_t EveEffectRoot2::GetPainterIndex( const EveSpaceObjectChild* mesh ) const
+{
+	return m_painter ? m_painter->GetSampleIndex( mesh ) : 0;
 }
 
 void EveEffectRoot2::RegisterSecondaryLightSource( Tr2ShLightingManager& manager )

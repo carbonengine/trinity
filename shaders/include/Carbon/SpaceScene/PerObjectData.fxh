@@ -57,7 +57,8 @@ struct EveSpaceObjectDataPS
     float4 CustomMaskClamps;
     float4 ScreenSize;
     float4 CustomData;
-    // Index of the object's EveChildPainter in PainterData, 0 = none; pass it to PainterSampleVolume (Painter.fxh)
+    // Index of the mesh's entry on its object's Tr2Painter in PainterData, 0 = none; pass it to PainterSampleVolume
+    // (Painter.fxh) with the position in the mesh's space
     uint PainterIndex;
     // How much of the paint shows by the object's size on screen: 1 close, falling to 0 far away; pass it to
     // PainterSampleVolume with PainterIndex

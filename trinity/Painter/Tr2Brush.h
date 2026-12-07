@@ -6,7 +6,7 @@ BLUE_DECLARE( Tr2CurveColor );
 BLUE_CLASS_IMPL( Tr2Brush );
 
 /**
- * @brief What a segment painted on an EveChildPainter leaves behind: an impact, drawn until it ends, and a stain, which
+ * @brief What a segment painted on a Tr2Painter leaves behind: an impact, drawn until it ends, and a stain, which
  * stays until its time runs out. Lengths are in metres and times in seconds. Any number of painters can share a brush.
  *
  * An impact is either a colour, color over its life, or a damage type (brushType 1-255) that the material shades by

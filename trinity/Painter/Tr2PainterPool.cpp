@@ -2,9 +2,10 @@
 
 #include "StdAfx.h"
 #include "Tr2PainterPool.h"
-#include "Eve/SpaceObject/Children/EveChildPainter.h"
+#include "Painter/Tr2Painter.h"
 #include "include/TriMath.h"
 #include "Painter/Tr2Brush.h"
+#include "Painter/Tr2BrushStroke.h"
 #include "Shader/Tr2Effect.h"
 #include "Tr2Renderer.h"
 #include "Tr2VariableStore.h"
@@ -14,7 +15,7 @@
 using namespace Tr2PainterLayout;
 
 // Per frame
-CCP_STATS_DECLARE( painterPaintTime, "Trinity/Painter/PaintTime", true, CST_TIME, "Per-frame CPU time of the pool's PaintSegment calls" );
+CCP_STATS_DECLARE( painterPaintTime, "Trinity/Painter/PaintTime", true, CST_TIME, "Per-frame CPU time of paint calls: the pool's PaintRay and painters' PaintLocalRay" );
 CCP_STATS_DECLARE( painterUpdateTime, "Trinity/Painter/UpdateTime", true, CST_TIME, "Per-frame CPU time of the painter pool's update: strokes into bricks, uploads and the Splat dispatch" );
 CCP_STATS_DECLARE( painterSegments, "Trinity/Painter/Segments", true, CST_COUNTER_LOW, "Stroke segments going into bricks per frame, new or painted again" );
 CCP_STATS_DECLARE( painterSplatBricks, "Trinity/Painter/SplatBricks", true, CST_COUNTER_LOW, "Bricks the Splat pass painted per frame" );
@@ -22,7 +23,7 @@ CCP_STATS_DECLARE( painterBytesUploaded, "Trinity/Painter/BytesUploaded", true, 
 CCP_STATS_DECLARE( painterEvictedBricks, "Trinity/Painter/EvictedBricks", true, CST_COUNTER_LOW, "Stain bricks evicted per frame, as no slot was free" );
 CCP_STATS_DECLARE( painterPaletteEvictions, "Trinity/Painter/PaletteEvictions", true, CST_COUNTER_LOW, "Stains lost per frame from bricks whose palette was full" );
 // What the pool holds, at the end of each update
-CCP_STATS_DECLARE( painterPainters, "Trinity/Painter/Painters", false, CST_COUNTER_LOW, "EveChildPainters" );
+CCP_STATS_DECLARE( painterPainters, "Trinity/Painter/Painters", false, CST_COUNTER_LOW, "Tr2Painters" );
 CCP_STATS_DECLARE( painterStainBricks, "Trinity/Painter/StainBricks", false, CST_COUNTER_LOW, "Stain bricks in use" );
 CCP_STATS_DECLARE( painterNodes, "Trinity/Painter/Nodes", false, CST_COUNTER_LOW, "Tree nodes in use" );
 CCP_STATS_DECLARE( painterTableWords, "Trinity/Painter/TableWords", false, CST_COUNTER_HIGH, "Table words in use: painters' headers and top-level tables" );
@@ -109,12 +110,12 @@ double Tr2PainterPool::GetPaintTime() const
 	return BeOS ? SimTimeToSeconds( BeOS->GetInfo()->mSimTime ) : 0.0;
 }
 
-void Tr2PainterPool::RegisterPainter( EveChildPainter* painter )
+void Tr2PainterPool::RegisterPainter( Tr2Painter* painter )
 {
 	m_painters.push_back( painter );
 }
 
-void Tr2PainterPool::UnregisterPainter( EveChildPainter* painter )
+void Tr2PainterPool::UnregisterPainter( Tr2Painter* painter )
 {
 	m_painters.erase( std::remove( m_painters.begin(), m_painters.end(), painter ), m_painters.end() );
 }
@@ -135,36 +136,65 @@ void Tr2PainterPool::CountUpload( uint64_t bytes )
 // --------------------------------------------------------------------------------------
 // Painting
 
-BlueStdResult Tr2PainterPool::PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double age, uint32_t& painted )
+BlueStdResult Tr2PainterPool::PaintRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age, uint32_t& painted )
 {
-	TRINITY_STATS_ZONE( "Tr2PainterPool::PaintSegment" );
+	TRINITY_STATS_ZONE( "Tr2PainterPool::PaintRay" );
 	painted = 0;
-	if( !brush )
+	if( auto error = CheckPaintArguments( stroke, brush, age ) )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "brush is None" );
-	}
-	if( !brush->HasValidTypes() )
-	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "The brush's brushType and stainType must be 0 to 255" );
-	}
-	if( !IsFinite( p0 ) || !IsFinite( p1 ) || !std::isfinite( age ) )
-	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Segment points and age must be finite" );
+		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, error );
 	}
 	auto start = CcpGetTimestamp();
 	ON_BLOCK_EXIT( [&] { CountPaintTime( start ); } );
 	// A slightly negative age can come from clock skew
 	double now = GetPaintTime();
 	double birth = now - std::max( age, 0.0 );
-	// Each painter tests the segment against its bounds: a few hundred painters cost little next to painting
+	std::vector<Tr2Painter*> painters;
 	for( auto painter : m_painters )
 	{
-		if( painter->PaintSegment( p0, p1, brush, now, birth ) )
+		if( painter->PrepareSurface() )
 		{
-			++painted;
+			painters.push_back( painter );
 		}
 	}
+	// Each painter takes the ray through its owner's transform as of the owner's last update. The direction isn't
+	// normalized there, so distances along it are the same for every painter, and the nearest hit wins.
+	Tr2Painter::RayCaster cast = [&painters]( const Vector3& origin, const Vector3& direction ) {
+		Tr2Painter::RayHit hit;
+		float distance = std::numeric_limits<float>::infinity();
+		for( auto painter : painters )
+		{
+			painter->CastRay( TransformCoord( origin, painter->m_worldToObject ), TransformNormal( direction, painter->m_worldToObject ), distance, hit );
+		}
+		return hit;
+	};
+	painted = Tr2Painter::PaintBeam( Tr2Painter::Beam( *stroke ), cast, brush, now, birth );
 	return BlueStdResult();
+}
+
+const char* Tr2PainterPool::CheckPaintArguments( const Tr2BrushStroke* stroke, const Tr2Brush* brush, double age )
+{
+	if( !stroke )
+	{
+		return "stroke is None";
+	}
+	if( !stroke->IsValid() )
+	{
+		return "The stroke's positions must be finite, and its directions finite and not zero";
+	}
+	if( !brush )
+	{
+		return "brush is None";
+	}
+	if( !brush->HasValidTypes() )
+	{
+		return "The brush's brushType and stainType must be 0 to 255";
+	}
+	if( !std::isfinite( age ) )
+	{
+		return "age must be finite";
+	}
+	return nullptr;
 }
 
 // --------------------------------------------------------------------------------------
@@ -172,7 +202,7 @@ BlueStdResult Tr2PainterPool::PaintSegment( const Vector3& p0, const Vector3& p1
 
 void Tr2PainterPool::ResetAll()
 {
-	m_nodeBase = HEADER_WORDS;
+	m_nodeBase = POOL_HEADER_WORDS;
 	m_stainBase = m_nodeBase + m_nodeCapacity * NODE_ENTRIES;
 	m_tableBase = m_stainBase + m_stainCapacity * STAIN_SLOT_WORDS;
 	m_impactBase = m_tableBase + m_tableCapacity;
@@ -213,7 +243,7 @@ BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t node
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Node capacity must be between 1 and 1048575" );
 	}
-	uint64_t words = HEADER_WORDS + uint64_t( nodes ) * NODE_ENTRIES + uint64_t( stainBricks ) * STAIN_SLOT_WORDS + tableWords + uint64_t( impacts ) * IMPACT_WORDS;
+	uint64_t words = POOL_HEADER_WORDS + uint64_t( nodes ) * NODE_ENTRIES + uint64_t( stainBricks ) * STAIN_SLOT_WORDS + tableWords + uint64_t( impacts ) * IMPACT_WORDS;
 	if( words > MAX_BUFFER_WORDS )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Capacities need more than 2^27 words of buffer; lower them" );
@@ -296,31 +326,35 @@ std::map<std::string, uint64_t> Tr2PainterPool::GetStats() const
 	uint64_t strokes;
 	uint64_t strokesWaiting;
 	CountStrokes( strokes, strokesWaiting );
-	std::map<std::string, uint64_t> stats;
-	stats["stainBricksCapacity"] = m_stainCapacity;
-	stats["stainBricksUsed"] = m_slotOrder.size();
-	stats["evictedStainBricks"] = m_evicted;
-	stats["droppedHiddenPainters"] = m_droppedHiddenPainters;
-	stats["nodesCapacity"] = m_nodes.size();
-	stats["nodesUsed"] = m_nodes.size() - m_freeNodes.size();
-	stats["tableWordsCapacity"] = m_tableCapacity;
-	stats["tableWordsUsed"] = m_tableUsed;
-	stats["impactsCapacity"] = m_impactCapacity;
-	stats["impactsDrawn"] = m_impactsDrawn;
-	stats["bufferBytes"] = GetBufferBytes();
-	stats["painters"] = m_painters.size();
-	stats["strokes"] = strokes;
-	stats["strokesWaiting"] = strokesWaiting;
-	stats["droppedBricks"] = m_droppedBricks;
-	stats["segmentsQueued"] = m_segments.size() / SEGMENT_WORDS;
-	stats["segmentsTotal"] = m_segmentsTotal;
-	stats["jobsTotal"] = m_jobsTotal;
-	stats["bytesUploadedTotal"] = m_bytesUploaded;
-	stats["paletteMerges"] = m_paletteMerges;
-	stats["paletteEvictions"] = m_paletteEvictions;
-	stats["framesTotal"] = m_framesTotal;
-	stats["paintMicrosecondsTotal"] = m_paintNanoseconds / 1000;
-	stats["updateMicrosecondsTotal"] = m_updateNanoseconds / 1000;
+	std::map<std::string, uint64_t> stats{
+		{ "stainBricksCapacity", m_stainCapacity },
+		{ "stainBricksUsed", m_slotOrder.size() },
+		{ "evictedStainBricks", m_evicted },
+		{ "droppedHiddenPainters", m_droppedHiddenPainters },
+		{ "nodesCapacity", m_nodes.size() },
+		{ "nodesUsed", m_nodes.size() - m_freeNodes.size() },
+		{ "tableWordsCapacity", m_tableCapacity },
+		{ "tableWordsUsed", m_tableUsed },
+		{ "impactsCapacity", m_impactCapacity },
+		{ "impactsDrawn", m_impactsDrawn },
+		{ "bufferBytes", GetBufferBytes() },
+		{ "painters", m_painters.size() },
+		{ "strokes", strokes },
+		{ "strokesWaiting", strokesWaiting },
+		{ "droppedBricks", m_droppedBricks },
+		{ "segmentsQueued", m_segments.size() },
+		{ "segmentsTotal", m_segmentsTotal },
+		{ "jobsTotal", m_jobsTotal },
+		{ "bytesUploadedTotal", m_bytesUploaded },
+		{ "paletteMerges", m_paletteMerges },
+		{ "paletteEvictions", m_paletteEvictions },
+		{ "framesTotal", m_framesTotal },
+		{
+			"paintMicrosecondsTotal",
+			m_paintNanoseconds / 1000,
+		},
+		{ "updateMicrosecondsTotal", m_updateNanoseconds / 1000 }
+	};
 	return stats;
 }
 
@@ -384,7 +418,7 @@ uint32_t Tr2PainterPool::AllocateTable( uint32_t words )
 	}
 	if( !m_tableFullLogged )
 	{
-		CCP_LOGERR( "EveChildPainter: the painter pool's table region has no room for a %u-word table, so that painter paints nothing; raise tableWords with SetCapacities, or use a larger texelSize", words );
+		CCP_LOGERR( "Tr2Painter: the painter pool's table region has no room for a %u-word table, so that painter paints nothing; raise tableWords with SetCapacities, or use a larger texelSize", words );
 		m_tableFullLogged = true;
 	}
 	return NO_SLOT;
@@ -417,7 +451,7 @@ bool Tr2PainterPool::HasFreeNodes( uint32_t count ) const
 	return m_freeNodes.size() >= count;
 }
 
-uint32_t Tr2PainterPool::AllocateNode( EveChildPainter* painter, uint32_t parent, uint32_t index, uint32_t level, const uint32_t brick[3] )
+uint32_t Tr2PainterPool::AllocateNode( Tr2Painter* painter, uint32_t parent, uint32_t index, uint32_t level, const uint32_t brick[3] )
 {
 	auto node = m_freeNodes.back();
 	m_freeNodes.pop_back();
@@ -514,7 +548,7 @@ void Tr2PainterPool::ClearEntry( uint32_t node, uint32_t index )
 	}
 }
 
-uint32_t Tr2PainterPool::CountBricks( const EveChildPainter* painter ) const
+uint32_t Tr2PainterPool::CountBricks( const Tr2Painter* painter ) const
 {
 	uint32_t count = 0;
 	for( const auto& slot : m_slots )
@@ -584,7 +618,7 @@ void Tr2PainterPool::DropSlot( uint32_t slot )
 bool Tr2PainterPool::DropHiddenPainter()
 {
 	// The painters, not the nodes: this runs for every slot taken while none is free
-	EveChildPainter* hidden = nullptr;
+	Tr2Painter* hidden = nullptr;
 	for( auto painter : m_painters )
 	{
 		if( painter->HoldsBricks() && !painter->IsShown() && ( !hidden || painter->GetLastShown() < hidden->GetLastShown() ) )
@@ -634,7 +668,7 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 	// The step it expires at is rounded up, so a stain shows for all of its time, even one shorter than a step. The CPU
 	// empties the entry, or frees the brick, at the exact expiry, at most a step before the GPU would.
 	auto step = uint32_t( int64_t( std::ceil( ToStainSteps( expiry ) ) ) & ( STAIN_CLOCK_STEPS - 1 ) );
-	uint32_t value = type | step << 8;
+	uint32_t value = PackPaletteEntry( type, step );
 	// The entry holding this stain, the first empty entry, the entry of this type that expires last and the entry that
 	// expires soonest; 0 for none
 	uint32_t same = 0;
@@ -656,7 +690,7 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 		{
 			same = entry;
 		}
-		if( ( current & 0xff ) == type && ( sameType == 0 || slot.entryExpiry[entry] > slot.entryExpiry[sameType] ) )
+		if( PaletteEntryType( current ) == type && ( sameType == 0 || slot.entryExpiry[entry] > slot.entryExpiry[sameType] ) )
 		{
 			sameType = entry;
 		}
@@ -735,19 +769,14 @@ uint32_t Tr2PainterPool::AddSegment( const Vector3& p0, const Vector3& p1, float
 {
 	// As Painter.fx's Splat reads it. The stain it leaves is a palette entry, which differs per brick: each brick's
 	// segment list holds it.
-	uint32_t words[SEGMENT_WORDS] = {
-		FloatBits( p0.x ),
-		FloatBits( p0.y ),
-		FloatBits( p0.z ),
-		FloatBits( radius ),
-		FloatBits( p1.x ),
-		FloatBits( p1.y ),
-		FloatBits( p1.z ),
-	};
-	m_segments.insert( m_segments.end(), std::begin( words ), std::end( words ) );
+	SplatSegment segment = {};
+	segment.p0 = p0;
+	segment.radius = radius;
+	segment.p1 = p1;
+	m_segments.push_back( segment );
 	++m_segmentsTotal;
 	CCP_STATS_INC( painterSegments );
-	return uint32_t( m_segments.size() / SEGMENT_WORDS - 1 );
+	return uint32_t( m_segments.size() - 1 );
 }
 
 void Tr2PainterPool::PaintStrokes()
@@ -765,15 +794,15 @@ void Tr2PainterPool::PaintStrokes()
 
 void Tr2PainterPool::UploadImpacts( double now )
 {
-	std::vector<uint32_t> words;
+	std::vector<DrawnImpact> impacts;
 	for( auto painter : m_painters )
 	{
-		painter->PackImpacts( now, m_impactBase, m_impactCapacity, words );
+		painter->PackImpacts( now, m_impactBase, m_impactCapacity, impacts );
 	}
-	m_impactsDrawn = uint32_t( words.size() / IMPACT_WORDS );
-	if( !words.empty() )
+	m_impactsDrawn = uint32_t( impacts.size() );
+	if( !impacts.empty() )
 	{
-		Upload( m_impactBase, uint32_t( words.size() ), words.data() );
+		Upload( m_impactBase, m_impactsDrawn * IMPACT_WORDS, impacts.data() );
 	}
 }
 
@@ -784,7 +813,7 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 	std::sort( m_hits.begin(), m_hits.end(), []( const Hit& a, const Hit& b ) {
 		return std::tie( a.page, a.local, a.segment ) < std::tie( b.page, b.local, b.segment );
 	} );
-	std::vector<uint32_t> jobs;
+	std::vector<SplatJob> jobs;
 	std::vector<uint32_t> lists;
 	for( size_t first = 0, end = 0; first < m_hits.size(); first = end )
 	{
@@ -830,13 +859,17 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 			continue;
 		}
 		uint32_t brick[3] = { page.brick[0] + local % NODE_SIDE, page.brick[1] + local / NODE_SIDE % NODE_SIDE, page.brick[2] + local / ( NODE_SIDE * NODE_SIDE ) };
-		auto origin = page.painter->GetBrickOrigin( brick );
-		uint32_t job[JOB_WORDS] = { FloatBits( origin.x ), FloatBits( origin.y ), FloatBits( origin.z ), FloatBits( page.painter->GetTexel() ), m_stainBase + slot * STAIN_SLOT_WORDS, m_slots[slot].clear, listStart };
+		SplatJob job = {};
+		job.origin = page.painter->GetBrickOrigin( brick );
+		job.texelSize = page.painter->GetTexel();
+		job.stainStart = m_stainBase + slot * STAIN_SLOT_WORDS;
+		job.clearEntries = m_slots[slot].clear;
+		job.listStart = listStart;
 		m_slots[slot].clear = 0;
-		jobs.insert( jobs.end(), std::begin( job ), std::end( job ) );
+		jobs.push_back( job );
 	}
 	m_hits.clear();
-	auto jobCount = uint32_t( jobs.size() / JOB_WORDS );
+	auto jobCount = uint32_t( jobs.size() );
 	if( jobCount == 0 )
 	{
 		m_segments.clear();
@@ -848,13 +881,17 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 	// pass skips
 	uint32_t groupsX = std::min( jobCount, MAX_DISPATCH_GROUPS );
 	uint32_t groupsY = ( jobCount + groupsX - 1 ) / groupsX;
-	jobs.resize( size_t( groupsX ) * groupsY * JOB_WORDS, NO_SLOT );
-	// A list word holds where its segment starts below the palette entry's bits
-	if( uint64_t( jobs.size() ) + lists.size() + m_segments.size() > LIST_OFFSET_MASK )
+	SplatJob padding = {};
+	padding.stainStart = NO_SLOT;
+	jobs.resize( size_t( groupsX ) * groupsY, padding );
+	// The input is the jobs, then the lists, then the segments. A list entry holds where its segment starts below the
+	// palette entry's bits.
+	uint64_t inputWords = uint64_t( jobs.size() ) * JOB_WORDS + lists.size() + uint64_t( m_segments.size() ) * SEGMENT_WORDS;
+	if( inputWords > LIST_OFFSET_MASK )
 	{
 		if( !m_inputTooLargeLogged )
 		{
-			CCP_LOGERR( "EveChildPainter: the splat input needs 2^%u words or more; this frame's paint is lost, and the painters paint their strokes again", LIST_ENTRY_SHIFT );
+			CCP_LOGERR( "Tr2Painter: the splat input needs 2^%u words or more; this frame's paint is lost, and the painters paint their strokes again", LIST_ENTRY_SHIFT );
 			m_inputTooLargeLogged = true;
 		}
 		m_segments.clear();
@@ -862,12 +899,12 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 		m_bufferLost = true;
 		return;
 	}
-	// The input is the jobs, then the lists, then the segments: make list starts and segment indices into words
-	auto listBase = uint32_t( jobs.size() );
+	// Make list starts and segment indices into words
+	auto listBase = uint32_t( jobs.size() ) * JOB_WORDS;
 	auto segmentBase = listBase + uint32_t( lists.size() );
 	for( uint32_t job = 0; job < jobCount; ++job )
 	{
-		auto& listStart = jobs[job * JOB_WORDS + JOB_WORDS - 1];
+		auto& listStart = jobs[job].listStart;
 		for( uint32_t i = 1; i <= lists[listStart]; ++i )
 		{
 			auto& word = lists[listStart + i];
@@ -875,11 +912,10 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 		}
 		listStart += listBase;
 	}
-	std::vector<uint32_t> input;
-	input.reserve( segmentBase + m_segments.size() );
-	input.insert( input.end(), jobs.begin(), jobs.end() );
-	input.insert( input.end(), lists.begin(), lists.end() );
-	input.insert( input.end(), m_segments.begin(), m_segments.end() );
+	std::vector<uint32_t> input = std::vector<uint32_t>( size_t( inputWords ) );
+	memcpy( input.data(), jobs.data(), jobs.size() * sizeof( SplatJob ) );
+	memcpy( input.data() + listBase, lists.data(), lists.size() * sizeof( uint32_t ) );
+	memcpy( input.data() + segmentBase, m_segments.data(), m_segments.size() * sizeof( SplatSegment ) );
 	m_segments.clear();
 
 	if( !m_input.IsValid() || m_input.GetSize() < input.size() * sizeof( uint32_t ) )
@@ -893,7 +929,7 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 		m_input = Tr2BufferAL();
 		if( FAILED( m_input.Create( uint32_t( sizeof( uint32_t ) ), words, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, nullptr, renderContext.GetPrimaryRenderContext() ) ) )
 		{
-			CCP_LOGERR( "EveChildPainter: failed to create the %u-word splat input buffer; this frame's paint is lost, and the painters paint their strokes again", words );
+			CCP_LOGERR( "Tr2Painter: failed to create the %u-word splat input buffer; this frame's paint is lost, and the painters paint their strokes again", words );
 			// The palettes changed for the lost paint, as when the input is too large
 			m_bufferLost = true;
 			return;
@@ -903,7 +939,7 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 	}
 	if( FAILED( m_input.UpdateBuffer( 0, uint32_t( input.size() * sizeof( uint32_t ) ), input.data(), renderContext ) ) )
 	{
-		CCP_LOGERR( "EveChildPainter: failed to upload the splat input; this frame's paint is lost, and the painters paint their strokes again" );
+		CCP_LOGERR( "Tr2Painter: failed to upload the splat input; this frame's paint is lost, and the painters paint their strokes again" );
 		m_bufferLost = true;
 		return;
 	}
@@ -967,8 +1003,12 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 	}
 	double clock = ToStainSteps( now );
 	clock -= STAIN_CLOCK_STEPS * std::floor( clock / STAIN_CLOCK_STEPS );
-	uint32_t header[HEADER_WORDS] = { m_nodeBase, m_stainBase, FloatBits( float( clock ) ), FloatBits( float( m_stainFadeTime / m_stainStep ) ) };
-	Upload( 0, HEADER_WORDS, header );
+	PoolHeader header = {};
+	header.nodeBase = m_nodeBase;
+	header.stainBase = m_stainBase;
+	header.stainClock = float( clock );
+	header.stainFadeSteps = float( m_stainFadeTime / m_stainStep );
+	Upload( 0, POOL_HEADER_WORDS, &header );
 	// Before the tables, which hold where each painter's impacts are
 	UploadImpacts( now );
 	for( auto painter : m_painters )
@@ -1056,7 +1096,7 @@ bool Tr2PainterPool::OnPrepareResources()
 	// Uploads write it, and the Splat pass
 	if( FAILED( m_buffer.Create( uint32_t( sizeof( uint32_t ) ), m_bufferWords, Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::WRITE, nullptr, renderContext ) ) )
 	{
-		CCP_LOGERR( "EveChildPainter: failed to create the %u-word paint buffer", m_bufferWords );
+		CCP_LOGERR( "Tr2Painter: failed to create the %u-word paint buffer", m_bufferWords );
 		return true;
 	}
 	m_buffer.SetName( "Tr2PainterPool" );
@@ -1071,11 +1111,13 @@ bool Tr2PainterPool::Upload( uint32_t offset, uint32_t count, const void* data )
 	{
 		return false;
 	}
-	auto words = static_cast<const uint32_t*>( data );
-	auto srcOffset = uint32_t( m_pendingWords.size() * sizeof( uint32_t ) );
+	auto first = m_pendingWords.size();
+	auto srcOffset = uint32_t( first * sizeof( uint32_t ) );
 	auto dstOffset = offset * uint32_t( sizeof( uint32_t ) );
 	auto size = count * uint32_t( sizeof( uint32_t ) );
-	m_pendingWords.insert( m_pendingWords.end(), words, words + count );
+	// Copied as bytes, so data can be a header struct as well as words
+	m_pendingWords.resize( first + count );
+	memcpy( m_pendingWords.data() + first, data, size );
 	// A write that continues the last one extends its region
 	if( !m_pendingRegions.empty() && m_pendingRegions.back().dstOffset + m_pendingRegions.back().size == dstOffset )
 	{
@@ -1102,7 +1144,7 @@ void Tr2PainterPool::FlushUploads( Tr2RenderContext& renderContext )
 	if( failed )
 	{
 		// What the buffer holds is unknown
-		CCP_LOGERR( "EveChildPainter: paint buffer upload failed; treating the buffer as lost" );
+		CCP_LOGERR( "Tr2Painter: paint buffer upload failed; treating the buffer as lost" );
 		ReleaseResources( TriStorage( 0 ) );
 		return;
 	}

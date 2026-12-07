@@ -3,12 +3,13 @@
 #include "StdAfx.h"
 #include "Tr2PainterPool.h"
 #include "Painter/Tr2Brush.h"
+#include "Painter/Tr2BrushStroke.h"
 
 BLUE_DEFINE( Tr2PainterPool );
 
 const Be::ClassInfo* Tr2PainterPool::ExposeToBlue()
 {
-	EXPOSURE_BEGIN( Tr2PainterPool, "The process-wide store behind every EveChildPainter: one structured buffer (the PainterData shader variable) holding the nodes of the painters' trees, stain brick slots, painter tables and the frame's impacts. The bricks are a cache of the painters' strokes, written by a compute pass" )
+	EXPOSURE_BEGIN( Tr2PainterPool, "The process-wide store behind every Tr2Painter: one structured buffer (the PainterData shader variable) holding the nodes of the painters' trees, stain brick slots, painter tables and the frame's impacts. The bricks are a cache of the painters' strokes, written by a compute pass" )
 		MAP_PROPERTY_READONLY( "maxStainTime", GetMaxStainTime, "The longest a stain lasts, in seconds (default 600); brushes' stainTime is capped at it. Set it with SetStainTimes" )
 		MAP_PROPERTY_READONLY( "stainFadeTime", GetStainFadeTime, "How long a stain takes to fade out before it expires, in seconds (default 30). Set it with SetStainTimes" )
 		MAP_PROPERTY_READONLY( "texelPixels", GetTexelPixels, "How many pixels a stain texel may span where a painter's owner is nearest the camera (default 1): each painter takes the coarsest level whose texel spans no more, so larger values take fewer bricks. Set it with SetTexelPixels" )
@@ -18,14 +19,13 @@ const Be::ClassInfo* Tr2PainterPool::ExposeToBlue()
 			"Forgets expired paint, paints shown painters' strokes into the bricks, uploads what changed and runs the Splat pass. Space scenes do this every frame with sim time; call it yourself only without a scene (tests, tools).\n"
 			":param now: current time in seconds; new paint is stamped with it" )
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
-			"PaintSegment",
-			PaintSegment,
+			"PaintRay",
+			PaintRay,
 			1,
-			"Paints one segment, in world space, on every EveChildPainter it reaches, stamped with the current time minus its age. Each painter keeps the segment's impact and its stain's stroke in its owner's object space, as of the owner's last update (world space for a painter without an owner); the strokes go into the bricks at the next update. Painters whose bounds aren't valid are skipped. Returns how many painters kept an impact or a stroke. Raises ValueError when the brush is None, its brushType or stainType is outside 0 to 255, or the points or age aren't finite.\n"
-			":param p0: start of the segment, in world space\n"
-			":param p1: end of the segment; equal to p0 for a single impact\n"
+			"Paints a brush stroke, in world space, where its beam first meets a Tr2Painter's surface, stamped with the current time minus its age. The surface is the opaque areas of the owner's mesh and of its paintable child meshes (EveChildMesh.paintable), or the painter's bounds box when there are none (or there is no owner), as of the owner's last update; surfaces met from behind paint nothing but still block the beam. The start and end rays are cast, and their hits are painted as a segment when they are on one painter and close: within the brush's smallest radius of each other, or no further apart than twice the gap between the two rays at the start hit's distance, as on a surface the beam sweeps. Otherwise each hit is painted as a point, so a stroke should move little: one a frame, say. Painters whose bounds aren't valid, or whose owner's meshes are loading, are skipped. Each painter keeps the impacts and its stain's strokes in its owner's object space; the strokes go into the bricks at the next update. Returns how many painters kept an impact or a stroke. Raises ValueError when the stroke or brush is None, the stroke's positions aren't finite or its directions are zero or not finite, the brush's brushType or stainType is outside 0 to 255, or the age isn't finite.\n"
+			":param stroke: the Tr2BrushStroke, in world space\n"
 			":param brush: the Tr2Brush\n"
-			":param age: seconds since the segment was painted (default 0); negative ages count as 0" )
+			":param age: seconds since the stroke was painted (default 0); negative ages count as 0" )
 		MAP_METHOD_AND_WRAP(
 			"SetCapacities",
 			SetCapacities,

@@ -7,109 +7,227 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <set>
 
 BLUE_DECLARE( Tr2Effect );
 BLUE_DECLARE( Tr2VariableStore );
-class EveChildPainter;
+class Tr2Painter;
 class Tr2Brush;
+class Tr2BrushStroke;
 BLUE_CLASS_IMPL( Tr2PainterPool );
 
 /**
- * @brief Layout of the PainterData buffer, which Painter.fxh (consumers) and Painter.fx (the Splat pass)
- * repeat as PAINTER_ constants. Bricks hold 8^3 texels and share faces with their neighbours. A painter finds them
- * through a tree: its top-level table, then `depth` levels of nodes of 4^3 entries (NODE_SIDE^3, 256 B). An entry is
- * the node a level below + 1, or in a page (a node of level 0) its brick's stain slot + 1; 0 for none.
+ * @brief Layout of the painter's buffers, which Painter.fxh (consumers) and Painter.fx (the Splat pass) repeat: the
+ * records as structs of the same fields, which loaders read in order, and the rest as PAINTER_ constants.
+ *
+ * PainterData holds the pool's header (PoolHeader), then the nodes, the stain slots (StainSlot), the table region and
+ * the frame's impacts (DrawnImpact). The table region holds a table per painter: its header (PainterHeader), then its
+ * top-level table. Bricks hold 8^3 texels and share faces with their neighbours. A painter finds them through a tree:
+ * its top-level table, then `depth` levels of nodes of 4^3 entries (NODE_SIDE^3, 256 B). An entry is the node a level
+ * below + 1, or in a page (a node of level 0) its brick's stain slot + 1; 0 for none.
+ *
+ * PainterInput, the Splat pass's input, holds a job per brick (SplatJob), then each job's segment list, then the
+ * segments (SplatSegment).
  */
 namespace Tr2PainterLayout
 {
+// Words a struct of the layout takes
+template<typename T>
+constexpr uint32_t WordsOf()
+{
+	return uint32_t( sizeof( T ) / sizeof( uint32_t ) );
+}
+
+// --------------------------------------------------------------------------------------
+// Limits
+
+// No node, slot or table
+constexpr uint32_t NO_SLOT = 0xffffffff;
+// Most words the buffer may hold: the structured buffer element limit on D3D11
+constexpr uint64_t MAX_BUFFER_WORDS = uint64_t( 1 ) << 27;
+// So a node + 1 fits a top-level entry, with room to spare
+constexpr uint32_t MAX_NODES = ( 1u << 20 ) - 1;
+// Most thread groups a dispatch has along an axis
+constexpr uint32_t MAX_DISPATCH_GROUPS = 65535;
+
+// --------------------------------------------------------------------------------------
+// Bricks and nodes
+
 // Texels per brick axis
 constexpr uint32_t BRICK_TEXELS = 8;
 // Texel intervals per brick axis: neighbouring bricks share faces, so brick b covers texels BRICK_SPAN b to
 // BRICK_SPAN b + BRICK_SPAN
 constexpr uint32_t BRICK_SPAN = BRICK_TEXELS - 1;
-constexpr uint32_t NO_SLOT = 0xffffffff;
-// Most words the buffer may hold: the structured buffer element limit on D3D11
-constexpr uint64_t MAX_BUFFER_WORDS = uint64_t( 1 ) << 27;
-
-// The pool header
-enum PoolHeaderWord : uint32_t
-{
-	HEADER_NODE_BASE,
-	HEADER_STAIN_BASE,
-	// Now on the stain clock: steps since the clock's origin, modulo STAIN_CLOCK_STEPS (float)
-	HEADER_STAIN_CLOCK,
-	// Steps a stain fades out over before it expires (float); 0 for no fade
-	HEADER_STAIN_FADE_STEPS,
-	HEADER_WORDS,
-};
-// A painter's header: origin in object units (3 floats), 1 / texel size (float), top-level table dimensions (3 uints),
-// the tree's depth, then where its impacts start and how many there are. The top-level table follows it: node + 1 per
-// entry, 0 for none.
-constexpr uint32_t PAINTER_DEPTH = 7;
-constexpr uint32_t PAINTER_IMPACT_START = 8;
-constexpr uint32_t PAINTER_HEADER_WORDS = 10;
 // A node covers 4 nodes of the level below along each axis, a page 4 bricks. Small nodes keep scattered marks cheap: a
-// page of 4^3 bricks is 256 B, against 544 B a brick. The deepest tree, for EveChildPainter's most texels (2^20 along
+// page of 4^3 bricks is 256 B, against 544 B a brick. The deepest tree, for Tr2Painter's most texels (2^20 along
 // each axis) under its largest top-level table (2^15 entries), has 7 levels.
 constexpr uint32_t NODE_SIDE_BITS = 2;
 constexpr uint32_t NODE_SIDE = 1u << NODE_SIDE_BITS;
 constexpr uint32_t NODE_ENTRIES = NODE_SIDE * NODE_SIDE * NODE_SIDE;
-// So a node + 1 fits a top-level entry, with room to spare
-constexpr uint32_t MAX_NODES = ( 1u << 20 ) - 1;
-// A stain slot is a palette, then a palette index per texel, then a distance per texel to its stain's edge:
-// - Words 0-7 are the palette: 16 entries of 16 bits, two to a word (the lower first). An entry is a type in bits 0-7
-//   (0 = none), and in bits 8-15 the step of the stain clock it expires at, modulo STAIN_CLOCK_STEPS. Entry 0 is never
-//   used, because index 0 means no stain.
-// - Words 8-71 are the texels' indices, 4 bits each: word 8 + y + 8z holds the x-row of 8 texels, x in bits 4x to 4x + 3.
-// - Words 72-135 are the texels' distances, 4 bits each and laid out as the indices. Only the Splat pass and the sampler
-//   read them (Painter.fxh has the encoding): with them the stain's edge falls between texels, not on the grid.
-constexpr uint32_t STAIN_INDEX_BITS = 4;
-constexpr uint32_t STAIN_PALETTE_ENTRIES = 1u << STAIN_INDEX_BITS;
-constexpr uint32_t STAIN_PALETTE_WORDS = STAIN_PALETTE_ENTRIES / 2;
-// A mask of every palette entry, bit n for entry n
-constexpr uint32_t STAIN_ALL_ENTRIES = ( 1u << STAIN_PALETTE_ENTRIES ) - 1;
-// A word of indices per x-row of the brick, and a word of distances
-constexpr uint32_t STAIN_INDEX_WORDS = BRICK_TEXELS * BRICK_TEXELS;
-constexpr uint32_t STAIN_DISTANCE_WORDS = STAIN_INDEX_WORDS;
-constexpr uint32_t STAIN_SLOT_WORDS = STAIN_PALETTE_WORDS + STAIN_INDEX_WORDS + STAIN_DISTANCE_WORDS;
-static_assert( BRICK_TEXELS * STAIN_INDEX_BITS == 32, "An x-row of texel indices fills a word" );
+
+// --------------------------------------------------------------------------------------
+// Stain
+
+// Stain expires on a clock of STAIN_CLOCK_STEPS steps, which wraps. A step is maxStainTime / MAX_STAIN_STEPS.
 constexpr uint32_t STAIN_CLOCK_STEPS = 256;
 // The most steps a stain lasts: under half the clock, so the step a palette entry expired at can't come round as one
 // still to come before its brick is painted again (which empties expired entries) or freed. A few steps are spare for
 // rounding.
 constexpr uint32_t MAX_STAIN_STEPS = 120;
-// An impact in the frame's list, in its painter's object units: p0 (3 floats), radius, p1 (3 floats), falloff, type
-// (0 = colour), age as a fraction of its time (float), colour as RGBA16F (two words)
-constexpr uint32_t IMPACT_WORDS = 12;
-// The Splat pass's input (the PainterInput buffer): jobs of JOB_WORDS, one per brick, then each job's list of
-// segments (a count, then a word per segment), then the segments, SEGMENT_WORDS each: p0 (3 floats), radius, p1 (3
-// floats)
-constexpr uint32_t JOB_WORDS = 7;
-constexpr uint32_t SEGMENT_WORDS = 7;
-// A word of a segment list is where the segment starts in the input, with the palette entry it leaves in the texels it
-// reaches in the top STAIN_INDEX_BITS bits. So the input must stay under 2^LIST_ENTRY_SHIFT words.
+
+// A texel holds an index into its slot's palette (0 for no stain) and a distance to its stain's edge, 4 bits each
+constexpr uint32_t STAIN_INDEX_BITS = 4;
+constexpr uint32_t STAIN_PALETTE_ENTRIES = 1u << STAIN_INDEX_BITS;
+// Two entries to a word
+constexpr uint32_t STAIN_PALETTE_WORDS = STAIN_PALETTE_ENTRIES / 2;
+// A mask of every palette entry, bit n for entry n
+constexpr uint32_t STAIN_ALL_ENTRIES = ( 1u << STAIN_PALETTE_ENTRIES ) - 1;
+static_assert( BRICK_TEXELS * STAIN_INDEX_BITS == 32, "An x-row of texel indices fills a word" );
+
+/**
+ * @brief A palette entry: a stain type in bits 0-7 (0 = none), and in bits 8-15 the step of the stain clock it expires
+ * at, modulo STAIN_CLOCK_STEPS.
+ */
+inline uint16_t PackPaletteEntry( uint32_t type, uint32_t expiryStep )
+{
+	return uint16_t( type | expiryStep << 8 );
+}
+inline uint32_t PaletteEntryType( uint32_t entry )
+{
+	return entry & 0xff;
+}
+static_assert( STAIN_CLOCK_STEPS == 1u << 8, "A palette entry holds a step of the stain clock in 8 bits" );
+
+// A brick's stain
+struct StainSlot
+{
+	// Entries two to a word, the lower first. Entry 0 is never used, as index 0 means no stain. The CPU uploads it.
+	uint32_t palette[STAIN_PALETTE_WORDS];
+	// Word y + 8z holds the indices of the x-row of 8 texels, x in bits 4x to 4x + 3. The Splat pass writes them.
+	uint32_t indices[BRICK_TEXELS * BRICK_TEXELS];
+	// The texels' distances, laid out as the indices. Only the Splat pass and the sampler read them (Painter.fxh has
+	// the encoding): with them the stain's edge falls between texels, not on the grid.
+	uint32_t distances[BRICK_TEXELS * BRICK_TEXELS];
+};
+constexpr uint32_t STAIN_SLOT_WORDS = WordsOf<StainSlot>();
+
+// --------------------------------------------------------------------------------------
+// Records
+//
+// Uploaded as they are, so every field is 32 bits (uint32_t or float). To add a field, put it anywhere in the struct:
+// the fields after it move along, and the word counts and offsets follow. Then put it in the same place in the
+// struct's copy in Painter.fxh or Painter.fx and in that copy's loader, and raise the word count the static_asserts
+// below check.
+
+// The pool's header, at the start of PainterData
+struct PoolHeader
+{
+	// First word of the node region and of the stain region
+	uint32_t nodeBase;
+	uint32_t stainBase;
+	// Now on the stain clock: steps since the clock's origin, modulo STAIN_CLOCK_STEPS
+	float stainClock;
+	// Steps a stain fades out over before it expires; 0 for no fade
+	float stainFadeSteps;
+};
+constexpr uint32_t POOL_HEADER_WORDS = WordsOf<PoolHeader>();
+
+// A painter's header, at the start of its table. The top-level table follows it: node + 1 per entry, 0 for none.
+struct PainterHeader
+{
+	// The grid's origin, in object units
+	Vector3 origin;
+	// 1 / texel size: texels per object unit
+	float texelsPerUnit;
+	// The top-level table's dimensions
+	uint32_t topDimensions[3];
+	// Levels of nodes below the top-level table, the pages included
+	uint32_t depth;
+	// Where the painter's impacts start in the buffer, and how many there are
+	uint32_t impactStart;
+	uint32_t impactCount;
+};
+constexpr uint32_t PAINTER_HEADER_WORDS = WordsOf<PainterHeader>();
+// The fields Tr2Painter uploads on their own, as words from the header's start
+constexpr uint32_t PAINTER_IMPACT_START = uint32_t( offsetof( PainterHeader, impactStart ) / sizeof( uint32_t ) );
+constexpr uint32_t PAINTER_IMPACT_COUNT = uint32_t( offsetof( PainterHeader, impactCount ) / sizeof( uint32_t ) );
+
+// What a mesh's shaders find at the index in their PerObjectPS.PainterIndex, in the table region: from the mesh's
+// space to the painter's grid, and where the painter's header is. The owner's own mesh has the identity; a paintable
+// child mesh its transform to the owner when it became paintable, so the paint moves with it.
+struct PainterMeshEntry
+{
+	// The rows of a row-vector transform, translation last: grid = x row0 + y row1 + z row2 + row3
+	float toGrid[4][3];
+	// Where the painter's header starts; 0 while there is nothing to sample
+	uint32_t header;
+};
+constexpr uint32_t MESH_ENTRY_WORDS = WordsOf<PainterMeshEntry>();
+
+// An impact as the shaders draw it, one of the frame's list, in its painter's object units
+struct DrawnImpact
+{
+	Vector3 p0;
+	float radius;
+	Vector3 p1;
+	// The weight at a distance d is (1 - d / radius)^falloff
+	float falloff;
+	// Its brush's brushType: 0 for a colour
+	uint32_t brushType;
+	// As a fraction of its time
+	float age;
+	// RGBA16F, for a colour
+	uint32_t colour[2];
+};
+constexpr uint32_t IMPACT_WORDS = WordsOf<DrawnImpact>();
+
+// A brick for the Splat pass to paint
+struct SplatJob
+{
+	// The object-space position of the brick's first texel, and the texel size
+	Vector3 origin;
+	float texelSize;
+	// Where its stain slot starts in PainterData; NO_SLOT for padding
+	uint32_t stainStart;
+	// Palette entries whose texels are emptied first, bit n for entry n: all of them when the slot was just taken and
+	// holds an old brick's texels
+	uint32_t clearEntries;
+	// Where its segment list starts in the input
+	uint32_t listStart;
+};
+constexpr uint32_t JOB_WORDS = WordsOf<SplatJob>();
+
+// A segment for the Splat pass, in its painter's object units
+struct SplatSegment
+{
+	Vector3 p0;
+	float radius;
+	Vector3 p1;
+};
+constexpr uint32_t SEGMENT_WORDS = WordsOf<SplatSegment>();
+// A segment list is a count, then an entry per segment: where the segment starts in the input, with the palette entry
+// it leaves in the texels it reaches in the top STAIN_INDEX_BITS bits. So the input must stay under 2^LIST_ENTRY_SHIFT
+// words.
 constexpr uint32_t LIST_ENTRY_SHIFT = 32 - STAIN_INDEX_BITS;
 constexpr uint32_t LIST_OFFSET_MASK = ( 1u << LIST_ENTRY_SHIFT ) - 1;
-// Most thread groups a dispatch has along an axis
-constexpr uint32_t MAX_DISPATCH_GROUPS = 65535;
 
-constexpr uint32_t DEFAULT_STAIN_BRICKS = 16384;
-// 4 MB of nodes
-constexpr uint32_t DEFAULT_NODES = 16384;
-constexpr uint32_t DEFAULT_TABLE_WORDS = 1u << 20;
-constexpr uint32_t DEFAULT_IMPACTS = 4096;
-constexpr float DEFAULT_MAX_STAIN_TIME = 600.0f;
-constexpr float DEFAULT_STAIN_FADE_TIME = 30.0f;
-constexpr float DEFAULT_TEXEL_PIXELS = 1.0f;
+// --------------------------------------------------------------------------------------
+// What the shaders repeat
+//
+// Painter.fxh and Painter.fx repeat the records' sizes and the stain slot's offsets as numbers: these catch a change
+// made on this side only. test_painter.py's HEADER_WORDS and MESH_ENTRY_WORDS are these too.
+static_assert( POOL_HEADER_WORDS == 4, "PoolHeader must be 4 words, like PainterPoolHeader in Painter.fxh" );
+static_assert( PAINTER_HEADER_WORDS == 10, "PainterHeader must be 10 words, like PainterHeader and PAINTER_HEADER_WORDS in Painter.fxh" );
+static_assert( MESH_ENTRY_WORDS == 13, "PainterMeshEntry must be 13 words, like PainterMeshEntry in Painter.fxh" );
+static_assert( IMPACT_WORDS == 12, "DrawnImpact must be 12 words, like PainterImpact and PAINTER_IMPACT_WORDS in Painter.fxh" );
+static_assert( JOB_WORDS == 7, "SplatJob must be 7 words, like SplatJob and PAINTER_JOB_WORDS in Painter.fx" );
+static_assert( SEGMENT_WORDS == 7, "SplatSegment must be 7 words, like SplatSegment in Painter.fx" );
+static_assert( offsetof( StainSlot, palette ) == 0 && offsetof( StainSlot, indices ) == 8 * sizeof( uint32_t ) && offsetof( StainSlot, distances ) == 72 * sizeof( uint32_t ) && STAIN_SLOT_WORDS == 136, "StainSlot must match the PAINTER_STAIN_ offsets in Painter.fxh" );
 
-inline uint32_t FloatBits( float v )
-{
-	uint32_t bits;
-	memcpy( &bits, &v, sizeof( bits ) );
-	return bits;
-}
+// --------------------------------------------------------------------------------------
+// Helpers
 
 /**
  * @brief The whole indices from ceil( lo - tolerance ) to floor( hi + tolerance ), clamped to [0, last]: the points of
@@ -131,13 +249,13 @@ inline bool IndexRange( float lo, float hi, float tolerance, uint32_t last, uint
 }
 
 /**
- * @brief The process-wide store behind every EveChildPainter. One structured buffer, the PainterData shader variable,
+ * @brief The process-wide store behind every Tr2Painter. One structured buffer, the PainterData shader variable,
  * holds the nodes of the painters' trees, the stain brick slots, every painter's header and top-level table, and the
  * frame's impacts.
  *
- * PaintSegment takes segments in world space and gives them to every painter they reach. Painters keep what was painted
- * on the CPU: the strokes (each segment's stain, until it expires) and the impacts
- * (until they end). Every frame the pool uploads the impacts of the painters that are shown, which shaders draw
+ * PaintRay paints brush strokes in world space where their beam meets a painter's surface. Painters keep what was
+ * painted on the CPU, as segments: the strokes (each segment's stain, until it expires) and the impacts (until they
+ * end). Every frame the pool uploads the impacts of the painters that are shown, which shaders draw
  * exactly, and paints shown painters' new strokes into the bricks: the CPU gives each brick a slot, and a compute pass
  * (Painter.fx, Splat) writes the texels. So the bricks are a cache of the strokes. A hidden painter's strokes wait
  * until it is shown, and when no slot is free the pool takes the bricks of the painter hidden longest, which paints its
@@ -184,15 +302,14 @@ public:
 	void Update( double now );
 
 	/**
-	 * @brief Paints one segment, in world space, on every painter it reaches, stamped with the current time minus its
-	 * age. Each painter keeps the segment's impact and its stain's stroke in its owner's object space, as of the owner's
-	 * last update (world space for a painter without an owner); the strokes go into the bricks at the next update.
-	 * Painters whose bounds aren't valid are skipped.
-	 * @param p1 End of the segment; equal to p0 for a single impact.
-	 * @param age Seconds since the segment was painted; negative counts as 0.
+	 * @brief Paints a brush stroke, in world space, where its beam first meets a painter's surface, stamped with the
+	 * current time minus its age. The surface is the opaque areas of the owner's mesh and paintable child meshes, or the bounds box, as of
+	 * the owner's last update; surfaces met from behind paint nothing but still block the beam. Painters whose bounds
+	 * aren't valid, or whose owner's meshes are loading, are skipped. The strokes go into the bricks at the next update.
+	 * @param age Seconds since the stroke was painted; negative counts as 0.
 	 * @param painted Set to how many painters kept an impact or a stroke.
 	 */
-	BlueStdResult PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double age, uint32_t& painted );
+	BlueStdResult PaintRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age, uint32_t& painted );
 
 	/**
 	 * @brief Sets the capacities of the stain brick slots, the nodes, the table region (in words, shared by every
@@ -234,7 +351,7 @@ public:
 	void ReleaseResources( TriStorage s ) override;
 
 private:
-	friend class EveChildPainter;
+	friend class Tr2Painter;
 
 	// A stain brick slot: the brick holding it, by page and its entry there (page NO_SLOT while free or not yet placed),
 	// when the latest stain painted into it expires, and its palette
@@ -259,7 +376,7 @@ private:
 	struct Node
 	{
 		// The painter it belongs to; null while free
-		EveChildPainter* painter = nullptr;
+		Tr2Painter* painter = nullptr;
 		// The node above (NO_SLOT for the painter's top-level table), and its entry there
 		uint32_t parent = Tr2PainterLayout::NO_SLOT;
 		uint32_t index = 0;
@@ -287,10 +404,15 @@ private:
 		uint32_t stales;
 	};
 
-	// For EveChildPainter
+	// For Tr2Painter
 
-	void RegisterPainter( EveChildPainter* painter );
-	void UnregisterPainter( EveChildPainter* painter );
+	void RegisterPainter( Tr2Painter* painter );
+	void UnregisterPainter( Tr2Painter* painter );
+	/**
+	 * @brief Checks the arguments of a paint call.
+	 * @return The ValueError's message, or null when they are good.
+	 */
+	static const char* CheckPaintArguments( const Tr2BrushStroke* stroke, const Tr2Brush* brush, double age );
 
 	/**
 	 * @brief Allocates a range of the table region; NO_SLOT when it has no room.
@@ -304,7 +426,7 @@ private:
 	 * parent is NO_SLOT (the painter puts it there). Check HasFreeNodes first.
 	 * @param brick A brick the node covers.
 	 */
-	uint32_t AllocateNode( EveChildPainter* painter, uint32_t parent, uint32_t index, uint32_t level, const uint32_t brick[3] );
+	uint32_t AllocateNode( Tr2Painter* painter, uint32_t parent, uint32_t index, uint32_t level, const uint32_t brick[3] );
 	/**
 	 * @brief Frees a node, the nodes below it and their bricks' slots, without telling the node above (the painter, the
 	 * caller, takes it out of its top-level table).
@@ -314,7 +436,7 @@ private:
 	 * @brief An entry of a node: the node below, or in a page the brick's slot; NO_SLOT for none.
 	 */
 	uint32_t GetEntry( uint32_t node, uint32_t index ) const;
-	uint32_t CountBricks( const EveChildPainter* painter ) const;
+	uint32_t CountBricks( const Tr2Painter* painter ) const;
 
 	/**
 	 * @brief Queues a stroke for this frame's Splat, in its painter's object units.
@@ -374,7 +496,7 @@ private:
 	void SetEntry( uint32_t node, uint32_t index, uint32_t value );
 	/**
 	 * @brief Clears an entry of a node. A node left with none is freed and cleared from the node above, up to the
-	 * painter's top-level table (EveChildPainter::OnTopFreed).
+	 * painter's top-level table (Tr2Painter::OnTopFreed).
 	 */
 	void ClearEntry( uint32_t node, uint32_t index );
 	void FreeNode( uint32_t node );
@@ -414,29 +536,33 @@ private:
 	 */
 	void Splat( Tr2RenderContext& renderContext );
 
-	std::vector<EveChildPainter*> m_painters;
+	std::vector<Tr2Painter*> m_painters;
 
 	double m_now = -std::numeric_limits<double>::infinity();
 	bool m_hasTime = false;
 	uint64_t m_lastFrame = 0;
 	bool m_hasFrame = false;
 
-	uint32_t m_stainCapacity = Tr2PainterLayout::DEFAULT_STAIN_BRICKS;
-	uint32_t m_nodeCapacity = Tr2PainterLayout::DEFAULT_NODES;
-	uint32_t m_tableCapacity = Tr2PainterLayout::DEFAULT_TABLE_WORDS;
-	uint32_t m_impactCapacity = Tr2PainterLayout::DEFAULT_IMPACTS;
+	// The capacities SetCapacities sets, at their defaults
+	uint32_t m_stainCapacity = 16384;
+	// 4 MB of nodes
+	uint32_t m_nodeCapacity = 16384;
+	uint32_t m_tableCapacity = 1u << 20;
+	uint32_t m_impactCapacity = 4096;
 	uint32_t m_nodeBase = 0;
 	uint32_t m_stainBase = 0;
 	uint32_t m_tableBase = 0;
 	uint32_t m_impactBase = 0;
 	uint32_t m_bufferWords = 0;
 
-	float m_maxStainTime = Tr2PainterLayout::DEFAULT_MAX_STAIN_TIME;
-	float m_stainFadeTime = Tr2PainterLayout::DEFAULT_STAIN_FADE_TIME;
-	// Seconds per step of the stain clock, and the time it counts from (which moves with sim clock rebases)
-	double m_stainStep = Tr2PainterLayout::DEFAULT_MAX_STAIN_TIME / Tr2PainterLayout::MAX_STAIN_STEPS;
+	// SetStainTimes and SetTexelPixels set these, at their defaults
+	float m_maxStainTime = 600.0f;
+	float m_stainFadeTime = 30.0f;
+	// Seconds per step of the stain clock, and the time it counts from (which moves with sim clock rebases). The step
+	// is worked out from m_maxStainTime, so it is declared after it.
+	double m_stainStep = double( m_maxStainTime ) / Tr2PainterLayout::MAX_STAIN_STEPS;
 	double m_stainClockOrigin = 0.0;
-	float m_texelPixels = Tr2PainterLayout::DEFAULT_TEXEL_PIXELS;
+	float m_texelPixels = 1.0f;
 
 	std::vector<Slot> m_slots;
 	// Used slots by expiry, the soonest first
@@ -458,8 +584,8 @@ private:
 	// A table didn't fit; logged once until a range is freed
 	bool m_tableFullLogged = false;
 
-	// This frame's segments (SEGMENT_WORDS each) and the bricks they reach
-	std::vector<uint32_t> m_segments;
+	// This frame's segments and the bricks they reach
+	std::vector<Tr2PainterLayout::SplatSegment> m_segments;
 	std::vector<Hit> m_hits;
 
 	Tr2BufferAL m_buffer;

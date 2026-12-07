@@ -8,7 +8,7 @@ BLUE_DEFINE( Tr2Brush );
 
 const Be::ClassInfo* Tr2Brush::ExposeToBlue()
 {
-	EXPOSURE_BEGIN( Tr2Brush, "What a segment painted on an EveChildPainter leaves behind: an impact, drawn until it ends, and a stain, which stays until its time runs out. An impact is a colour or a damage type (brushType), a stain is a type; the material decides what types look like. Lengths are metres, times are seconds" )
+	EXPOSURE_BEGIN( Tr2Brush, "What a segment painted on a Tr2Painter leaves behind: an impact, drawn until it ends, and a stain, which stays until its time runs out. An impact is a colour or a damage type (brushType), a stain is a type; the material decides what types look like. Lengths are metres, times are seconds" )
 		MAP_INTERFACE( Tr2Brush )
 
 		MAP_ATTRIBUTE( "radius", m_radius, "Metres from the segment an impact reaches", Be::READWRITE | Be::PERSIST )

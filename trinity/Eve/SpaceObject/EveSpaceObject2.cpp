@@ -35,6 +35,7 @@
 #include "Controllers/ITr2Controller.h"
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
 #include "Eve/SpaceObject/Children/EveChildMesh.h"
+#include "Painter/Tr2Painter.h"
 #include "Shader/Tr2Shader.h"
 
 #include "../../Tr2RingBuffer.h"
@@ -687,10 +688,8 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 		m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();
 	}
 
-	// An EveChildPainter child attaches itself again in its UpdateAsyncronous below, so there is none once it is removed.
-	// Each view's UpdateVisibility sets the fade; until then the last visible view's fade holds.
-	m_psData.painterIndex = 0;
-	m_hasPainter = false;
+	// Each view's UpdateVisibility sets the fade; until then the last visible view's fade holds
+	UpdatePainter();
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -1451,7 +1450,7 @@ void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateCon
 	m_psData.painterFade = fade;
 	if( fade > 0.0f )
 	{
-		// The EveChildPainter takes these when it next attaches
+		// UpdatePainter hands these to the painter
 		m_painterShown = true;
 		// The metres a pixel spans at the nearest point of the sphere this view's diameter was estimated from: the
 		// mesh's, from the box EstimatePixelDiameter just took (the object's bounding sphere without a mesh), or the
@@ -1472,6 +1471,33 @@ void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateCon
 			m_painterMetresPerPixel = std::min( m_painterMetresPerPixel, distance / frustum.m_halfWidthProjection );
 		}
 	}
+}
+
+void EveSpaceObject2::UpdatePainter()
+{
+	if( !m_painter )
+	{
+		m_psData.painterIndex = 0;
+		return;
+	}
+	Matrix objectToWorld;
+	GetLocalToWorldTransform( objectToWorld );
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	if( !GetLocalBoundingBox( boxMin, boxMax ) )
+	{
+		boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
+	}
+	m_painter->UpdateOwner( objectToWorld, boxMin, boxMax, m_mesh, &m_effectChildren );
+	float metresPerPixel = m_painterMetresPerPixel < std::numeric_limits<float>::max() ? m_painterMetresPerPixel : 0.0f;
+	m_painter->ReportMeasuredVisibility( m_painterShown, metresPerPixel );
+	m_painterShown = false;
+	m_painterMetresPerPixel = std::numeric_limits<float>::max();
+	m_psData.painterIndex = m_painter->GetSampleIndex( nullptr );
+}
+
+uint32_t EveSpaceObject2::GetPainterIndex( const EveSpaceObjectChild* mesh ) const
+{
+	return m_painter ? m_painter->GetSampleIndex( mesh ) : 0;
 }
 
 void EveSpaceObject2::ClearShLighting()
@@ -1667,7 +1693,7 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 	if( !m_display )
 	{
-		if( m_hasPainter )
+		if( m_painter )
 		{
 			UpdatePainterVisibility( updateContext, false );
 		}
@@ -1761,7 +1787,7 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 		}
 	}
 
-	if( m_hasPainter )
+	if( m_painter )
 	{
 		UpdatePainterVisibility( updateContext, meshSized );
 	}
