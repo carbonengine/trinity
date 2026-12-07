@@ -32,10 +32,7 @@ const char* GetFallbackFont();
 // Tr2FontManager is a singleton, accessed from C++ via g_fontManager.
 // It exposes some functions to Python as Trinity module functions.
 //////////////////////////////////////////////////////////////////////////
-class Tr2FontManager : public IRoot,
-					   public IBlueEvents,
-					   public IWeakRef,
-					   public Tr2DeviceResource
+class Tr2FontManager : public IRoot, public IBlueEvents, public IWeakRef, public Tr2DeviceResource
 {
 public:
 	EXPOSE_TO_BLUE();
