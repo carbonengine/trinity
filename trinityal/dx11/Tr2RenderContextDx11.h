@@ -340,8 +340,6 @@ private:
 
 	TrinityALImpl::Tr2DrawUPHelper m_drawUP;
 
-	void* m_aftermathContext;
-
 	ALResult SetRtDsToDevice( uint32_t changedSlot ) throw();
 
 private:
