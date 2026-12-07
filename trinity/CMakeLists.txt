@@ -1309,9 +1309,6 @@ set(_SOURCES
     Shader/Parameter/Tr2Vector4Parameter.cpp
     Shader/Parameter/Tr2Vector4Parameter.h
     Shader/Parameter/Tr2Vector4Parameter_Blue.cpp
-    Shader/Parameter/TriFloatArrayParameter.cpp
-    Shader/Parameter/TriFloatArrayParameter.h
-    Shader/Parameter/TriFloatArrayParameter_Blue.cpp
     Shader/Parameter/TriTextureParameter.cpp
     Shader/Parameter/TriTextureParameter.h
     Shader/Parameter/TriTextureParameter_Blue.cpp

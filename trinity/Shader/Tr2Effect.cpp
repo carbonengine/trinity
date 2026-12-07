@@ -12,7 +12,6 @@
 #include "Shader/Parameter/Tr2Vector3Parameter.h"
 #include "Shader/Parameter/Tr2Vector4Parameter.h"
 #include "Shader/Parameter/Tr2Matrix4Parameter.h"
-#include "Shader/Parameter/TriFloatArrayParameter.h"
 #include "Shader/Parameter/TriTextureParameter.h"
 #include "Shader/Parameter/Tr2GeometryBufferParameter.h"
 #include "Shader/Parameter/TriVariableParameter.h"
@@ -132,21 +131,10 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	}
 	if( constant.elements > 1 )
 	{
-		// create new paramater
-		OTriFloatArrayParameter* newFloatArray = new OTriFloatArrayParameter(); // Creates object with 1 lock
-		newFloatArray->m_name = BlueSharedString( constant.name );
-		// create an instance for each vector4
-		for( unsigned int e = 0; e < constant.elements; ++e )
-		{
-			TriVector4Ptr newVector4;
-			newVector4.CreateInstance();
-			newVector4->m_data = *reinterpret_cast<const Vector4*>( constantValues + constant.offset + e * sizeof( Vector4 ) );
-			newFloatArray->m_value.Insert( -1, newVector4 );
-		}
-		adder( newFloatArray );
-		newFloatArray->Unlock();
+		// Arrays have no parameter type: they keep the default values the shader declares.
+		return;
 	}
-	else if( constant.dimension == 16 )
+	if( constant.dimension == 16 )
 	{
 		if( strstr( constant.name.c_str(), "Reflection" ) )
 		{

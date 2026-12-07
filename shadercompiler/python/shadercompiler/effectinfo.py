@@ -147,9 +147,8 @@ class Constant(object):
         self.default_value = None
         self.trinity_type = None
         if self.type == 0:  # float
-            if self.elements > 1:
-                self.trinity_type = 'TriFloatArrayParameter'
-            else:
+            # Arrays have no parameter type.
+            if self.elements <= 1:
                 if self.dimension == 16 and 'Reflection' in self.name:
                     self.trinity_type = 'TriVariableParameter'
                 else:
