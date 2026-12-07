@@ -234,13 +234,6 @@ public:
 	void PushGpuMarker( const char* marker );
 	void PopGpuMarker();
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker ) const;
-	ALResult GetGpuPageFaultResource(
-		Tr2RenderContextEnum::PixelFormat& format,
-		uint64_t& size,
-		uint32_t& width,
-		uint32_t& height,
-		uint32_t& depth,
-		uint32_t& mips ) const;
 
 	ALResult UseResources( Tr2UseResourceDestination dest, Tr2GpuUsage::Type usage, const Tr2BindlessResourcesAL& resources );
 	ALResult UseAccelerationStructure( Tr2RtTopLevelAccelerationStructureAL tlas );

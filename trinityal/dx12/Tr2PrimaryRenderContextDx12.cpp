@@ -1240,17 +1240,6 @@ ALResult Tr2PrimaryRenderContextAL::GetGpuStateMarker( Tr2RenderContextEnum::Ren
 	return E_FAIL;
 }
 
-ALResult Tr2PrimaryRenderContextAL::GetGpuPageFaultResource(
-	Tr2RenderContextEnum::PixelFormat&,
-	uint64_t&,
-	uint32_t&,
-	uint32_t&,
-	uint32_t&,
-	uint32_t& ) const
-{
-	return E_FAIL;
-}
-
 void Tr2PrimaryRenderContextAL::ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval )
 {
 	for( auto it = begin( m_pendingPresents ); it != end( m_pendingPresents ); ++it )

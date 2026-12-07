@@ -85,13 +85,6 @@ public:
 	}
 
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker, std::string& offendingShader ) const;
-	ALResult GetGpuPageFaultResource(
-		Tr2RenderContextEnum::PixelFormat& format,
-		uint64_t& size,
-		uint32_t& width,
-		uint32_t& height,
-		uint32_t& depth,
-		uint32_t& mips ) const;
 
 #if ENABLE_RELEASE_LATER_TAG
 	void ReleaseLater( IUnknown* resource, const std::string& name );
