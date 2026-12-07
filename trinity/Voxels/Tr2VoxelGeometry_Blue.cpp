@@ -70,6 +70,14 @@ const Be::ClassInfo* Tr2VoxelGeometry::ExposeToBlue()
 		MAP_ATTRIBUTE_WITH_CHOOSER( "method", m_method, "Triangulation method used to create the geometry (see trinity.Tr2VoxelGeometryMethod)\n\n:jessica-group: Shape", Be::READWRITE | Be::NOTIFY | Be::PERSIST | Be::ENUM, Tr2VoxelGeometryMethodChooser )
 		MAP_ATTRIBUTE( "subdivision", m_subdivision, "", Be::PERSISTONLY )
 		MAP_PROPERTY( "subdivision", GetSubdivision, SetSubdivision, "Subdivision level for the geometry\n\n:jessica-group: Shape" )
+		MAP_ATTRIBUTE( "tessellation", m_tessellation, "", Be::PERSISTONLY )
+		MAP_PROPERTY(
+			"tessellation",
+			GetTessellation,
+			SetTessellation,
+			"Splits every triangle edge into this many segments (1-8), for vertex shaders that displace at high frequency. The new vertices are "
+			"interpolated flat and do not follow the SDF or the cuts. Coarser LODs halve it before reducing subdivision (SurfaceNets and DualContouring)\n\n"
+			":jessica-group: Shape" )
 		MAP_ATTRIBUTE( "relaxIterations", m_relaxIterations, "", Be::PERSISTONLY )
 		MAP_PROPERTY( "relaxIterations", GetRelaxIterations, SetRelaxIterations, "Number of relaxation iterations for smoothing\n\n:jessica-group: Shape" )
 		MAP_ATTRIBUTE_WITH_CHOOSER( "components", m_components.m_filter, "Filter for vertex components (see trinity.Tr2VoxelGeometryComponents)\n\n:jessica-group: Output", Be::READWRITE | Be::NOTIFY | Be::PERSIST, Tr2VoxelGeometryComponentsChooser )
