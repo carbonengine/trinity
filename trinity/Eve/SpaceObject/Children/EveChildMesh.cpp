@@ -1286,8 +1286,7 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
 	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
-	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize
-		|| m_audioInstancesRegisteredTransform != m_worldTransform;
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize || m_audioInstancesRegisteredTransform != m_worldTransform;
 	if( !changed )
 	{
 		return;
