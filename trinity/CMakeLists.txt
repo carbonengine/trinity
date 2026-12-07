@@ -926,9 +926,6 @@ set(_SOURCES
     Painter/Tr2Brush.cpp
     Painter/Tr2Brush.h
     Painter/Tr2Brush_Blue.cpp
-    Painter/Tr2BrushStroke.cpp
-    Painter/Tr2BrushStroke.h
-    Painter/Tr2BrushStroke_Blue.cpp
     Painter/Tr2Painter.cpp
     Painter/Tr2Painter.h
     Painter/Tr2Painter_Blue.cpp

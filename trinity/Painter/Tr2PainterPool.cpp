@@ -4,8 +4,6 @@
 #include "Tr2PainterPool.h"
 #include "Painter/Tr2Painter.h"
 #include "include/TriMath.h"
-#include "Painter/Tr2Brush.h"
-#include "Painter/Tr2BrushStroke.h"
 #include "Shader/Tr2Effect.h"
 #include "Tr2Renderer.h"
 #include "Tr2VariableStore.h"
@@ -15,7 +13,7 @@
 using namespace Tr2PainterLayout;
 
 // Per frame
-CCP_STATS_DECLARE( painterPaintTime, "Trinity/Painter/PaintTime", true, CST_TIME, "Per-frame CPU time of paint calls: the pool's PaintRay and painters' PaintLocalRay" );
+CCP_STATS_DECLARE( painterPaintTime, "Trinity/Painter/PaintTime", true, CST_TIME, "Per-frame CPU time of paint calls: painters' PaintSegment" );
 CCP_STATS_DECLARE( painterUpdateTime, "Trinity/Painter/UpdateTime", true, CST_TIME, "Per-frame CPU time of the painter pool's update: strokes into bricks, uploads and the Splat dispatch" );
 CCP_STATS_DECLARE( painterSegments, "Trinity/Painter/Segments", true, CST_COUNTER_LOW, "Stroke segments going into bricks per frame, new or painted again" );
 CCP_STATS_DECLARE( painterSplatBricks, "Trinity/Painter/SplatBricks", true, CST_COUNTER_LOW, "Bricks the Splat pass painted per frame" );
@@ -131,70 +129,6 @@ void Tr2PainterPool::CountUpload( uint64_t bytes )
 {
 	m_bytesUploaded += bytes;
 	CCP_STATS_ADD( painterBytesUploaded, bytes );
-}
-
-// --------------------------------------------------------------------------------------
-// Painting
-
-BlueStdResult Tr2PainterPool::PaintRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age, uint32_t& painted )
-{
-	TRINITY_STATS_ZONE( "Tr2PainterPool::PaintRay" );
-	painted = 0;
-	if( auto error = CheckPaintArguments( stroke, brush, age ) )
-	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, error );
-	}
-	auto start = CcpGetTimestamp();
-	ON_BLOCK_EXIT( [&] { CountPaintTime( start ); } );
-	// A slightly negative age can come from clock skew
-	double now = GetPaintTime();
-	double birth = now - std::max( age, 0.0 );
-	std::vector<Tr2Painter*> painters;
-	for( auto painter : m_painters )
-	{
-		if( painter->PrepareSurface() )
-		{
-			painters.push_back( painter );
-		}
-	}
-	// Each painter takes the ray through its owner's transform as of the owner's last update. The direction isn't
-	// normalized there, so distances along it are the same for every painter, and the nearest hit wins.
-	Tr2Painter::RayCaster cast = [&painters]( const Vector3& origin, const Vector3& direction ) {
-		Tr2Painter::RayHit hit;
-		float distance = std::numeric_limits<float>::infinity();
-		for( auto painter : painters )
-		{
-			painter->CastRay( TransformCoord( origin, painter->m_worldToObject ), TransformNormal( direction, painter->m_worldToObject ), distance, hit );
-		}
-		return hit;
-	};
-	painted = Tr2Painter::PaintBeam( Tr2Painter::Beam( *stroke ), cast, brush, now, birth );
-	return BlueStdResult();
-}
-
-const char* Tr2PainterPool::CheckPaintArguments( const Tr2BrushStroke* stroke, const Tr2Brush* brush, double age )
-{
-	if( !stroke )
-	{
-		return "stroke is None";
-	}
-	if( !stroke->IsValid() )
-	{
-		return "The stroke's positions must be finite, and its directions finite and not zero";
-	}
-	if( !brush )
-	{
-		return "brush is None";
-	}
-	if( !brush->HasValidTypes() )
-	{
-		return "The brush's brushType and stainType must be 0 to 255";
-	}
-	if( !std::isfinite( age ) )
-	{
-		return "age must be finite";
-	}
-	return nullptr;
 }
 
 // --------------------------------------------------------------------------------------

@@ -101,7 +101,7 @@ const Be::ClassInfo* EveEffectRoot2::ExposeToBlue()
 			m_effectChildren,
 			"",
 			Be::READ | Be::PERSIST )
-		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this effect, in its object space; None for no paint. The effect has no mesh of its own, so the painter's bounds box is the surface. The effect updates it every frame and puts its index in PerObjectPS.PainterIndex of its children, with a fade of 1, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READWRITE | Be::PERSIST )
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this effect, in its object space; None for no paint. The effect updates it every frame and puts its index in PerObjectPS.PainterIndex of its children, with a fade of 1, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READWRITE | Be::PERSIST )
 
 		MAP_ATTRIBUTE(
 			"observers",

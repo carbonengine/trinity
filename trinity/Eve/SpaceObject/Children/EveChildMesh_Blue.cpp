@@ -29,7 +29,7 @@ const Be::ClassInfo* EveChildMesh::ExposeToBlue()
 		MAP_ATTRIBUTE( "overlayEffects", m_overlayEffects, "Overlay effects owned by this child mesh. Rendered over the child's mesh areas, underneath any inherited parent overlay effects.", Be::READ | Be::PERSIST )
 		MAP_ATTRIBUTE( "damageOverlay", m_damageOverlay, "Armor/hull damage owned by this part. Renders whether or not the part is attached to a ship.", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "castShadow", m_castShadow, "", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
-		MAP_ATTRIBUTE( "paintable", m_paintable, "Whether the owner's painter (the space object's or effect root's Tr2Painter) paints this mesh: its opaque areas take and block brush strokes, and it shows the paint. Off (the default), rays pass through it and it shows none", Be::READWRITE | Be::PERSIST )
+		MAP_ATTRIBUTE( "paintable", m_paintable, "Whether this mesh shows the owner's painter's paint (the space object's or effect root's Tr2Painter), when it has opaque areas: at the owner's object-space points where the mesh was when it became paintable, so the paint moves with it. Off (the default), it shows none", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "updateAnimation", m_updateAnimation, "Should the object update its animation updater every frame", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "mesh", m_mesh, "", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 

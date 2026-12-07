@@ -4,13 +4,9 @@
 
 #include "Eve/SpaceObject/Children/EveSpaceObjectChild.h"
 #include "Painter/Tr2Brush.h"
-#include "Painter/Tr2BrushStroke.h"
 #include "Painter/Tr2PainterPool.h"
-#include "Resources/Tr2GeometryProvider.h"
-#include "Tr2MeshBase.h"
 
 #include <deque>
-#include <functional>
 
 /**
  * @brief Paint that brush strokes leave on its owner, written by the GPU. Set it as an EveSpaceObject2's or an
@@ -22,13 +18,8 @@
  * local bounding box once it has one, and while metresPerUnit is 0 the owner's scale. Each is taken once and kept; a
  * painter without an owner needs them set.
  *
- * A Tr2BrushStroke is a beam that moves from a start ray to an end ray. Tr2PainterPool::PaintRay takes it in world
- * space and paints it where it first meets a painter's surface, across all painters; PaintLocalRay takes it in the
- * owner's object space and paints this painter alone. The surface is the opaque areas of the owner's mesh and of
- * its paintable child meshes (EveChildMesh.paintable), or the bounds box when there are none (or there is no owner). A world ray goes through the owner's transform as of its last update
- * (none for a painter without an owner). The beam is cast more often where it crosses an edge or a bend, and the hits
- * on a painter are painted as segments between them, in the owner's object space, with a Tr2Brush, which leaves an
- * impact and a stain:
+ * PaintSegment paints a segment in the owner's object space with a Tr2Brush. The caller finds where paint lands (a
+ * pick, a ray cast, a hit from the simulation); the painter only keeps what the segment leaves, an impact and a stain:
  * - The impact is kept until it ends, and shaders draw it exactly from the frame's list of impacts.
  * - The stain is kept as a stroke until it expires, and painted into bricks of 8^3 texels over the painter's bounds,
  *   at texelSize whatever the bounds' size. The painter works out which bricks a stroke reaches; Tr2PainterPool
@@ -62,24 +53,23 @@ public:
 
 	/**
 	 * @brief Called by the owner every frame from its update, before its children's.
-	 * @param objectToWorld The owner's world transform: world rays go through its inverse.
+	 * @param objectToWorld The owner's world transform, whose scale is the metresPerUnit left to the owner.
 	 * @param boxMin, boxMax The owner's local bounding box, for bounds left to the owner; an empty box for none.
-	 * @param mesh The owner's mesh, whose opaque areas are the surface; null for none.
-	 * @param children The owner's children: the opaque areas of the paintable EveChildMesh among them, in containers
-	 * too, are the surface as well. With neither, the surface is the bounds box.
+	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry.
 	 */
-	void UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, Tr2MeshBase* mesh, const PEveSpaceObjectChildVector* children );
+	void UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, const PEveSpaceObjectChildVector* children );
 
 	/**
-	 * @brief Paints a brush stroke, in the owner's object space, where its beam first meets this painter's surface, as
-	 * Tr2PainterPool::PaintRay does in world space but on this painter alone: for paint from before, or from offscreen.
-	 * Until rays can be cast at the surface (the owner's mesh is loading, or the bounds aren't known yet), the stroke
-	 * waits, and is painted at the first pool update that can.
-	 * @param age Seconds since the stroke was painted; negative counts as 0.
+	 * @brief Paints a segment in the owner's object space, stamped with the pool's paint time minus its age: keeps its
+	 * impact and its stain's stroke where they reach the bounds. Until the bounds are known, the segment waits (at most
+	 * 1024 wait, the oldest dropped first), and is painted at the first pool update that has them.
+	 * @param p0, p1 The segment's ends; the same point for a single impact.
+	 * @param age Seconds since the segment was painted; negative counts as 0.
+	 * @param kept Set to whether the painter kept an impact or a stroke; false while the segment waits.
 	 */
-	BlueStdResult PaintLocalRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age );
+	BlueStdResult PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double age, bool& kept );
 	/**
-	 * @brief Removes all paint, strokes waiting for PaintLocalRay included, and frees all bricks.
+	 * @brief Removes all paint, segments waiting for the bounds included, and frees all bricks.
 	 */
 	void Clear();
 	/**
@@ -175,37 +165,11 @@ private:
 		Tr2BrushPtr brush;
 	};
 
-	// Where a ray meets a painter's surface
-	struct RayHit
+	// A segment PaintSegment painted before the bounds were known
+	struct PendingSegment
 	{
-		// Null when the ray meets no painter, or meets the nearest from behind
-		Tr2Painter* painter = nullptr;
-		// In the painter's object units
-		Vector3 position = Vector3( 0.0f, 0.0f, 0.0f );
-		// Along the ray, in the space of the beam cast; meaningless without a hit
-		float distance = 0.0f;
-	};
-
-	// The nearest hit of a ray, given its origin and normalized direction in the space of the beam cast
-	using RayCaster = std::function<RayHit( const Vector3& origin, const Vector3& direction )>;
-
-	// A brush stroke's start and end rays, with the directions normalized
-	struct Beam
-	{
-		Vector3 startPosition = Vector3( 0.0f, 0.0f, 0.0f );
-		Vector3 startDirection = Vector3( 0.0f, 0.0f, 0.0f );
-		Vector3 endPosition = Vector3( 0.0f, 0.0f, 0.0f );
-		Vector3 endDirection = Vector3( 0.0f, 0.0f, 0.0f );
-
-		Beam() = default;
-		// The stroke must be valid
-		explicit Beam( const Tr2BrushStroke& stroke );
-	};
-
-	// A stroke PaintLocalRay painted before rays could be cast at the surface
-	struct PendingRay
-	{
-		Beam beam;
+		Vector3 p0;
+		Vector3 p1;
 		Tr2BrushPtr brush;
 		double birth = 0.0;
 	};
@@ -213,43 +177,9 @@ private:
 	// For Tr2PainterPool
 
 	/**
-	 * @brief Paints a brush stroke's beam where it meets painters' surfaces: casts the start and end rays, and paints
-	 * the hits as a segment when they are on one stretch of one painter's surface, otherwise as points. They are when
-	 * within the brush's smallest radius of each other, or no further apart than MAX_JOIN_SPREAD times the gap between
-	 * the rays at the start hit's distance. The arguments are checked.
-	 * @param cast The nearest hit of a ray in the beam's space.
-	 * @param now The pool's paint time.
-	 * @param birth When the stroke was painted.
-	 * @return How many painters kept an impact or a stroke.
-	 */
-	static uint32_t PaintBeam( const Beam& beam, const RayCaster& cast, Tr2Brush* brush, double now, double birth );
-	/**
-	 * @brief Gathers the owner's geometry once it has all loaded, opening ray-caster sessions on it, and keeps it for as
-	 * long as the owner's updates name the same geometry, taking their transforms.
-	 * @return Whether rays can be cast at the surface: the grid is valid, and the geometry's ray casters are ready or
-	 * failed (cast at the slow way, on the main thread). No geometry leaves the bounds box, which always can be.
-	 */
-	bool PrepareSurface();
-	/**
-	 * @brief Casts an object-space ray at the surface. Only hits within the bounds box are looked for.
-	 * @param distance The nearest hit to look for, along direction: set to the hit's distance when there is one.
-	 * @param hit Set to the hit, whose painter is this painter, or null when the ray meets the surface from behind, and
-	 * its distance.
-	 * @return Whether the ray meets the surface nearer than distance.
-	 */
-	bool CastRay( const Vector3& origin, const Vector3& direction, float& distance, RayHit& hit );
-	/**
-	 * @brief Paints an object-space segment if it reaches the bounds: keeps its impact and its stain's stroke, which go
-	 * into the bricks at the pool's next update.
-	 * @param now The pool's paint time.
-	 * @param birth When the segment was painted.
-	 * @return Whether the painter kept an impact or a stroke.
-	 */
-	bool PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth );
-	/**
-	 * @brief Takes the owner's bounds and scale where they are left to it, paints the strokes waiting for PaintLocalRay
-	 * once rays can be cast at the surface, forgets expired strokes and ended impacts, and while shown moves to the level
-	 * the last report asks for.
+	 * @brief Takes the owner's bounds and scale where they are left to it, gives the paintable child meshes their
+	 * entries, paints the segments waiting for the bounds once they are known, forgets expired strokes and ended impacts,
+	 * and while shown moves to the level the last report asks for.
 	 */
 	void BeginFrame( double now );
 	bool IsShown() const;
@@ -295,13 +225,15 @@ private:
 
 	// Implementation
 
-	void PaintPendingRays( double now );
-	void ReleaseSurface();
 	/**
-	 * @brief Where an object-space ray enters and leaves the bounds box, along its direction; negative behind its origin.
-	 * @return False when its line misses the box.
+	 * @brief Keeps an object-space segment's impact and its stain's stroke where they reach the bounds; the stroke goes
+	 * into the bricks at the pool's next update. The grid must be valid.
+	 * @param now The pool's paint time.
+	 * @param birth When the segment was painted.
+	 * @return Whether the painter kept an impact or a stroke.
 	 */
-	bool ClipToBounds( const Vector3& origin, const Vector3& direction, float& enter, float& leave ) const;
+	bool KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth );
+	void PaintPendingSegments( double now );
 	/**
 	 * @brief Whether the bounds have volume; while they don't, the painter takes its owner's box.
 	 */
@@ -312,12 +244,12 @@ private:
 	 */
 	void TakeOwnerLayout();
 	/**
-	 * @brief Clears all paint and makes the grid again at level 0, for new bounds or sizes. Strokes waiting for
-	 * PaintLocalRay are kept.
+	 * @brief Clears all paint and makes the grid again at level 0, for new bounds or sizes. Segments waiting for the
+	 * bounds are kept.
 	 */
 	void RebuildGrid();
 	/**
-	 * @brief Removes all paint and frees all bricks, keeping the strokes waiting for PaintLocalRay.
+	 * @brief Removes all paint and frees all bricks, keeping the segments waiting for the bounds.
 	 */
 	void ClearPaint();
 	/**
@@ -354,7 +286,7 @@ private:
 	bool AcquireTable();
 	void ReleaseTable();
 	/**
-	 * @brief Gives the paintable child meshes in m_ownerGeometry an entry, with their transform to the owner as it is
+	 * @brief Gives the paintable child meshes in m_paintableMeshes an entry, with their transform to the owner as it is
 	 * now, drops those of meshes no longer there, and places the entries in the table region while there is a table.
 	 */
 	void SyncMeshEntries();
@@ -369,8 +301,6 @@ private:
 	// 0: the owner's scale
 	float m_metresPerUnit = 0.0f;
 	float m_texelSize = 1.0f;
-	// The inverse of the owner's world transform as of its last update, which PaintRay takes world rays through
-	Matrix m_worldToObject = IdentityMatrix();
 	// For the bounds and metresPerUnit left to the owner: its scale (0 for none) and local bounding box (if it has one
 	// with volume) as of its last update. UpdateOwner notes them, on an update thread; BeginFrame takes them.
 	float m_ownerMetresPerUnit = 0.0f;
@@ -378,18 +308,11 @@ private:
 	Vector3 m_ownerBoundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_ownerBoundsMax = Vector3( 0.0f, 0.0f, 0.0f );
 
-	// Geometry rays are cast at: object-space rays go through fromObject into its space, and its areas are the areaCount
-	// entries of the area list from areaStart
-	struct SurfaceGeometry
+	// A paintable child mesh with opaque areas, and its transform to the owner's object space
+	struct PaintableMesh
 	{
-		Tr2GeometryProviderPtr geometry;
-		Matrix fromObject = IdentityMatrix();
-		uint32_t areaStart = 0;
-		uint32_t areaCount = 0;
-		// The paintable child mesh it is of; null for the owner's mesh
 		const EveSpaceObjectChild* mesh = nullptr;
-		// From its space to the grid's, its mesh's entry's: hits are painted there
-		Matrix toGrid = IdentityMatrix();
+		Matrix toObject = IdentityMatrix();
 	};
 	// A mesh's entry: the owner's own, then one per paintable child mesh with geometry
 	struct MeshEntry
@@ -404,19 +327,15 @@ private:
 		uint32_t uploadedHeader = Tr2PainterLayout::NO_SLOT;
 	};
 	void FreeMeshEntry( MeshEntry& entry );
-	// The opaque geometry of the owner's mesh and paintable child meshes, and its areas, as of the owner's last update
-	std::vector<SurfaceGeometry> m_ownerGeometry;
-	std::vector<EveChildGeometryArea> m_ownerAreas;
-	// For UpdateOwner, kept for its capacity
+	// The paintable child meshes as of the owner's last update
+	std::vector<PaintableMesh> m_paintableMeshes;
+	// For UpdateOwner, kept for their capacity
 	std::vector<EveChildGeometry> m_childGeometry;
-	// m_ownerGeometry as last gathered, with ray-caster sessions open on the geometry that loaded (geometry that failed
-	// has no areas), and its areas. With no areas at all, the surface is the bounds box.
-	std::vector<SurfaceGeometry> m_surface;
-	std::vector<EveChildGeometryArea> m_surfaceAreas;
-	// The owner's entry first, then the paintable child meshes' in m_ownerGeometry, as SyncMeshEntries last found them
+	std::vector<EveChildGeometryArea> m_childAreas;
+	// The owner's entry first, then the paintable child meshes', as SyncMeshEntries last found them
 	std::vector<MeshEntry> m_meshEntries = { MeshEntry() };
-	// Strokes PaintLocalRay painted, in the order painted, waiting for rays to be cast at the surface
-	std::deque<PendingRay> m_pendingRays;
+	// Segments PaintSegment painted, in the order painted, waiting for the bounds
+	std::deque<PendingSegment> m_pendingSegments;
 
 	Grid m_grid;
 	// The grid's level: its texel is texelSize * 2^level

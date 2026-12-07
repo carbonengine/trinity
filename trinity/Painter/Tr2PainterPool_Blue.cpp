@@ -2,8 +2,6 @@
 
 #include "StdAfx.h"
 #include "Tr2PainterPool.h"
-#include "Painter/Tr2Brush.h"
-#include "Painter/Tr2BrushStroke.h"
 
 BLUE_DEFINE( Tr2PainterPool );
 
@@ -18,14 +16,6 @@ const Be::ClassInfo* Tr2PainterPool::ExposeToBlue()
 			Update,
 			"Forgets expired paint, paints shown painters' strokes into the bricks, uploads what changed and runs the Splat pass. Space scenes do this every frame with sim time; call it yourself only without a scene (tests, tools).\n"
 			":param now: current time in seconds; new paint is stamped with it" )
-		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
-			"PaintRay",
-			PaintRay,
-			1,
-			"Paints a brush stroke, in world space, where its beam first meets a Tr2Painter's surface, stamped with the current time minus its age. The surface is the opaque areas of the owner's mesh and of its paintable child meshes (EveChildMesh.paintable), or the painter's bounds box when there are none (or there is no owner), as of the owner's last update; surfaces met from behind paint nothing but still block the beam. The start and end rays are cast, and their hits are painted as a segment when they are on one painter and close: within the brush's smallest radius of each other, or no further apart than twice the gap between the two rays at the start hit's distance, as on a surface the beam sweeps. Otherwise each hit is painted as a point, so a stroke should move little: one a frame, say. Painters whose bounds aren't valid, or whose owner's meshes are loading, are skipped. Each painter keeps the impacts and its stain's strokes in its owner's object space; the strokes go into the bricks at the next update. Returns how many painters kept an impact or a stroke. Raises ValueError when the stroke or brush is None, the stroke's positions aren't finite or its directions are zero or not finite, the brush's brushType or stainType is outside 0 to 255, or the age isn't finite.\n"
-			":param stroke: the Tr2BrushStroke, in world space\n"
-			":param brush: the Tr2Brush\n"
-			":param age: seconds since the stroke was painted (default 0); negative ages count as 0" )
 		MAP_METHOD_AND_WRAP(
 			"SetCapacities",
 			SetCapacities,

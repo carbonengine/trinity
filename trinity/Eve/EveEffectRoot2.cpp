@@ -261,8 +261,8 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 
 	if( m_painter )
 	{
-		// Before the children, which take its index from GetPerObjectStructs. No mesh of its own, so the bounds box is
-		// the surface; nothing reports on its visibility, so its paint always shows.
+		// Before the children, which take its index from GetPerObjectStructs. Nothing reports on its visibility, so its
+		// paint always shows.
 		Matrix worldTransform;
 		GetLocalToWorldTransform( worldTransform );
 		Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
@@ -270,7 +270,7 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 		{
 			boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
 		}
-		m_painter->UpdateOwner( worldTransform, boxMin, boxMax, nullptr, &m_effectChildren );
+		m_painter->UpdateOwner( worldTransform, boxMin, boxMax, &m_effectChildren );
 	}
 
 	if( !m_effectChildren.empty() )

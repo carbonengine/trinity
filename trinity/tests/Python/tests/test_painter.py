@@ -1,13 +1,12 @@
 # Copyright © 2026 CCP ehf.
 
-"""Tr2Painter, Tr2PainterPool, Tr2Brush and Tr2BrushStroke, the GPU-written painter: the CPU side only, which casts
-the strokes' rays, keeps strokes and impacts, works out the bricks a stroke reaches and gives them nodes and slots. The
-Splat pass that writes the texels doesn't run on the stub, and impacts are only drawn by shaders, so these tests count
-strokes, impacts, bricks, nodes and slots instead of sampling paint.
+"""Tr2Painter, Tr2PainterPool and Tr2Brush, the GPU-written painter: the CPU side only, which keeps strokes and
+impacts, works out the bricks a stroke reaches and gives them nodes and slots. The Splat pass that writes the texels
+doesn't run on the stub, and impacts are only drawn by shaders, so these tests count strokes, impacts, bricks, nodes and
+slots instead of sampling paint.
 
-The pool paints in world space, where a stroke's beam first meets a painter's surface. These painters have no owner, so
-their object space is world space, and their surface is their bounds box: most tests cast rays up +z at its bottom
-face, which paints the bottom layer of bricks. Tests that paint more than one painter place them APART."""
+A painter paints segments in its owner's object space. Most tests paint points of the bounds' bottom face, which paints
+the bottom layer of bricks. Tests that paint more than one painter place them APART."""
 
 import unittest
 
@@ -30,10 +29,6 @@ NOW = 100.0
 AFTER_ALL_PAINT = 1e6
 # Painters this far apart along x are beyond each other's paint
 APART = 10000.0
-UP = (0.0, 0.0, 1.0)
-DOWN = (0.0, 0.0, -1.0)
-# Rays up +z start this far below the painter's bottom face
-BELOW = 100.0
 
 
 def make_brush(**kwargs):
@@ -49,24 +44,13 @@ def make_brush(**kwargs):
     return brush
 
 
-def make_stroke(start, direction=UP, end=None, endDirection=None):
-    """A stroke whose beam moves from start to end, pointing along direction, then endDirection; without them it
-    doesn't move."""
-    stroke = trinity.Tr2BrushStroke()
-    stroke.startPosition = start
-    stroke.startDirection = direction
-    stroke.endPosition = start if end is None else end
-    stroke.endDirection = direction if endDirection is None else endDirection
-    return stroke
-
-
 def offset(origin, position):
     return tuple(o + p for o, p in zip(origin, position))
 
 
-def under(painter, point):
-    """Where a ray up +z starts that meets the painter's bottom face at point, (x, y) from its boundsMin."""
-    return offset(painter.boundsMin, (point[0], point[1], -BELOW))
+def on_bottom(painter, point):
+    """The point of the painter's bottom face at (x, y) from its boundsMin."""
+    return offset(painter.boundsMin, (point[0], point[1], 0.0))
 
 
 def make_painter(origin=(0.0, 0.0, 0.0)):
@@ -121,43 +105,39 @@ class PainterTestCase(unittest.TestCase):
         return self.pool.GetStats()[name] - self.before[name]
 
     def paint(self, painter, p0, p1, brush=None, age=0.0, now=NOW):
-        """Paints a stroke through the pool whose beam points up +z and moves from under p0 to under p1, points of the
-        painter's bottom face, and updates the pool, which puts the strokes into the bricks.
-        :return: How many painters kept an impact or a stroke."""
-        stroke = make_stroke(under(painter, p0), end=under(painter, p1))
-        painted = self.pool.PaintRay(stroke, self.brush if brush is None else brush, age)
+        """Paints the segment from p0 to p1, points of the painter's bottom face, and updates the pool, which puts the
+        strokes into the bricks.
+        :return: Whether the painter kept an impact or a stroke."""
+        kept = painter.PaintSegment(on_bottom(painter, p0), on_bottom(painter, p1),
+                                    self.brush if brush is None else brush, age)
         self.pool.Update(now)
-        return painted
+        return kept
 
     def impact(self, painter, point, brush=None, age=0.0, now=NOW):
         return self.paint(painter, point, point, brush, age, now)
 
 
 class TestPainter(PainterTestCase):
-    def test_painterWithoutBoundsIsSkipped(self):
+    def test_painterWithoutBoundsKeepsNothing(self):
         painter = trinity.Tr2Painter()
-        self.assertEqual(self.impact(painter, (1.0, 1.0)), 0)
+        self.assertFalse(self.impact(painter, (1.0, 1.0)))
         self.assertEqual((painter.strokeCount, painter.impactCount), (0, 0))
 
     def test_paintRejectsBadArguments(self):
         painter = make_painter()
-        start = under(painter, (20.0, 20.0))
-        # The directions are zero until set
-        badStrokes = [None, trinity.Tr2BrushStroke(), make_stroke((float("nan"), 20.0, -100.0)),
-                      make_stroke(start, (0.0, 0.0, 0.0)), make_stroke(start, (0.0, float("inf"), 1.0))]
-        for stroke in badStrokes:
-            for paint in (self.pool.PaintRay, painter.PaintLocalRay):
-                with self.assertRaises(ValueError):
-                    paint(stroke, self.brush)
-        stroke = make_stroke(start)
+        point = on_bottom(painter, (20.0, 20.0))
+        for bad in ((float("nan"), 20.0, 0.0), (20.0, float("inf"), 0.0)):
+            for p0, p1 in ((bad, point), (point, bad)):
+                with self.assertRaises(ValueError, msg=(p0, p1)):
+                    painter.PaintSegment(p0, p1, self.brush)
         with self.assertRaises(ValueError):
-            self.pool.PaintRay(stroke, None)
+            painter.PaintSegment(point, point, None)
         with self.assertRaises(ValueError):
-            self.pool.PaintRay(stroke, self.brush, float("nan"))
+            painter.PaintSegment(point, point, self.brush, float("nan"))
         for name in ("brushType", "stainType"):
             for value in (-1, 256):
                 with self.assertRaises(ValueError, msg=(name, value)):
-                    self.pool.PaintRay(stroke, make_brush(**{name: value}))
+                    painter.PaintSegment(point, point, make_brush(**{name: value}))
         self.assertEqual((painter.strokeCount, painter.impactCount), (0, 0))
 
     def test_spaceObjectsAndEffectRootsTakeAPainter(self):
@@ -170,7 +150,8 @@ class TestPainter(PainterTestCase):
 
     def test_strokesGoIntoTheBricksAtTheNextUpdate(self):
         painter = make_painter()
-        self.pool.PaintRay(make_stroke(under(painter, brick_centre(2))), self.brush)
+        point = on_bottom(painter, brick_centre(2))
+        self.assertTrue(painter.PaintSegment(point, point, self.brush))
         self.assertEqual((painter.strokeCount, painter.impactCount, painter.brickCount), (1, 1, 0))
         self.assertEqual(self.used("strokesWaiting"), 1)
         self.pool.Update(NOW)
@@ -222,9 +203,9 @@ class TestPainter(PainterTestCase):
         self.assertEqual(self.used("stainBricksUsed"), 4)
         self.assertEqual(self.used("segmentsQueued"), 2)
 
-    def test_rayThatMissesTheBoundsLeavesNothing(self):
+    def test_segmentThatMissesTheBoundsLeavesNothing(self):
         painter = make_painter()
-        self.assertEqual(self.impact(painter, (200.0, 200.0)), 0)
+        self.assertFalse(self.impact(painter, (200.0, 200.0)))
         self.assertEqual((painter.strokeCount, painter.impactCount, painter.brickCount), (0, 0, 0))
         # Nor does the painter take a table
         self.assertEqual((self.used("segmentsQueued"), self.used("tableWordsUsed")), (0, 0))
@@ -334,89 +315,32 @@ class TestPainter(PainterTestCase):
         self.assertEqual(self.used("tableWordsUsed"), 2 * TABLE_WORDS)
 
 
-class TestPainterRays(PainterTestCase):
-    """The pool paints a stroke where its beam first meets a painter's surface, through the owner's transform as of its
-    last update. The beam is cast more often where it crosses an edge, and the hits on a painter are painted as segments
-    between them."""
+class TestPainterSegments(PainterTestCase):
+    """A segment is kept where it reaches the bounds. Until the bounds are known it waits, and is painted at the first
+    pool update that has them."""
 
-    def test_rayPaintsOnlyTheNearestPainter(self):
-        lower = make_painter()
-        upper = make_painter((0.0, 0.0, 100.0))
-        # Up from below, the ray meets the lower painter first; down from above, the upper one
-        self.assertEqual(self.pool.PaintRay(make_stroke((20.0, 20.0, -100.0), UP), self.brush), 1)
-        self.assertEqual([p.strokeCount for p in (lower, upper)], [1, 0])
-        self.assertEqual(self.pool.PaintRay(make_stroke((20.0, 20.0, 300.0), DOWN), self.brush), 1)
-        self.assertEqual([p.strokeCount for p in (lower, upper)], [1, 1])
-
-    def test_rayFromInsideTheBoxPaintsNothingAndIsBlocked(self):
-        lower = make_painter()
-        upper = make_painter((0.0, 0.0, 100.0))
-        # It meets the lower painter's top face from behind, before the upper painter's bottom face
-        self.assertEqual(self.pool.PaintRay(make_stroke((20.0, 20.0, 20.0), UP), self.brush), 0)
-        self.assertEqual([p.strokeCount for p in (lower, upper)], [0, 0])
-
-    def test_beamThatLeavesAPainterPaintsUpToItsEdge(self):
+    def test_segmentPastTheBoundsPaintsUpToTheirEdge(self):
         leaving = make_painter()
         ending = make_painter((APART, 0.0, 0.0))
         # Past the bounds' face at 64 along x, and to 63
-        self.assertEqual(self.paint(leaving, (20.0, 20.0), (100.0, 20.0)), 1)
+        self.assertTrue(self.paint(leaving, (20.0, 20.0), (100.0, 20.0)))
         self.paint(ending, (20.0, 20.0), (63.0, 20.0))
         self.assertEqual(leaving.brickCount, ending.brickCount)
 
-    def test_beamFromOnePainterToAnotherPaintsBoth(self):
-        first = make_painter()
-        # 36 units past the first along x
-        second = make_painter((100.0, 0.0, 0.0))
-        self.assertEqual(self.paint(first, (40.0, 20.0), (120.0, 20.0)), 2)
-        self.assertGreater(first.strokeCount, 0)
-        self.assertGreater(second.strokeCount, 0)
-
-    def test_paintGoesThroughTheOwnersTransform(self):
-        ship = trinity.EveShip2()
-        ship.modelScale = 2.0
-        painter = make_painter()
-        ship.painter = painter
-        # Up to brick_centre(7) in object space once the ship has updated; until then the painter takes world space as
-        # its object space, where the ray passes beside the bounds
-        stroke = make_stroke((105.0, 21.0, -BELOW))
-        self.assertEqual(self.pool.PaintRay(stroke, self.brush), 0)
-        scene = trinity.EveSpaceScene()
-        scene.objects.append(ship)
-        scene.UpdateScene(1)
-        self.assertEqual(self.pool.PaintRay(stroke, self.brush), 1)
-        self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
-
-
-class TestPainterLocalRays(PainterTestCase):
-    """A painter's PaintLocalRay paints a stroke given in its owner's object space on that painter alone, once rays can
-    be cast at its surface. Until then the stroke waits for a pool update that can."""
-
-    def test_readyPainterPaintsAtOnce(self):
-        painter = make_painter()
-        painter.PaintLocalRay(make_stroke(under(painter, brick_centre(2))), self.brush)
-        self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
-        self.pool.Update(NOW)
-        self.assertEqual(painter.brickCount, 1)
-
-    def test_otherPaintersDontBlockIt(self):
-        lower = make_painter()
-        upper = make_painter((0.0, 0.0, 100.0))
-        # The lower painter is in the way, but only the upper one is cast at
-        upper.PaintLocalRay(make_stroke((20.0, 20.0, -100.0)), self.brush)
-        self.assertEqual([p.strokeCount for p in (lower, upper)], [0, 1])
-
-    def test_strokeWaitsForTheBounds(self):
+    def test_segmentWaitsForTheBounds(self):
         painter = trinity.Tr2Painter()
-        painter.PaintLocalRay(make_stroke(under(painter, brick_centre(2))), self.brush)
+        point = on_bottom(painter, brick_centre(2))
+        self.assertFalse(painter.PaintSegment(point, point, self.brush))
         painter.metresPerUnit = 1.0
         painter.boundsMax = (64.0, 64.0, 64.0)
         self.assertEqual(painter.strokeCount, 0)
         self.pool.Update(NOW)
         self.assertEqual((painter.strokeCount, painter.brickCount), (1, 1))
 
-    def test_clearDropsTheWaitingStrokes(self):
+    def test_clearDropsTheWaitingSegments(self):
         painter = trinity.Tr2Painter()
-        painter.PaintLocalRay(make_stroke(under(painter, brick_centre(2))), self.brush)
+        point = on_bottom(painter, brick_centre(2))
+        painter.PaintSegment(point, point, self.brush)
         painter.Clear()
         painter.metresPerUnit = 1.0
         painter.boundsMax = (64.0, 64.0, 64.0)
@@ -455,8 +379,8 @@ class TestPainterOwnerLayout(PainterTestCase):
         self.assertEqual(tuple(painter.boundsMax), (10.0, 10.0, 10.0))
         self.assertAlmostEqual(painter.metresPerUnit, 2.0, places=5)
         self.assertGreater(painter.depth, 0)
-        # Up to object point (5, 0, -10) on the box's bottom face, world (10, 0, -20)
-        self.assertEqual(self.pool.PaintRay(make_stroke((10.0, 0.0, -100.0)), self.brush), 1)
+        # A point of the box's bottom face
+        self.assertTrue(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
 
     def test_painterWaitsForItsOwnersBox(self):
         painter = trinity.Tr2Painter()
@@ -464,12 +388,13 @@ class TestPainterOwnerLayout(PainterTestCase):
         self.assertEqual((tuple(painter.boundsMin), tuple(painter.boundsMax)), ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
         self.assertAlmostEqual(painter.metresPerUnit, 2.0, places=5)
         self.assertEqual(painter.depth, 0)
-        self.assertEqual(self.pool.PaintRay(make_stroke((10.0, 0.0, -100.0)), self.brush), 0)
+        self.assertFalse(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
+        self.assertEqual(painter.strokeCount, 0)
 
-    def test_localRayWaitsForTheOwnersBox(self):
+    def test_segmentWaitsForTheOwnersBox(self):
         painter = trinity.Tr2Painter()
-        # Up to object point (5, 0, -10) on the box's bottom face, once the painter has the box
-        painter.PaintLocalRay(make_stroke((5.0, 0.0, -100.0)), self.brush)
+        # A point of the box's bottom face, once the painter has the box
+        painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush)
         self.assertEqual(painter.strokeCount, 0)
         _scene = self.update_owner(painter)
         self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
@@ -636,10 +561,10 @@ class TestPainterPoolCapacities(PainterTestCase):
 
     def test_strokesBeyondTheFrameBudgetWaitForTheNextUpdate(self):
         painter = make_painter()
-        stroke = make_stroke(under(painter, brick_centre(2)))
+        point = on_bottom(painter, brick_centre(2))
         # 4096 strokes go into the bricks a frame
         for _ in range(4100):
-            self.pool.PaintRay(stroke, self.brush)
+            painter.PaintSegment(point, point, self.brush)
         self.pool.Update(NOW)
         self.assertEqual(self.used("strokesWaiting"), 4)
         self.pool.Update(NOW)
@@ -666,7 +591,7 @@ class TestPainterTree(PainterTestCase):
         painter = make_painter()
         painter.boundsMax = (2e6, 64.0, 64.0)
         self.assertEqual(painter.depth, 0)
-        self.assertEqual(self.impact(painter, brick_centre(2)), 0)
+        self.assertFalse(self.impact(painter, brick_centre(2)))
         self.assertEqual((painter.strokeCount, painter.impactCount), (0, 0))
 
     def test_brickTakesANodeOnEachLevel(self):

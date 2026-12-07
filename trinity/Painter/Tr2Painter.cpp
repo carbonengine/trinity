@@ -51,17 +51,35 @@ constexpr float COARSER_MARGIN = 0.25f;
 // The smallest stain radius, in texels: just over sqrt(3) / 2, the furthest a point can be from the nearest texel, so
 // a stain always reaches one
 constexpr float MIN_STAIN_TEXELS = 0.87f;
-// A stroke's start and end hits on one painter are painted as a segment when no further apart than this many times the
-// gap between its rays at the start hit's distance: a beam sweeping a surface sloped up to 60 degrees from facing it.
-// Further apart, the beam is taken to have jumped between parts of the surface, and the hits are painted as points.
-constexpr float MAX_JOIN_SPREAD = 2.0f;
-// Most strokes waiting for PaintLocalRay; more drop the oldest
-constexpr size_t MAX_PENDING_RAYS = 1024;
+// Most segments waiting for the bounds; more drop the oldest
+constexpr size_t MAX_PENDING_SEGMENTS = 1024;
 
 // A level rounded down to a whole one, from 0 to MAX_LEVEL
 uint32_t ClampLevel( float level )
 {
 	return uint32_t( std::min( std::max( std::floor( level ), 0.0f ), float( MAX_LEVEL ) ) );
+}
+
+// The ValueError's message for bad PaintSegment arguments; null when they are good
+const char* CheckPaintArguments( const Vector3& p0, const Vector3& p1, const Tr2Brush* brush, double age )
+{
+	if( !IsFinite( p0 ) || !IsFinite( p1 ) )
+	{
+		return "p0 and p1 must be finite";
+	}
+	if( !brush )
+	{
+		return "brush is None";
+	}
+	if( !brush->HasValidTypes() )
+	{
+		return "The brush's brushType and stainType must be 0 to 255";
+	}
+	if( !std::isfinite( age ) )
+	{
+		return "age must be finite";
+	}
+	return nullptr;
 }
 
 uint64_t PackHalf4( const Vector4& c )
@@ -75,14 +93,13 @@ uint64_t PackHalf4( const Vector4& c )
 
 Tr2Painter::Tr2Painter( IRoot* )
 {
-	// From the start, so the pool's PaintRay reaches painters that haven't been painted yet
+	// From the start, so the pool's update takes the bounds of painters that haven't been painted yet
 	Tr2PainterPool::Get().RegisterPainter( this );
 }
 
 Tr2Painter::~Tr2Painter()
 {
 	Clear();
-	ReleaseSurface();
 	Tr2PainterPool::Get().UnregisterPainter( this );
 }
 
@@ -142,8 +159,8 @@ void Tr2Painter::TakeOwnerLayout()
 
 void Tr2Painter::RebuildGrid()
 {
-	// The bricks move, and strokes are in units the metres per unit may have changed, so the paint can't be kept. Strokes
-	// waiting for PaintLocalRay are painted on the new grid.
+	// The bricks move, and strokes are in units the metres per unit may have changed, so the paint can't be kept. Segments
+	// waiting for the bounds are painted on the new grid.
 	ClearPaint();
 	m_level = 0;
 	m_wantsCoarser = false;
@@ -260,41 +277,23 @@ float Tr2Painter::GetLevelTexelSize() const
 // --------------------------------------------------------------------------------------
 // Owner
 
-void Tr2Painter::UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, Tr2MeshBase* mesh, const PEveSpaceObjectChildVector* children )
+void Tr2Painter::UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, const PEveSpaceObjectChildVector* children )
 {
-	m_worldToObject = Inverse( objectToWorld );
-	// The surface, as it is now: the opaque areas of the mesh and of the paintable child meshes
-	m_ownerGeometry.clear();
-	m_ownerAreas.clear();
-	if( mesh && mesh->GetGeometryResource() )
-	{
-		SurfaceGeometry geometry;
-		geometry.geometry = mesh->GetGeometryResource();
-		EveCollectAreas( TRIBATCHTYPE_OPAQUE, mesh, m_ownerAreas );
-		geometry.areaCount = uint32_t( m_ownerAreas.size() );
-		if( geometry.areaCount != 0 )
-		{
-			m_ownerGeometry.push_back( geometry );
-		}
-	}
+	// The paintable child meshes with opaque areas, as they are now
+	m_paintableMeshes.clear();
 	if( children )
 	{
 		m_childGeometry.clear();
+		m_childAreas.clear();
 		for( const auto& child : *children )
 		{
-			child->CollectOwnedGeometry( TRIBATCHTYPE_OPAQUE, IdentityMatrix(), m_childGeometry, m_ownerAreas );
+			child->CollectOwnedGeometry( TRIBATCHTYPE_OPAQUE, IdentityMatrix(), m_childGeometry, m_childAreas );
 		}
 		for( const auto& child : m_childGeometry )
 		{
 			if( child.paintable && child.areaCount != 0 )
 			{
-				SurfaceGeometry geometry;
-				geometry.geometry = child.geometry;
-				geometry.fromObject = Inverse( child.childToObject );
-				geometry.areaStart = child.areaStart;
-				geometry.areaCount = child.areaCount;
-				geometry.mesh = child.owner;
-				m_ownerGeometry.push_back( geometry );
+				m_paintableMeshes.push_back( { child.owner, child.childToObject } );
 			}
 		}
 	}
@@ -337,244 +336,48 @@ double Tr2Painter::GetLastShown() const
 }
 
 // --------------------------------------------------------------------------------------
-// Surface
-
-bool Tr2Painter::PrepareSurface()
-{
-	SyncMeshEntries();
-	bool same = m_surface.size() == m_ownerGeometry.size();
-	for( size_t i = 0; same && i < m_surface.size(); ++i )
-	{
-		same = m_surface[i].geometry == m_ownerGeometry[i].geometry;
-	}
-	if( !same )
-	{
-		// Other geometry is gathered again once it has all loaded
-		ReleaseSurface();
-		for( const auto& owned : m_ownerGeometry )
-		{
-			if( !owned.geometry->IsPrepared() )
-			{
-				return false;
-			}
-		}
-		m_surface = m_ownerGeometry;
-		m_surfaceAreas = m_ownerAreas;
-		for( auto& geometry : m_surface )
-		{
-			if( geometry.geometry->IsGood() )
-			{
-				geometry.geometry->PrepareRayCaster();
-			}
-			else
-			{
-				// Kept without areas, so that it isn't gathered again
-				geometry.areaCount = 0;
-			}
-		}
-	}
-	// The same geometry takes the transforms of the owner's last update, and its mesh's way into the grid
-	for( size_t i = 0; i < m_surface.size(); ++i )
-	{
-		auto& geometry = m_surface[i];
-		geometry.fromObject = m_ownerGeometry[i].fromObject;
-		auto entry = std::find_if( m_meshEntries.begin(), m_meshEntries.end(), [&]( const MeshEntry& e ) { return e.mesh == geometry.mesh; } );
-		geometry.toGrid = entry != m_meshEntries.end() ? entry->toGrid : IdentityMatrix();
-	}
-	if( !m_grid.valid )
-	{
-		return false;
-	}
-	for( auto& geometry : m_surface )
-	{
-		// Geometry without a ray caster, procedural geometry for one, is cast at the slow way, on the main thread
-		if( geometry.areaCount != 0 && !geometry.geometry->IsRayCasterReady() && !geometry.geometry->HasRayCasterPreparationFailed() )
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
-void Tr2Painter::ReleaseSurface()
-{
-	for( auto& geometry : m_surface )
-	{
-		if( geometry.areaCount != 0 )
-		{
-			geometry.geometry->ResetRayCaster();
-		}
-	}
-	m_surface.clear();
-	m_surfaceAreas.clear();
-}
-
-bool Tr2Painter::ClipToBounds( const Vector3& origin, const Vector3& direction, float& enter, float& leave ) const
-{
-	enter = -std::numeric_limits<float>::infinity();
-	leave = std::numeric_limits<float>::infinity();
-	for( int c = 0; c < 3; ++c )
-	{
-		if( direction[c] == 0.0f )
-		{
-			// Parallel to the faces across this axis: between them all along, or never
-			if( origin[c] < m_boundsMin[c] || origin[c] > m_boundsMax[c] )
-			{
-				return false;
-			}
-			continue;
-		}
-		float t0 = ( m_boundsMin[c] - origin[c] ) / direction[c];
-		float t1 = ( m_boundsMax[c] - origin[c] ) / direction[c];
-		enter = std::max( enter, std::min( t0, t1 ) );
-		leave = std::min( leave, std::max( t0, t1 ) );
-	}
-	return enter <= leave;
-}
-
-bool Tr2Painter::CastRay( const Vector3& origin, const Vector3& direction, float& distance, RayHit& hit )
-{
-	float enter, leave;
-	if( !IsFinite( origin ) || !IsFinite( direction ) || !ClipToBounds( origin, direction, enter, leave ) || leave < 0.0f || enter >= distance )
-	{
-		return false;
-	}
-	if( std::none_of( m_surface.begin(), m_surface.end(), []( const SurfaceGeometry& geometry ) { return geometry.areaCount != 0; } ) )
-	{
-		// The box: from outside, the ray meets it where it enters; from inside, where it leaves, from behind
-		bool outside = enter >= 0.0f;
-		float t = outside ? enter : leave;
-		if( t >= distance )
-		{
-			return false;
-		}
-		distance = t;
-		hit.painter = outside ? this : nullptr;
-		hit.position = origin + direction * t;
-		hit.distance = t;
-		return true;
-	}
-	bool found = false;
-	for( auto& geometry : m_surface )
-	{
-		// Not normalized in the geometry's space, so distances there are along direction, as the damage filter has them
-		Vector3 localOrigin = TransformCoord( origin, geometry.fromObject );
-		Vector3 localDirection = TransformNormal( direction, geometry.fromObject );
-		for( uint32_t a = geometry.areaStart; a < geometry.areaStart + geometry.areaCount; ++a )
-		{
-			const auto& area = m_surfaceAreas[a];
-			for( uint32_t index = area.index; index < area.index + area.count; ++index )
-			{
-				RayCastResult result;
-				if( geometry.geometry->GetIntersectionPoints( localOrigin, localDirection, result, index, distance ) )
-				{
-					distance = result.distance;
-					// Opaque areas include alpha cutouts, which may be one-sided: both their sides are fronts
-					bool front = area.alphaCutout || ( ( Dot( result.unnormalizedNormal, localDirection ) > 0.0f ) == area.reversed );
-					hit.painter = front ? this : nullptr;
-					// Into the grid through the mesh's entry, so paint on a moving part stays where it was painted on it
-					hit.position = TransformCoord( localOrigin + localDirection * distance, geometry.toGrid );
-					hit.distance = distance;
-					found = true;
-				}
-			}
-		}
-	}
-	return found;
-}
-
-// --------------------------------------------------------------------------------------
 // Painting
 
-BlueStdResult Tr2Painter::PaintLocalRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age )
+BlueStdResult Tr2Painter::PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double age, bool& kept )
 {
-	TRINITY_STATS_ZONE( "Tr2Painter::PaintLocalRay" );
-	if( auto error = Tr2PainterPool::CheckPaintArguments( stroke, brush, age ) )
+	TRINITY_STATS_ZONE( "Tr2Painter::PaintSegment" );
+	kept = false;
+	if( auto error = CheckPaintArguments( p0, p1, brush, age ) )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, error );
 	}
 	auto& pool = Tr2PainterPool::Get();
 	auto start = CcpGetTimestamp();
 	ON_BLOCK_EXIT( [&] { pool.CountPaintTime( start ); } );
-	PendingRay ray;
-	ray.beam = Beam( *stroke );
-	ray.brush = brush;
+	double now = pool.GetPaintTime();
 	// A slightly negative age can come from clock skew
-	ray.birth = pool.GetPaintTime() - std::max( age, 0.0 );
-	m_pendingRays.push_back( ray );
-	if( m_pendingRays.size() > MAX_PENDING_RAYS )
+	double birth = now - std::max( age, 0.0 );
+	if( !m_grid.valid )
 	{
-		m_pendingRays.pop_front();
+		m_pendingSegments.push_back( { p0, p1, brush, birth } );
+		if( m_pendingSegments.size() > MAX_PENDING_SEGMENTS )
+		{
+			m_pendingSegments.pop_front();
+		}
+		return BlueStdResult();
 	}
-	if( PrepareSurface() )
-	{
-		PaintPendingRays( pool.GetPaintTime() );
-	}
+	// In the order painted
+	PaintPendingSegments( now );
+	kept = KeepSegment( p0, p1, brush, now, birth );
 	return BlueStdResult();
 }
 
-void Tr2Painter::PaintPendingRays( double now )
+void Tr2Painter::PaintPendingSegments( double now )
 {
-	RayCaster cast = [this]( const Vector3& origin, const Vector3& direction ) {
-		RayHit hit;
-		float distance = std::numeric_limits<float>::infinity();
-		CastRay( origin, direction, distance, hit );
-		return hit;
-	};
-	for( const auto& ray : m_pendingRays )
+	for( const auto& segment : m_pendingSegments )
 	{
-		PaintBeam( ray.beam, cast, ray.brush, now, ray.birth );
+		KeepSegment( segment.p0, segment.p1, segment.brush, now, segment.birth );
 	}
-	m_pendingRays.clear();
+	m_pendingSegments.clear();
 }
 
-Tr2Painter::Beam::Beam( const Tr2BrushStroke& stroke ) :
-	startPosition( stroke.m_startPosition ),
-	startDirection( Normalize( stroke.m_startDirection ) ),
-	endPosition( stroke.m_endPosition ),
-	endDirection( Normalize( stroke.m_endDirection ) )
+bool Tr2Painter::KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth )
 {
-}
-
-uint32_t Tr2Painter::PaintBeam( const Beam& beam, const RayCaster& cast, Tr2Brush* brush, double now, double birth )
-{
-	bool impact = brush->LeavesImpact();
-	bool stain = brush->LeavesStain();
-	if( !impact && !stain )
-	{
-		return 0;
-	}
-	RayHit start = cast( beam.startPosition, beam.startDirection );
-	RayHit end = cast( beam.endPosition, beam.endDirection );
-	if( start.painter && start.painter == end.painter )
-	{
-		// The radius in the painter's object units; the gaps in the space of the beam cast, relative to the start ray
-		float radius = std::min( impact ? brush->m_radius : std::numeric_limits<float>::max(), stain ? brush->m_stainRadius : std::numeric_limits<float>::max() );
-		float limit = radius / start.painter->m_metresPerUnit;
-		Vector3 move = beam.endPosition - beam.startPosition;
-		Vector3 spread = move + ( beam.endDirection - beam.startDirection ) * start.distance;
-		Vector3 gap = move + beam.endDirection * end.distance - beam.startDirection * start.distance;
-		if( LengthSq( end.position - start.position ) <= limit * limit || LengthSq( gap ) <= MAX_JOIN_SPREAD * MAX_JOIN_SPREAD * LengthSq( spread ) )
-		{
-			return start.painter->PaintSegment( start.position, end.position, brush, now, birth ) ? 1 : 0;
-		}
-	}
-	bool startKept = start.painter && start.painter->PaintSegment( start.position, start.position, brush, now, birth );
-	bool endKept = end.painter && end.painter->PaintSegment( end.position, end.position, brush, now, birth );
-	if( startKept && endKept && start.painter == end.painter )
-	{
-		return 1;
-	}
-	return uint32_t( startKept ) + uint32_t( endKept );
-}
-
-bool Tr2Painter::PaintSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth )
-{
-	if( !m_grid.valid || !IsFinite( p0 ) || !IsFinite( p1 ) )
-	{
-		return false;
-	}
-
 	// Each part is kept only while it shows, and only where it reaches the painter
 	Stroke stroke = { p0, p1, brush->m_stainRadius / m_metresPerUnit, uint32_t( brush->m_stainType ), birth + std::min( brush->m_stainTime, Tr2PainterPool::Get().GetMaxStainTime() ) };
 	uint32_t range[3][2];
@@ -754,7 +557,7 @@ void Tr2Painter::DropBricks()
 
 void Tr2Painter::Clear()
 {
-	m_pendingRays.clear();
+	m_pendingSegments.clear();
 	ClearPaint();
 }
 
@@ -775,10 +578,10 @@ void Tr2Painter::BeginFrame( double now )
 	{
 		TakeOwnerLayout();
 	}
-	// Every frame, so the ray casters are ready by the time anything is painted
-	if( PrepareSurface() )
+	SyncMeshEntries();
+	if( m_grid.valid )
 	{
-		PaintPendingRays( now );
+		PaintPendingSegments( now );
 	}
 	// Expired strokes aren't painted again; their bricks are freed once all the stain in them has expired
 	size_t kept = 0;
@@ -854,9 +657,9 @@ void Tr2Painter::ShiftTimes( double shift )
 		impact.birth += shift;
 		impact.end += shift;
 	}
-	for( auto& ray : m_pendingRays )
+	for( auto& segment : m_pendingSegments )
 	{
-		ray.birth += shift;
+		segment.birth += shift;
 	}
 	m_lastShown += shift;
 	m_coarserSince += shift;
@@ -899,13 +702,13 @@ void Tr2Painter::ReleaseTable()
 
 void Tr2Painter::SyncMeshEntries()
 {
-	auto geometryOf = [this]( const EveSpaceObjectChild* mesh ) {
-		return std::find_if( m_ownerGeometry.begin(), m_ownerGeometry.end(), [mesh]( const SurfaceGeometry& g ) { return g.mesh == mesh; } );
+	auto paintableOf = [this]( const EveSpaceObjectChild* mesh ) {
+		return std::find_if( m_paintableMeshes.begin(), m_paintableMeshes.end(), [mesh]( const PaintableMesh& p ) { return p.mesh == mesh; } );
 	};
 	// The owner's entry, first, always stays
 	for( size_t i = 1; i < m_meshEntries.size(); )
 	{
-		if( geometryOf( m_meshEntries[i].mesh ) == m_ownerGeometry.end() )
+		if( paintableOf( m_meshEntries[i].mesh ) == m_paintableMeshes.end() )
 		{
 			FreeMeshEntry( m_meshEntries[i] );
 			m_meshEntries.erase( m_meshEntries.begin() + i );
@@ -915,15 +718,15 @@ void Tr2Painter::SyncMeshEntries()
 			++i;
 		}
 	}
-	for( const auto& geometry : m_ownerGeometry )
+	for( const auto& paintable : m_paintableMeshes )
 	{
-		bool known = std::any_of( m_meshEntries.begin(), m_meshEntries.end(), [&]( const MeshEntry& e ) { return e.mesh == geometry.mesh; } );
-		if( geometry.mesh && !known )
+		bool known = std::any_of( m_meshEntries.begin(), m_meshEntries.end(), [&]( const MeshEntry& e ) { return e.mesh == paintable.mesh; } );
+		if( paintable.mesh && !known )
 		{
 			// Its transform to the owner now, kept: the grid stays where the mesh was when it became paintable
 			MeshEntry entry;
-			entry.mesh = geometry.mesh;
-			entry.toGrid = Inverse( geometry.fromObject );
+			entry.mesh = paintable.mesh;
+			entry.toGrid = paintable.toObject;
 			m_meshEntries.push_back( entry );
 		}
 	}

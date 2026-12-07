@@ -7,7 +7,7 @@ BLUE_DEFINE( Tr2Painter );
 
 const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 {
-	EXPOSURE_BEGIN( Tr2Painter, "Paint that brush strokes leave on its owner, in the owner's object space, written by the GPU. Set it as a space object's or an effect root's painter, which it takes its bounds and metresPerUnit from unless they are set; its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ) from Carbon/SpaceScene/Painter.fxh. Paint it with the pool's PaintRay, which takes a Tr2BrushStroke in world space and paints it where its beam first meets a painter's surface (the opaque areas of the owner's mesh and of its paintable child meshes, or the bounds box when there are none), through the owner's transform as of its last update; or with PaintLocalRay, in the owner's object space. A Tr2Brush leaves an impact, drawn exactly until it ends, and a stain, kept as a stroke until it expires and painted into bricks at texelSize, however large the bounds. Strokes go into the bricks at the pool's next update while the painter is shown; the bricks are a cache the pool may take from hidden painters, which paint their strokes again once shown. The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's texelPixels pixels where the owner is nearest; a new level drops the bricks and paints the strokes again" )
+	EXPOSURE_BEGIN( Tr2Painter, "Paint that brush strokes leave on its owner, in the owner's object space, written by the GPU. Set it as a space object's or an effect root's painter, which it takes its bounds and metresPerUnit from unless they are set; its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ) from Carbon/SpaceScene/Painter.fxh. Paint it with PaintSegment, in the owner's object space: the caller finds where paint lands. A Tr2Brush leaves an impact, drawn exactly until it ends, and a stain, kept as a stroke until it expires and painted into bricks at texelSize, however large the bounds. Strokes go into the bricks at the pool's next update while the painter is shown; the bricks are a cache the pool may take from hidden painters, which paint their strokes again once shown. The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's texelPixels pixels where the owner is nearest; a new level drops the bricks and paints the strokes again" )
 		MAP_INTERFACE( Tr2Painter )
 		MAP_INTERFACE( IInitialize )
 		MAP_INTERFACE( INotify )
@@ -26,14 +26,15 @@ const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 		MAP_PROPERTY_READONLY( "texel", GetLevelTexelSize, "The stain texel at the current level, in metres: texelSize * 2^level; 0 while the bounds aren't valid" )
 
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
-			"PaintLocalRay",
-			PaintLocalRay,
+			"PaintSegment",
+			PaintSegment,
 			1,
-			"Paints a brush stroke, in the owner's object space, where its beam first meets this painter's surface, as the pool's PaintRay does in world space but on this painter alone: for paint from before, or from offscreen. Until rays can be cast at the surface (the owner's meshes are loading, or the bounds aren't known yet), the stroke waits, and is painted at the first pool update that can; at most 1024 wait, the oldest dropped first. Raises ValueError as PaintRay does.\n"
-			":param stroke: the Tr2BrushStroke, in the owner's object space\n"
+			"Paints a segment in the owner's object space, stamped with the current time minus its age: texels within the brush's radii of the segment take its impact and stain. Each is kept only where it reaches the bounds, and while it still shows at that age. A paintable child mesh shows the paint at the owner's object-space points where it was when it became paintable. Until the bounds are known (the owner hasn't updated with a box yet), the segment waits, and is painted at the first pool update that has them; at most 1024 wait, the oldest dropped first. Returns whether the painter kept an impact or a stroke: False while the segment waits. Raises ValueError when p0 or p1 isn't finite, the brush is None, its brushType or stainType is outside 0 to 255, or the age isn't finite.\n"
+			":param p0: start of the segment, in the owner's object space\n"
+			":param p1: end of the segment; equal to p0 for a single impact\n"
 			":param brush: the Tr2Brush\n"
-			":param age: seconds since the stroke was painted (default 0); negative ages count as 0" )
-		MAP_METHOD_AND_WRAP( "Clear", Clear, "Removes all paint, strokes waiting for PaintLocalRay included, and frees all bricks" )
+			":param age: seconds since the segment was painted (default 0); negative ages count as 0" )
+		MAP_METHOD_AND_WRAP( "Clear", Clear, "Removes all paint, segments waiting for the bounds included, and frees all bricks" )
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
 			"ReportVisibility",
 			ReportVisibility,

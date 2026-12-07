@@ -14,8 +14,6 @@
 BLUE_DECLARE( Tr2Effect );
 BLUE_DECLARE( Tr2VariableStore );
 class Tr2Painter;
-class Tr2Brush;
-class Tr2BrushStroke;
 BLUE_CLASS_IMPL( Tr2PainterPool );
 
 /**
@@ -253,9 +251,8 @@ inline bool IndexRange( float lo, float hi, float tolerance, uint32_t last, uint
  * holds the nodes of the painters' trees, the stain brick slots, every painter's header and top-level table, and the
  * frame's impacts.
  *
- * PaintRay paints brush strokes in world space where their beam meets a painter's surface. Painters keep what was
- * painted on the CPU, as segments: the strokes (each segment's stain, until it expires) and the impacts (until they
- * end). Every frame the pool uploads the impacts of the painters that are shown, which shaders draw
+ * Tr2Painter::PaintSegment paints segments in a painter's object space. Painters keep what was painted on the CPU, as
+ * segments: the strokes (each segment's stain, until it expires) and the impacts (until they end). Every frame the pool uploads the impacts of the painters that are shown, which shaders draw
  * exactly, and paints shown painters' new strokes into the bricks: the CPU gives each brick a slot, and a compute pass
  * (Painter.fx, Splat) writes the texels. So the bricks are a cache of the strokes. A hidden painter's strokes wait
  * until it is shown, and when no slot is free the pool takes the bricks of the painter hidden longest, which paints its
@@ -300,16 +297,6 @@ public:
 	 * @brief UpdateForFrame without a scene, for tests and tools.
 	 */
 	void Update( double now );
-
-	/**
-	 * @brief Paints a brush stroke, in world space, where its beam first meets a painter's surface, stamped with the
-	 * current time minus its age. The surface is the opaque areas of the owner's mesh and paintable child meshes, or the bounds box, as of
-	 * the owner's last update; surfaces met from behind paint nothing but still block the beam. Painters whose bounds
-	 * aren't valid, or whose owner's meshes are loading, are skipped. The strokes go into the bricks at the next update.
-	 * @param age Seconds since the stroke was painted; negative counts as 0.
-	 * @param painted Set to how many painters kept an impact or a stroke.
-	 */
-	BlueStdResult PaintRay( Tr2BrushStroke* stroke, Tr2Brush* brush, double age, uint32_t& painted );
 
 	/**
 	 * @brief Sets the capacities of the stain brick slots, the nodes, the table region (in words, shared by every
@@ -408,11 +395,6 @@ private:
 
 	void RegisterPainter( Tr2Painter* painter );
 	void UnregisterPainter( Tr2Painter* painter );
-	/**
-	 * @brief Checks the arguments of a paint call.
-	 * @return The ValueError's message, or null when they are good.
-	 */
-	static const char* CheckPaintArguments( const Tr2BrushStroke* stroke, const Tr2Brush* brush, double age );
 
 	/**
 	 * @brief Allocates a range of the table region; NO_SLOT when it has no room.

@@ -1487,7 +1487,7 @@ void EveSpaceObject2::UpdatePainter()
 	{
 		boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
 	}
-	m_painter->UpdateOwner( objectToWorld, boxMin, boxMax, m_mesh, &m_effectChildren );
+	m_painter->UpdateOwner( objectToWorld, boxMin, boxMax, &m_effectChildren );
 	float metresPerPixel = m_painterMetresPerPixel < std::numeric_limits<float>::max() ? m_painterMetresPerPixel : 0.0f;
 	m_painter->ReportMeasuredVisibility( m_painterShown, metresPerPixel );
 	m_painterShown = false;
