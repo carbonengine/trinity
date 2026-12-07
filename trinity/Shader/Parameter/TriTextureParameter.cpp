@@ -121,7 +121,14 @@ void TriTextureParameter::RequestLod( float screenSize, float worldRadius, const
 			if( density > 0 )
 			{
 				resolution = std::max( resolution, screenSize / density );
-				minDensity = minDensity > 0 ? std::min( minDensity, density ) : density;
+				if( minDensity > 0 )
+				{
+					minDensity = std::min( minDensity, density );
+				}
+				else
+				{
+					minDensity = density;
+				}
 			}
 		}
 		if( resolution != 0 )
