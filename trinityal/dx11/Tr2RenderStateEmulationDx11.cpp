@@ -90,6 +90,19 @@ ALResult Tr2RenderStateEmulation::GetBlendState( CComPtr<ID3D11BlendState>& blen
 		desc.DestBlendAlpha = alphaBlendRemap[desc.DestBlend];
 	}
 
+	if( m_colorWriteMasks[0] != 0xf || m_colorWriteMasks[1] != 0xf || m_colorWriteMasks[2] != 0xf )
+	{
+		blendCopy.IndependentBlendEnable = TRUE;
+		for( uint32_t i = 1; i < std::size( blendCopy.RenderTarget ); ++i )
+		{
+			blendCopy.RenderTarget[i] = blendCopy.RenderTarget[0];
+			if( i <= std::size( m_colorWriteMasks ) )
+			{
+				blendCopy.RenderTarget[i].RenderTargetWriteMask = blendCopy.RenderTarget[0].RenderTargetWriteMask & m_colorWriteMasks[i - 1];
+			}
+		}
+	}
+
 	auto cached = s_blendStateCache.find( blendCopy );
 
 	if( cached != s_blendStateCache.end() )

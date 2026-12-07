@@ -27,6 +27,7 @@ struct Tr2RenderStateEmulation
 	D3D11_RASTERIZER_DESC m_currentRasterizer;
 	uint32_t m_currentStencilRef;
 	bool m_separateAlphaBlendEnabled;
+	uint8_t m_colorWriteMasks[3];
 
 
 	ALResult GetBlendState( CComPtr<ID3D11BlendState>& blendState, const CComPtr<ID3D11Device>& device11 ) const;

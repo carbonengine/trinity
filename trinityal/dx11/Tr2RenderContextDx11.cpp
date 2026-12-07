@@ -787,9 +787,11 @@ Tr2RenderContextAL::Tr2RenderContextAL() throw() :
 	m_renderStateEmulation.m_currentDepthStencil = defaultDepthStencil;
 	m_renderStateEmulation.m_currentStencilRef = 0;
 	m_renderStateEmulation.m_separateAlphaBlendEnabled = false;
+	std::fill( std::begin( m_renderStateEmulation.m_colorWriteMasks ), std::end( m_renderStateEmulation.m_colorWriteMasks ), uint8_t( 0xf ) );
 
 	m_renderStateEmulation.m_currentRasterizer = defaultRasterizer;
 
+	memset( m_allRenderStates, 0xff, sizeof( m_allRenderStates ) );
 	m_allRenderStates[RS_SRGBWRITEENABLE] = 0;
 }
 
@@ -1674,6 +1676,18 @@ ALResult Tr2RenderContextAL::SetRenderStatesImpl( const uint32_t* stateValuePair
 			//m_queryableRenderState.m_colorWriteEnable = value;
 			continue; //return S_OK;
 
+		case RS_COLORWRITEENABLE1:
+		case RS_COLORWRITEENABLE2:
+		case RS_COLORWRITEENABLE3: {
+			auto& mask = m_renderStateEmulation.m_colorWriteMasks[state - RS_COLORWRITEENABLE1];
+			if( mask != ( value & 0xf ) )
+			{
+				mask = uint8_t( value & 0xf );
+				m_dirtyFlag.flags.blend = true;
+			}
+			continue;
+		}
+
 		case RS_SEPARATEALPHABLENDENABLE:
 			if( m_renderStateEmulation.m_separateAlphaBlendEnabled != ( value != 0 ) )
 			{
@@ -2148,6 +2162,7 @@ void Tr2RenderContextAL::ResetCapturePlayback()
 	m_renderStateEmulation.m_currentDepthStencil = defaultDepthStencil;
 	m_renderStateEmulation.m_currentStencilRef = 0;
 	m_renderStateEmulation.m_separateAlphaBlendEnabled = false;
+	std::fill( std::begin( m_renderStateEmulation.m_colorWriteMasks ), std::end( m_renderStateEmulation.m_colorWriteMasks ), uint8_t( 0xf ) );
 
 	m_renderStateEmulation.m_currentRasterizer = defaultRasterizer;
 }
