@@ -305,6 +305,33 @@ TYPED_TEST( DefaultValues, MatrixDimensionIs16 )
 	}
 }
 
+// The runtime copies array elements this far apart. DX starts each element on a new 16 byte register and gives it
+// whole registers; Metal packs elements at their own size. Non-arrays store 0.
+TYPED_TEST( DefaultValues, ArrayStrideIsStored )
+{
+	if( !g_metalCompilerAvailable && IsMetal<typename TestFixture::Compiler> )
+	{
+		GTEST_SKIP() << "Skipping test: Metal compiler is not available.";
+	}
+
+	auto stage = CompilePixelShader<typename TestFixture::Compiler>( MakeEffect(
+		"float S[3];\nfloat2 V2[3];\nfloat3 V3[2];\nfloat4 V4[2];\nfloat3x3 A3[2];\nfloat4x4 A4[2];\nfloat4 N4;\nfloat4x4 M4;",
+		"S[2] + V2[2].x + V3[1].x + V4[1].x + mul( float3( 1, 1, 1 ), A3[1] ).x + mul( float4( 1, 1, 1, 1 ), A4[1] ).x + N4.x + mul( float4( 1, 1, 1, 1 ), M4 ).x" ) );
+	const bool metal = IsMetal<typename TestFixture::Compiler>;
+	const struct
+	{
+		const char* name;
+		uint32_t stride;
+	} expected[] = { { "S", metal ? 4u : 16u }, { "V2", metal ? 8u : 16u }, { "V3", metal ? 12u : 16u }, { "V4", 16 }, { "A3", 48 }, { "A4", 64 }, { "N4", 0 }, { "M4", 0 } };
+	for( auto& e : expected )
+	{
+		if( const Constant* constant = FindConstant( stage, e.name ) )
+		{
+			EXPECT_EQ( constant->stride, e.stride ) << e.name;
+		}
+	}
+}
+
 TYPED_TEST( RayTracingDefaultValues, ScalarAndVectorDefaultValuesAreStored )
 {
 	if( !g_metalCompilerAvailable && IsMetal<typename TestFixture::Compiler> )
@@ -366,4 +393,19 @@ TYPED_TEST( RayTracingDefaultValues, ConstantsWithoutInitializersHaveNoDefaultVa
 	// Default values are only stored up to the last constant with an initializer.
 	EXPECT_EQ( stage.constants.size(), 3u );
 	EXPECT_TRUE( stage.defaultValues.empty() );
+}
+
+TYPED_TEST( RayTracingDefaultValues, ArrayStrideIsStored )
+{
+	if( !g_metalCompilerAvailable && IsMetal<typename TestFixture::Compiler> )
+	{
+		GTEST_SKIP() << "Skipping test: Metal compiler is not available.";
+	}
+
+	auto stage = CompileLocalInputs<typename TestFixture::Compiler>( MakeLibrary( "float2 D[3];", "D[0].x + D[2].y" ) );
+	// DX starts each array element on a new 16 byte register. Metal packs them.
+	if( const Constant* constant = FindConstant( stage, "D" ) )
+	{
+		EXPECT_EQ( constant->stride, IsMetal<typename TestFixture::Compiler> ? 8u : 16u );
+	}
 }

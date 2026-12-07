@@ -3631,12 +3631,17 @@ bool CollectStructConstants( ParserState& state, StageData& stage, ASTNode* node
 
 		// Note: This calculation is correct only when type can be tightly packed in an array,
 		// i.e. type size divisible by alignment.
+		const size_t elementSize = size;
 		size *= elementCount;
 
 		Constant constant;
 		constant.name = g_stringTable.AddString( symbol->name );
 		constant.offset = (uint32_t)offset;
 		constant.size = (uint32_t)size;
+		if( type.arrayDimensions > 0 )
+		{
+			constant.stride = (uint32_t)elementSize;
+		}
 
 		offset += size;
 

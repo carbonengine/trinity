@@ -352,6 +352,12 @@ static bool ProcessReflection( ParserState& parserState, typename Traits::Reflec
 				constant.dimension = 1;
 			}
 			constant.elements = typeDesc.Elements;
+			if( typeDesc.Elements > 0 )
+			{
+				// Each element starts on a new 16 byte register and takes whole registers. Only the last element is
+				// shortened, by less than a register, so rounding up the size gives every element's.
+				constant.stride = ( ( varDesc.Size + 15 ) & ~15u ) / typeDesc.Elements;
+			}
 			constant.isSRGB = false;
 			constant.isAutoregister = false;
 

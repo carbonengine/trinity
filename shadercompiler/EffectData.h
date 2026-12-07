@@ -7,7 +7,7 @@
 #include "StringTable.h"
 #include <vector>
 
-const uint32_t DATA_VERSION = 15;
+const uint32_t DATA_VERSION = 16;
 
 // These next enums must have the same values as corresponding Trinity enums
 
@@ -289,6 +289,7 @@ struct Constant
 		stream.Save( type );
 		stream.Save( dimension );
 		stream.Save( elements );
+		stream.Save( stride );
 		stream.Save( isSRGB );
 		stream.Save( isAutoregister );
 	}
@@ -296,7 +297,8 @@ struct Constant
 	bool operator==( const Constant& other ) const
 	{
 		return name == other.name && offset == other.offset && size == other.size && type == other.type &&
-			dimension == other.dimension && elements == other.elements && isSRGB == other.isSRGB && isAutoregister == other.isAutoregister;
+			dimension == other.dimension && elements == other.elements && stride == other.stride && isSRGB == other.isSRGB &&
+			isAutoregister == other.isAutoregister;
 	}
 
 	StringReference name;
@@ -305,6 +307,8 @@ struct Constant
 	PackAs<ConstantType, uint8_t> type;
 	uint8_t dimension;
 	uint32_t elements;
+	// Distance in bytes between the starts of two array elements in the constant buffer; 0 if not an array.
+	uint32_t stride = 0;
 	bool isSRGB;
 	bool isAutoregister;
 };
