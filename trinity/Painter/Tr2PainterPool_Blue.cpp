@@ -23,7 +23,7 @@ const Be::ClassInfo* Tr2PainterPool::ExposeToBlue()
 			":param stainBricks: stain brick slots, 136 words each: a palette of 15 stains, and per texel a 4-bit index into it and a 4-bit distance to its edge (default 16384)\n"
 			":param nodes: nodes of the painters' trees, 64 words (256 B) each: the pages that hold 4^3 bricks, and the nodes above them in painters too large for one top-level table (default 16384)\n"
 			":param tableWords: words for every painter's header (10 words) and top-level table (default 1048576)\n"
-			":param impacts: impacts drawn a frame across all painters, 12 words each (default 4096)" )
+			":param impactWords: words for the impacts drawn a frame across all painters, 12 words each, and for each drawing painter its cell grid of 516 words and the grid's index list, a word per cell an impact reaches (default 131072)" )
 		MAP_METHOD_AND_WRAP(
 			"SetStainTimes",
 			SetStainTimes,

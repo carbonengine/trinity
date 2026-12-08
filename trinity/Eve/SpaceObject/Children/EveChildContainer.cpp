@@ -1253,3 +1253,13 @@ void EveChildContainer::CollectOwnedGeometry( TriBatchType type, const Matrix& p
 		object->CollectOwnedGeometry( type, transform, out, areaPool );
 	}
 }
+
+void EveChildContainer::CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const
+{
+	Matrix transform = ComputeLocalTransform();
+	transform = transform * parentTransform;
+	for( const auto& object : m_objects )
+	{
+		object->CollectPaintableMeshes( transform, out );
+	}
+}

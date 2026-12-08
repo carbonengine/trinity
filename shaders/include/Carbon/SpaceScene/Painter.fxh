@@ -36,7 +36,7 @@
 //     inside and clamped to [-1, 1], as round( 7 d ) + 7. Texels just outside a stroke hold its entry and a distance
 //     over 0, so the sampler can interpolate the distances and put the edge between texels. The Splat pass writes
 //     them; an empty texel's distance means nothing.
-// - The frame's impacts (PainterImpact), in their painters' object units.
+// - The frame's impacts (PainterImpact), in their painters' object units, each painter's followed by their cell grid.
 // - Texels in a brick and entries in a node go x fastest, then y, then z.
 
 #ifndef PAINTER_WRITABLE
@@ -65,6 +65,10 @@ static const uint PAINTER_STAIN_SLOT_WORDS = PAINTER_STAIN_DISTANCES + PAINTER_B
 static const uint PAINTER_HEADER_WORDS = 10;
 static const uint PAINTER_MESH_ENTRY_WORDS = 13;
 static const uint PAINTER_IMPACT_WORDS = 12;
+// A painter's impacts are followed by their cell grid, as Tr2PainterLayout::ImpactGrid has it: 3 floats of cells per
+// unit, the start of each cell's list in the index list and then its length, then the index list
+static const uint PAINTER_IMPACT_CELLS_SIDE = 8;
+static const uint PAINTER_IMPACT_CELLS = PAINTER_IMPACT_CELLS_SIDE * PAINTER_IMPACT_CELLS_SIDE * PAINTER_IMPACT_CELLS_SIDE;
 
 struct PainterSample
 {
@@ -272,8 +276,22 @@ float PainterStainStepsLeft( uint stain )
 
 void _PainterSampleImpacts( PainterHeader header, float3 posObj, inout PainterSample result )
 {
-    for( uint i = 0; i < header.impactCount; ++i )
+    if( header.impactCount == 0 )
     {
+        return;
+    }
+    // The impacts listed for the cell the position is in, from the cell grid after the impacts: reading the cells per
+    // unit moves gridWord to the list starts
+    uint gridWord = header.impactStart + header.impactCount * PAINTER_IMPACT_WORDS;
+    float3 cellsPerUnit = _PainterReadFloat3( gridWord );
+    uint3 cell = uint3( clamp( floor( ( posObj - header.origin ) * cellsPerUnit ), 0.0, float( PAINTER_IMPACT_CELLS_SIDE - 1 ) ) );
+    uint startWord = gridWord + cell.x + PAINTER_IMPACT_CELLS_SIDE * ( cell.y + PAINTER_IMPACT_CELLS_SIDE * cell.z );
+    uint first = PainterData[startWord];
+    uint end = PainterData[startWord + 1];
+    uint listWord = gridWord + PAINTER_IMPACT_CELLS + 1;
+    for( uint n = first; n < end; ++n )
+    {
+        uint i = PainterData[listWord + n];
         PainterImpact impact = PainterLoadImpact( header.impactStart + i * PAINTER_IMPACT_WORDS );
         float distance = PainterSegmentDistance( posObj, impact.p0, impact.p1 );
         if( distance < impact.radius )

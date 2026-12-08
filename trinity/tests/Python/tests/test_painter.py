@@ -13,8 +13,8 @@ import unittest
 import blue
 import trinity
 
-DEFAULT_CAPACITIES = (16384, 16384, 1 << 20, 4096)
-CAPACITY_STATS = ("stainBricksCapacity", "nodesCapacity", "tableWordsCapacity", "impactsCapacity")
+DEFAULT_CAPACITIES = (16384, 16384, 1 << 20, 1 << 17)
+CAPACITY_STATS = ("stainBricksCapacity", "nodesCapacity", "tableWordsCapacity", "impactWordsCapacity")
 DEFAULT_STAIN_TIMES = (600.0, 30.0)
 DEFAULT_TEXEL_PIXELS = 1.0
 HEADER_WORDS = 10
@@ -173,7 +173,7 @@ class TestPainter(PainterTestCase):
         painter = make_painter()
         self.impact(painter, brick_centre(2))
         self.assertEqual(painter.brickCount, 1)
-        for name in ("stainBricksUsed", "nodesUsed", "segmentsQueued", "segmentsTotal", "painters", "strokes"):
+        for name in ("stainBricksUsed", "nodesUsed", "segmentsTotal", "painters", "strokes"):
             self.assertEqual(self.used(name), 1, name)
         self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
 
@@ -201,7 +201,7 @@ class TestPainter(PainterTestCase):
         self.impact(painter, (20.0, 20.0))
         self.assertEqual(painter.brickCount, 4)
         self.assertEqual(self.used("stainBricksUsed"), 4)
-        self.assertEqual(self.used("segmentsQueued"), 2)
+        self.assertEqual(self.used("segmentsTotal"), 2)
 
     def test_segmentThatMissesTheBoundsLeavesNothing(self):
         painter = make_painter()
@@ -231,6 +231,27 @@ class TestPainter(PainterTestCase):
         self.assertEqual(painter.impactCount, 0)
         # The stain stays
         self.assertEqual(painter.brickCount, 1)
+
+    def test_impactWithinTheLatestMergesIntoIt(self):
+        painter = make_painter()
+        for _ in range(3):
+            self.impact(painter, brick_centre(2))
+        self.assertEqual((painter.impactCount, painter.strokeCount), (1, 3))
+
+    def test_segmentContinuingTheLatestImpactInALineMergesIntoIt(self):
+        painter = make_painter()
+        self.paint(painter, (10.0, 10.0), (20.0, 10.0))
+        self.paint(painter, (20.0, 10.0), (30.0, 10.0))
+        self.assertEqual(painter.impactCount, 1)
+        # A turn starts another
+        self.paint(painter, (30.0, 10.0), (30.0, 20.0))
+        self.assertEqual(painter.impactCount, 2)
+
+    def test_segmentContinuingAnOlderImpactDoesntMerge(self):
+        painter = make_painter()
+        self.paint(painter, (10.0, 10.0), (20.0, 10.0), age=1.0)
+        self.paint(painter, (20.0, 10.0), (30.0, 10.0))
+        self.assertEqual(painter.impactCount, 2)
 
     def test_stainExpiresAndFreesItsBrick(self):
         painter = make_painter()

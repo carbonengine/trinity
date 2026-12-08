@@ -3,10 +3,11 @@
 #pragma once
 
 #include "Eve/SpaceObject/Children/EveSpaceObjectChild.h"
-#include "Painter/Tr2Brush.h"
-#include "Painter/Tr2PainterPool.h"
+#include "Painter/Tr2PainterImpacts.h"
 
 #include <deque>
+
+BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
 
 /**
  * @brief Paint that brush strokes leave on its owner, written by the GPU. Set it as an EveSpaceObject2's or an
@@ -53,11 +54,11 @@ public:
 
 	/**
 	 * @brief Called by the owner every frame from its update, before its children's.
-	 * @param objectToWorld The owner's world transform, whose scale is the metresPerUnit left to the owner.
-	 * @param boxMin, boxMax The owner's local bounding box, for bounds left to the owner; an empty box for none.
+	 * @param owner Its world transform's scale is the metresPerUnit left to the owner, and its local bounding box the
+	 * bounds left to it.
 	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry.
 	 */
-	void UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, const PEveSpaceObjectChildVector* children );
+	void UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children );
 
 	/**
 	 * @brief Paints a segment in the owner's object space, stamped with the pool's paint time minus its age: keeps its
@@ -77,14 +78,9 @@ public:
 	 * hidden, strokes wait to go into the bricks, impacts aren't drawn, the pool may take the bricks, and the level
 	 * stays as it is. A painter nothing reports on counts as shown.
 	 * @param metresPerPixel The metres a pixel spans at the nearest point of the owner, in the views that show it, the
-	 * smallest of them; 0 for unknown, which asks for level 0.
+	 * smallest of them; 0 when no view measured, which keeps the last measure (level 0 until there is one).
 	 */
 	void ReportVisibility( bool shown, float metresPerPixel );
-	/**
-	 * @brief ReportVisibility for an owner that measures the views: where none measured (metresPerPixel 0, as on the
-	 * first frame after attaching), the last measure is kept rather than going to level 0.
-	 */
-	void ReportMeasuredVisibility( bool shown, float metresPerPixel );
 
 	/**
 	 * @brief Where this painter's header starts in the PainterData buffer; 0 while there is nothing to sample.
@@ -150,21 +146,6 @@ private:
 		double expiry;
 	};
 
-	// A segment's impact, kept until it ends and drawn every frame meanwhile
-	struct Impact
-	{
-		Vector3 p0;
-		Vector3 p1;
-		// In object units
-		float radius;
-		float falloff;
-		uint32_t type;
-		double birth;
-		double end;
-		// For a colour impact's colour, which follows the brush's curve as it is now
-		Tr2BrushPtr brush;
-	};
-
 	// A segment PaintSegment painted before the bounds were known
 	struct PendingSegment
 	{
@@ -197,20 +178,22 @@ private:
 	 */
 	uint32_t PaintStrokes( uint32_t budget );
 	/**
-	 * @brief Appends the impacts to draw this frame to the frame's list (the newest, as many as fit), and uploads where
+	 * @brief Appends the impacts to draw this frame to the frame's words (Tr2PainterImpacts::Pack), and uploads where
 	 * they start in the header if that changed. None while hidden.
-	 * @param regionBase Where the list starts in the buffer.
-	 * @param capacity Most impacts the list holds.
+	 * @param regionBase Where the frame's words start in the buffer.
+	 * @param regionWords Most words the frame's words hold.
+	 * @return How many impacts it appended.
 	 */
-	void PackImpacts( double now, uint32_t regionBase, uint32_t capacity, std::vector<Tr2PainterLayout::DrawnImpact>& frameImpacts );
+	uint32_t PackImpacts( double now, uint32_t regionBase, uint32_t regionWords, std::vector<uint32_t>& frameWords );
 	/**
 	 * @brief Frees all bricks, keeping the strokes, which are painted into bricks again once shown.
 	 */
 	void DropBricks();
 	/**
-	 * @brief The pool freed the node under a top-level entry, as its last brick lost its slot: forget it.
+	 * @brief The pool freed a brick's slot: clears its page entry, and frees the nodes that leaves empty up to the
+	 * top-level table.
 	 */
-	void OnTopFreed( uint32_t top );
+	void DropBrick( const uint32_t brick[3] );
 	/**
 	 * @brief The object-space position of a brick's first texel.
 	 */
@@ -283,6 +266,10 @@ private:
 	 * @return NO_SLOT when a node is missing and isn't made, or there aren't enough free to make them.
 	 */
 	uint32_t FindPage( const uint32_t brick[3], bool make );
+	/**
+	 * @brief Frees a node of a level, the nodes below it and their bricks' slots, leaving the entry above to the caller.
+	 */
+	void FreeTree( uint32_t node, uint32_t level );
 	bool AcquireTable();
 	void ReleaseTable();
 	/**
@@ -308,12 +295,6 @@ private:
 	Vector3 m_ownerBoundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_ownerBoundsMax = Vector3( 0.0f, 0.0f, 0.0f );
 
-	// A paintable child mesh with opaque areas, and its transform to the owner's object space
-	struct PaintableMesh
-	{
-		const EveSpaceObjectChild* mesh = nullptr;
-		Matrix toObject = IdentityMatrix();
-	};
 	// A mesh's entry: the owner's own, then one per paintable child mesh with geometry
 	struct MeshEntry
 	{
@@ -328,10 +309,7 @@ private:
 	};
 	void FreeMeshEntry( MeshEntry& entry );
 	// The paintable child meshes as of the owner's last update
-	std::vector<PaintableMesh> m_paintableMeshes;
-	// For UpdateOwner, kept for their capacity
-	std::vector<EveChildGeometry> m_childGeometry;
-	std::vector<EveChildGeometryArea> m_childAreas;
+	std::vector<EveChildPaintableMesh> m_paintableMeshes;
 	// The owner's entry first, then the paintable child meshes', as SyncMeshEntries last found them
 	std::vector<MeshEntry> m_meshEntries = { MeshEntry() };
 	// Segments PaintSegment painted, in the order painted, waiting for the bounds
@@ -358,14 +336,14 @@ private:
 	// In the order they were painted; those before m_strokesPainted are in the bricks
 	std::vector<Stroke> m_strokes;
 	size_t m_strokesPainted = 0;
-	std::vector<Impact> m_impacts;
+	Tr2PainterImpacts m_impacts;
 	// Where this frame's impacts start in the buffer and how many there are, as in the header
 	uint32_t m_impactStart = 0;
 	uint32_t m_impactCount = 0;
 
-	bool m_visibilityReported = false;
-	bool m_reportedShown = false;
-	// 0 for unknown
+	// Shown until a report says otherwise
+	bool m_reportedShown = true;
+	// The last measure a report gave; 0 until one did
 	float m_reportedMetresPerPixel = 0.0f;
 	double m_lastShown = 0.0;
 };

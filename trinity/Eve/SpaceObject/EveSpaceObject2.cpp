@@ -1480,16 +1480,9 @@ void EveSpaceObject2::UpdatePainter()
 		m_psData.painterIndex = 0;
 		return;
 	}
-	Matrix objectToWorld;
-	GetLocalToWorldTransform( objectToWorld );
-	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
-	if( !GetLocalBoundingBox( boxMin, boxMax ) )
-	{
-		boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
-	}
-	m_painter->UpdateOwner( objectToWorld, boxMin, boxMax, &m_effectChildren );
+	m_painter->UpdateOwner( *this, m_effectChildren );
 	float metresPerPixel = m_painterMetresPerPixel < std::numeric_limits<float>::max() ? m_painterMetresPerPixel : 0.0f;
-	m_painter->ReportMeasuredVisibility( m_painterShown, metresPerPixel );
+	m_painter->ReportVisibility( m_painterShown, metresPerPixel );
 	m_painterShown = false;
 	m_painterMetresPerPixel = std::numeric_limits<float>::max();
 	m_psData.painterIndex = m_painter->GetSampleIndex( nullptr );
@@ -1693,10 +1686,6 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 	if( !m_display )
 	{
-		if( m_painter )
-		{
-			UpdatePainterVisibility( updateContext, false );
-		}
 		return;
 	}
 	m_lodLevel = TR2_LOD_LOW;

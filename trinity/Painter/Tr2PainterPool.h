@@ -4,6 +4,7 @@
 
 #include "Tr2DeviceResource.h"
 #include "Tr2RuntimeGpuBuffer.h"
+#include "include/TriMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,8 +27,8 @@ BLUE_CLASS_IMPL( Tr2PainterPool );
  * its top-level table, then `depth` levels of nodes of 4^3 entries (NODE_SIDE^3, 256 B). An entry is the node a level
  * below + 1, or in a page (a node of level 0) its brick's stain slot + 1; 0 for none.
  *
- * PainterInput, the Splat pass's input, holds a job per brick (SplatJob), then each job's segment list, then the
- * segments (SplatSegment).
+ * The Splat pass's input is three buffers: SplatJobs, a job per brick (SplatJob); SplatLists, each job's segment list;
+ * and SplatSegments (SplatSegment).
  */
 namespace Tr2PainterLayout
 {
@@ -143,7 +144,7 @@ struct PainterHeader
 	uint32_t topDimensions[3];
 	// Levels of nodes below the top-level table, the pages included
 	uint32_t depth;
-	// Where the painter's impacts start in the buffer, and how many there are
+	// Where the painter's impacts start in the buffer, and how many there are; their cell grid follows them
 	uint32_t impactStart;
 	uint32_t impactCount;
 };
@@ -181,6 +182,21 @@ struct DrawnImpact
 };
 constexpr uint32_t IMPACT_WORDS = WordsOf<DrawnImpact>();
 
+// A painter's impacts are followed by a grid of IMPACT_CELLS_SIDE^3 cells over its bounds, so a pixel tests only the
+// impacts listed for its cell, and the grid by its index list: an impact's number among the painter's per word, each
+// cell's list in the order the impacts are drawn. Cells go x fastest, then y, then z, and a position outside the
+// bounds takes the nearest cell.
+constexpr uint32_t IMPACT_CELLS_SIDE = 8;
+constexpr uint32_t IMPACT_CELLS = IMPACT_CELLS_SIDE * IMPACT_CELLS_SIDE * IMPACT_CELLS_SIDE;
+struct ImpactGrid
+{
+	// Cells per object unit along each axis
+	float cellsPerUnit[3];
+	// Where each cell's list starts in the index list, then the list's length
+	uint32_t listStarts[IMPACT_CELLS + 1];
+};
+constexpr uint32_t IMPACT_GRID_WORDS = WordsOf<ImpactGrid>();
+
 // A brick for the Splat pass to paint
 struct SplatJob
 {
@@ -192,7 +208,7 @@ struct SplatJob
 	// Palette entries whose texels are emptied first, bit n for entry n: all of them when the slot was just taken and
 	// holds an old brick's texels
 	uint32_t clearEntries;
-	// Where its segment list starts in the input
+	// Where its segment list starts in SplatLists
 	uint32_t listStart;
 };
 constexpr uint32_t JOB_WORDS = WordsOf<SplatJob>();
@@ -205,11 +221,10 @@ struct SplatSegment
 	Vector3 p1;
 };
 constexpr uint32_t SEGMENT_WORDS = WordsOf<SplatSegment>();
-// A segment list is a count, then an entry per segment: where the segment starts in the input, with the palette entry
-// it leaves in the texels it reaches in the top STAIN_INDEX_BITS bits. So the input must stay under 2^LIST_ENTRY_SHIFT
-// words.
+// A segment list is a count, then an entry per segment: its index in SplatSegments, with the palette entry it leaves in
+// the texels it reaches in the top STAIN_INDEX_BITS bits. So a frame holds fewer than 2^LIST_ENTRY_SHIFT segments.
 constexpr uint32_t LIST_ENTRY_SHIFT = 32 - STAIN_INDEX_BITS;
-constexpr uint32_t LIST_OFFSET_MASK = ( 1u << LIST_ENTRY_SHIFT ) - 1;
+constexpr uint32_t LIST_SEGMENT_MASK = ( 1u << LIST_ENTRY_SHIFT ) - 1;
 
 // --------------------------------------------------------------------------------------
 // What the shaders repeat
@@ -220,7 +235,8 @@ static_assert( POOL_HEADER_WORDS == 4, "PoolHeader must be 4 words, like Painter
 static_assert( PAINTER_HEADER_WORDS == 10, "PainterHeader must be 10 words, like PainterHeader and PAINTER_HEADER_WORDS in Painter.fxh" );
 static_assert( MESH_ENTRY_WORDS == 13, "PainterMeshEntry must be 13 words, like PainterMeshEntry in Painter.fxh" );
 static_assert( IMPACT_WORDS == 12, "DrawnImpact must be 12 words, like PainterImpact and PAINTER_IMPACT_WORDS in Painter.fxh" );
-static_assert( JOB_WORDS == 7, "SplatJob must be 7 words, like SplatJob and PAINTER_JOB_WORDS in Painter.fx" );
+static_assert( IMPACT_CELLS_SIDE == 8 && offsetof( ImpactGrid, listStarts ) == 3 * sizeof( uint32_t ) && IMPACT_GRID_WORDS == 516, "ImpactGrid must match PAINTER_IMPACT_CELLS_SIDE and _PainterSampleImpacts in Painter.fxh" );
+static_assert( JOB_WORDS == 7, "SplatJob must be 7 words, like SplatJob in Painter.fx" );
 static_assert( SEGMENT_WORDS == 7, "SplatSegment must be 7 words, like SplatSegment in Painter.fx" );
 static_assert( offsetof( StainSlot, palette ) == 0 && offsetof( StainSlot, indices ) == 8 * sizeof( uint32_t ) && offsetof( StainSlot, distances ) == 72 * sizeof( uint32_t ) && STAIN_SLOT_WORDS == 136, "StainSlot must match the PAINTER_STAIN_ offsets in Painter.fxh" );
 
@@ -244,6 +260,32 @@ inline bool IndexRange( float lo, float hi, float tolerance, uint32_t last, uint
 	range[1] = uint32_t( final );
 	return true;
 }
+
+/**
+ * @brief A segment, measured against in object units relative to its start, where float is most precise.
+ */
+struct Segment
+{
+	// End minus start
+	Vector3 direction;
+	float length2;
+
+	explicit Segment( const Vector3& startToEnd ) :
+		direction( startToEnd ),
+		length2( Dot( startToEnd, startToEnd ) )
+	{
+	}
+
+	/**
+	 * @brief Squared distance from a point, relative to the segment's start, to the segment.
+	 */
+	float Distance2( const Vector3& v ) const
+	{
+		float t = length2 > 1e-18f ? std::min( std::max( Dot( v, direction ) / length2, 0.0f ), 1.0f ) : 0.0f;
+		Vector3 offset = v - direction * t;
+		return Dot( offset, offset );
+	}
+};
 }
 
 /**
@@ -288,8 +330,8 @@ public:
 
 	/**
 	 * @brief Runs the frame's work, once per frame number however many scenes call it: forgets expired paint, paints
-	 * shown painters' strokes, uploads what changed, and runs the Splat pass. Until Painter.fx has loaded, painted
-	 * strokes stay queued for Splat.
+	 * shown painters' strokes, uploads what changed, and runs the Splat pass. Until Painter.fx has loaded, nothing is
+	 * queued for Splat, and the strokes go into the bricks again once it has.
 	 * @param now Current time in seconds; new paint is stamped with it.
 	 */
 	void UpdateForFrame( uint64_t frameNumber, double now, Tr2RenderContext& renderContext );
@@ -300,9 +342,11 @@ public:
 
 	/**
 	 * @brief Sets the capacities of the stain brick slots, the nodes, the table region (in words, shared by every
-	 * painter's header and top-level table) and the frame's impacts. Fails while any painter holds a table.
+	 * painter's header and top-level table) and the impact region (in words, shared by the frame's impacts and their
+	 * cell grids: 12 words an impact, and a grid of 516 words and its index list per painter drawing any). Fails while
+	 * any painter holds a table.
 	 */
-	BlueStdResult SetCapacities( uint32_t stainBricks, uint32_t nodes, uint32_t tableWords, uint32_t impacts );
+	BlueStdResult SetCapacities( uint32_t stainBricks, uint32_t nodes, uint32_t tableWords, uint32_t impactWords );
 	/**
 	 * @brief Sets the longest a stain lasts, which sets the stain clock's step (maxStainTime / MAX_STAIN_STEPS), and how
 	 * long stains take to fade out before they expire. maxStainTime can only change while no painter holds bricks.
@@ -340,12 +384,14 @@ public:
 private:
 	friend class Tr2Painter;
 
-	// A stain brick slot: the brick holding it, by page and its entry there (page NO_SLOT while free or not yet placed),
-	// when the latest stain painted into it expires, and its palette
+	// A stain brick slot: the brick holding it, by page and its entry there (page NO_SLOT while free or not yet placed)
+	// and by painter and grid position, when the latest stain painted into it expires, and its palette
 	struct Slot
 	{
 		uint32_t page = Tr2PainterLayout::NO_SLOT;
 		uint32_t local = 0;
+		Tr2Painter* painter = nullptr;
+		uint32_t brick[3] = { 0, 0, 0 };
 		double expiry = 0.0;
 		// Each palette entry as the GPU reads it (0 for none; entry 0 is never used), and when it expires exactly
 		uint16_t entries[Tr2PainterLayout::STAIN_PALETTE_ENTRIES] = {};
@@ -359,18 +405,9 @@ private:
 		bool dirty = false;
 	};
 
-	// A node of a painter's tree
+	// A node of a painter's tree. The painter knows where it is in the tree.
 	struct Node
 	{
-		// The painter it belongs to; null while free
-		Tr2Painter* painter = nullptr;
-		// The node above (NO_SLOT for the painter's top-level table), and its entry there
-		uint32_t parent = Tr2PainterLayout::NO_SLOT;
-		uint32_t index = 0;
-		// 0 for a page
-		uint32_t level = 0;
-		// The first brick it covers along each axis
-		uint32_t brick[3] = { 0, 0, 0 };
 		// Entries that aren't 0
 		uint32_t used = 0;
 		// Counts the times the node was freed, so a segment's bricks recorded before then are skipped
@@ -404,20 +441,23 @@ private:
 
 	bool HasFreeNodes( uint32_t count ) const;
 	/**
-	 * @brief Takes a free node and puts it in an entry of the node above, or of the painter's top-level table when
-	 * parent is NO_SLOT (the painter puts it there). Check HasFreeNodes first.
-	 * @param brick A brick the node covers.
+	 * @brief Takes a free node, its entries all 0; the painter puts it in the node above or its top-level table. Check
+	 * HasFreeNodes first.
 	 */
-	uint32_t AllocateNode( Tr2Painter* painter, uint32_t parent, uint32_t index, uint32_t level, const uint32_t brick[3] );
+	uint32_t AllocateNode();
 	/**
-	 * @brief Frees a node, the nodes below it and their bricks' slots, without telling the node above (the painter, the
-	 * caller, takes it out of its top-level table).
+	 * @brief Frees a node, clearing its entries, without touching the node above or the slots of its bricks.
 	 */
-	void FreeTree( uint32_t node );
+	void FreeNode( uint32_t node );
 	/**
 	 * @brief An entry of a node: the node below, or in a page the brick's slot; NO_SLOT for none.
 	 */
 	uint32_t GetEntry( uint32_t node, uint32_t index ) const;
+	/**
+	 * @brief Sets an entry of a node to a node below or a slot, or to none with NO_SLOT.
+	 */
+	void SetEntry( uint32_t node, uint32_t index, uint32_t value );
+	bool IsNodeEmpty( uint32_t node ) const;
 	uint32_t CountBricks( const Tr2Painter* painter ) const;
 
 	/**
@@ -431,7 +471,11 @@ private:
 	 * either may free any node, so a painter takes the slot before finding the brick's page.
 	 */
 	uint32_t TakeSlot( double expiry );
-	void PlaceSlot( uint32_t slot, uint32_t page, uint32_t local );
+	void PlaceSlot( uint32_t slot, Tr2Painter* painter, const uint32_t brick[3], uint32_t page, uint32_t local );
+	/**
+	 * @brief Frees a slot, leaving its brick's page entry to the caller.
+	 */
+	void ReleaseSlot( uint32_t slot );
 	/**
 	 * @brief Gives back a slot from TakeSlot, counting its brick as dropped: no node was free for its page.
 	 */
@@ -452,6 +496,11 @@ private:
 	 * @brief Adds the time since a CcpGetTimestamp to the paint time GetStats reports, and to its blue statistic.
 	 */
 	void CountPaintTime( uint64_t startTimestamp );
+	/**
+	 * @brief A painter drew fewer impacts than it has to draw, as the impact region was full: logged once until
+	 * SetCapacities.
+	 */
+	void LogImpactRegionFull();
 
 	// Implementation
 
@@ -473,27 +522,13 @@ private:
 	 */
 	double ToStainSteps( double time ) const;
 	/**
-	 * @brief Sets an entry of a node to a node below or a slot, or to none with NO_SLOT.
-	 */
-	void SetEntry( uint32_t node, uint32_t index, uint32_t value );
-	/**
-	 * @brief Clears an entry of a node. A node left with none is freed and cleared from the node above, up to the
-	 * painter's top-level table (Tr2Painter::OnTopFreed).
-	 */
-	void ClearEntry( uint32_t node, uint32_t index );
-	void FreeNode( uint32_t node );
-	/**
 	 * @brief Picks the entry of a slot's palette a stain takes, changing the palette as needed.
 	 * @param stales Set to the entries whose earlier segments the change makes stale (see Hit).
 	 */
 	uint32_t AssignPaletteEntry( uint32_t slotIndex, uint32_t type, double expiry, uint32_t& stales );
 	void SetSlotExpiry( uint32_t slot, double expiry );
 	/**
-	 * @brief Frees a slot, leaving its brick's page entry to the caller.
-	 */
-	void ReleaseSlot( uint32_t slot );
-	/**
-	 * @brief Frees a slot and clears its brick's page entry, freeing the nodes that leaves empty.
+	 * @brief Frees a slot and has its painter drop the brick from its tree.
 	 */
 	void DropSlot( uint32_t slot );
 	/**
@@ -517,6 +552,18 @@ private:
 	 * @brief Runs the Splat pass on the frame's segments: one thread group per brick they reach.
 	 */
 	void Splat( Tr2RenderContext& renderContext );
+	// One of the Splat pass's inputs, grown as needed
+	struct Input
+	{
+		Tr2BufferAL buffer;
+		Tr2RuntimeGpuBufferPtr gpuBuffer;
+	};
+	/**
+	 * @brief Uploads one of the Splat pass's inputs, growing its buffer to a power of two when it is too small.
+	 * @param stride Bytes per element, as the shader's StructuredBuffer has them.
+	 * @return False when the buffer couldn't be made or written.
+	 */
+	bool UploadInput( Input& input, const char* name, uint32_t stride, uint32_t count, const void* data, Tr2RenderContext& renderContext );
 
 	std::vector<Tr2Painter*> m_painters;
 
@@ -530,7 +577,7 @@ private:
 	// 4 MB of nodes
 	uint32_t m_nodeCapacity = 16384;
 	uint32_t m_tableCapacity = 1u << 20;
-	uint32_t m_impactCapacity = 4096;
+	uint32_t m_impactWords = 1u << 17;
 	uint32_t m_nodeBase = 0;
 	uint32_t m_stainBase = 0;
 	uint32_t m_tableBase = 0;
@@ -565,6 +612,8 @@ private:
 	uint32_t m_tableUsed = 0;
 	// A table didn't fit; logged once until a range is freed
 	bool m_tableFullLogged = false;
+	// A painter's impacts didn't fit; logged once until SetCapacities
+	bool m_impactRegionFullLogged = false;
 
 	// This frame's segments and the bricks they reach
 	std::vector<Tr2PainterLayout::SplatSegment> m_segments;
@@ -573,15 +622,16 @@ private:
 	Tr2BufferAL m_buffer;
 	// PainterData: holds m_buffer while it exists
 	Tr2RuntimeGpuBufferPtr m_gpuBuffer;
-	// PainterInput: the Splat pass's input, grown as needed
-	Tr2BufferAL m_input;
-	Tr2RuntimeGpuBufferPtr m_gpuInput;
+	// SplatJobs, SplatLists and SplatSegments
+	Input m_jobsInput;
+	Input m_listsInput;
+	Input m_segmentsInput;
 	// The buffer is new: upload every table
 	bool m_uploadAll = false;
 	// The bricks in the buffer are lost, as the device dropped it, or a Splat that the palettes were changed for
-	// failed: the painters paint their strokes into bricks again
+	// failed or couldn't run: the painters paint their strokes into bricks again once Splat can run
 	bool m_bufferLost = false;
-	// A frame's Splat input was too large; logged once
+	// A frame had too many segments for a segment list; logged once
 	bool m_inputTooLargeLogged = false;
 	Tr2EffectPtr m_effect;
 	Tr2VariableStorePtr m_variables;

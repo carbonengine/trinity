@@ -3,45 +3,18 @@
 #include "StdAfx.h"
 #include "Tr2Painter.h"
 #include "Painter/Tr2PainterPool.h"
+#include "Eve/IEveSpaceObject2.h"
 #include "include/TriMath.h"
 
 using namespace Tr2PainterLayout;
 
 namespace
 {
-/**
- * @brief A segment, measured against in object units relative to its start, where float is most precise.
- */
-struct Segment
-{
-	// End minus start
-	Vector3 direction;
-	float length2;
-
-	explicit Segment( const Vector3& startToEnd ) :
-		direction( startToEnd ),
-		length2( Dot( startToEnd, startToEnd ) )
-	{
-	}
-
-	/**
-	 * @brief Squared distance from a point, relative to the segment's start, to the segment.
-	 */
-	float Distance2( const Vector3& v ) const
-	{
-		float t = length2 > 1e-18f ? std::min( std::max( Dot( v, direction ) / length2, 0.0f ), 1.0f ) : 0.0f;
-		Vector3 offset = v - direction * t;
-		return Dot( offset, offset );
-	}
-};
-
 // Most top-level table entries a painter has: larger bounds get another level of nodes below the table instead. The
 // table takes a word per entry in the pool's table region, and each level takes a node more on the way to a brick.
 constexpr uint64_t MAX_TOP_ENTRIES = uint64_t( 1 ) << 15;
 // Most texels along each axis of the bounds: float positions resolve 1/16 texel there
 constexpr float MAX_TEXELS = float( 1 << 20 );
-// Most impacts of a painter drawn a frame, the newest: every pixel of the owner tests each of them
-constexpr size_t MAX_IMPACTS_DRAWN = 64;
 // The coarsest level: its texel is texelSize * 2^MAX_LEVEL
 constexpr uint32_t MAX_LEVEL = 8;
 // A painter goes coarser only once it has wanted to for COARSER_DELAY seconds, by COARSER_MARGIN levels more than it
@@ -80,14 +53,6 @@ const char* CheckPaintArguments( const Vector3& p0, const Vector3& p1, const Tr2
 		return "age must be finite";
 	}
 	return nullptr;
-}
-
-uint64_t PackHalf4( const Vector4& c )
-{
-	Float_16 halves[4] = { Float_16( c.x ), Float_16( c.y ), Float_16( c.z ), Float_16( c.w ) };
-	uint64_t packed;
-	memcpy( &packed, halves, sizeof( packed ) );
-	return packed;
 }
 }
 
@@ -277,34 +242,24 @@ float Tr2Painter::GetLevelTexelSize() const
 // --------------------------------------------------------------------------------------
 // Owner
 
-void Tr2Painter::UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin, const Vector3& boxMax, const PEveSpaceObjectChildVector* children )
+void Tr2Painter::UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children )
 {
 	// The paintable child meshes with opaque areas, as they are now
 	m_paintableMeshes.clear();
-	if( children )
+	for( const auto& child : children )
 	{
-		m_childGeometry.clear();
-		m_childAreas.clear();
-		for( const auto& child : *children )
-		{
-			child->CollectOwnedGeometry( TRIBATCHTYPE_OPAQUE, IdentityMatrix(), m_childGeometry, m_childAreas );
-		}
-		for( const auto& child : m_childGeometry )
-		{
-			if( child.paintable && child.areaCount != 0 )
-			{
-				m_paintableMeshes.push_back( { child.owner, child.childToObject } );
-			}
-		}
+		child->CollectPaintableMeshes( IdentityMatrix(), m_paintableMeshes );
 	}
 	// For the bounds and metresPerUnit left to the owner: its scale, its largest axis's, and its box. BeginFrame takes
 	// them on the pool's side, as making the grid frees bricks.
 	if( !( m_metresPerUnit > 0.0f ) || !HasBounds() )
 	{
-		const auto& m = objectToWorld;
+		Matrix m;
+		owner.GetLocalToWorldTransform( m );
 		float scale = std::sqrt( std::max( { LengthSq( Vector3( m._11, m._12, m._13 ) ), LengthSq( Vector3( m._21, m._22, m._23 ) ), LengthSq( Vector3( m._31, m._32, m._33 ) ) } ) );
 		m_ownerMetresPerUnit = std::isfinite( scale ) ? scale : 0.0f;
-		m_ownerHasBox = boxMax.x > boxMin.x && boxMax.y > boxMin.y && boxMax.z > boxMin.z && IsFinite( boxMin ) && IsFinite( boxMax );
+		Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+		m_ownerHasBox = owner.GetLocalBoundingBox( boxMin, boxMax ) && boxMax.x > boxMin.x && boxMax.y > boxMin.y && boxMax.z > boxMin.z && IsFinite( boxMin ) && IsFinite( boxMax );
 		if( m_ownerHasBox )
 		{
 			m_ownerBoundsMin = boxMin;
@@ -315,19 +270,16 @@ void Tr2Painter::UpdateOwner( const Matrix& objectToWorld, const Vector3& boxMin
 
 void Tr2Painter::ReportVisibility( bool shown, float metresPerPixel )
 {
-	m_visibilityReported = true;
 	m_reportedShown = shown;
-	m_reportedMetresPerPixel = metresPerPixel;
-}
-
-void Tr2Painter::ReportMeasuredVisibility( bool shown, float metresPerPixel )
-{
-	ReportVisibility( shown, metresPerPixel > 0.0f ? metresPerPixel : m_reportedMetresPerPixel );
+	if( metresPerPixel > 0.0f )
+	{
+		m_reportedMetresPerPixel = metresPerPixel;
+	}
 }
 
 bool Tr2Painter::IsShown() const
 {
-	return !m_visibilityReported || m_reportedShown;
+	return m_reportedShown;
 }
 
 double Tr2Painter::GetLastShown() const
@@ -394,7 +346,7 @@ bool Tr2Painter::KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* br
 	}
 	if( keepsImpact )
 	{
-		Impact impact;
+		Tr2PainterImpacts::Impact impact;
 		impact.p0 = p0;
 		impact.p1 = p1;
 		impact.radius = impactRadius;
@@ -403,7 +355,7 @@ bool Tr2Painter::KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* br
 		impact.birth = birth;
 		impact.end = birth + brush->m_time;
 		impact.brush = brush;
-		m_impacts.push_back( impact );
+		m_impacts.Add( impact );
 	}
 	return true;
 }
@@ -500,7 +452,7 @@ void Tr2Painter::PaintBrick( const uint32_t brick[3], uint32_t type, double expi
 			pool.ReturnSlot( slot );
 			return;
 		}
-		pool.PlaceSlot( slot, page, local );
+		pool.PlaceSlot( slot, this, brick, page, local );
 	}
 	pool.PaintBrick( page, local, type, expiry, segment );
 }
@@ -516,7 +468,7 @@ uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make )
 		{
 			return NO_SLOT;
 		}
-		node = pool.AllocateNode( this, NO_SLOT, top, m_grid.depth - 1, brick );
+		node = pool.AllocateNode();
 		m_top[top] = node;
 		++m_topUsed;
 		m_tableDirty = true;
@@ -532,21 +484,74 @@ uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make )
 			{
 				return NO_SLOT;
 			}
-			child = pool.AllocateNode( this, node, index, level - 1, brick );
+			child = pool.AllocateNode();
+			pool.SetEntry( node, index, child );
 		}
 		node = child;
 	}
 	return node;
 }
 
-void Tr2Painter::DropBricks()
+void Tr2Painter::FreeTree( uint32_t node, uint32_t level )
 {
 	auto& pool = Tr2PainterPool::Get();
+	for( uint32_t index = 0; index < NODE_ENTRIES; ++index )
+	{
+		auto entry = pool.GetEntry( node, index );
+		if( entry == NO_SLOT )
+		{
+			continue;
+		}
+		if( level == 0 )
+		{
+			pool.ReleaseSlot( entry );
+		}
+		else
+		{
+			FreeTree( entry, level - 1 );
+		}
+	}
+	pool.FreeNode( node );
+}
+
+void Tr2Painter::DropBrick( const uint32_t brick[3] )
+{
+	// The nodes on the way down to the brick's page, by level. MakeGrid stops by depth 9, where one top-level entry
+	// covers the most bricks the bounds hold along an axis.
+	static_assert( ( uint64_t( 1 ) << ( NODE_SIDE_BITS * 9 ) ) * BRICK_SPAN >= uint64_t( MAX_TEXELS ) + BRICK_SPAN, "A top-level entry at depth 9 covers MAX_TEXELS" );
+	auto& pool = Tr2PainterPool::Get();
+	auto top = m_grid.TopIndex( brick );
+	uint32_t path[9];
+	path[m_grid.depth - 1] = m_top[top];
+	for( uint32_t level = m_grid.depth - 1; level > 0; --level )
+	{
+		path[level - 1] = pool.GetEntry( path[level], Grid::NodeIndex( brick, level ) );
+	}
+	pool.SetEntry( path[0], Grid::NodeIndex( brick, 0 ), NO_SLOT );
+	// Back up, freeing the nodes left empty
+	for( uint32_t level = 0; level < m_grid.depth && pool.IsNodeEmpty( path[level] ); ++level )
+	{
+		pool.FreeNode( path[level] );
+		if( level + 1 < m_grid.depth )
+		{
+			pool.SetEntry( path[level + 1], Grid::NodeIndex( brick, level + 1 ), NO_SLOT );
+		}
+		else
+		{
+			m_top[top] = NO_SLOT;
+			--m_topUsed;
+			m_tableDirty = true;
+		}
+	}
+}
+
+void Tr2Painter::DropBricks()
+{
 	for( auto& node : m_top )
 	{
 		if( node != NO_SLOT )
 		{
-			pool.FreeTree( node );
+			FreeTree( node, m_grid.depth - 1 );
 			node = NO_SLOT;
 			m_tableDirty = true;
 		}
@@ -565,7 +570,7 @@ void Tr2Painter::ClearPaint()
 {
 	DropBricks();
 	m_strokes.clear();
-	m_impacts.clear();
+	m_impacts.Clear();
 	ReleaseTable();
 }
 
@@ -596,7 +601,7 @@ void Tr2Painter::BeginFrame( double now )
 	}
 	m_strokes.erase( m_strokes.begin() + kept, m_strokes.end() );
 	m_strokesPainted = paintedKept;
-	m_impacts.erase( std::remove_if( m_impacts.begin(), m_impacts.end(), [now]( const Impact& impact ) { return impact.end <= now; } ), m_impacts.end() );
+	m_impacts.Expire( now );
 	// A hidden painter keeps its level, and how long it has wanted a coarser one
 	if( IsShown() )
 	{
@@ -608,42 +613,30 @@ void Tr2Painter::BeginFrame( double now )
 	}
 }
 
-void Tr2Painter::PackImpacts( double now, uint32_t regionBase, uint32_t capacity, std::vector<DrawnImpact>& frameImpacts )
+uint32_t Tr2Painter::PackImpacts( double now, uint32_t regionBase, uint32_t regionWords, std::vector<uint32_t>& frameWords )
 {
 	uint32_t start = 0;
 	uint32_t count = 0;
 	if( IsShown() && m_table != NO_SLOT )
 	{
-		auto room = capacity - uint32_t( frameImpacts.size() );
-		count = uint32_t( std::min( { m_impacts.size(), MAX_IMPACTS_DRAWN, size_t( room ) } ) );
-		start = count != 0 ? regionBase + uint32_t( frameImpacts.size() ) * IMPACT_WORDS : 0;
-		for( size_t i = m_impacts.size() - count; i < m_impacts.size(); ++i )
+		auto at = uint32_t( frameWords.size() );
+		count = m_impacts.Pack( now, m_grid.origin, m_boundsMax - m_grid.origin, regionWords - at, frameWords );
+		start = count != 0 ? regionBase + at : 0;
+		if( count < m_impacts.GetCountToDraw() )
 		{
-			const auto& impact = m_impacts[i];
-			float age = float( ( now - impact.birth ) / ( impact.end - impact.birth ) );
-			auto colour = PackHalf4( impact.type == 0 ? impact.brush->EvaluateColor( age ) : Vector4( 0.0f, 0.0f, 0.0f, 0.0f ) );
-			// As Painter.fxh reads it
-			DrawnImpact drawn = {};
-			drawn.p0 = impact.p0;
-			drawn.radius = impact.radius;
-			drawn.p1 = impact.p1;
-			drawn.falloff = impact.falloff;
-			drawn.brushType = impact.type;
-			drawn.age = age;
-			drawn.colour[0] = uint32_t( colour );
-			drawn.colour[1] = uint32_t( colour >> 32 );
-			frameImpacts.push_back( drawn );
+			Tr2PainterPool::Get().LogImpactRegionFull();
 		}
 	}
 	if( m_table != NO_SLOT && ( start != m_impactStart || count != m_impactCount ) )
 	{
 		m_impactStart = start;
 		m_impactCount = count;
-		// Just these fields of the header: the pool sends uploads to neighbouring words as one
-		auto& pool = Tr2PainterPool::Get();
-		pool.Upload( m_table + PAINTER_IMPACT_START, 1, &m_impactStart );
-		pool.Upload( m_table + PAINTER_IMPACT_COUNT, 1, &m_impactCount );
+		// Just these fields of the header, which are neighbours
+		static_assert( PAINTER_IMPACT_COUNT == PAINTER_IMPACT_START + 1, "impactCount follows impactStart" );
+		uint32_t words[2] = { m_impactStart, m_impactCount };
+		Tr2PainterPool::Get().Upload( m_table + PAINTER_IMPACT_START, 2, words );
 	}
+	return count;
 }
 
 void Tr2Painter::ShiftTimes( double shift )
@@ -652,11 +645,7 @@ void Tr2Painter::ShiftTimes( double shift )
 	{
 		stroke.expiry += shift;
 	}
-	for( auto& impact : m_impacts )
-	{
-		impact.birth += shift;
-		impact.end += shift;
-	}
+	m_impacts.ShiftTimes( shift );
 	for( auto& segment : m_pendingSegments )
 	{
 		segment.birth += shift;
@@ -703,7 +692,7 @@ void Tr2Painter::ReleaseTable()
 void Tr2Painter::SyncMeshEntries()
 {
 	auto paintableOf = [this]( const EveSpaceObjectChild* mesh ) {
-		return std::find_if( m_paintableMeshes.begin(), m_paintableMeshes.end(), [mesh]( const PaintableMesh& p ) { return p.mesh == mesh; } );
+		return std::find_if( m_paintableMeshes.begin(), m_paintableMeshes.end(), [mesh]( const EveChildPaintableMesh& p ) { return p.mesh == mesh; } );
 	};
 	// The owner's entry, first, always stays
 	for( size_t i = 1; i < m_meshEntries.size(); )
@@ -726,7 +715,7 @@ void Tr2Painter::SyncMeshEntries()
 			// Its transform to the owner now, kept: the grid stays where the mesh was when it became paintable
 			MeshEntry entry;
 			entry.mesh = paintable.mesh;
-			entry.toGrid = paintable.toObject;
+			entry.toGrid = paintable.childToObject;
 			m_meshEntries.push_back( entry );
 		}
 	}
@@ -833,13 +822,6 @@ uint32_t Tr2Painter::GetSampleIndex( const EveSpaceObjectChild* mesh ) const
 	return 0;
 }
 
-void Tr2Painter::OnTopFreed( uint32_t top )
-{
-	m_top[top] = NO_SLOT;
-	--m_topUsed;
-	m_tableDirty = true;
-}
-
 Vector3 Tr2Painter::GetBrickOrigin( const uint32_t brick[3] ) const
 {
 	return m_grid.origin + Vector3( float( brick[0] ), float( brick[1] ), float( brick[2] ) ) * m_grid.GetBrickSpan();
@@ -870,5 +852,5 @@ uint32_t Tr2Painter::GetStrokeCount() const
 
 uint32_t Tr2Painter::GetImpactCount() const
 {
-	return uint32_t( m_impacts.size() );
+	return m_impacts.GetCount();
 }

@@ -2087,9 +2087,22 @@ void EveChildMesh::CollectOwnedGeometry( TriBatchType type, const Matrix& parent
 	source.areaStart = uint32_t( areaPool.size() );
 	EveCollectAreas( type, m_mesh, areaPool );
 	source.areaCount = uint32_t( areaPool.size() ) - source.areaStart;
-	source.paintable = m_paintable;
-	source.owner = this;
 	out.push_back( source );
+}
+
+void EveChildMesh::CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const
+{
+	if( !m_paintable || !m_mesh || !m_mesh->GetGeometryResource() )
+	{
+		return;
+	}
+	// Only opaque areas show the paint
+	Tr2MeshAreaVector* areas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
+	if( !areas || areas->empty() )
+	{
+		return;
+	}
+	out.push_back( { this, ComputeLocalTransform() * parentTransform } );
 }
 
 void EveChildMesh::SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets )

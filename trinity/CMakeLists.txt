@@ -929,6 +929,8 @@ set(_SOURCES
     Painter/Tr2Painter.cpp
     Painter/Tr2Painter.h
     Painter/Tr2Painter_Blue.cpp
+    Painter/Tr2PainterImpacts.cpp
+    Painter/Tr2PainterImpacts.h
     Painter/Tr2PainterPool.cpp
     Painter/Tr2PainterPool.h
     Painter/Tr2PainterPool_Blue.cpp

@@ -12,8 +12,8 @@ const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 		MAP_INTERFACE( IInitialize )
 		MAP_INTERFACE( INotify )
 
-		MAP_ATTRIBUTE( "boundsMin", m_boundsMin, "Min corner of the object-space box paint can reach: a segment that misses it leaves this painter no impact or stain. While the box has no volume (the default), the painter takes its owner's local bounding box at the pool's first update after the owner has one with volume, and keeps it; set an empty box to take it again. Changing it clears all paint", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
-		MAP_ATTRIBUTE( "boundsMax", m_boundsMax, "Max corner of the object-space box paint can reach; see boundsMin. Changing it clears all paint", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
+		MAP_ATTRIBUTE( "boundsMin", m_boundsMin, "Min corner of the object-space box paint can reach: a segment that misses it leaves this painter no impact or stain. While the box has no volume (the default), the painter takes its owner's local bounding box at the pool's first update after the owner has one with volume, and keeps it; set an empty box to take it again. Not persisted, so a loaded painter takes its new owner's box. Changing it clears all paint", Be::READWRITE | Be::NOTIFY )
+		MAP_ATTRIBUTE( "boundsMax", m_boundsMax, "Max corner of the object-space box paint can reach; see boundsMin. Not persisted. Changing it clears all paint", Be::READWRITE | Be::NOTIFY )
 		MAP_ATTRIBUTE( "metresPerUnit", m_metresPerUnit, "Converts object units to metres (uniform scale). At 0 (the default), the painter takes its owner's scale, the largest of its world transform's axes, at the pool's first update after the owner's, and keeps it; a painter without an owner needs it set. Changing it clears all paint", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 		MAP_ATTRIBUTE( "texelSize", m_texelSize, "Metres per stain texel at level 0, the finest (default 1), whatever the bounds' size: larger bounds take more levels of nodes on the way to a brick. Changing it clears all paint and goes back to level 0", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 

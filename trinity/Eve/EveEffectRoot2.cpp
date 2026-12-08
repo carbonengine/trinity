@@ -263,14 +263,7 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 	{
 		// Before the children, which take its index from GetPerObjectStructs. Nothing reports on its visibility, so its
 		// paint always shows.
-		Matrix worldTransform;
-		GetLocalToWorldTransform( worldTransform );
-		Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
-		if( !GetLocalBoundingBox( boxMin, boxMax ) )
-		{
-			boxMin = boxMax = Vector3( 0.0f, 0.0f, 0.0f );
-		}
-		m_painter->UpdateOwner( worldTransform, boxMin, boxMax, &m_effectChildren );
+		m_painter->UpdateOwner( *this, m_effectChildren );
 	}
 
 	if( !m_effectChildren.empty() )

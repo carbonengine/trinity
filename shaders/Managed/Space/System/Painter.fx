@@ -7,24 +7,15 @@ RWStructuredBuffer<uint> PainterData;
 #define PAINTER_WRITABLE
 #include "../../../include/Carbon/SpaceScene/Painter.fxh"
 
-// The Splat pass's input, which Tr2PainterPool::Splat fills each frame, as Tr2PainterLayout has it. Its records are the
-// structs below, field for field, which loaders read in order:
-// - Jobs (SplatJob), one per brick.
-// - Segment lists: a count, then a word per segment, in the order they were painted: where the segment starts in bits
-//   0-27, and the palette entry it leaves in the texels it reaches in bits 28-31 (PAINTER_LIST_ below).
-// - Segments (SplatSegment).
-StructuredBuffer<uint> PainterInput;
-
 static const uint PAINTER_NO_SLOT = 0xffffffff;
 static const uint PAINTER_MAX_DISPATCH_GROUPS = 65535;
 // A mask of every palette entry, bit n for entry n
 static const uint PAINTER_STAIN_ALL_ENTRIES = 0xffff;
-// A word of a segment list: where the segment starts below PAINTER_LIST_ENTRY_SHIFT, and its palette entry from there up
+// A word of a segment list: the segment's index below PAINTER_LIST_ENTRY_SHIFT, and its palette entry from there up
 static const uint PAINTER_LIST_ENTRY_SHIFT = 32 - PAINTER_STAIN_INDEX_BITS;
-static const uint PAINTER_LIST_OFFSET_MASK = ( 1 << PAINTER_LIST_ENTRY_SHIFT ) - 1;
+static const uint PAINTER_LIST_SEGMENT_MASK = ( 1 << PAINTER_LIST_ENTRY_SHIFT ) - 1;
 
-// A brick to paint. Mirrors Tr2PainterLayout::SplatJob field for field: a field added there goes in the same place here
-// and in LoadJob, and into PAINTER_JOB_WORDS.
+// A brick to paint. Mirrors Tr2PainterLayout::SplatJob field for field: a field added there goes in the same place here.
 struct SplatJob
 {
     // The object-space position of the brick's first texel, and the texel size
@@ -35,13 +26,12 @@ struct SplatJob
     // Palette entries whose texels are emptied first, bit n for entry n: all of them when the slot was just taken and
     // holds an old brick's texels
     uint clearEntries;
-    // Where its segment list starts
+    // Where its segment list starts in SplatLists
     uint listStart;
 };
-static const uint PAINTER_JOB_WORDS = 7;
 
 // A segment, in its painter's object units. Mirrors Tr2PainterLayout::SplatSegment field for field: a field added there
-// goes in the same place here and in LoadSegment.
+// goes in the same place here.
 struct SplatSegment
 {
     float3 p0;
@@ -49,47 +39,14 @@ struct SplatSegment
     float3 p1;
 };
 
-// The word at word, or the 3 from it, moving word past them, as _PainterRead does in PainterData
-uint InputRead( inout uint word )
-{
-    uint value = PainterInput[word];
-    word += 1;
-    return value;
-}
-
-uint3 InputRead3( inout uint word )
-{
-    uint3 value = uint3( PainterInput[word], PainterInput[word + 1], PainterInput[word + 2] );
-    word += 3;
-    return value;
-}
-
-// The 3 words from word as floats, through a local as _PainterReadFloat3 (Painter.fxh)
-float3 InputReadFloat3( inout uint word )
-{
-    uint3 bits = InputRead3( word );
-    return asfloat( bits );
-}
-
-SplatJob LoadJob( uint word )
-{
-    SplatJob job;
-    job.origin = InputReadFloat3( word );
-    job.texelSize = asfloat( InputRead( word ) );
-    job.stainStart = InputRead( word );
-    job.clearEntries = InputRead( word );
-    job.listStart = InputRead( word );
-    return job;
-}
-
-SplatSegment LoadSegment( uint word )
-{
-    SplatSegment segment;
-    segment.p0 = InputReadFloat3( word );
-    segment.radius = asfloat( InputRead( word ) );
-    segment.p1 = InputReadFloat3( word );
-    return segment;
-}
+// The Splat pass's input, which Tr2PainterPool::Splat fills each frame:
+// - SplatJobs, one per brick.
+// - SplatLists, a segment list per job: a count, then a word per segment, in the order they were painted: its index in
+//   SplatSegments in bits 0-27, and the palette entry it leaves in the texels it reaches in bits 28-31.
+// - SplatSegments.
+StructuredBuffer<SplatJob> SplatJobs;
+StructuredBuffer<uint> SplatLists;
+StructuredBuffer<SplatSegment> SplatSegments;
 
 // A palette entry's type: the slot's palette is uploaded before Splat runs
 uint PaletteType( uint stainStart, uint entry )
@@ -106,13 +63,13 @@ uint PaletteType( uint stainStart, uint entry )
 [numthreads( 1, 8, 8 )]
 void Splat( uint3 group : SV_GroupID, uint3 groupThread : SV_GroupThreadID )
 {
-    SplatJob job = LoadJob( ( group.x + group.y * PAINTER_MAX_DISPATCH_GROUPS ) * PAINTER_JOB_WORDS );
+    SplatJob job = SplatJobs[group.x + group.y * PAINTER_MAX_DISPATCH_GROUPS];
     if( job.stainStart == PAINTER_NO_SLOT )
     {
         // Padding
         return;
     }
-    uint count = PainterInput[job.listStart];
+    uint count = SplatLists[job.listStart];
     uint row = groupThread.y + PAINTER_BRICK_TEXELS * groupThread.z;
     uint indexWord = job.stainStart + PAINTER_STAIN_INDICES + row;
     uint distanceWord = job.stainStart + PAINTER_STAIN_DISTANCES + row;
@@ -136,10 +93,10 @@ void Splat( uint3 group : SV_GroupID, uint3 groupThread : SV_GroupThreadID )
     }
     for( uint i = 0; i < count; ++i )
     {
-        uint listWord = PainterInput[job.listStart + 1 + i];
+        uint listWord = SplatLists[job.listStart + 1 + i];
         uint entry = listWord >> PAINTER_LIST_ENTRY_SHIFT;
         uint segmentType = PaletteType( job.stainStart, entry );
-        SplatSegment segment = LoadSegment( listWord & PAINTER_LIST_OFFSET_MASK );
+        SplatSegment segment = SplatSegments[listWord & PAINTER_LIST_SEGMENT_MASK];
         [unroll]
         for( uint x = 0; x < PAINTER_BRICK_TEXELS; ++x )
         {
