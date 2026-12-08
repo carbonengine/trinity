@@ -8,7 +8,6 @@
 struct Tr2ProceduralGeometryProvider::Build
 {
 	std::atomic<bool> cancel{ false };
-	//std::vector<uint8_t> bytes;
 	cmf::MemoryAllocator allocator;
 	cmf::BufferManager buffers{ allocator };
 	cmf::Data data;
