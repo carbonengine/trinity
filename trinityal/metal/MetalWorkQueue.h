@@ -28,7 +28,7 @@ class Tr2RtShaderTableAL;
 #define METAL_MAX_BOUND_SAMPLERS 16
 // #define METAL_MAX_VERTEX_STREAMS 31
 #define METAL_MAX_VERTEX_ATTRIBUTES 31
-#define METAL_MAX_RENDER_TARGETS 4 // Matches DX12 define (RENDER_TARGET_COUNT)
+#define METAL_MAX_RENDER_TARGETS 8 // Matches DX12 define (RENDER_TARGET_COUNT)
 
 // If you change any of those values all shaders must be recompiled.
 #define METAL_VERTEX_STREAM_BUFFER_OFFSET 0
