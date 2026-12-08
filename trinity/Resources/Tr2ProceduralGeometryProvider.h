@@ -36,13 +36,7 @@ protected:
 #endif
 
 private:
-	struct Build
-	{
-		std::atomic<bool> cancel{ false };
-		std::vector<uint8_t> bytes;
-		std::unique_ptr<Tr2ProceduralGeometryBuilder> builder;
-		Tr2ProceduralGeometryProvider* owner = nullptr;
-	};
+	struct Build;
 
 	static void StaticBuild( void* context );
 	static void StaticPrepare( void* context );

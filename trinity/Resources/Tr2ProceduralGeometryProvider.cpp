@@ -5,6 +5,19 @@
 #include "Tr2Renderer.h"
 #include "Tr2BackgroundWorker.h"
 
+struct Tr2ProceduralGeometryProvider::Build
+{
+	std::atomic<bool> cancel{ false };
+	//std::vector<uint8_t> bytes;
+	cmf::MemoryAllocator allocator;
+	cmf::BufferManager buffers{ allocator };
+	cmf::Data data;
+
+	std::unique_ptr<Tr2ProceduralGeometryBuilder> builder;
+	Tr2ProceduralGeometryProvider* owner = nullptr;
+};
+
+
 void Tr2ProceduralGeometryProvider::Rebuild()
 {
 	CancelBuild();
@@ -134,18 +147,13 @@ void Tr2ProceduralGeometryProvider::StaticFail( void* context )
 // this function may run on main thread or worker thread
 bool Tr2ProceduralGeometryProvider::StaticRunBuild( Build& build )
 {
-	cmf::MemoryAllocator allocator;
-	cmf::BufferManager buffers( allocator );
-	cmf::Data data;
-
-	if( !build.builder->BuildCmf( allocator, buffers, build.cancel, data ) )
+	if( !build.builder->BuildCmf( build.allocator, build.buffers, build.cancel, build.data ) )
 	{
 		CCP_LOGERR( "Tr2ProceduralGeometryProvider %s: BuildCmf failed", build.builder->m_name.c_str() );
 		return false;
 	}
 
-	build.bytes = cmf::BuildFile( data, buffers );
-	return !build.bytes.empty();
+	return true;
 }
 
 void Tr2ProceduralGeometryProvider::Prepare( Build& build )
@@ -159,7 +167,7 @@ void Tr2ProceduralGeometryProvider::Prepare( Build& build )
 		return;
 	}
 
-	Tr2CmfContents contents( build.bytes.data(), build.bytes.size(), m_name.c_str() );
+	Tr2CmfContents contents( build.data, build.buffers );
 	if( !contents )
 	{
 		FailBuild();
