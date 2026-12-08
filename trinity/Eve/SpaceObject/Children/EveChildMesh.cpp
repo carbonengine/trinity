@@ -1286,7 +1286,7 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
 	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
-	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize || m_audioInstancesRegisteredTransform != m_worldTransform;
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
 	if( !changed )
 	{
 		return;
@@ -1295,8 +1295,6 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	m_audioInstancesDirty = false;
 	m_audioInstancesGeometryId = geometryId;
 	m_audioInstancesMinSize = minSize;
-	m_audioInstancesRegisteredTransform = m_worldTransform;
-	m_audioInstancesPlacedTransform = m_worldTransform;
 
 	m_audioInstanceOccluders.resize( m_instanceTransforms.size() );
 	for( size_t i = 0; i < m_audioInstanceOccluders.size(); ++i )
@@ -1315,12 +1313,6 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 void EveChildMesh::UpdateAudioGeometryTransforms()
 {
 	m_audioOccluder.SetTransform( m_worldTransform );
-
-	if( m_audioInstanceOccluders.empty() || m_audioInstancesPlacedTransform == m_worldTransform )
-	{
-		return;
-	}
-	m_audioInstancesPlacedTransform = m_worldTransform;
 
 	const size_t count = std::min( m_audioInstanceOccluders.size(), m_instanceTransforms.size() );
 	for( size_t i = 0; i < count; ++i )
