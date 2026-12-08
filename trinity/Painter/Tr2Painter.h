@@ -15,9 +15,10 @@ BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
  * its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade )
  * from Carbon/SpaceScene/Painter.fxh.
  *
- * The bounds and metresPerUnit default to the owner's: while the bounds have no volume, the painter takes the owner's
- * local bounding box once it has one, and while metresPerUnit is 0 the owner's scale. Each is taken once and kept; a
- * painter without an owner needs them set.
+ * The bounds follow the owner: they grow to hold the owner's local bounding box and its paintable meshes' boxes, from
+ * the box set (or, while that has no volume, exactly the box needed), and never shrink. Growing keeps the paint. While
+ * metresPerUnit is 0 the painter takes the owner's scale, once, and keeps it. A painter without an owner needs both
+ * set.
  *
  * PaintSegment paints a segment in the owner's object space with a Tr2Brush. The caller finds where paint lands (a
  * pick, a ray cast, a hit from the simulation); the painter only keeps what the segment leaves, an impact and a stain:
@@ -54,9 +55,10 @@ public:
 
 	/**
 	 * @brief Called by the owner every frame from its update, before its children's.
-	 * @param owner Its world transform's scale is the metresPerUnit left to the owner, and its local bounding box the
-	 * bounds left to it.
-	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry.
+	 * @param owner Its world transform's scale is the metresPerUnit left to the owner, and the bounds grow to hold its
+	 * local bounding box.
+	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry, and
+	 * the bounds grow to hold their boxes.
 	 */
 	void UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children );
 
@@ -218,17 +220,26 @@ private:
 	bool KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth );
 	void PaintPendingSegments( double now );
 	/**
-	 * @brief Whether the bounds have volume; while they don't, the painter takes its owner's box.
+	 * @brief Whether the bounds have volume; while they don't, the painter takes exactly the box its owner needs.
 	 */
 	bool HasBounds() const;
 	/**
-	 * @brief Takes the owner's box and scale, as UpdateOwner last noted them, for the bounds and metresPerUnit
-	 * left to the owner, and makes the grid for them.
+	 * @brief Grows the bounds to hold the owner's box, as UpdateOwner last noted it, and the paintable meshes' boxes, and
+	 * takes the owner's scale for a metresPerUnit left to the owner. Makes the grid again when either changed.
+	 * @param needMin, needMax The paintable meshes' boxes where their entries sample the grid, as SyncMeshEntries found
+	 * them.
 	 */
-	void TakeOwnerLayout();
+	void FitOwnerLayout( Vector3 needMin, Vector3 needMax );
 	/**
-	 * @brief Clears all paint and makes the grid again at level 0, for new bounds or sizes. Segments waiting for the
-	 * bounds are kept.
+	 * @brief Grows the bounds to hold a box: exactly while they have no volume, else with a margin.
+	 * @param needMin, needMax Inside out (as BoundingBoxInitialize leaves them) for nothing to hold.
+	 * @return Whether the bounds changed.
+	 */
+	bool GrowBounds( const Vector3& needMin, const Vector3& needMax );
+	/**
+	 * @brief Makes the grid again at the current level, for new bounds or sizes: drops the bricks and keeps the strokes,
+	 * which go into the new bricks, and the impacts. Clears all paint when there is no grid, or no table for it. Segments
+	 * waiting for the bounds are kept.
 	 */
 	void RebuildGrid();
 	/**
@@ -275,21 +286,22 @@ private:
 	/**
 	 * @brief Gives the paintable child meshes in m_paintableMeshes an entry, with their transform to the owner as it is
 	 * now, drops those of meshes no longer there, and places the entries in the table region while there is a table.
+	 * @param meshesMin, meshesMax Grown to hold each paintable mesh's box where its entry samples the grid.
 	 */
-	void SyncMeshEntries();
+	void SyncMeshEntries( Vector3& meshesMin, Vector3& meshesMax );
 	void PlaceMeshEntries();
 	// UploadTable's parts: the header and top-level table; the entries, which point at the header
 	void UploadHeader();
 	void UploadMeshEntries( bool all );
 
-	// No volume: the owner's box
+	// Grown to hold the owner's box and its paintable meshes'; no volume: exactly those
 	Vector3 m_boundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_boundsMax = Vector3( 0.0f, 0.0f, 0.0f );
 	// 0: the owner's scale
 	float m_metresPerUnit = 0.0f;
 	float m_texelSize = 1.0f;
-	// For the bounds and metresPerUnit left to the owner: its scale (0 for none) and local bounding box (if it has one
-	// with volume) as of its last update. UpdateOwner notes them, on an update thread; BeginFrame takes them.
+	// The owner's scale (0 for none), for a metresPerUnit left to it, and its local bounding box (if it has a finite
+	// one, flat or not), for the bounds, as of its last update. UpdateOwner notes them, on an update thread; BeginFrame takes them.
 	float m_ownerMetresPerUnit = 0.0f;
 	bool m_ownerHasBox = false;
 	Vector3 m_ownerBoundsMin = Vector3( 0.0f, 0.0f, 0.0f );

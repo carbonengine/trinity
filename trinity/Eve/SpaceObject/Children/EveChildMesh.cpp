@@ -2102,7 +2102,11 @@ void EveChildMesh::CollectPaintableMeshes( const Matrix& parentTransform, std::v
 	{
 		return;
 	}
-	out.push_back( { this, ComputeLocalTransform() * parentTransform } );
+	EveChildPaintableMesh paintable;
+	paintable.mesh = this;
+	paintable.childToObject = ComputeLocalTransform() * parentTransform;
+	paintable.hasBox = m_mesh->GetBoundingBox( paintable.boxMin, paintable.boxMax );
+	out.push_back( paintable );
 }
 
 void EveChildMesh::SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets )

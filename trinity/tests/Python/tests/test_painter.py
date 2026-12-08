@@ -318,10 +318,22 @@ class TestPainter(PainterTestCase):
         for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed", "painters", "strokes"):
             self.assertEqual(self.used(name), 0, name)
 
-    def test_changingTheLayoutClearsThePaint(self):
+    def test_changingTheLayoutKeepsThePaint(self):
         painter = make_painter()
         self.impact(painter, (20.0, 20.0))
         painter.texelSize = 0.5
+        # The bricks are dropped, and the table taken again for 19 bricks per axis, so 5^3 top-level entries
+        self.assertEqual((painter.brickCount, painter.strokeCount, painter.impactCount), (0, 1, 1))
+        self.assertEqual(self.used("tableWordsUsed"), HEADER_WORDS + 5 ** 3 + MESH_ENTRY_WORDS)
+        # The pool paints the stroke into the new bricks
+        self.pool.Update(NOW)
+        self.assertGreater(painter.brickCount, 0)
+        self.assertEqual(self.used("strokesWaiting"), 0)
+
+    def test_droppingTheLayoutClearsThePaint(self):
+        painter = make_painter()
+        self.impact(painter, (20.0, 20.0))
+        painter.metresPerUnit = 0.0
         self.assertEqual((painter.brickCount, painter.strokeCount, painter.impactCount), (0, 0, 0))
         self.assertEqual(self.used("tableWordsUsed"), 0)
 
@@ -370,8 +382,9 @@ class TestPainterSegments(PainterTestCase):
 
 
 class TestPainterOwnerLayout(PainterTestCase):
-    """Bounds without volume and a metresPerUnit of 0, the defaults, are the owner's: the painter notes the owner's box
-    and scale as the owner updates, and takes them at the pool's next update, once."""
+    """The bounds follow the owner: the painter notes the owner's box as the owner updates, and at the pool's next
+    update takes it while the bounds have no volume, and grows the bounds to hold it, with a margin, while they do. A
+    metresPerUnit of 0, the default, is the owner's scale, taken once."""
 
     def update_owner(self, painter, radius=10.0, scale=2.0):
         """Puts `painter` on an EveEffectRoot2 whose box is the cube around a sphere of `radius` at its origin, scaled by
@@ -420,12 +433,33 @@ class TestPainterOwnerLayout(PainterTestCase):
         _scene = self.update_owner(painter)
         self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
 
-    def test_setBoundsAndScaleAreKept(self):
+    def test_setBoundsGrowToHoldTheOwnersBox(self):
         painter = make_painter()
         _scene = self.update_owner(painter)
-        self.assertEqual(tuple(painter.boundsMin), (0.0, 0.0, 0.0))
+        # Down to the owner's -10, with a margin of an eighth of the grown axis, -10 to 64
+        self.assertEqual(tuple(painter.boundsMin), (-19.25, -19.25, -19.25))
         self.assertEqual(tuple(painter.boundsMax), (64.0, 64.0, 64.0))
         self.assertEqual(painter.metresPerUnit, 1.0)
+
+    def test_boundsGrowWithTheOwnerAndNeverShrink(self):
+        painter = trinity.Tr2Painter()
+        scene = self.update_owner(painter)
+        root = scene.objects[0]
+        self.assertTrue(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
+        root.boundingSphereRadius = 20.0
+        scene.UpdateScene(2)
+        self.pool.Update(NOW)
+        # -20 to 20, with a margin of an eighth of that on each side; growing keeps the paint, and paints the stroke into
+        # the new bricks
+        self.assertEqual(tuple(painter.boundsMin), (-25.0, -25.0, -25.0))
+        self.assertEqual(tuple(painter.boundsMax), (25.0, 25.0, 25.0))
+        self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
+        self.assertGreater(painter.brickCount, 0)
+        root.boundingSphereRadius = 5.0
+        scene.UpdateScene(3)
+        self.pool.Update(NOW)
+        self.assertEqual(tuple(painter.boundsMin), (-25.0, -25.0, -25.0))
+        self.assertEqual(tuple(painter.boundsMax), (25.0, 25.0, 25.0))
 
 
 class TestPainterVisibility(PainterTestCase):
@@ -751,6 +785,15 @@ class TestPainterLod(PainterTestCase):
         self.pool.Update(NOW + 2.0)
         self.assertEqual((painter.level, painter.brickCount, painter.strokeCount), (0, 5, 1))
         self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+
+    def test_layoutChangeKeepsTheLevel(self):
+        painter = make_painter()
+        self.impact(painter, brick_centre(2))
+        self.becomeCoarser(painter, 5.0, NOW)
+        painter.boundsMax = (128.0, 128.0, 128.0)
+        self.assertEqual((painter.level, painter.texel, painter.strokeCount), (2, 4.0, 1))
+        self.pool.Update(NOW + 2.0)
+        self.assertEqual((painter.level, painter.brickCount), (2, 1))
 
     def test_hiddenPainterKeepsItsLevel(self):
         painter = make_painter()

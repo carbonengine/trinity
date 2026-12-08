@@ -5,6 +5,7 @@
 #include "Painter/Tr2PainterPool.h"
 #include "Eve/IEveSpaceObject2.h"
 #include "include/TriMath.h"
+#include "Utilities/BoundingBox.h"
 
 using namespace Tr2PainterLayout;
 
@@ -26,6 +27,12 @@ constexpr float COARSER_MARGIN = 0.25f;
 constexpr float MIN_STAIN_TEXELS = 0.87f;
 // Most segments waiting for the bounds; more drop the oldest
 constexpr size_t MAX_PENDING_SEGMENTS = 1024;
+
+// Whether a box is finite and not inside out; a flat one counts
+bool IsBox( const Vector3& min, const Vector3& max )
+{
+	return IsFinite( min ) && IsFinite( max ) && min.x <= max.x && min.y <= max.y && min.z <= max.z;
+}
 
 // A level rounded down to a whole one, from 0 to MAX_LEVEL
 uint32_t ClampLevel( float level )
@@ -101,39 +108,80 @@ bool Tr2Painter::HasBounds() const
 	return m_boundsMax.x > m_boundsMin.x && m_boundsMax.y > m_boundsMin.y && m_boundsMax.z > m_boundsMin.z;
 }
 
-void Tr2Painter::TakeOwnerLayout()
+void Tr2Painter::FitOwnerLayout( Vector3 needMin, Vector3 needMax )
 {
-	// Each is taken once: afterwards it is set, as if by the caller
+	// The scale is taken once: afterwards it is set, as if by the caller
 	bool taken = false;
 	if( !( m_metresPerUnit > 0.0f ) && m_ownerMetresPerUnit > 0.0f )
 	{
 		m_metresPerUnit = m_ownerMetresPerUnit;
 		taken = true;
 	}
-	if( !HasBounds() && m_ownerHasBox )
+	if( m_ownerHasBox )
 	{
-		m_boundsMin = m_ownerBoundsMin;
-		m_boundsMax = m_ownerBoundsMax;
-		taken = true;
+		BoundingBoxUpdate( needMin, needMax, m_ownerBoundsMin, m_ownerBoundsMax );
 	}
-	if( taken )
+	if( GrowBounds( needMin, needMax ) || taken )
 	{
 		RebuildGrid();
 	}
 }
 
+bool Tr2Painter::GrowBounds( const Vector3& needMin, const Vector3& needMax )
+{
+	// Nothing needed while the box is inside out, as BoundingBoxInitialize leaves it
+	if( !IsBox( needMin, needMax ) )
+	{
+		return false;
+	}
+	// Exactly the box while the bounds have no volume, if it has
+	if( !HasBounds() )
+	{
+		if( IsBoundingBoxEmpty( needMin, needMax ) )
+		{
+			return false;
+		}
+		m_boundsMin = needMin;
+		m_boundsMax = needMax;
+		return true;
+	}
+	// Else with a margin of an eighth of the axis on each side that grew, so a mesh that keeps growing rebuilds the grid
+	// (and repaints) seldom
+	bool grown = false;
+	for( int c = 0; c < 3; ++c )
+	{
+		float margin = ( std::max( needMax[c], m_boundsMax[c] ) - std::min( needMin[c], m_boundsMin[c] ) ) * 0.125f;
+		if( needMin[c] < m_boundsMin[c] )
+		{
+			m_boundsMin[c] = needMin[c] - margin;
+			grown = true;
+		}
+		if( needMax[c] > m_boundsMax[c] )
+		{
+			m_boundsMax[c] = needMax[c] + margin;
+			grown = true;
+		}
+	}
+	return grown;
+}
+
 void Tr2Painter::RebuildGrid()
 {
-	// The bricks move, and strokes are in units the metres per unit may have changed, so the paint can't be kept. Segments
-	// waiting for the bounds are painted on the new grid.
-	ClearPaint();
-	m_level = 0;
-	m_wantsCoarser = false;
-	m_grid = MakeGrid( 0, MAX_TOP_ENTRIES );
-	m_top.assign( size_t( m_grid.GetTopEntries() ), NO_SLOT );
-	// Coarser levels keep their top-level table within level 0's, so the table is allocated for level 0's. ClearPaint
-	// freed the table, so none is allocated with the old size.
-	m_tableWords = Tr2PainterLayout::PAINTER_HEADER_WORDS + m_grid.GetTopEntries();
+	// The strokes and impacts are in object space, so they keep their size on the object whatever the metres per unit:
+	// only the bricks, a cache of the strokes, are dropped, and the pool paints the strokes into the new grid's at the
+	// current level. Segments waiting for the bounds are painted on the new grid.
+	bool painted = m_table != NO_SLOT;
+	ReleaseTable();
+	// Coarser levels keep their top-level table within level 0's, so the table is allocated for level 0's. It was freed
+	// above, so none is allocated with the old size.
+	Grid levelZero = MakeGrid( 0, MAX_TOP_ENTRIES );
+	m_tableWords = Tr2PainterLayout::PAINTER_HEADER_WORDS + levelZero.GetTopEntries();
+	SetLevel( levelZero.valid ? m_level : 0 );
+	// The paint can't be kept without a grid, nor without a table in the pool
+	if( painted && !( m_grid.valid && AcquireTable() ) )
+	{
+		ClearPaint();
+	}
 }
 
 Tr2Painter::Grid Tr2Painter::MakeGrid( uint32_t level, uint64_t maxTopEntries ) const
@@ -199,7 +247,6 @@ void Tr2Painter::UpdateLevel( double now )
 	}
 	if( finer < m_level )
 	{
-		m_wantsCoarser = false;
 		SetLevel( finer );
 	}
 	else if( coarser <= m_level )
@@ -213,7 +260,6 @@ void Tr2Painter::UpdateLevel( double now )
 	}
 	else if( now - m_coarserSince >= COARSER_DELAY )
 	{
-		m_wantsCoarser = false;
 		SetLevel( coarser );
 	}
 }
@@ -223,6 +269,7 @@ void Tr2Painter::SetLevel( uint32_t level )
 	// The bricks are a cache of the strokes: the pool paints the strokes into the new ones within its budget a frame
 	DropBricks();
 	m_level = level;
+	m_wantsCoarser = false;
 	// The top-level table is a prefix of the one allocated for level 0. Its header changes, so it is uploaded again.
 	m_grid = MakeGrid( level, m_tableWords - Tr2PainterLayout::PAINTER_HEADER_WORDS );
 	m_top.assign( size_t( m_grid.GetTopEntries() ), NO_SLOT );
@@ -250,21 +297,22 @@ void Tr2Painter::UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChil
 	{
 		child->CollectPaintableMeshes( IdentityMatrix(), m_paintableMeshes );
 	}
-	// For the bounds and metresPerUnit left to the owner: its scale, its largest axis's, and its box. BeginFrame takes
-	// them on the pool's side, as making the grid frees bricks.
-	if( !( m_metresPerUnit > 0.0f ) || !HasBounds() )
+	// For the metresPerUnit left to the owner: its scale, its largest axis's. BeginFrame takes it on the pool's side, as
+	// making the grid frees bricks.
+	if( !( m_metresPerUnit > 0.0f ) )
 	{
 		Matrix m;
 		owner.GetLocalToWorldTransform( m );
 		float scale = std::sqrt( std::max( { LengthSq( Vector3( m._11, m._12, m._13 ) ), LengthSq( Vector3( m._21, m._22, m._23 ) ), LengthSq( Vector3( m._31, m._32, m._33 ) ) } ) );
 		m_ownerMetresPerUnit = std::isfinite( scale ) ? scale : 0.0f;
-		Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
-		m_ownerHasBox = owner.GetLocalBoundingBox( boxMin, boxMax ) && boxMax.x > boxMin.x && boxMax.y > boxMin.y && boxMax.z > boxMin.z && IsFinite( boxMin ) && IsFinite( boxMax );
-		if( m_ownerHasBox )
-		{
-			m_ownerBoundsMin = boxMin;
-			m_ownerBoundsMax = boxMax;
-		}
+	}
+	// The owner's box, every update: the bounds grow to hold it, and the paintable meshes' boxes, in BeginFrame
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	m_ownerHasBox = owner.GetLocalBoundingBox( boxMin, boxMax ) && IsBox( boxMin, boxMax );
+	if( m_ownerHasBox )
+	{
+		m_ownerBoundsMin = boxMin;
+		m_ownerBoundsMax = boxMax;
 	}
 }
 
@@ -579,11 +627,11 @@ void Tr2Painter::ClearPaint()
 
 void Tr2Painter::BeginFrame( double now )
 {
-	if( !m_grid.valid )
-	{
-		TakeOwnerLayout();
-	}
-	SyncMeshEntries();
+	// The entries first: the bounds grow to hold the meshes where their entries sample them
+	Vector3 needMin, needMax;
+	BoundingBoxInitialize( needMin, needMax );
+	SyncMeshEntries( needMin, needMax );
+	FitOwnerLayout( needMin, needMax );
 	if( m_grid.valid )
 	{
 		PaintPendingSegments( now );
@@ -689,7 +737,7 @@ void Tr2Painter::ReleaseTable()
 	}
 }
 
-void Tr2Painter::SyncMeshEntries()
+void Tr2Painter::SyncMeshEntries( Vector3& meshesMin, Vector3& meshesMax )
 {
 	auto paintableOf = [this]( const EveSpaceObjectChild* mesh ) {
 		return std::find_if( m_paintableMeshes.begin(), m_paintableMeshes.end(), [mesh]( const EveChildPaintableMesh& p ) { return p.mesh == mesh; } );
@@ -709,14 +757,25 @@ void Tr2Painter::SyncMeshEntries()
 	}
 	for( const auto& paintable : m_paintableMeshes )
 	{
-		bool known = std::any_of( m_meshEntries.begin(), m_meshEntries.end(), [&]( const MeshEntry& e ) { return e.mesh == paintable.mesh; } );
-		if( paintable.mesh && !known )
+		if( !paintable.mesh )
+		{
+			continue;
+		}
+		auto entry = std::find_if( m_meshEntries.begin(), m_meshEntries.end(), [&]( const MeshEntry& e ) { return e.mesh == paintable.mesh; } );
+		if( entry == m_meshEntries.end() )
 		{
 			// Its transform to the owner now, kept: the grid stays where the mesh was when it became paintable
-			MeshEntry entry;
-			entry.mesh = paintable.mesh;
-			entry.toGrid = paintable.childToObject;
-			m_meshEntries.push_back( entry );
+			MeshEntry added;
+			added.mesh = paintable.mesh;
+			added.toGrid = paintable.childToObject;
+			entry = m_meshEntries.insert( m_meshEntries.end(), added );
+		}
+		if( paintable.hasBox && IsBox( paintable.boxMin, paintable.boxMax ) )
+		{
+			Vector3 boxMin = paintable.boxMin;
+			Vector3 boxMax = paintable.boxMax;
+			BoundingBoxTransform( boxMin, boxMax, entry->toGrid );
+			BoundingBoxUpdate( meshesMin, meshesMax, boxMin, boxMax );
 		}
 	}
 	if( m_table != NO_SLOT )

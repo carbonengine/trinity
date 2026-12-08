@@ -57,6 +57,11 @@ struct EveChildPaintableMesh
 {
 	const class EveSpaceObjectChild* mesh = nullptr;
 	Matrix childToObject = IdentityMatrix();
+	// The mesh's bounding box in its own space, as its geometry gives it, which the painter's bounds grow to hold; none
+	// while its geometry has none. The painter checks it.
+	bool hasBox = false;
+	Vector3 boxMin = Vector3( 0.0f, 0.0f, 0.0f );
+	Vector3 boxMax = Vector3( 0.0f, 0.0f, 0.0f );
 };
 
 /**
