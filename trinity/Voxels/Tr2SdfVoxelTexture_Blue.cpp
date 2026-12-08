@@ -62,7 +62,7 @@ const Be::ClassInfo* Tr2SdfVoxelTexture::ExposeToBlue()
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
 			"__init__",
 			Create,
-			2,
+			5,
 			"Initialize the voxel texture with the given voxel data and channel.\n"
 			"Raises ValueError if the channel does not exist on the voxel data.\n"
 			":param voxelData: a Tr2VoxelData (default None)\n"
