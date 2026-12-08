@@ -176,6 +176,45 @@ TYPED_TEST( DefaultValues, ScalarAndVectorDefaultValuesAreStored )
 	EXPECT_EQ( ReadDefaultValue<int32_t>( stage, "C" ), 7 );
 }
 
+// An initializer mixing int and float operands is evaluated in float, whichever side the int is on. Two ints are
+// evaluated in int.
+TYPED_TEST( DefaultValues, MixedIntAndFloatInitializersAreEvaluatedAsFloat )
+{
+	if( !g_metalCompilerAvailable && IsMetal<typename TestFixture::Compiler> )
+	{
+		GTEST_SKIP() << "Skipping test: Metal compiler is not available.";
+	}
+
+	const struct
+	{
+		const char* name;
+		const char* initializer;
+		float expected;
+	} cases[] = {
+		{ "IntDivFloat", "1/5000.f", 1.0f / 5000.0f },
+		{ "IntMulFloat", "2*3.5", 7.0f },
+		{ "IntAddFloat", "1+0.5", 1.5f },
+		{ "IntSubFloat", "10-0.25", 9.75f },
+		{ "FloatDivInt", "1.f/5000", 1.0f / 5000.0f },
+		{ "FloatMulInt", "3.5*2", 7.0f },
+		{ "FloatAddInt", "0.5+1", 1.5f },
+		{ "FloatSubInt", "10.25-1", 9.25f },
+		{ "IntDivInt", "7/2", 3.0f },
+	};
+	std::string declarations, expression;
+	for( auto& c : cases )
+	{
+		declarations += std::string( "float " ) + c.name + " = " + c.initializer + ";\n";
+		expression += expression.empty() ? c.name : std::string( " + " ) + c.name;
+	}
+
+	auto stage = CompilePixelShader<typename TestFixture::Compiler>( MakeEffect( declarations.c_str(), expression.c_str() ) );
+	for( auto& c : cases )
+	{
+		EXPECT_FLOAT_EQ( ReadDefaultValue<float>( stage, c.name ), c.expected ) << c.name << " = " << c.initializer;
+	}
+}
+
 TYPED_TEST( DefaultValues, Float2ArrayDefaultValuesUseElementStride )
 {
 	if( !g_metalCompilerAvailable && IsMetal<typename TestFixture::Compiler> )
