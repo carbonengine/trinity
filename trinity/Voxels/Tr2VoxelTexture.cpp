@@ -150,6 +150,20 @@ void Tr2VoxelTexture::OnVoxelDataChanged( Tr2VoxelData::ModifiedChannels modifie
 	}
 }
 
+void Tr2VoxelTexture::ReleaseResources( TriStorage )
+{
+}
+
+bool Tr2VoxelTexture::OnPrepareResources()
+{
+	if( !m_texture.IsValid() )
+	{
+		RebuildTexture();
+	}
+	return true;
+}
+
+
 void Tr2VoxelTexture::RebuildTexture()
 {
 	// Empty when there is no voxel data or the channel can't be a texture
