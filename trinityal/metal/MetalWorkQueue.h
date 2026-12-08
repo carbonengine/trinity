@@ -498,7 +498,7 @@ private:
 	id<MTLFunction> m_fragmentFunction;
 	id<MTLFunction> m_computeFunction;
 	id<MTLFunction> m_clearBufferComputeFunctions[2];
-	id<MTLFunction> m_clearTextureComputeFunctions[2];
+	id<MTLFunction> m_clearTextureComputeFunctions[4];
 	MTLSize m_threadGroupSize;
 	const ShaderResourceMask* m_shaderResourceMasks;
 
