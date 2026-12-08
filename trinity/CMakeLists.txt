@@ -1470,6 +1470,9 @@ set(_SOURCES
     Voxels/Utilities/SurfaceCuts.h
     Voxels/Utilities/VoxelGeometryHelpers.cpp
     Voxels/Utilities/VoxelGeometryHelpers.h
+    Voxels/Tr2SdfVoxelTexture.cpp
+    Voxels/Tr2SdfVoxelTexture.h
+    Voxels/Tr2SdfVoxelTexture_Blue.cpp
     Voxels/Tr2VoxelData.cpp
     Voxels/Tr2VoxelData.h
     Voxels/Tr2VoxelData_Blue.cpp
