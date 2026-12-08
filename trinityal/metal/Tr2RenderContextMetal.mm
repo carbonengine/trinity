@@ -1065,6 +1065,13 @@ ALResult Tr2RenderContextAL::SetRenderState( RenderState state, uint32_t value )
 		m_workQueue->SetColorWriteMask( 0, writeMask );
 		return S_OK;
 	}
+	case RS_COLORWRITEENABLE1:
+	case RS_COLORWRITEENABLE2:
+	case RS_COLORWRITEENABLE3: {
+		MTLColorWriteMask writeMask = metalContext->m_utils->GetMTLColorWriteMask( (ColorWriteEnable)( value & 0xf ) );
+		m_workQueue->SetColorWriteMask( 1 + state - RS_COLORWRITEENABLE1, writeMask );
+		return S_OK;
+	}
 	case RS_SLOPESCALEDEPTHBIAS: {
 		float slopeScale = *(float*)&value;
 		m_workQueue->SetDepthBias( nil, &slopeScale, nil );

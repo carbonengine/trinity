@@ -1667,7 +1667,7 @@ bool MetalWorkQueue::EmitRenderPipelineState()
 			if( m_blendState[0].blendType == METAL_BLENDING_ENABLED )
 			{
 				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = YES;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
+				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask & m_blendState[i].writeMask;
 				renderPipelineStateDescriptor.colorAttachments[i].rgbBlendOperation = m_blendState[0].rgbBlendOp;
 				renderPipelineStateDescriptor.colorAttachments[i].sourceRGBBlendFactor = m_blendState[0].srcColorFactor;
 				renderPipelineStateDescriptor.colorAttachments[i].destinationRGBBlendFactor =
@@ -1681,7 +1681,7 @@ bool MetalWorkQueue::EmitRenderPipelineState()
 			else if( m_blendState[0].blendType == METAL_BLENDING_ENABLED_SEPARATE_ALPHA )
 			{
 				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = YES;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
+				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask & m_blendState[i].writeMask;
 				renderPipelineStateDescriptor.colorAttachments[i].rgbBlendOperation = m_blendState[0].rgbBlendOp;
 				renderPipelineStateDescriptor.colorAttachments[i].sourceRGBBlendFactor = m_blendState[0].srcColorFactor;
 				renderPipelineStateDescriptor.colorAttachments[i].destinationRGBBlendFactor =
@@ -1695,7 +1695,7 @@ bool MetalWorkQueue::EmitRenderPipelineState()
 			else
 			{
 				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = NO;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
+				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask & m_blendState[i].writeMask;
 			}
 
 			if( m_currentRenderPassDescriptor.colorAttachments[i].texture )
