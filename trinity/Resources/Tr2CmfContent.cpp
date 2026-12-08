@@ -47,13 +47,23 @@ Tr2CmfContents::Tr2CmfContents( const void* data, size_t size, const char* name 
 	Initialize( data, size, name, { false, true } );
 }
 
+Tr2CmfContents::Tr2CmfContents( const cmf::Data& data, const cmf::BufferManager& buffers ) :
+	m_data( &data ),
+	m_buffers( &buffers )
+{
+}
+
 Tr2CmfContents::operator bool() const
 {
-	return !m_sections.empty();
+	return m_data != nullptr || !m_sections.empty();
 }
 
 const cmf::Data* Tr2CmfContents::GetData() const
 {
+	if( m_data )
+	{
+		return m_data;
+	}
 	if( m_sections.empty() )
 	{
 		return nullptr;
@@ -63,6 +73,10 @@ const cmf::Data* Tr2CmfContents::GetData() const
 
 const void* Tr2CmfContents::GetSection( uint32_t index )
 {
+	if( m_buffers )
+	{
+		return m_buffers->GetBuffer( index ).data;
+	}
 	if( index >= m_sections.size() )
 	{
 		CCP_ASSERT_M( false, "Tr2CmfContents::GetSection: index out of range!" );
