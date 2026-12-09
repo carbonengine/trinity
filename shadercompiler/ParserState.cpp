@@ -47,10 +47,10 @@ void ParserState::AddIntrinsics()
 	m_dx9Functions["AllMemoryBarrierWithGroupSync"] = AddFunction( table, "AllMemoryBarrierWithGroupSync", &FunctionDescription0<TypeIs<OP_VOID>, DimIs<1, 1>> );
 	m_dx9Functions["any"] = AddFunction( table, "any", &FunctionDescription1<TypeIs<OP_BOOL>, DimIs<1, 1>, TypeSameAsArg<0>, DimSameAsArg<0>> );
 	m_dx9Functions["asdouble"] = AddFunction( table, "asdouble", &FunctionDescription2<TypeIs<OP_DOUBLE>, DimIs<1, 1>, TypeIs<OP_UINT>, DimIs<1, 1>, TypeIs<OP_UINT>, DimIs<1, 1>> );
-	m_dx9Functions["asfloat"] = AddFunction( table, "asfloat", &FunctionDescription1<TypeIs<OP_FLOAT>, DimIs<2, 1>, TypeIs<OP_UINT>, DimIs<1, 1>> );
+	m_dx9Functions["asfloat"] = AddFunction( table, "asfloat", &FunctionDescription1<TypeIs<OP_FLOAT>, DimSameAsArg<0>, TypeSameAsArg<0>, DimSameAsArg<0>> );
 	m_dx9Functions["asin"] = AddFunction( table, "asin", &FunctionDescription1<TypeIs<OP_FLOAT>, DimSameAsArg<0>, TypeIs<OP_FLOAT>, DimSameAsArg<0>> );
-	m_dx9Functions["asint"] = AddFunction( table, "asint", &FunctionDescription1<TypeIs<OP_INT>, DimIs<2, 1>, TypeIs<OP_DOUBLE>, DimIs<1, 1>> );
-	m_dx9Functions["asuint"] = AddFunction( table, "asuint", &FunctionDescription3<TypeIs<OP_UINT>, DimIs<1, 1>, TypeIs<OP_DOUBLE>, DimIs<1, 1>, TypeIs<OP_UINT>, DimIs<1, 1>, TypeIs<OP_UINT>, DimIs<1, 1>> );
+	m_dx9Functions["asint"] = AddFunction( table, "asint", &FunctionDescription1<TypeIs<OP_INT>, DimSameAsArg<0>, TypeSameAsArg<0>, DimSameAsArg<0>> );
+	m_dx9Functions["asuint"] = AddFunction( table, "asuint", &FunctionDescription3<TypeIs<OP_UINT>, DimSameAsArg<0>, TypeSameAsArg<0>, DimSameAsArg<0>, TypeIs<OP_UINT>, DimIs<1, 1>, TypeIs<OP_UINT>, DimIs<1, 1>> );
 	m_dx9Functions["atan"] = AddFunction( table, "atan", &FunctionDescription1<TypeIs<OP_FLOAT>, DimSameAsArg<0>, TypeIs<OP_FLOAT>, DimSameAsArg<0>> );
 	m_dx9Functions["atan2"] = AddFunction( table, "atan2", &FunctionDescription2<TypeIs<OP_FLOAT>, CommonArgDim, TypeIs<OP_FLOAT>, CommonArgDim, TypeIs<OP_FLOAT>, CommonArgDim> );
 	m_dx9Functions["ceil"] = AddFunction( table, "ceil", &FunctionDescription1<TypeIs<OP_FLOAT>, DimSameAsArg<0>, TypeIs<OP_FLOAT>, DimSameAsArg<0>> );
@@ -289,6 +289,25 @@ ParserState::~ParserState()
 extern PreprocessorScanResult GetPreprocessorToken( ParserState& state, PreprocessorToken& token );
 extern bool ConvertToScannerToken( ParserState& state, const PreprocessorToken& ppToken, ScannerToken& token );
 
+// Builds a macro argument's text from its tokens. The tokens are already macro-expanded in the
+// caller's context and can come from different buffers (source file, macro bodies, other
+// arguments), so the argument can't be a range of the source text.
+InlineString ParserState::JoinTokens( const std::vector<PreprocessorToken>& tokens )
+{
+	std::string text;
+	for( auto& token : tokens )
+	{
+		if( !text.empty() )
+		{
+			text += ' ';
+		}
+		text.append( token.string.start, token.string.end );
+	}
+	char* string = AllocateString( text.length() + 1 );
+	memcpy( string, text.c_str(), text.length() + 1 );
+	return MakeInlineString( string, string + text.length() );
+}
+
 bool ParserState::ParseMacroArguments( std::vector<InlineString>& arguments )
 {
 	std::vector<PreprocessorToken> argument;
@@ -318,10 +337,10 @@ bool ParserState::ParseMacroArguments( std::vector<InlineString>& arguments )
 			{
 				if( parenDepth == 0 )
 				{
-					arguments.push_back( MakeInlineString( argument.front().string.start, argument.back().string.end ) );
+					arguments.push_back( JoinTokens( argument ) );
 					argument.clear();
+					continue;
 				}
-				continue;
 			}
 			else if( *token.string.start == '(' )
 			{
@@ -331,7 +350,7 @@ bool ParserState::ParseMacroArguments( std::vector<InlineString>& arguments )
 			{
 				if( parenDepth == 0 )
 				{
-					arguments.push_back( MakeInlineString( argument.front().string.start, argument.back().string.end ) );
+					arguments.push_back( JoinTokens( argument ) );
 					return true;
 				}
 				else
@@ -859,20 +878,6 @@ FileLocation& ParserState::GetCurrentLocation()
 	return m_fileStack.back().location;
 }
 
-InlineString ParserState::AllocateName()
-{
-	const char* format = "_new_symbol_%04i";
-	size_t len = strlen( format ) + 1;
-	char* newName = new char[len];
-#if _WIN32
-	sprintf_s( newName, len, format, m_strings.size() );
-#else
-	snprintf( newName, len, format, m_strings.size() );
-#endif
-	m_strings.push_back( newName );
-	return MakeInlineString( newName, newName + len - 1 );
-}
-
 InlineString ParserState::AllocateName( const char* name )
 {
 	size_t len = strlen( name ) + 1;
@@ -902,32 +907,45 @@ InlineString ParserState::AllocateName( const InlineString& name )
 	return MakeInlineString( newName, newName + len - 1 );
 }
 
-InlineString ParserState::AllocateNameWithPrefix( const char* prefix )
+namespace
 {
-	const char* format = "__%s_%04i";
-	size_t len = strlen( format ) - 2 + strlen( prefix ) + 1;
-	char* newName = new char[len];
-#if _WIN32
-	sprintf_s( newName, len, format, prefix, m_strings.size() );
-#else
-	snprintf( newName, len, format, prefix, m_strings.size() );
-#endif
-	m_strings.push_back( newName );
-	return MakeInlineString( newName, newName + len - 1 );
+// stem + marker + number, e.g. "__pos_" + "p" + "0003".
+std::string NumberedName( const std::string& stem, const char* marker, unsigned number )
+{
+	char suffix[32];
+	snprintf( suffix, sizeof( suffix ), "%s%04u", marker, number );
+	return stem + suffix;
+}
 }
 
-InlineString ParserState::AllocateNameWithPrefix( const InlineString& prefix )
+InlineString ParserState::AllocateGlobalName()
 {
-	const char* format = "__%s_%04i";
-	size_t len = strlen( format ) - 2 + ( prefix.end - prefix.start ) + 1;
-	char* newName = new char[len];
-#if _WIN32
-	sprintf_s( newName, len, format, ToString( prefix ).c_str(), m_strings.size() );
-#else
-	snprintf( newName, len, format, ToString( prefix ).c_str(), m_strings.size() );
-#endif
-	m_strings.push_back( newName );
-	return MakeInlineString( newName, newName + len - 1 );
+	return AllocateName( NumberedName( "_new_symbol_", "", m_globalNameCount++ ).c_str() );
+}
+
+InlineString ParserState::AllocateGlobalName( const char* prefix )
+{
+	return AllocateName( NumberedName( std::string( "__" ) + prefix + "_", "", m_globalNameCount++ ).c_str() );
+}
+
+void ParserState::ResetLocalNames()
+{
+	m_localNameCount = 0;
+}
+
+InlineString ParserState::AllocateLocalName()
+{
+	return AllocateName( NumberedName( "_new_symbol_", "p", m_localNameCount++ ).c_str() );
+}
+
+InlineString ParserState::AllocateLocalName( const char* prefix )
+{
+	return AllocateName( NumberedName( std::string( "__" ) + prefix + "_", "p", m_localNameCount++ ).c_str() );
+}
+
+InlineString ParserState::AllocateLocalName( const InlineString& prefix )
+{
+	return AllocateLocalName( ToString( prefix ).c_str() );
 }
 
 char* ParserState::AllocateString( size_t size )

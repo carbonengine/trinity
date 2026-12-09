@@ -58,6 +58,7 @@ set(PUBLIC_HEADER_FILES
     include/Tr2Curve.h
     include/Tr2WindowHandle.h
     include/TriColor.h
+    include/TriCurveSetTime.h
     include/TriMath.h
     include/TriMath.h
     include/TriQuaternion.h
@@ -170,6 +171,7 @@ set(_SOURCES
     Curves/Fader/Tr2ScalarFader.cpp
     Curves/Fader/Tr2ScalarFader.h
     Curves/Fader/Tr2ScalarFader_Blue.cpp
+    Curves/ITr2SampledCurve.h
     Curves/Tr2BoneMatrixCurve.cpp
     Curves/Tr2BoneMatrixCurve.h
     Curves/Tr2BoneMatrixCurve_Blue.cpp
@@ -200,6 +202,7 @@ set(_SOURCES
     Curves/Tr2CurveScalar.cpp
     Curves/Tr2CurveScalar.h
     Curves/Tr2CurveScalar_Blue.cpp
+    Curves/Tr2CurveSegmentSearch.h
     Curves/Tr2CurveScalarExpression.cpp
     Curves/Tr2CurveScalarExpression.h
     Curves/Tr2CurveScalarExpression_Blue.cpp
@@ -236,6 +239,8 @@ set(_SOURCES
     Curves/Tr2TranslationAdapter.cpp
     Curves/Tr2TranslationAdapter.h
     Curves/Tr2TranslationAdapter_Blue.cpp
+    Curves/TriCurveSampler.cpp
+    Curves/TriCurveSampler.h
     Curves/TriCurveSet.cpp
     Curves/TriCurveSet.h
     Curves/TriCurveSet_Blue.cpp
@@ -853,6 +858,7 @@ set(_SOURCES
     Eve/IEveShadowCaster.h
     Eve/IEveSpaceObject2.h
     Eve/IEveTransform.h
+    Eve/IEveUnboundedRenderable.h
     Font/Tr2FontManager.cpp
     Font/Tr2FontManager.h
     Font/Tr2FontManager_Blue.cpp
@@ -887,6 +893,7 @@ set(_SOURCES
     include/Tr2Curve.h
     include/Tr2WindowHandle.h
     include/TriColor.h
+    include/TriCurveSetTime.h
     include/TriMath.h
     include/TriMath.h
     include/TriQuaternion.h
@@ -2089,7 +2096,6 @@ if(WIN32)
                 TRINITY_PLATFORM=TRINITY_DIRECTX11
                 TRINITYNAME=_trinity_dx11
         )
-        #find_package(nvidia-aftermath CONFIG REQUIRED)#Required for dx11
         target_link_libraries(${TRINITY_DX11_TARGET_NAME} PRIVATE TrinityAL_dx11)
         set_shared_trinity_properties(${TRINITY_DX11_TARGET_NAME})
     endif()
@@ -2230,17 +2236,17 @@ if(BUILD_TESTING)
                     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${TEST_TARGET}>
             )
             add_custom_command(TARGET ${TEST_TARGET} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy ${exefile_tool} $<TARGET_FILE_DIR:${TEST_TARGET}>
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${exefile_tool} $<TARGET_FILE_DIR:${TEST_TARGET}>
             )
             set(exefile_tool $<TARGET_FILE_DIR:${TEST_TARGET}>/${EXEFILE_TOOL_NAME}.exe)
             add_custom_command(
                     TARGET ${TEST_TARGET} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:${TEST_TARGET}> $<TARGET_FILE_DIR:${TEST_TARGET}>
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${TEST_TARGET}> $<TARGET_FILE_DIR:${TEST_TARGET}>
                     COMMAND_EXPAND_LISTS
             )
             add_custom_command(
                     TARGET ${TEST_TARGET} POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:${trinity_target}> $<TARGET_FILE_DIR:${TEST_TARGET}>
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${trinity_target}> $<TARGET_FILE_DIR:${TEST_TARGET}>
                     COMMAND_EXPAND_LISTS
             )
         endif()
@@ -2260,7 +2266,12 @@ if(BUILD_TESTING)
         else()
             message(FATAL_ERROR "Unsupported platform")
         endif ()
-        set_target_properties(${TEST_TARGET} PROPERTIES FOLDER "Tests")
+        # Each test executable gets its own output directory: the POST_BUILD steps above copy the same DLLs
+        # (gtest, vcpkg dependencies) and exefile next to it, and parallel links writing them into a shared
+        # directory fail with "permission denied".
+        set_target_properties(${TEST_TARGET} PROPERTIES
+            FOLDER "Tests"
+            RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/${TEST_TARGET}")
         gtest_discover_tests(${TEST_TARGET} DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 30 TEST_PREFIX ${TEST_TARGET}.)
 
     endfunction()

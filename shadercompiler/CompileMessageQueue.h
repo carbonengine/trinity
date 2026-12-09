@@ -41,7 +41,7 @@ private:
 	// Entry point file name (for fixing compiler messages)
 	std::string m_entryFileName;
 	// Flag to stop the message processing thread
-	std::atomic<bool> m_stop;
+	bool m_stop;
 };
 
 #endif // CompileMessageQueue_H
