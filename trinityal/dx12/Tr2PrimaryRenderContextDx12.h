@@ -16,7 +16,6 @@
 #include "./util/GlobalDescriptorHeapAllocatorDx12.h"
 #include "./util/DescriptorHeapViewDx12.h"
 #include "./util/GpuMarkerBuffer.h"
-#include "./util/GpuCrashTracker.h"
 #include "upscaling/Tr2UpscalingALDx12.h"
 
 #define USE_BORDERLESS_WINDOW 1
@@ -65,9 +64,6 @@ public:
 
 	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 
-	void AddShaderBinaryToCrashTracker( const Tr2ShaderBytecodeAL& bytecode, const char* shaderPath );
-	void UnRegisterFromCrashTracker( ID3D12GraphicsCommandList2* commandList );
-
 	bool SupportsBindlessTextures() const;
 
 	uint64_t GetRecordingFrameNumber() const;
@@ -89,13 +85,6 @@ public:
 	}
 
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker, std::string& offendingShader ) const;
-	ALResult GetGpuPageFaultResource(
-		Tr2RenderContextEnum::PixelFormat& format,
-		uint64_t& size,
-		uint32_t& width,
-		uint32_t& height,
-		uint32_t& depth,
-		uint32_t& mips ) const;
 
 #if ENABLE_RELEASE_LATER_TAG
 	void ReleaseLater( IUnknown* resource, const std::string& name );
@@ -112,7 +101,6 @@ public:
 	uint64_t SignalDx12();
 	ALResult WaitForFenceDx12( uint64_t value );
 	const TrinityALImpl::GpuMarkerBuffer& GetMarkerBuffer() const;
-	TrinityALImpl::GpuCrashTracker* GetGpuCrashTracker() const;
 
 	void ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval );
 
@@ -246,7 +234,6 @@ private:
 	std::unordered_map<NullRtDesc, D3D12_CPU_DESCRIPTOR_HANDLE, NullRtDescHash> m_nullRts;
 
 	TrinityALImpl::GpuMarkerBuffer m_immediateBuffer;
-	TrinityALImpl::GpuCrashTracker* m_gpuCrashTracker;
 	bool m_supportsVariableRefreshRate;
 
 	CComPtr<ID3D12QueryHeap> m_statsQuery;
