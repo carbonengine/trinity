@@ -150,7 +150,7 @@ bool Tr2VoxelData::PayloadType::IsValid() const
 	{
 		return false;
 	}
-	if( normalized && ( type == Tr2VoxelDataType::Float || type == Tr2VoxelDataType::Float16 || type == Tr2VoxelDataType::Boolean ) )
+	if( normalized && ( type == Tr2VoxelDataType::Float || type == Tr2VoxelDataType::Float16 || type == Tr2VoxelDataType::Boolean || type == Tr2VoxelDataType::Int32 || type == Tr2VoxelDataType::UInt32 ) )
 	{
 		return false;
 	}

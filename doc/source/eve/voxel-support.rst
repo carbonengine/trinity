@@ -43,8 +43,9 @@ Possible element types are specified in ``trinity.Tr2VoxelDataType`` enum:
 | ``Tr2VoxelDataType.Int32``        | 32-bit signed integer       | 4                 |
 +---------------------------------+-----------------------------+-------------------+
 
-When the "normalized" flag is set, the Python interface to the data converts the raw stored values to a normalized range floating point value, 
-in the range [0, 1] for unsigned types and [-1, 1] for signed types. Boolean, Float and Float16 types may not be normalized.
+When the "normalized" flag is set, the Python interface to the data (``SetVoxels``, ``SetAllVoxels``, ``GetPayloadData``) would
+represent values as normalized floats in the range [0, 1] for unsigned types and [-1, 1] for signed types, but the underlying storage 
+remains integer. Only Int8, UInt8, Int16 and UInt16 types can be normalized.
 
 For example, constructing the data with a couple of channels would look like:
 
@@ -176,7 +177,7 @@ Note that all arguments are optional. It is possible to set them later using obj
 Defining the data
 ^^^^^^^^^^^^^^^^^
 
-The attributes of ``Tr2VoxelGeometry`` for dealint with voxel data are:
+The attributes of ``Tr2VoxelGeometry`` for dealing with voxel data are:
 
 ``voxelData``
   Instance of ``Tr2VoxelData`` containing the voxel data.
