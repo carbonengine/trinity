@@ -19,7 +19,7 @@ Voxel data for various views is specified using the ``Tr2VoxelData`` class. This
 for 3D voxel grids. The class allows specifying multiple data points for each voxel. Internally, the data is stored
 in tightly packed 3D arrays, optionally with some compression.
 
-When constructing the object of type ``Tr2VoxelData``, you provide the dimensions of the voxel grid and description of 
+When constructing the object of type ``Tr2VoxelData``, you provide the dimensions of the voxel grid and a description of 
 data "channels" that will be stored for each voxel. The channel description consists of:
 
 - Element type (e.g., float, int)
@@ -29,21 +29,29 @@ data "channels" that will be stored for each voxel. The channel description cons
 Element type specifies how the data is stored internally, such as float or integer, and affects precision and memory layout.
 Possible element types are specified in ``trinity.Tr2VoxelDataType`` enum:
 
-+---------------------------------+-----------------------------+-------------------+
-| Element Type                    | Description                 | Bytes per element |
-+=================================+=============================+===================+
++-----------------------------------+-----------------------------+-------------------+
+| Element Type                      | Description                 | Bytes per element |
++===================================+=============================+===================+
 | ``Tr2VoxelDataType.Boolean``      | Boolean data                | 1 bit             |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.Float``        | 32-bit floating point       | 4                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.Float16``      | 16-bit floating point       | 2                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.UInt8``        | 8-bit unsigned integer      | 1                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.UInt16``       | 16-bit unsigned integer     | 2                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.UInt32``       | 32-bit unsigned integer     | 4                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.Int8``         | 8-bit signed integer        | 1                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.Int16``        | 16-bit signed integer       | 2                 |
++-----------------------------------+-----------------------------+-------------------+
 | ``Tr2VoxelDataType.Int32``        | 32-bit signed integer       | 4                 |
-+---------------------------------+-----------------------------+-------------------+
++-----------------------------------+-----------------------------+-------------------+
 
-When the "normalized" flag is set, the Python interface to the data converts the raw stored values to a normalized range floating point value, 
+When the "normalized" flag is set, the Python interface to the data converts the raw stored values to a normalized range floating-point value, 
 in the range [0, 1] for unsigned types and [-1, 1] for signed types. Boolean, Float and Float16 types may not be normalized.
 
 For example, constructing the data with a couple of channels would look like:
@@ -63,7 +71,7 @@ For example, constructing the data with a couple of channels would look like:
 Modifying data
 ^^^^^^^^^^^^^^
 
-When the data is constructed all channels are initialized to zero. There are a couple of ways to set the values for individual voxels.
+When the data is constructed, all channels are initialized to zero. There are a couple of ways to set the values for individual voxels.
 
 The method ``SetAllVoxels(channels : Sequence[int], voxel_data : Iterable[Tuple])`` can be used to initialize data channels for all voxels. 
 The ``channels`` parameter is a list of channel indices that you want to set, and ``voxel_data`` is a sequence of tuples containing the values for each voxel in the specified channels.
@@ -88,7 +96,7 @@ Note, that the ``voxel_data`` is an iterable sequence, so it is possible to use 
         voxel_data=voxel_data_generator
     )
 
-Also, note that ``voxel_data`` is always a sequence of tuples, so when resetting a single channel you still need to provide a tuple, for example:
+Also, note that ``voxel_data`` is always a sequence of tuples, so when resetting a single channel, you still need to provide a tuple, for example:
 
 .. code-block:: python
     data.SetAllVoxels(
@@ -111,7 +119,7 @@ As described before, when a channel is normalized, the interface values are expe
     )
 
 The second method for setting voxel data is useful for sparse updates. The method ``SetVoxels(channels : Sequence[int], voxel_data : Iterable[Tuple])`` has a 
-similar interface to ``SetAllVoxels``, but it it expected the first element of per-voxel tuples to contain the voxel coordinates ``(x, y, z)``, followed by the values for each channel.
+similar interface to ``SetAllVoxels``, but it expects the first element of per-voxel tuples to contain the voxel coordinates ``(x, y, z)``, followed by the values for each channel.
 
 For example, to set the voxel at coordinates ``(0, 0, 0)`` with values ``(1.0, 0.0, 0.0)`` for the first channel and ``255`` for the second channel, you could do:
 
@@ -205,7 +213,9 @@ Data type restrictions for channels:
 | Channel          | Data Type                             |
 +==================+=======================================+
 | Shape (SDF)      | 1 element Float32 or normalized UInt8 |
++------------------+---------------------------------------+
 | Occupancy        | 1 element Boolean                     |
++------------------+---------------------------------------+
 | Data Tag         | 1 element Boolean or Int8             |
 +------------------+---------------------------------------+
 
@@ -229,20 +239,20 @@ The ``Tr2VoxelGeometry`` has several methods for generating the mesh. The attrib
 .. _surface nets: https://en.wikipedia.org/wiki/Isosurface#Surface_nets
 .. _dual contouring: https://en.wikipedia.org/wiki/Isosurface#Dual_contouring
 
-The mesh can be subdivided into smaller than one voxel polygons by adjusting the ``subdivision`` attribute of ``Tr2VoxelGeometry``. This allows for finer detail in the generated mesh.
+The mesh can be subdivided into polygons smaller than one voxel by adjusting the ``subdivision`` attribute of ``Tr2VoxelGeometry``. This allows for finer detail in the generated mesh.
 Subdivision is specified as an integer value, where ``1`` means no subdivision (one polygon per voxel face), ``2`` means each voxel face is subdivided into four smaller polygons, and so on.
-The subdivided polygon vertices are fit to the underlying voxel shape. Subdivision along with the voxel grid resolution is the biggest factor in build performance and memory consumption.
+The subdivided polygon vertices are fit to the underlying voxel shape. Subdivision, along with the voxel grid resolution, is the biggest factor in build performance and memory consumption.
 
 A cheaper alternative to ``subdivision`` is tessellation. Like subdivision, tessellation increases the number of polygons used to represent the voxel surface, but it does not follow 
-the voxel surface. Tessellated vetices stay flat on the original polyong. The reason to use tessellation is to increase the polygon density when the shader used for rendering the
-mesh performs high-requency vertex displacement. Tessellation level is controlled with the ``tessellation`` attribute of ``Tr2VoxelGeometry``. Note that it is exponential in nature, 
+the voxel surface. Tessellated vertices stay flat on the original polygon. The reason to use tessellation is to increase the polygon density when the shader used for rendering the
+mesh performs high-frequency vertex displacement. Tessellation level is controlled with the ``tessellation`` attribute of ``Tr2VoxelGeometry``. Note that it is exponential in nature, 
 meaning that each increment in the tessellation level significantly increases the number of polygons. Tessellation is applied as the last step in the mesh generation process, 
 after subdivision and other modifications have been made. Generally, tessellation is less expensive than subdivision in terms of build performance.
 
-After the class creates an initial mesh it can apply relaxation passes to the mesh to smooth out irregularities. The attribute ``relaxIterations`` controls the number of relaxation passes applied. 
+After the class creates an initial mesh, it can apply relaxation passes to the mesh to smooth out irregularities. The attribute ``relaxIterations`` controls the number of relaxation passes applied. 
 Higher values result in a smoother mesh.
 
-Mesh (re)generation is triggered whenever the voxel data or any of the attributes of ``Tr2VoxelGeometry`` are modified. It is possible to pause mesh generation by using methods ``LockBuild`` and ``UnlockBuild``.
+Mesh (re)generation is triggered whenever the voxel data or any of the attributes of ``Tr2VoxelGeometry`` are modified. It is possible to pause mesh generation by using the methods ``LockBuild`` and ``UnlockBuild``.
 For example:
 
 .. code-block:: python
@@ -259,7 +269,7 @@ Surface cuts
 ^^^^^^^^^^^^
 
 Surface cuts are procedural modifications applied to the mesh after it has been generated. They are somewhat domain-specific, mostly tailored towards asteroid/terrain surfaces.
-Surface cuts are only applied to interior verteces of the mesh, not the ones that define the siluette.
+Surface cuts are only applied to interior vertices of the mesh, not the ones that define the silhouette.
 
 Attributes that control surface cut features are:
 
@@ -267,7 +277,7 @@ Attributes that control surface cut features are:
     Random seed used for generating surface cuts. Changing this value will result in different cut patterns. Regenerating a mesh with the same cut seed will produce the same pattern.
 
 ``facetSpacing``
-    Distance between facets in grid units (i.e. 1 - is one voxel size).
+    Distance between facets in grid units (i.e., 1 - is one voxel size).
 
 ``facetDepth``
     How far below the surface facet planes sink, in grid units; 0 disables facets.
@@ -300,8 +310,8 @@ The mesh generated by ``Tr2VoxelGeometry`` will contain the following vertex att
 - Vertex smooth normal in local space (HLSL declaration: ``float3 smoothNormal : NORMAL0``). This one can be used for vertex displacement.
 - Vertex split normal in local space (HLSL declaration: ``float3 splitNormal : NORMAL1``). This one can be used for shading. These normals are split if the angle between adjacent 
   faces exceeds a certain threshold.
-- Extra data (HLSL declaration: ``float4 extraData : TEXCOORD0``). This attribute contains signed curvature in X component, smoothed signed curvature in Y component, data tag for 
-  the solid cell in Z component, and data tag for the empty cell in W component.
+- Extra data (HLSL declaration: ``float4 extraData : TEXCOORD0``). This attribute contains signed curvature in X component, smoothed signed curvature in Y component, a data tag for 
+  the solid cell in Z component, and a data tag for the empty cell in W component.
 
 Except for the vertex position, all other attributes are optional. To specify which attributes should be included, you can change the ``components`` attribute of the ``Tr2VoxelGeometry`` class. 
 It is a bitfield where each bit corresponds to a specific vertex attribute. By setting or clearing the appropriate bits, you can control which attributes are generated and included in the mesh. 
@@ -325,8 +335,8 @@ would result in the following vertex attributes being included in the generated 
 
 
 It is possible to generate packed tangents instead of normals in the output mesh. Packed tangents are only provided for compatibility with other shaders as the ``Tr2VoxelGeometry`` class 
-does not actually generate tangent vectors, so only the normal in the packed tangent is meaningful. To turn on packed tangents, set ``packedTangents`` attribute to ``True``. In this case 
-normal vectors in vertex attribute would be ``float4 smoothTangents : TANGENT0`` and ``float4 splitTangents : TANGENT1``. Using packed tangent does not change memory requirements for the 
+does not actually generate tangent vectors, so only the normal in the packed tangent is meaningful. To turn on packed tangents, set ``packedTangents`` attribute to ``True``. In this case, 
+normal vectors in the vertex attribute would be ``float4 smoothTangents : TANGENT0`` and ``float4 splitTangents : TANGENT1``. Using packed tangent does not change memory requirements for the 
 mesh, but increases build time slightly.
 
 HLSL declarations for vertex inputs can be found in the Carbon/Tr2VoxelGeometry.fxh file.
@@ -366,3 +376,5 @@ In any case, the pixel format will contain one red channel.
 
 The class allows applying a linear transformation for the SDF values before they are stored in the pixel data, which is important for normalized formats. This transformation is controlled 
 by the ``outputTransformScale`` and ``outputTransformOffset`` attributes, which correspond to the scale and offset applied to the SDF values.
+
+Although constructing an SDF is relatively cheap, the class uses a worker thread for construction, so updates to the texture will have some latency.
