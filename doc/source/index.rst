@@ -7,5 +7,7 @@ carbon-trinity Documentation
     :maxdepth: 1
     :caption: Subsystems
 
-.. doxygenclass:: EveSpaceObjectChild
-    :members:
+    eve/generic-pp-effects
+    eve/meshes
+    eve/modular-assembly
+    eve/voxel-support
