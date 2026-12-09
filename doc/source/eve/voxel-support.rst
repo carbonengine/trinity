@@ -9,7 +9,8 @@ The data layer is responsible for storing and manipulating voxel data, while vie
 
 Defining data using voxels and building meshes based on that data is both memory and computationally expensive, especially for high-resolution voxel grids. 
 Careful consideration of the voxel grid dimensions and data channel types is important to balance memory usage and performance.
-Features described here were implemented with an assumption of fairly small voxel grids (up to 64<sup>3</sup>)
+Features described here were implemented with an assumption of fairly small voxel grids (up to 64<sup>3</sup>). They will
+work at larger sizes, but performance and memory usage may become a real concern.
 
 
 Data
@@ -76,6 +77,8 @@ When the data is constructed, all channels are initialized to zero. There are a 
 
 The method ``SetAllVoxels(channels : Sequence[int], voxel_data : Iterable[Tuple])`` can be used to initialize data channels for all voxels. 
 The ``channels`` parameter is a list of channel indices that you want to set, and ``voxel_data`` is a sequence of tuples containing the values for each voxel in the specified channels.
+
+The order of the elements in ``voxel_data`` is row-major order, meaning that the first element corresponds to the voxel at coordinates (0, 0, 0), the second element corresponds to (1, 0, 0), and so on.
 
 For example, to set all voxels in the first channel to ``(1.0, 0.0, 0.0)`` and all voxels in the second channel to ``255``, you could do:
 
@@ -156,13 +159,16 @@ can then be used with procedural meshes for rendering. The per-voxel data it use
 The occupancy data is expected to be a single channel Boolean value indicating whether a voxel is occupied or empty.
 
 The signed distance function (SDF) data is expected to be a single channel floating-point value or a normalized Int8 value representing the distance from the voxel center to 
-the nearest surface. Positive values indicate that the voxel is outside the surface, while negative values indicate that it is inside. The source SDF is gently blurred before 
-being used to generate the mesh. It helps to reduce aliasing artifacts because of the discrete nature of the voxel grid.
+the nearest surface. Positive values indicate that the voxel is outside the surface, while negative values indicate that it is inside. The SDF function is expected to be sampled
+at the voxel centers. The source SDF is gently blurred before being used to generate the mesh. It helps to reduce aliasing artifacts because of the discrete nature of the voxel grid.
 
 The geometry can combine occupancy and SDF data as an intersection of both criteria. This is useful for "carving out" individual voxels for a shape defined with an SDF.
 
+The output mesh vertex positions are in "grid space" - meaning that each voxel has a size of 1.0 in all dimensions, but shifted so that the center of the grid is at the origin. 
+For example, a mesh generated from a 15x15x15 voxel grid would have its bounds from (-7.5, -7.5, -7.5) to (7.5, 7.5, 7.5).
+
 Building a mesh out of voxel data may take time, especially for large voxel grids. The build happens on a worker thread, so the main thread remains responsive during the mesh 
-generation process. Nevertheless, the build time would be percieved as latency, so it is important to be aware of the potential performance impact when working with large voxel 
+generation process. Nevertheless, the build time would be perceived as latency, so it is important to be aware of the potential performance impact when working with large voxel 
 grids and complex mesh generation methods.
 
 Construction
