@@ -20,7 +20,8 @@ BLUE_DECLARE( Tr2AtlasTexture );
 
 typedef uintptr_t FaceID;
 
-// The font used for characters the requested font lacks, and when no font is given. Resolved on first use.
+// The font used for characters the requested font lacks, and when no font is given: Arial Unicode unless
+// the "fallbackFont" setting names another, as in trinity.settings.SetValue( "fallbackFont", "res:/..." ).
 const char* GetFallbackFont();
 
 //////////////////////////////////////////////////////////////////////////

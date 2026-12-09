@@ -3,31 +3,16 @@
 #include "StdAfx.h"
 #include "Tr2FontManager.h"
 #include "Tr2SBit.h"
+#include "TriSettingsRegistrar.h"
 
 BLUE_DEFINE_ABSTRACT( Tr2FontManager );
 
-// The first of these that exists is the fallback font. Arial Unicode comes first so that installations
-// that have it keep rendering exactly as before; Noto Sans CJK takes over where it isn't installed.
-static const char* const FALLBACK_FONTS[] = {
-	"res:/ui/fonts/arialuni.ttf",
-	"res:/UI/Fonts/NotoSansCJKkr-Regular.otf",
-};
+std::string g_fallbackFont = "res:/ui/fonts/arialuni.ttf";
+TRI_REGISTER_SETTING( "fallbackFont", g_fallbackFont );
 
 const char* GetFallbackFont()
 {
-	static const char* const fallback = []() {
-		for( const char* font : FALLBACK_FONTS )
-		{
-			std::string path( font );
-			std::wstring widePath( path.begin(), path.end() );
-			if( BePaths->FileExists( widePath ) )
-			{
-				return font;
-			}
-		}
-		return FALLBACK_FONTS[0];
-	}();
-	return fallback;
+	return g_fallbackFont.c_str();
 }
 
 #if BLUE_WITH_PYTHON
