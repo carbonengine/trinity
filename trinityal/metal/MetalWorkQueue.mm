@@ -57,6 +57,7 @@ MetalWorkQueue::MetalWorkQueue() :
 	m_currentDepthStencilDescriptorHash( 0 ),
 	m_threadGroupSize( MTLSizeMake( 1, 1, 1 ) ),
 	m_shaderResourceMasks( nullptr ),
+	m_currentCachedVertexDescriptor( nil ),
 	m_currentVertexDescriptor( nil ),
 	m_currentVertexStreamMask( 0 ),
 	m_currentVertexDescriptorBaseHash( 0 ),
@@ -2521,9 +2522,10 @@ void MetalWorkQueue::SetCurrentVertexDescriptor( MTLVertexDescriptor* vertexDesc
 												 uint8_t vertexStreamMask,
 												 size_t baseHash )
 {
-	if( m_currentVertexDescriptor != vertexDescriptor || m_currentVertexStreamMask != vertexStreamMask )
+	if( m_currentCachedVertexDescriptor != vertexDescriptor || m_currentVertexStreamMask != vertexStreamMask )
 	{
-		m_currentVertexDescriptor = vertexDescriptor;
+		m_currentCachedVertexDescriptor = vertexDescriptor;
+		m_currentVertexDescriptor = [vertexDescriptor copy];
 		m_currentVertexStreamMask = vertexStreamMask;
 		m_currentVertexDescriptorBaseHash = baseHash;
 

@@ -515,6 +515,9 @@ private:
 		uint32_t stride;
 	};
 	VertexStream m_boundVertexStreams[METAL_VERTEX_STREAM_BUFFER_COUNT];
+	// The vertex layout's cached descriptor last passed to SetCurrentVertexDescriptor; only used to detect changes.
+	MTLVertexDescriptor* m_currentCachedVertexDescriptor;
+	// Copy of m_currentCachedVertexDescriptor that encoding fills in (strides of the bound streams).
 	MTLVertexDescriptor* m_currentVertexDescriptor;
 	uint8_t m_currentVertexStreamMask;
 	size_t m_currentVertexDescriptorBaseHash;
