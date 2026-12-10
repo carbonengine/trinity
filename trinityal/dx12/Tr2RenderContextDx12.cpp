@@ -396,8 +396,19 @@ ALResult Tr2RenderContextAL::SetRenderState( Tr2RenderContextEnum::RenderState s
 
 		HANDLE_STATE( Tr2RenderContextEnum::RS_CULLMODE, m_psoDescription.m_rasterizerDesc.CullMode );
 		HANDLE_STATE( Tr2RenderContextEnum::RS_FILLMODE, m_psoDescription.m_rasterizerDesc.FillMode );
-		HANDLE_STATE_FLT( Tr2RenderContextEnum::RS_DEPTHBIAS, m_psoDescription.m_rasterizerDesc.DepthBias ); // cppcheck-suppress invalidPointerCast
-		HANDLE_STATE_FLT( Tr2RenderContextEnum::RS_ZBIAS, m_psoDescription.m_rasterizerDesc.DepthBias ); // cppcheck-suppress invalidPointerCast
+	case Tr2RenderContextEnum::RS_DEPTHBIAS:
+	case Tr2RenderContextEnum::RS_ZBIAS: {
+		// The value holds the bits of a float.
+		float depthBiasValue;
+		memcpy( &depthBiasValue, &value, sizeof( depthBiasValue ) );
+		const INT depthBias = static_cast<INT>( std::lround( depthBiasValue ) );
+		if( m_psoDescription.m_rasterizerDesc.DepthBias != depthBias )
+		{
+			m_psoDescription.m_rasterizerDesc.DepthBias = depthBias;
+			m_dirtyPso = true;
+		}
+		break;
+	}
 		HANDLE_STATE_FLT( Tr2RenderContextEnum::RS_SLOPESCALEDEPTHBIAS, m_psoDescription.m_rasterizerDesc.SlopeScaledDepthBias ); // cppcheck-suppress invalidPointerCast
 
 		HANDLE_STATE( Tr2RenderContextEnum::RS_ZENABLE, m_psoDescription.m_depthStencilDesc.DepthEnable );

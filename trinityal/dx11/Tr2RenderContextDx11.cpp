@@ -1794,12 +1794,17 @@ ALResult Tr2RenderContextAL::SetRenderStatesImpl( const uint32_t* stateValuePair
 
 		case RS_DEPTHBIAS:
 		case RS_ZBIAS: // same thing from Dx8?
-			if( rs.DepthBias != static_cast<INT>( value ) )
+		{
+			// The value holds the bits of a float.
+			float depthBiasValue;
+			memcpy( &depthBiasValue, &value, sizeof( depthBiasValue ) );
+			const INT depthBias = static_cast<INT>( std::lround( depthBiasValue ) );
+			if( rs.DepthBias != depthBias )
 			{
-				//rs.DepthBias = static_cast<INT>(value);
-				rs.DepthBias = static_cast<INT>( *(float*)&value ); // cppcheck-suppress invalidPointerCast
+				rs.DepthBias = depthBias;
 				m_dirtyFlag.flags.rasterizer = true;
 			}
+		}
 			continue; //return S_OK;
 
 		case RS_SLOPESCALEDEPTHBIAS:
