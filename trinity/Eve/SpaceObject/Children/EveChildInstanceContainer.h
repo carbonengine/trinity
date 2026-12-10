@@ -147,6 +147,8 @@ protected:
 
 	// Whether one of the update methods has been called; until then, the object cannot be rendered
 	bool m_hasUpdated = false;
+	// True while UpdateSyncronous updates the children. Their audio geometry is unregistered when it stops.
+	bool m_childrenUpdated = false;
 
 	EveChildInheritPropertiesPtr m_inheritProperties;
 	Origin m_origin;

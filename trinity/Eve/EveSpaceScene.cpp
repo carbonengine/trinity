@@ -521,16 +521,9 @@ void EveSpaceScene::UpdateAudioWorld()
 
 	if( !m_audioWorld )
 	{
-		constexpr uint32_t retryFrames = 600;
-		if( m_audioWorldRetryFrames > 0 )
-		{
-			--m_audioWorldRetryFrames;
-			return;
-		}
 		BeClasses->CreateInstanceFromName( "AudWorld", BlueInterfaceIID<ITr2AudWorld>(), reinterpret_cast<void**>( &m_audioWorld.p ) );
 		if( !m_audioWorld )
 		{
-			m_audioWorldRetryFrames = retryFrames;
 			return;
 		}
 	}

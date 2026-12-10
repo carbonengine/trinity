@@ -389,8 +389,14 @@ void EveChildInstanceContainer::UpdateSyncronous( const EveUpdateContext& update
 {
 	if( !m_display )
 	{
+		if( m_childrenUpdated )
+		{
+			UnregisterAudioGeometry();
+			m_childrenUpdated = false;
+		}
 		return;
 	}
+	m_childrenUpdated = true;
 
 	if( m_reset )
 	{

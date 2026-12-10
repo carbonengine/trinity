@@ -200,6 +200,8 @@ protected:
 	bool m_mute;
 	// Has UpdateSynchronous/UpdateAsynchronous been called: until it was, the object can not be rendered
 	bool m_hasUpdated = false;
+	// True while UpdateSyncronous updates the children. Their audio geometry is unregistered when it stops.
+	bool m_childrenUpdated = false;
 	DisplayQualityModifier m_displayFilter;
 	bool m_isAlwaysOn;
 	bool m_isPlacementRoot;

@@ -491,8 +491,14 @@ void EveChildContainer::UpdateSyncronous( const EveUpdateContext& updateContext,
 {
 	if( !IsUpdating() )
 	{
+		if( m_childrenUpdated )
+		{
+			UnregisterAudioGeometry();
+			m_childrenUpdated = false;
+		}
 		return;
 	}
+	m_childrenUpdated = true;
 
 	m_ownerMaxSpeed = params.ownerMaxSpeed;
 

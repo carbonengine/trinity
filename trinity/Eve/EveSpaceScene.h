@@ -526,8 +526,6 @@ protected:
 
 	/// carbon-audio's AudWorld, null when unavailable.
 	ITr2AudWorldPtr m_audioWorld;
-	/// Frames until AudWorld creation is retried.
-	uint32_t m_audioWorldRetryFrames = 0;
 
 	PTr2ExternalParameterVector m_externalParameters;
 

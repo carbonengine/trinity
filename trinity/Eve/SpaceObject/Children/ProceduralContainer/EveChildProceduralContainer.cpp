@@ -139,6 +139,10 @@ void EveChildProceduralContainer::ConfigureSelectedObject()
 	{
 		entity->UnRegister( registry );
 	}
+	if( m_selectedObject )
+	{
+		m_selectedObject->UnregisterAudioGeometry();
+	}
 	UnregisterChild( m_selectedObject );
 	m_selectedObject = child;
 	RegisterChild( m_selectedObject );
