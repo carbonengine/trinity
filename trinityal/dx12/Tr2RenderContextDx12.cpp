@@ -1188,9 +1188,17 @@ ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
 				m_commandList->RSSetScissorRects( 1, &rect );
 			}
 		}
-		m_psoDescription.m_renderTargetCount = count;
+		if( m_psoDescription.m_renderTargetCount != count )
+		{
+			m_psoDescription.m_renderTargetCount = count;
+			m_dirtyPso = true;
+		}
 	}
-	m_psoDescription.m_depthStencilFormat = depthStencil.GetFormat();
+	if( m_psoDescription.m_depthStencilFormat != depthStencil.GetFormat() )
+	{
+		m_psoDescription.m_depthStencilFormat = depthStencil.GetFormat();
+		m_dirtyPso = true;
+	}
 
 	return S_OK;
 }
