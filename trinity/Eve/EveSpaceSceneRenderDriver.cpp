@@ -532,9 +532,6 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 
 	GlobalStore().RegisterVariable( "SSAOMap", GetEmptySSAO( m_gpuResourcePool ) );
 
-	renderContext.m_esm.SetInvertedDepthTest( true );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
-
 	renderContext.m_esm.PushRenderTarget( 0 );
 	renderContext.m_esm.PushRenderTarget( 1 );
 	renderContext.m_esm.PushDepthStencilBuffer();

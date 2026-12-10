@@ -95,10 +95,8 @@ void Tr2PrimitiveScene::Render( Tr2RenderContext& renderContext )
 
 	m_opaqueBatches->Finalize();
 
-	renderContext.m_esm.SetInvertedDepthTest( true );
 	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 	renderContext.RenderBatches( m_opaqueBatches );
-	renderContext.m_esm.SetInvertedDepthTest( false );
 
 	m_opaqueBatches->Clear();
 	m_allocator->Clear();
@@ -191,7 +189,7 @@ void Tr2PrimitiveScene::SetupPerFrameData( Tr2RenderContext& renderContext )
 	// column_major for shaders
 	data.ViewMat = XMMatrixTranspose( Tr2Renderer::GetViewTransform() );
 
-	Matrix proj = Tr2Renderer::GetReversedDepthProjectionTransform();
+	const Matrix& proj = Tr2Renderer::GetProjectionTransform();
 
 	data.ProjectionMat = XMMatrixTranspose( proj );
 	data.ViewProjectionMat = XMMatrixTranspose(
@@ -211,8 +209,6 @@ bool Tr2PrimitiveScene::RenderPicking(
 	PickComponents pass )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.m_esm.SetInvertedDepthTest( true );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
 
 	// Use a shader variable for identifying which components are expected.
 	// We can't use situations here because the flags might change during a single
@@ -228,7 +224,7 @@ bool Tr2PrimitiveScene::RenderPicking(
 	// Get the pick buffer
 	Tr2PickBuffer& pickBuffer = GetPickBuffer();
 
-	if( !pickBuffer.BeginRendering( 0, renderContext ) )
+	if( !pickBuffer.BeginRendering( renderContext ) )
 	{
 		return false;
 	}

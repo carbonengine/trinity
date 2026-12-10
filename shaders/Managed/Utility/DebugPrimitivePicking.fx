@@ -45,7 +45,7 @@ technique Main
     {
         ZEnable = True;
         ZWriteEnable = True;
-        ZFunc = LessEqual;
+        ZFunc = GreaterEqual;
         VertexShader = compile vs_3_0 DebugVS();
         PixelShader = compile ps_3_0 DebugPS();
     }

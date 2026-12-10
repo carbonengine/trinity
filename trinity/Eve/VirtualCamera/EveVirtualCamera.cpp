@@ -139,7 +139,8 @@ Matrix EveVirtualCamera::GetViewMatrix()
 
 Matrix EveVirtualCamera::GetProjectionMatrix( float aspectRatio, float frontClip, float backClip )
 {
-	return PerspectiveFovMatrix( m_fov, aspectRatio, frontClip, backClip );
+	// near and far swapped: reversed depth
+	return PerspectiveFovMatrix( m_fov, aspectRatio, backClip, frontClip );
 }
 
 Vector3 EveVirtualCamera::GetViewDirection() const

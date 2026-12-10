@@ -98,7 +98,7 @@ void CreateFrustum( out Frustum frustum, float2 tile, float2 depths, float trans
     frustum.cameraDirection = viewDir;
     frustum.nearDepth = dot( PerFramePS.ViewInverse[3].xyz, -viewDir ) + minDV;
     frustum.farDepth = dot( PerFramePS.ViewInverse[3].xyz, -viewDir ) + maxDV;
-    frustum.nearPlane = dot( PerFramePS.ViewInverse[3].xyz, -viewDir ) + GetViewDepth( 0 );
+    frustum.nearPlane = dot( PerFramePS.ViewInverse[3].xyz, -viewDir ) + GetViewDepth( 1 ); // reversed depth: near plane at 1
     frustum.farPlane = dot( PerFramePS.ViewInverse[3].xyz, -viewDir ) + GetViewDepth( transparentDepth );
 
     float left = tile.x * TILE_WIDTH;
@@ -205,9 +205,10 @@ void AddLight( uint light, uint heapOffset, uint indexBufferSize, bool transpare
     }
 }
 
-groupshared uint g_DepthMinShared;
-groupshared uint g_DepthMaxShared;
-groupshared uint g_DepthMaxTransparentShared;
+// Reversed depth (near plane at 1, far plane at 0, sky at 0): the nearest depth is the largest.
+groupshared uint g_DepthNearShared;
+groupshared uint g_DepthFarShared;
+groupshared uint g_DepthFarTransparentShared;
 groupshared Frustum g_frustum;
 
 
@@ -216,39 +217,35 @@ void ComputeLightLists( uint3 nGid : SV_GroupID, uint groupIndex : SV_GroupIndex
 {
     if( groupIndex == 0 )
     {
-        g_DepthMinShared = asuint( 1.0 );
-        g_DepthMaxShared = asuint( 0.0 );
-        g_DepthMaxTransparentShared = asuint( 0.0 );
+        g_DepthNearShared = asuint( 0.0 );
+        g_DepthFarShared = asuint( 1.0 );
+        g_DepthFarTransparentShared = asuint( 1.0 );
     }
 
     GroupMemoryBarrierWithGroupSync();
 
-    float minD = 1;
-    float minDD = 1;
-    float maxD = 0;
+    float nearD = 0;
+    float farD = 1;
     float d = DepthMap[offset.xy];
-    minDD = min( d, minDD );
+    float farTransparentD = d;
     if( d != 0 )
     {
-        minD = maxD = d;
-    }
-    if( maxD != 0 )
-    {
+        nearD = farD = d;
 		// have to add epsilon values to depth range because of precision issues when depth buffer range is too large
-        minD = max( 0.0, minD - 1.19e-07 );
-        minDD = max( 0.0, minDD - 1.19e-07 );
-        maxD = min( 1.0, maxD + 1.19e-07 );
+        nearD = min( 1.0, nearD + 1.19e-07 );
+        farD = max( 0.0, farD - 1.19e-07 );
+        farTransparentD = max( 0.0, farTransparentD - 1.19e-07 );
     }
-    InterlockedMin( g_DepthMinShared, asuint( 1 - maxD ) );
-    InterlockedMax( g_DepthMaxShared, asuint( 1 - minD ) );
-    InterlockedMax( g_DepthMaxTransparentShared, asuint( 1 - minDD ) );
+    InterlockedMax( g_DepthNearShared, asuint( nearD ) );
+    InterlockedMin( g_DepthFarShared, asuint( farD ) );
+    InterlockedMin( g_DepthFarTransparentShared, asuint( farTransparentD ) );
 
     GroupMemoryBarrierWithGroupSync();
 
     if( groupIndex == 0 )
     {
-        float2 tileDepth = float2( asfloat( g_DepthMinShared ), asfloat( g_DepthMaxShared ) );
-        float tileTransparentDepth = asfloat( g_DepthMaxTransparentShared );
+        float2 tileDepth = float2( asfloat( g_DepthNearShared ), asfloat( g_DepthFarShared ) );
+        float tileTransparentDepth = asfloat( g_DepthFarTransparentShared );
 
         Frustum frustum;
         CreateFrustum( frustum, (float2)nGid.xy, tileDepth, tileTransparentDepth );

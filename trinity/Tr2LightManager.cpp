@@ -978,7 +978,7 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 	{
 		RtShadowPerFrameData* data;
 		m_Raytracing.m_perFrameData.Lock( reinterpret_cast<void**>( &data ), renderContext );
-		data->projectionInverse = Transpose( Inverse( Tr2Renderer::GetReversedDepthProjectionTransform() ) );
+		data->projectionInverse = Transpose( Inverse( Tr2Renderer::GetProjectionTransform() ) );
 		data->viewInverse = Transpose( Tr2Renderer::GetInverseViewTransform() );
 
 		std::fill( std::begin( data->planets ), std::end( data->planets ), CcpMath::Sphere( Vector3( 0, 0, 0 ), 0 ) );

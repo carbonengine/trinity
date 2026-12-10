@@ -70,17 +70,25 @@ float s_orthoHeight = 0.0f;
 
 void UpdateProjectionParameters( const Matrix& proj )
 {
-	// Use the fact that:
-	// aspect = m_22 / m_11;
-	// m_33 = z_f/(z_f-z_n), m_43 = -z_n*z_f/(z_f-z_n)
-	// => front = z_n = -m_43/m_33
-	// => back = z_f = -m_43/(1+m_43/z_n)
-	// m_22 = cotan(fov/2) = 1 / tan(fov/2)
-	// => fov = 2*tan(1/m_22)
+	// Projections use reversed depth (near plane at 1, far plane at 0).
+	// aspect = m_22 / m_11
+	// m_22 = cotan(fov/2) => fov = 2*atan(1/m_22)
+	// Perspective (m_34 = -1): m_33 = z_n/(z_f-z_n), m_43 = z_n*z_f/(z_f-z_n)
+	//   => z_f = m_43/m_33, z_n = m_43/(1+m_33)
+	// Orthographic (m_34 = 0): m_33 = 1/(z_f-z_n), m_43 = z_f/(z_f-z_n)
+	//   => z_f = m_43/m_33, z_n = (m_43-1)/m_33
 	s_aspectRatio = ( proj._11 ? proj._22 / proj._11 : 0.0f );
 	s_fieldOfView = ( proj._22 ? 2.0f * atan( 1.0f / proj._22 ) : 0.0f );
-	s_frontClip = ( proj._33 ? proj._43 / proj._33 : 0.0f );
-	s_backClip = proj._43 / ( 1.0f + proj._33 );
+	if( proj._34 != 0.0f )
+	{
+		s_frontClip = proj._43 / ( 1.0f + proj._33 );
+		s_backClip = ( proj._33 ? proj._43 / proj._33 : 0.0f );
+	}
+	else
+	{
+		s_frontClip = ( proj._33 ? ( proj._43 - 1.0f ) / proj._33 : 0.0f );
+		s_backClip = ( proj._33 ? proj._43 / proj._33 : 0.0f );
+	}
 }
 
 Matrix s_worldTransform;
@@ -158,10 +166,11 @@ void UpdateViewProjectionTransform()
 	s_viewProjectionTransform = s_viewTransform * s_projectionTransform;
 	s_viewProjectionMatrixVar = s_viewProjectionTransform;
 
-	s_frustumPlanes[0] = Vector4( s_viewProjectionTransform._13,
-								  s_viewProjectionTransform._23,
-								  s_viewProjectionTransform._33,
-								  s_viewProjectionTransform._43 );
+	// Reversed depth: the near plane is z <= w, the far plane is z >= 0.
+	s_frustumPlanes[0] = Vector4( s_viewProjectionTransform._14 - s_viewProjectionTransform._13,
+								  s_viewProjectionTransform._24 - s_viewProjectionTransform._23,
+								  s_viewProjectionTransform._34 - s_viewProjectionTransform._33,
+								  s_viewProjectionTransform._44 - s_viewProjectionTransform._43 );
 	s_frustumPlanes[1] = Vector4( s_viewProjectionTransform._14 + s_viewProjectionTransform._11,
 								  s_viewProjectionTransform._24 + s_viewProjectionTransform._21,
 								  s_viewProjectionTransform._34 + s_viewProjectionTransform._31,
@@ -178,10 +187,10 @@ void UpdateViewProjectionTransform()
 								  s_viewProjectionTransform._24 + s_viewProjectionTransform._22,
 								  s_viewProjectionTransform._34 + s_viewProjectionTransform._32,
 								  s_viewProjectionTransform._44 + s_viewProjectionTransform._42 );
-	s_frustumPlanes[5] = Vector4( s_viewProjectionTransform._14 + s_viewProjectionTransform._13,
-								  s_viewProjectionTransform._24 + s_viewProjectionTransform._23,
-								  s_viewProjectionTransform._34 + s_viewProjectionTransform._33,
-								  s_viewProjectionTransform._44 + s_viewProjectionTransform._43 );
+	s_frustumPlanes[5] = Vector4( s_viewProjectionTransform._13,
+								  s_viewProjectionTransform._23,
+								  s_viewProjectionTransform._33,
+								  s_viewProjectionTransform._43 );
 }
 
 void SetProjectionDerivedValues()
@@ -196,7 +205,8 @@ void SetProjectionDerivedValues()
 	// Cache inverse projection matrix
 	s_inverseProjectionTransform = Inverse( s_projectionTransform );
 
-	Vector4 corner( 1.f, 1.f, 1.f, 1.f );
+	// A far-plane corner: reversed depth puts the far plane at 0.
+	Vector4 corner( 1.f, 1.f, 0.f, 1.f );
 	corner = Transform( corner, s_inverseProjectionTransform );
 	Vector3 viewCorner( corner.x / corner.w, corner.y / corner.w, corner.z / corner.w );
 	s_frustumRadius = Length( viewCorner );
@@ -408,7 +418,8 @@ void Tr2Renderer::SetPerspectiveProjection( float fov, float front, float back, 
 	s_backClip = back;
 	s_aspectRatio = asp;
 
-	s_projectionTransform = PerspectiveFovMatrix( s_fieldOfView, s_aspectRatio, s_frontClip, s_backClip );
+	// near and far swapped: reversed depth
+	s_projectionTransform = PerspectiveFovMatrix( s_fieldOfView, s_aspectRatio, s_backClip, s_frontClip );
 	s_viewport2projectionAdjustment = viewportAdjustment;
 
 	SetProjectionDerivedValues();
@@ -417,7 +428,8 @@ void Tr2Renderer::SetPerspectiveProjection( float fov, float front, float back, 
 void Tr2Renderer::SetPerspectiveProjection( float left, float right, float bottom, float top, float front, float back, const Matrix& viewportAdjustment )
 {
 	s_currentProjectionType = PT_PERSPECTIVE;
-	s_projectionTransform = PerspectiveOffCenterMatrix( left, right, bottom, top, front, back );
+	// near and far swapped: reversed depth
+	s_projectionTransform = PerspectiveOffCenterMatrix( left, right, bottom, top, back, front );
 	s_viewport2projectionAdjustment = viewportAdjustment;
 
 	UpdateProjectionParameters( s_projectionTransform );
@@ -429,7 +441,8 @@ void Tr2Renderer::SetOrthoProjection( float width, float height, float front, fl
 {
 	s_currentProjectionType = PT_ORTHOGONAL;
 
-	s_projectionTransform = OrthoMatrix( width, height, front, back );
+	// near and far swapped: reversed depth
+	s_projectionTransform = OrthoMatrix( width, height, back, front );
 	s_viewport2projectionAdjustment = viewportAdjustment;
 
 	s_orthoWidth = width;
@@ -446,7 +459,8 @@ void Tr2Renderer::SetOrthoProjection( float left, float right, float bottom, flo
 {
 	s_currentProjectionType = PT_ORTHOGONAL;
 
-	s_projectionTransform = OrthoOffCenterMatrix( left, right, bottom, top, front, back );
+	// near and far swapped: reversed depth
+	s_projectionTransform = OrthoOffCenterMatrix( left, right, bottom, top, back, front );
 	s_viewport2projectionAdjustment = viewportAdjustment;
 
 	s_orthoWidth = right - left;
@@ -458,8 +472,16 @@ void Tr2Renderer::SetOrthoProjection( float left, float right, float bottom, flo
 	SetProjectionDerivedValues();
 }
 
+bool Tr2Renderer::IsReversedDepthProjection( const Matrix& proj )
+{
+	// Right-handed perspective and orthographic projections with reversed depth have _33 > 0
+	// (z_n/(z_f-z_n) and 1/(z_f-z_n)); with standard depth _33 is negative.
+	return proj._33 > 0.0f;
+}
+
 void Tr2Renderer::SetProjectionTransform( const Matrix& proj, const Matrix& viewportAdjustment )
 {
+	CCP_ASSERT_M( IsReversedDepthProjection( proj ), "Projection matrices must use reversed depth (near plane at 1, far plane at 0)" );
 	s_currentProjectionType = PT_UNKNOWN;
 	s_projectionTransform = proj;
 	s_viewport2projectionAdjustment = viewportAdjustment;
@@ -475,14 +497,6 @@ const PROJECTION_TYPE Tr2Renderer::GetCurrentProjectionType()
 const Matrix& Tr2Renderer::GetProjectionTransform()
 {
 	return s_projectionTransform;
-}
-
-Matrix Tr2Renderer::GetReversedDepthProjectionTransform()
-{
-	Matrix proj = s_projectionTransform;
-	proj._33 = -proj._33 - 1.f;
-	proj._43 = -proj._43;
-	return proj;
 }
 
 const Matrix& Tr2Renderer::GetProjectionRawTransform()

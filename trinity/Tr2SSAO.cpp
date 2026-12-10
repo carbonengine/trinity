@@ -146,7 +146,7 @@ Tr2GpuResourcePool::Texture Tr2SSAO::PerformPass( const Layer& layer, const Tr2T
 	FFX_CACAO_Matrix4x4 proj{}, normalsWorldToView{};
 	{
 		XMFLOAT4X4 p;
-		XMMATRIX xProj = Tr2Renderer::GetReversedDepthProjectionTransform();
+		XMMATRIX xProj = Tr2Renderer::GetProjectionTransform();
 		XMStoreFloat4x4( &p, xProj );
 		proj.elements[0][0] = p._11;
 		proj.elements[0][1] = p._12;

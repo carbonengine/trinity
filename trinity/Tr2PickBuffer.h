@@ -41,7 +41,7 @@ public:
 	};
 
 	// Rendering
-	bool BeginRendering( float initialDepth, Tr2RenderContext& renderContext );
+	bool BeginRendering( Tr2RenderContext& renderContext );
 	bool EndRendering( Tr2RenderContext& renderContext );
 
 	bool MapForReading( const void*& data, uint32_t& pitch, Tr2RenderContext& renderContext );

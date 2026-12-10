@@ -62,6 +62,16 @@ void TriProjection::CustomProjection( const Matrix& mat )
 	m_customTransform = mat;
 }
 
+BlueStdResult TriProjection::CustomProjectionFromPython( const Matrix& mat )
+{
+	if( !Tr2Renderer::IsReversedDepthProjection( mat ) )
+	{
+		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "The projection matrix must use reversed depth (near plane at 1, far plane at 0)" );
+	}
+	CustomProjection( mat );
+	return {};
+}
+
 int TriProjection::GetProjectionType()
 {
 	// Casting to int for Python exposure
@@ -136,13 +146,16 @@ void TriProjection::GetMatrixWithoutViewAdjustment( Matrix& proj ) const
 	switch( m_projectionType )
 	{
 	case TRIPROJECTION_FOV:
-		proj = PerspectiveFovMatrix( m_fov, m_aspect, m_zn, m_zf );
+		// near and far swapped: reversed depth
+		proj = PerspectiveFovMatrix( m_fov, m_aspect, m_zf, m_zn );
 		break;
 	case TRIPROJECTION_OFF_CENTER:
-		proj = PerspectiveOffCenterMatrix( m_left, m_right, m_bottom, m_top, m_zn, m_zf );
+		// near and far swapped: reversed depth
+		proj = PerspectiveOffCenterMatrix( m_left, m_right, m_bottom, m_top, m_zf, m_zn );
 		break;
 	case TRIPROJECTION_ORTHO:
-		proj = OrthoMatrix( m_left, m_top, m_zn, m_zf );
+		// near and far swapped: reversed depth
+		proj = OrthoMatrix( m_left, m_top, m_zf, m_zn );
 		break;
 	case TRIPROJECTION_CUSTOM:
 		proj = m_customTransform;

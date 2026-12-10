@@ -162,7 +162,8 @@ ShadowMap::SplitSetup Tr2ShadowMap::SetupShadowSplit( int splitIndex, Matrix inv
 	float right = rightDivNear * m_oldZFar;
 	float top = topDivNear * m_oldZFar;
 	float bottom = bottomDivNear * m_oldZFar;
-	auto projection = PerspectiveOffCenterMatrix( left, right, bottom, top, m_oldZFar, zFar );
+	// near and far swapped: reversed depth
+	auto projection = PerspectiveOffCenterMatrix( left, right, bottom, top, zFar, m_oldZFar );
 
 	m_oldZFar = zFar;
 
@@ -208,7 +209,8 @@ ShadowMap::SplitSetup Tr2ShadowMap::SetupShadowSplit( int splitIndex, Matrix inv
 	//aabb.m_max.z += 250000.f;
 	splitSetup.aabb = aabb;
 
-	splitSetup.lightViewProjection = lightView * OrthoOffCenterMatrix( aabb.m_max.x, aabb.m_min.x, aabb.m_max.y, aabb.m_min.y, -aabb.m_max.z, -aabb.m_min.z );
+	// near and far swapped: reversed depth
+	splitSetup.lightViewProjection = lightView * OrthoOffCenterMatrix( aabb.m_max.x, aabb.m_min.x, aabb.m_max.y, aabb.m_min.y, -aabb.m_min.z, -aabb.m_max.z );
 
 	m_perSplitData.CascadeRanges[splitIndex] = Vector4( aabb.m_max.x - aabb.m_min.x, aabb.m_max.y - aabb.m_min.y, aabb.m_max.z - aabb.m_min.z, 0 );
 
@@ -243,7 +245,7 @@ Tr2GpuResourcePool::Texture Tr2ShadowMap::PrepareShadowRendering( Tr2GpuResource
 	renderContext.m_esm.UpdateRenderTargetViewport( cascadedShadowDepth->GetWidth(), cascadedShadowDepth->GetHeight() );
 
 	// we want a clean depth buffer for this
-	CR( renderContext.Clear( CLEARFLAGS_ZBUFFER, 0xffffffff, 1, 0 ) );
+	CR( renderContext.Clear( CLEARFLAGS_ZBUFFER, 0xffffffff, 0, 0 ) );
 
 	renderContext.SetReadOnlyDepth( false );
 
@@ -295,7 +297,7 @@ Tr2GpuResourcePool::Texture Tr2ShadowMap::DrawToShadowMapResult( Tr2RenderContex
 		TRINITY_STATS_ZONE( "DO_DENOISER" );
 		if( m_denoiser && m_useDenoiser && depthMap.IsValid() )
 		{
-			shadowMapResult = m_denoiser->Apply( std::move( shadowMapResult ), depthMap, {}, Tr2Renderer::GetReversedDepthProjectionTransform(), upscaling, gpuResourcePool, renderContext );
+			shadowMapResult = m_denoiser->Apply( std::move( shadowMapResult ), depthMap, {}, Tr2Renderer::GetProjectionTransform(), upscaling, gpuResourcePool, renderContext );
 		}
 	}
 

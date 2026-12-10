@@ -23,6 +23,7 @@ public:
 	void PerspectiveOffCenter( float left, float right, float bottom, float top, float zn, float zf );
 	void PerspectiveOrthographic( float witdth, float height, float front, float back );
 	void CustomProjection( const Matrix& mat );
+	BlueStdResult CustomProjectionFromPython( const Matrix& mat );
 
 	int GetProjectionType();
 	void SetProjection();

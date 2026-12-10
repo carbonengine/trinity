@@ -98,7 +98,7 @@ MetalWorkQueue::MetalWorkQueue() :
 
 	m_depthStencilDescriptor = [MTLDepthStencilDescriptor new];
 	m_depthStencilDescriptor.depthWriteEnabled = false;
-	m_depthStencilDescriptor.depthCompareFunction = MTLCompareFunctionLessEqual;
+	m_depthStencilDescriptor.depthCompareFunction = MTLCompareFunctionGreaterEqual;
 
 	for( int i = 0; i < METAL_DEPTHSTENCIL_CACHE_SIZE; ++i )
 	{

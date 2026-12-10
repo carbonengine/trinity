@@ -5,7 +5,7 @@
 
 
 TriStepClear::TriStepClear( IRoot* lockobj ) :
-	m_depth( 1.0f ),
+	m_depth( 0.0f ),
 	m_color( 0.0f, 0.0f, 0.0f, 1.0f ),
 	m_stencil( 0 ),
 	m_isColorCleared( true ),

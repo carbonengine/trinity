@@ -48,7 +48,7 @@ bool Tr2PickBuffer::OnPrepareResources()
 }
 
 // ------------------------------------------------------------------------------------------------------
-bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& renderContext )
+bool Tr2PickBuffer::BeginRendering( Tr2RenderContext& renderContext )
 {
 	if( !m_pickTarget.IsValid() )
 	{
@@ -59,7 +59,8 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 	renderContext.m_esm.PushRenderTarget( m_pickTarget );
 	renderContext.m_esm.PushDepthStencilBuffer( m_depthBuffer );
 
-	CR( renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, m_clearColor, initialDepth ) );
+	// Depth clears to the far plane (0 with reversed depth).
+	CR( renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, m_clearColor, 0.0f ) );
 
 	renderContext.m_esm.SetFullScreenViewport();
 

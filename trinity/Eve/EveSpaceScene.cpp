@@ -815,8 +815,6 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 				{
 					TRINITY_STATS_ZONE( "ShadowRendering" );
 
-					renderContext.m_esm.SetInvertedDepthTest( false );
-					ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( true ); } );
 					renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 					renderContext.RenderBatches( m_shadowBatches[i].get(), BlueSharedString( "Shadow" ) );
 				}
@@ -1795,7 +1793,8 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 		const float distance = sphere.w * 10;
 		Vector3 eyePosition = position + viewDir * distance;
 		Matrix view( XMMatrixLookToLH( eyePosition, viewDir, up ) );
-		Matrix proj( XMMatrixPerspectiveRH( sphere.w * 2, sphere.w * 2, distance - sphere.w, distance + sphere.w ) );
+		// near and far swapped: reversed depth
+		Matrix proj = PerspectiveOffCenterMatrix( -sphere.w, sphere.w, -sphere.w, sphere.w, distance + sphere.w, distance - sphere.w );
 
 		Tr2Renderer::SetViewTransform( view );
 		Tr2Renderer::SetProjectionTransform( proj );
@@ -2298,7 +2297,8 @@ void EveSpaceScene::RenderIntoCloudShadowMap( Tr2RenderContext& renderContext, c
 	auto direction = Tr2Renderer::GetViewPosition() - cloudShadowInformation->aabbMax;
 	float dist = Length( direction );
 
-	auto projection = PerspectiveFovMatrix( Tr2Renderer::GetFieldOfView(), Tr2Renderer::GetAspectRatio(), m_updateContext.GetFrustum().m_zNear, dist );
+	// near and far swapped: reversed depth
+	auto projection = PerspectiveFovMatrix( Tr2Renderer::GetFieldOfView(), Tr2Renderer::GetAspectRatio(), dist, m_updateContext.GetFrustum().m_zNear );
 	auto invViewProj = Inverse( projection ) * Tr2Renderer::GetInverseViewTransform();
 	const Matrix viewProj = Inverse( invViewProj );
 
@@ -2336,8 +2336,6 @@ void EveSpaceScene::RenderIntoCloudShadowMap( Tr2RenderContext& renderContext, c
 
 	if( m_shadowBatches[0]->GetBatchCount() )
 	{
-		renderContext.m_esm.SetInvertedDepthTest( false );
-		ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( true ); } );
 		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 		renderContext.RenderBatches( m_shadowBatches[0].get(), BlueSharedString( "Shadow" ) );
 	}
@@ -2376,7 +2374,7 @@ std::pair<Tr2GpuResourcePool::Texture, Tr2GpuResourcePool::Texture> EveSpaceScen
 		origin,
 		originShift,
 		Tr2Renderer::GetViewTransform(),
-		Tr2Renderer::GetReversedDepthProjectionTransform(),
+		Tr2Renderer::GetProjectionTransform(),
 		m_viewLast,
 		m_projectionLast,
 		lightView );
@@ -2464,12 +2462,6 @@ void EveSpaceScene::RenderShadowMapForSpotLight(
 
 	if( m_shadowBatches[0]->GetBatchCount() )
 	{
-		if( !renderContext.m_esm.IsDepthTestInverted() )
-		{
-			renderContext.m_esm.SetInvertedDepthTest( true );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
-		}
-
 		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 		renderContext.RenderBatches( m_shadowBatches[0].get(), BlueSharedString( "DynamicLightShadow" ) );
 	}
@@ -2750,7 +2742,7 @@ std::pair<Tr2GpuResourcePool::Texture, Tr2GpuResourcePool::Texture> EveSpaceScen
 	Tr2GpuResourcePool::Texture froxelFog;
 	if( m_volumetricsRenderer )
 	{
-		froxelFog = m_volumetricsRenderer->RenderFogIntoReflectionMap( renderContext, gpuResourcePool, depthMap.GetWidth(), depthMap.GetHeight(), m_sunData.DirWorld, m_currentSunColor, m_updateContext.GetOrigin(), Tr2Renderer::GetViewTransform(), Tr2Renderer::GetReversedDepthProjectionTransform(), lightView );
+		froxelFog = m_volumetricsRenderer->RenderFogIntoReflectionMap( renderContext, gpuResourcePool, depthMap.GetWidth(), depthMap.GetHeight(), m_sunData.DirWorld, m_currentSunColor, m_updateContext.GetOrigin(), Tr2Renderer::GetViewTransform(), Tr2Renderer::GetProjectionTransform(), lightView );
 	}
 	else
 	{
@@ -3004,7 +2996,7 @@ void EveSpaceScene::PopulatePerFrameVSData( PerFrameVSData& data, Tr2RenderConte
 {
 	// column_major for shaders
 	data.ViewMat = Transpose( Tr2Renderer::GetViewTransform() );
-	Matrix proj = Tr2Renderer::GetReversedDepthProjectionTransform();
+	Matrix proj = Tr2Renderer::GetProjectionTransform();
 	data.ProjectionMat = Transpose( proj );
 	Matrix viewProject( Tr2Renderer::GetViewTransform() * proj );
 	data.ViewProjectionMat = Transpose( viewProject );
@@ -3125,7 +3117,7 @@ void EveSpaceScene::PopulatePerFramePSData( PerFramePSData& data, Tr2ShadowMap* 
 	data.ShadowLightness = 0;
 	data.DepthMapSampleCount = 1.0f; //legacy
 
-	Matrix projection = Tr2Renderer::GetReversedDepthProjectionTransform();
+	Matrix projection = Tr2Renderer::GetProjectionTransform();
 	data.ProjectionToView.x = projection._43;
 	data.ProjectionToView.y = projection._33;
 
@@ -3162,7 +3154,7 @@ void EveSpaceScene::PopulatePerFramePSData( PerFramePSData& data, Tr2ShadowMap* 
 	}
 
 	// m_perFrameVS.ProjectionMat is already transposed
-	data.ProjectionInverseMat = Inverse( Transpose( Tr2Renderer::GetReversedDepthProjectionTransform() ) );
+	data.ProjectionInverseMat = Inverse( Transpose( Tr2Renderer::GetProjectionTransform() ) );
 	data.Debug = m_perFrameDebug;
 
 	data.VolumetricSlices[0] = 1000;
@@ -3627,9 +3619,6 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 	if( m_pickBuffer.IsValid() && m_pickDepthBuffer.IsValid() )
 	{
 		{
-			renderContext.m_esm.SetInvertedDepthTest( true );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
-
 			renderContext.m_esm.BeginManagedRendering();
 			ON_BLOCK_EXIT( [&] { renderContext.m_esm.EndManagedRendering(); } );
 
@@ -4009,9 +3998,6 @@ void EveSpaceScene::RenderDebugInfo( Tr2RenderContext& renderContext )
 	if( m_debugRenderer )
 	{
 		m_debugRenderer->BeginRender();
-		auto bkProjection = Tr2Renderer::GetProjectionRawTransform();
-		Tr2Renderer::SetProjectionTransform( Tr2Renderer::GetReversedDepthProjectionTransform() );
-		ON_BLOCK_EXIT( [&] { Tr2Renderer::SetProjectionTransform( bkProjection ); } );
 
 		for( auto it = m_objects.begin(); it != m_objects.end(); ++it )
 		{
@@ -4172,7 +4158,8 @@ void EveSpaceScene::ProcessOutdatedRTAnimations( const Tr2LightManager::View* li
 		float bottom = bottomMinusTop + top; //	= b / zn
 
 		// Make a projection matrix that fills
-		auto sunProjection = PerspectiveOffCenterMatrix( left, right, bottom, top, MIN_SHADOW_SPLIT, MAX_SHADOW_SPLIT );
+		// near and far swapped: reversed depth
+		auto sunProjection = PerspectiveOffCenterMatrix( left, right, bottom, top, MAX_SHADOW_SPLIT, MIN_SHADOW_SPLIT );
 
 		// we can apply the inverse of the view and projection matrices on the corner points of the unit cube to get the frustum corners in world space
 		Matrix invViewProj = Inverse( sunProjection ) * Tr2Renderer::GetInverseViewTransform();
