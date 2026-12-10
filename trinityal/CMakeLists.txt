@@ -173,8 +173,6 @@ set(_SOURCES
     dx12/util/FreeList.h
     dx12/util/GlobalDescriptorHeapAllocatorDx12.cpp
     dx12/util/GlobalDescriptorHeapAllocatorDx12.h
-    dx12/util/GpuCrashTracker.cpp
-    dx12/util/GpuCrashTracker.h
     dx12/util/GpuMarkerBuffer.cpp
     dx12/util/GpuMarkerBuffer.h
     dx12/util/PsoDescription.cpp
@@ -404,8 +402,6 @@ if(WIN32)
 
     if (BUILD_DX11 OR BUILD_DX12)
         if (BUILD_FOR_PYTHON_2)
-            find_package(NvidiaAftermath REQUIRED)
-            add_library(NVIDIA::Aftermath ALIAS Nvidia::Aftermath)
             find_package(NvidiaStreamline REQUIRED)
             find_package(NvidiaDlssPlugin REQUIRED)
             add_library(NVIDIA::Streamline::dlss-sr ALIAS NVIDIA::dlss_sl_plugin )
@@ -416,7 +412,6 @@ if(WIN32)
             find_package(FidelityFX_FSR REQUIRED)
             add_library(AMD::FidelityFX::fsr ALIAS AMD::FidelityFX_FSR)
         else()
-            find_package(nvidia-aftermath CONFIG REQUIRED)
             find_package(nvidia-streamline CONFIG REQUIRED)
             find_package(nvidia-streamline-dlss-sr CONFIG REQUIRED)
             find_package(nvidia-streamline-dlss-fg CONFIG REQUIRED)
@@ -433,7 +428,6 @@ if(WIN32)
         target_link_libraries(TrinityAL_dx11 PUBLIC d3d11 
                                                     dxgi
                                                     dxguid
-                                                    NVIDIA::Aftermath  
                                                     NVIDIA::Streamline 
                                                     NVIDIA::Streamline::dlss-sr
                                                     NVIDIA::Streamline::dlss-fg
@@ -462,7 +456,6 @@ if(WIN32)
         target_link_libraries(TrinityAL_dx12 PUBLIC d3d12 
                                                     dxgi 
                                                     dxguid 
-                                                    NVIDIA::Aftermath  
                                                     NVIDIA::Streamline 
                                                     NVIDIA::Streamline::dlss-sr
                                                     NVIDIA::Streamline::dlss-fg
