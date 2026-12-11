@@ -7,6 +7,8 @@
 
 #include <vector>
 
+#include <d3d11_1.h>
+
 #include "../Tr2RenderContextEnum.h"
 #include "../Tr2DrawUPHelper.h"
 #include "../include/Tr2ConstantBufferAL.h"
@@ -252,6 +254,10 @@ private:
 
 public:
 	CComPtr<ID3D11DeviceContext> m_context;
+
+protected:
+	// Opens and closes GPU marker regions on m_context. Null unless /gpuMarkers=1 is set and a device exists.
+	CComPtr<ID3DUserDefinedAnnotation> m_annotation;
 
 private:
 	// Current vertex layout (for creating vertex layout)

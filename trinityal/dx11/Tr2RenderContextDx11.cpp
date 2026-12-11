@@ -825,6 +825,7 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	m_secondaryDefaultBackBuffer = Tr2TextureAL();
 	m_context.Attach( &Tr2RenderContextImpl::s_nullContext );
+	m_annotation = nullptr;
 
 	m_boundDepthStencil = Tr2TextureAL();
 
@@ -2192,12 +2193,20 @@ void Tr2RenderContextAL::AddGpuMarker( const char* )
 {
 }
 
-void Tr2RenderContextAL::PushGpuMarker( const char* )
+void Tr2RenderContextAL::PushGpuMarker( const char* marker )
 {
+	if( m_annotation )
+	{
+		m_annotation->BeginEvent( CA2W( marker, CP_UTF8 ) );
+	}
 }
 
 void Tr2RenderContextAL::PopGpuMarker()
 {
+	if( m_annotation )
+	{
+		m_annotation->EndEvent();
+	}
 }
 
 // --------------------------------------------------------------------------------------
