@@ -18,10 +18,6 @@
 #include "Tr2TextureALDx11.h"
 #include "Tr2ConstantBufferALDx11.h"
 
-#include <d3d11_1.h>
-
-extern bool g_requestDebugMarkers;
-
 
 CCP_STATS_DECLARE( primitiveCount, "Trinity/AL/primitiveCount", true, CST_COUNTER_HIGH, "Primitive count in DrawPrimitive calls." );
 CCP_STATS_DECLARE( vertexCount, "Trinity/AL/vertexCount", true, CST_COUNTER_HIGH, "Vertex count in DrawPrimitive calls." );
@@ -829,6 +825,7 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	m_secondaryDefaultBackBuffer = Tr2TextureAL();
 	m_context.Attach( &Tr2RenderContextImpl::s_nullContext );
+	m_annotation = nullptr;
 
 	m_boundDepthStencil = Tr2TextureAL();
 
@@ -2196,50 +2193,20 @@ void Tr2RenderContextAL::AddGpuMarker( const char* )
 {
 }
 
-namespace
-{
-// Returns null for the null context placeholder, whose QueryInterface always fails.
-CComPtr<ID3DUserDefinedAnnotation> QueryUserDefinedAnnotation( ID3D11DeviceContext* context )
-{
-	CComPtr<ID3DUserDefinedAnnotation> annotation;
-	context->QueryInterface( __uuidof( ID3DUserDefinedAnnotation ), reinterpret_cast<void**>( &annotation ) );
-	return annotation;
-}
-}
-
 void Tr2RenderContextAL::PushGpuMarker( const char* marker )
 {
-	if( !g_requestDebugMarkers )
+	if( m_annotation )
 	{
-		return;
+		m_annotation->BeginEvent( CA2W( marker, CP_UTF8 ) );
 	}
-	auto annotation = QueryUserDefinedAnnotation( m_context );
-	if( !annotation )
-	{
-		return;
-	}
-	int length = MultiByteToWideChar( CP_UTF8, 0, marker, -1, nullptr, 0 );
-	if( length <= 0 )
-	{
-		return;
-	}
-	std::wstring wideMarker( size_t( length ), L'\0' );
-	MultiByteToWideChar( CP_UTF8, 0, marker, -1, wideMarker.data(), length );
-	annotation->BeginEvent( wideMarker.c_str() );
 }
 
 void Tr2RenderContextAL::PopGpuMarker()
 {
-	if( !g_requestDebugMarkers )
+	if( m_annotation )
 	{
-		return;
+		m_annotation->EndEvent();
 	}
-	auto annotation = QueryUserDefinedAnnotation( m_context );
-	if( !annotation )
-	{
-		return;
-	}
-	annotation->EndEvent();
 }
 
 // --------------------------------------------------------------------------------------
