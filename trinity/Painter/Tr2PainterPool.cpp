@@ -18,7 +18,7 @@ CCP_STATS_DECLARE( painterUpdateTime, "Trinity/Painter/UpdateTime", true, CST_TI
 CCP_STATS_DECLARE( painterSegments, "Trinity/Painter/Segments", true, CST_COUNTER_LOW, "Stroke segments going into bricks per frame, new or painted again" );
 CCP_STATS_DECLARE( painterSplatBricks, "Trinity/Painter/SplatBricks", true, CST_COUNTER_LOW, "Bricks the Splat pass painted per frame" );
 CCP_STATS_DECLARE( painterBytesUploaded, "Trinity/Painter/BytesUploaded", true, CST_COUNTER_HIGH, "Bytes sent to the GPU per frame: buffer updates and the Splat input" );
-CCP_STATS_DECLARE( painterDroppedPainterBricks, "Trinity/Painter/DroppedPainterBricks", true, CST_COUNTER_LOW, "Stain bricks taken per frame from painters seen less than one that needed room" );
+CCP_STATS_DECLARE( painterDroppedPainterBricks, "Trinity/Painter/DroppedPainterBricks", true, CST_COUNTER_LOW, "Stain bricks taken per frame from painters smaller on screen than one that needed room" );
 CCP_STATS_DECLARE( painterPaletteEvictions, "Trinity/Painter/PaletteEvictions", true, CST_COUNTER_LOW, "Stains lost per frame from bricks whose palette was full" );
 // What the pool holds, at the end of each update
 CCP_STATS_DECLARE( painterPainters, "Trinity/Painter/Painters", false, CST_COUNTER_LOW, "Tr2Painters" );
@@ -179,20 +179,23 @@ void Tr2PainterPool::ResetAll()
 	m_hits.clear();
 }
 
-BlueStdResult Tr2PainterPool::SetCapacities( uint32_t units, uint32_t tableWords, uint32_t impactWords )
+bool Tr2PainterPool::SetCapacities( uint32_t units, uint32_t tableWords, uint32_t impactWords )
 {
 	if( units == 0 )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Unit capacity must be at least 1" );
+		CCP_LOGERR( "Tr2PainterPool::SetCapacities: unit capacity must be at least 1" );
+		return false;
 	}
 	uint64_t words = POOL_HEADER_WORDS + uint64_t( units ) * UNIT_WORDS + uint64_t( tableWords ) + uint64_t( impactWords );
 	if( words > MAX_BUFFER_WORDS )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Capacities need more than 2^27 words of buffer; lower them" );
+		CCP_LOGERR( "Tr2PainterPool::SetCapacities: capacities need more than 2^27 words of buffer; lower them" );
+		return false;
 	}
 	if( m_freeUnits.size() != m_unitCapacity || m_tableUsed != 0 )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "Capacities can only change while no painter holds a table; clear the painters first" );
+		CCP_LOGERR( "Tr2PainterPool::SetCapacities: capacities can only change while no painter holds a table; clear the painters first" );
+		return false;
 	}
 	m_unitCapacity = units;
 	m_tableCapacity = tableWords;
@@ -201,19 +204,21 @@ BlueStdResult Tr2PainterPool::SetCapacities( uint32_t units, uint32_t tableWords
 	ResetAll();
 	// Recreated at the new size on the next update
 	DropBuffers();
-	return BlueStdResult();
+	return true;
 }
 
-BlueStdResult Tr2PainterPool::SetStainTimes( float maxStainTime, float fadeTime )
+bool Tr2PainterPool::SetStainTimes( float maxStainTime, float fadeTime )
 {
 	if( !( maxStainTime > 0.0f ) || !std::isfinite( maxStainTime ) || !( fadeTime >= 0.0f ) || !std::isfinite( fadeTime ) )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "maxStainTime must be above 0, and fadeTime 0 or above" );
+		CCP_LOGERR( "Tr2PainterPool::SetStainTimes: maxStainTime must be above 0, and fadeTime 0 or above" );
+		return false;
 	}
 	// The bricks hold expiries on the clock, which a new step would move
 	if( maxStainTime != m_maxStainTime && m_freeUnits.size() != m_unitCapacity )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "maxStainTime can only change while no painter holds bricks; clear the painters first" );
+		CCP_LOGERR( "Tr2PainterPool::SetStainTimes: maxStainTime can only change while no painter holds bricks; clear the painters first" );
+		return false;
 	}
 	if( maxStainTime != m_maxStainTime )
 	{
@@ -238,7 +243,7 @@ BlueStdResult Tr2PainterPool::SetStainTimes( float maxStainTime, float fadeTime 
 	}
 	m_maxStainTime = maxStainTime;
 	m_stainFadeTime = fadeTime;
-	return BlueStdResult();
+	return true;
 }
 
 float Tr2PainterPool::GetMaxStainTime() const
@@ -251,15 +256,16 @@ float Tr2PainterPool::GetStainFadeTime() const
 	return m_stainFadeTime;
 }
 
-BlueStdResult Tr2PainterPool::SetTexelPixels( float texelPixels )
+bool Tr2PainterPool::SetTexelPixels( float texelPixels )
 {
 	if( !( texelPixels > 0.0f ) || !std::isfinite( texelPixels ) )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "texelPixels must be above 0 and finite" );
+		CCP_LOGERR( "Tr2PainterPool::SetTexelPixels: texelPixels must be above 0 and finite" );
+		return false;
 	}
 	// Painters take it at the next update
 	m_texelPixels = texelPixels;
-	return BlueStdResult();
+	return true;
 }
 
 float Tr2PainterPool::GetTexelPixels() const
@@ -272,28 +278,28 @@ float Tr2PainterPool::GetFadeOutPixels() const
 	return m_fadeOutPixels;
 }
 
+void Tr2PainterPool::RankPainters()
+{
+	// Shown or hidden alike, as the fade-out counts hidden painters a view sees; painting and dropping skip hidden ones
+	std::stable_sort( m_painters.begin(), m_painters.end(), []( const Tr2Painter* a, const Tr2Painter* b ) { return a->m_reportedPixelDiameter > b->m_reportedPixelDiameter; } );
+}
+
 void Tr2PainterPool::UpdateFadeOut()
 {
 	// The painters with paint whose owners a view sees, biggest on screen first: the first one that takes the units they
 	// want past 3/4 of the pool fades out, and every one no bigger than it
-	std::vector<const Tr2Painter*> seen;
+	m_fadeOutPixels = 0.0f;
+	uint64_t units = 0;
 	for( auto painter : m_painters )
 	{
 		if( painter->m_reportedPixelDiameter > 0.0f && painter->HasPaint() )
 		{
-			seen.push_back( painter );
-		}
-	}
-	std::sort( seen.begin(), seen.end(), []( const Tr2Painter* a, const Tr2Painter* b ) { return a->m_reportedPixelDiameter > b->m_reportedPixelDiameter; } );
-	m_fadeOutPixels = 0.0f;
-	uint64_t units = 0;
-	for( auto painter : seen )
-	{
-		units += painter->GetUnitsWanted();
-		if( units * 4 > uint64_t( m_unitCapacity ) * 3 )
-		{
-			m_fadeOutPixels = painter->m_reportedPixelDiameter;
-			break;
+			units += painter->GetUnitsWanted();
+			if( units * 4 > uint64_t( m_unitCapacity ) * 3 )
+			{
+				m_fadeOutPixels = painter->m_reportedPixelDiameter;
+				break;
+			}
 		}
 	}
 }
@@ -346,7 +352,6 @@ std::map<std::string, uint64_t> Tr2PainterPool::GetStats() const
 		{ "painters", m_painters.size() },
 		{ "strokes", strokes },
 		{ "strokesWaiting", strokesWaiting },
-		{ "droppedBricks", m_droppedBricks },
 		{ "segmentsQueued", m_segments.size() },
 		{ "segmentsTotal", m_segmentsTotal },
 		{ "jobsTotal", m_jobsTotal },
@@ -601,12 +606,6 @@ void Tr2PainterPool::PlaceSlot( uint32_t slot, Tr2Painter* painter, const uint32
 	SetEntry( page, local, slot );
 }
 
-void Tr2PainterPool::ReturnSlot( uint32_t slot )
-{
-	++m_droppedBricks;
-	ReleaseSlot( slot );
-}
-
 void Tr2PainterPool::ReleaseSlot( uint32_t slot )
 {
 	UnlinkSlot( slot );
@@ -625,72 +624,33 @@ void Tr2PainterPool::DropSlot( uint32_t slot )
 	painter->DropBrick( brick );
 }
 
-bool Tr2PainterPool::IsSeenLess( const Tr2Painter* a, const Tr2Painter* b )
+bool Tr2PainterPool::Reserve( const Tr2Painter* painter, uint32_t count )
 {
-	if( a->IsShown() != b->IsShown() )
+	while( !HasFreeUnits( count ) )
 	{
-		return !a->IsShown();
-	}
-	if( !a->IsShown() )
-	{
-		return a->GetLastShown() < b->GetLastShown();
-	}
-	// 0 until a report measures: counts as nearest
-	return a->m_reportedMetresPerPixel > b->m_reportedMetresPerPixel;
-}
-
-bool Tr2PainterPool::IsClearlySeenLess( const Tr2Painter* a, const Tr2Painter* b )
-{
-	// Between shown painters, by a margin of distance, so painters about as far away don't take each other's bricks in
-	// turn
-	if( a->IsShown() && b->IsShown() )
-	{
-		return a->m_reportedMetresPerPixel > 1.5f * b->m_reportedMetresPerPixel;
-	}
-	return IsSeenLess( a, b );
-}
-
-bool Tr2PainterPool::CanDrop( const Tr2Painter* painter ) const
-{
-	return painter->HoldsBricks();
-}
-
-bool Tr2PainterPool::DropPainterBelow( const Tr2Painter* painter )
-{
-	TRINITY_STATS_ZONE( __FUNCTION__ );
-	// The painters, not the nodes: a drop frees all of a painter's bricks, so this runs about once per painter dropped
-	Tr2Painter* least = nullptr;
-	for( auto other : m_painters )
-	{
-		if( CanDrop( other ) && IsClearlySeenLess( other, painter ) && ( !least || IsSeenLess( other, least ) ) )
+		TRINITY_STATS_ZONE( "Tr2PainterPool::Reserve drop" );
+		// The painters, not the nodes: a drop frees all of a painter's bricks, so this runs about once per painter dropped.
+		// Lowest ranked first, by a margin of size, so painters about as big on screen don't take each other's bricks in turn.
+		Tr2Painter* least = nullptr;
+		for( auto it = m_painters.rbegin(); it != m_painters.rend() && !least; ++it )
 		{
-			least = other;
+			if( *it != painter && ( *it )->HoldsBricks() && painter->m_reportedPixelDiameter > 1.5f * ( *it )->m_reportedPixelDiameter )
+			{
+				least = *it;
+			}
 		}
+		if( !least )
+		{
+			return false;
+		}
+		auto used = m_slotsUsed;
+		// Its strokes wait for room to go into new bricks
+		least->DropBricks();
+		++m_droppedPainters;
+		m_droppedPainterBricks += used - m_slotsUsed;
+		CCP_STATS_ADD( painterDroppedPainterBricks, used - m_slotsUsed );
 	}
-	if( !least )
-	{
-		return false;
-	}
-	auto used = m_slotsUsed;
-	// Its strokes wait for room to go into new bricks
-	least->DropBricks();
-	++m_droppedPainters;
-	m_droppedPainterBricks += used - m_slotsUsed;
-	CCP_STATS_ADD( painterDroppedPainterBricks, used - m_slotsUsed );
 	return true;
-}
-
-bool Tr2PainterPool::IsShortFor( const Tr2Painter* painter ) const
-{
-	return m_shortPainter && !IsSeenLess( m_shortPainter, painter );
-}
-
-void Tr2PainterPool::NoteShort( const Tr2Painter* painter )
-{
-	if( !m_shortPainter || IsSeenLess( m_shortPainter, painter ) )
-	{
-		m_shortPainter = painter;
-	}
 }
 
 uint32_t Tr2PainterPool::ToStrokeStep( double expiry ) const
@@ -874,15 +834,23 @@ uint32_t Tr2PainterPool::AddSegment( const Vector3& p0, const Vector3& p1, float
 void Tr2PainterPool::PaintStrokes()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	// Hidden painters' strokes wait until they are shown
+	// Hidden painters' strokes wait until they are shown. Biggest on screen first: once one finds no room, the strokes of
+	// the painters after it wait too, so they don't take the free units it waits for.
 	uint32_t budget = STROKES_PER_FRAME;
-	m_shortPainter = nullptr;
+	bool shortOfRoom = false;
 	for( auto painter : m_painters )
 	{
-		if( painter->IsShown() )
+		if( !painter->IsShown() )
 		{
-			budget -= painter->PaintStrokes( budget );
+			continue;
 		}
+		if( shortOfRoom )
+		{
+			painter->WaitForRoom();
+			continue;
+		}
+		budget -= painter->PaintStrokes( budget );
+		shortOfRoom = painter->m_shortOfRoom;
 	}
 }
 
@@ -1071,6 +1039,13 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 	// Before the painters take tables
 	ReleaseRetiredTables();
 	RetireExpiredStain( now );
+	// The views since the last update, which the ranking and the fade-out follow
+	for( auto painter : m_painters )
+	{
+		painter->TakeViews();
+	}
+	// Before the painters' BeginFrame: the fade-out counts the paint and the units wanted as the last frame left them
+	RankPainters();
 	UpdateFadeOut();
 	for( auto painter : m_painters )
 	{

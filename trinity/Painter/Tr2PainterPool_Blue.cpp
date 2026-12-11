@@ -20,25 +20,25 @@ const Be::ClassInfo* Tr2PainterPool::ExposeToBlue()
 		MAP_METHOD_AND_WRAP(
 			"SetCapacities",
 			SetCapacities,
-			"Sets the capacities. Raises RuntimeError while any painter holds a table, and ValueError when the buffer would need more than 2^27 words.\n"
+			"Sets the capacities. Returns False, and logs an error, while any painter holds a table, for 0 units, or when the buffer would need more than 2^27 words; True once set.\n"
 			":param units: units of 66 words (264 B), each a stain brick slot or a node of the painters' trees, taken from one pool: a brick's slot holds a palette of 3 stains, and per texel a 2-bit index into it and a 2-bit distance to its edge; a node is a page that holds 4^3 bricks, or a node above them in painters too large for one top-level table (default 61440)\n"
-			":param tableWords: words for every painter's header (10 words) and top-level table of at most 512 entries (default 262144)\n"
+			":param tableWords: words for every painter's header (10 words), its top-level table of at most 512 entries, and an entry of 13 words for each mesh that samples it (default 262144)\n"
 			":param impactWords: words for the impacts drawn a frame across all painters, 12 words each, and for each drawing painter its cell grid of 516 words and the grid's index list, a word per cell an impact reaches (default 131072)" )
 		MAP_METHOD_AND_WRAP(
 			"SetStainTimes",
 			SetStainTimes,
-			"Sets how long stains last at most and how long they fade out for. Stains are stored on a clock of 120 steps of maxStainTime / 120, so stain times are counted in whole steps. Raises RuntimeError when maxStainTime changes while any painter holds bricks.\n"
+			"Sets how long stains last at most and how long they fade out for. Stains are stored on a clock of 256 steps of maxStainTime / 120 each and last at most 120 of them, so stain times are counted in whole steps. Returns False, and logs an error, unless maxStainTime is above 0 and fadeTime 0 or above, both finite, or when maxStainTime changes while any painter holds bricks; True once set.\n"
 			":param maxStainTime: the longest a stain lasts, in seconds (default 600)\n"
 			":param fadeTime: seconds a stain fades out over before it expires (default 30); 0 for none" )
 		MAP_METHOD_AND_WRAP(
 			"SetTexelPixels",
 			SetTexelPixels,
-			"Sets texelPixels: how many pixels a stain texel may span where a painter's owner is nearest the camera. Painters move to the level it asks for at their next update. Raises ValueError unless it is above 0 and finite.\n"
+			"Sets texelPixels: how many pixels a stain texel may span where a painter's owner is nearest the camera. Painters move to the level it asks for at their next update. Returns False, and logs an error, unless it is above 0 and finite; True once set.\n"
 			":param texelPixels: pixels a stain texel may span (default 1)" )
 		MAP_METHOD_AND_WRAP(
 			"GetStats",
 			GetStats,
-			"Returns a dict of used and capacity counts (unitsCapacity and unitsUsed, of which stainBricksUsed and nodesUsed; tableWords and impactWords), dropped-painter counts (painters whose bricks went to a painter seen more) and the bricks they held, dropped-brick counts, strokes kept, waiting to go into the bricks, and waiting for room, fadeOutPixels rounded down, impacts drawn last frame, the buffer size in bytes (0 while it doesn't exist), segments queued for the next Splat, and running totals: segments, jobs (bricks the Splat pass painted), bytes uploaded (bytesUploadedTotal), palette merges (a stain sharing the entry of its type in a brick whose palette is full) and palette evictions (a brick's soonest-expiring stain lost to a new type, as its palette is full), frames, and CPU time in microseconds of paint calls and of the per-frame update. The same times and counts, per frame, and what the pool holds are also blue statistics under Trinity/Painter/" )
+			"Returns a dict of used and capacity counts (unitsCapacity and unitsUsed, of which stainBricksUsed and nodesUsed; tableWords and impactWords), dropped-painter counts (painters whose bricks went to a painter bigger on screen) and the bricks they held, strokes kept, waiting to go into the bricks, and waiting for room, fadeOutPixels rounded down, impacts drawn last frame, the buffer size in bytes (0 while it doesn't exist), segments queued for the next Splat, and running totals: segments, jobs (bricks the Splat pass painted), bytes uploaded (bytesUploadedTotal), palette merges (a stain sharing the entry of its type in a brick whose palette is full) and palette evictions (a brick's soonest-expiring stain lost to a new type, as its palette is full), frames, and CPU time in microseconds of paint calls and of the per-frame update. The same times and counts, per frame, and what the pool holds are also blue statistics under Trinity/Painter/" )
 	EXPOSURE_END()
 }
 

@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 #include "Tr2Painter.h"
 #include "Painter/Tr2PainterPool.h"
+#include "Eve/EveUpdateContext.h"
 #include "Eve/IEveSpaceObject2.h"
 #include "include/TriMath.h"
 #include "Utilities/BoundingBox.h"
@@ -82,6 +83,24 @@ float SegmentBoxDistance2( const Vector3& direction, const Vector3& boxMin, cons
 		least = std::min( least, PointBoxDistance2( direction, t, boxMin, boxMax ) );
 	}
 	return least;
+}
+
+// How much of the paint shows by the owner's size on screen: 0 up to the low detail threshold, or up to the pool's
+// fade-out size where that is larger, then rising to 1 over a quarter of the way from the low detail threshold to the
+// medium one, as EveSpaceObject2::UpdateShLighting fades the SH lighting in
+float GetFade( float pixelDiameter, float fadeOutPixels, float lowDetailThreshold, float mediumDetailThreshold )
+{
+	float fadeStart = std::max( lowDetailThreshold, fadeOutPixels );
+	if( !( pixelDiameter > fadeStart ) )
+	{
+		return 0.0f;
+	}
+	float fadeRange = ( mediumDetailThreshold - lowDetailThreshold ) * 0.25f;
+	if( !( fadeRange > 0.0f ) )
+	{
+		return 1.0f;
+	}
+	return std::min( ( pixelDiameter - fadeStart ) / fadeRange, 1.0f );
 }
 
 // Whether a box is finite and not inside out; a flat one counts
@@ -353,9 +372,10 @@ float Tr2Painter::GetLevelTexelSize() const
 // --------------------------------------------------------------------------------------
 // Owner
 
-void Tr2Painter::UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children )
+void Tr2Painter::UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children, bool alwaysShown )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
+	m_alwaysShown = alwaysShown;
 	// The paintable child meshes with opaque areas, as they are now
 	m_paintableMeshes.clear();
 	for( const auto& child : children )
@@ -364,7 +384,7 @@ void Tr2Painter::UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChil
 	}
 	// For the metresPerUnit left to the owner: its scale, its largest axis's. BeginFrame takes it on the pool's side, as
 	// making the grid frees bricks.
-	if( !( m_metresPerUnit > 0.0f ) )
+	if( m_metresPerUnit <= 0.0f )
 	{
 		Matrix m;
 		owner.GetLocalToWorldTransform( m );
@@ -391,6 +411,35 @@ void Tr2Painter::ReportVisibility( bool shown, float metresPerPixel, float pixel
 	}
 }
 
+float Tr2Painter::UpdateView( const EveUpdateContext& updateContext, const Vector4& sphere, float pixelDiameter )
+{
+	// Runs in parallel with other objects' views: only this painter's view fields are touched
+	float fade = GetFade( pixelDiameter, Tr2PainterPool::Get().GetFadeOutPixels(), updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
+	m_viewShown = m_viewShown || fade > 0.0f;
+	m_viewPixelDiameter = std::max( m_viewPixelDiameter, pixelDiameter );
+	// The metres a pixel spans at the sphere's nearest point. Measured faded out too, so a hidden painter's level follows
+	// the camera.
+	const auto& frustum = updateContext.GetFrustum();
+	if( frustum.m_halfWidthProjection > 0.0f )
+	{
+		float distance = std::max( Length( sphere.GetXYZ() - frustum.m_viewPos ) - sphere.w, frustum.m_zNear );
+		m_viewMetresPerPixel = std::min( m_viewMetresPerPixel, distance / frustum.m_halfWidthProjection );
+	}
+	return fade;
+}
+
+void Tr2Painter::TakeViews()
+{
+	if( m_alwaysShown )
+	{
+		return;
+	}
+	ReportVisibility( m_viewShown, m_viewMetresPerPixel < std::numeric_limits<float>::max() ? m_viewMetresPerPixel : 0.0f, m_viewPixelDiameter );
+	m_viewShown = false;
+	m_viewMetresPerPixel = std::numeric_limits<float>::max();
+	m_viewPixelDiameter = 0.0f;
+}
+
 bool Tr2Painter::IsShown() const
 {
 	return m_reportedShown;
@@ -399,11 +448,6 @@ bool Tr2Painter::IsShown() const
 uint32_t Tr2Painter::GetUnitsWanted() const
 {
 	return std::max( std::max( m_units, m_unitsForBricks ), m_grid.depth + 1 );
-}
-
-double Tr2Painter::GetLastShown() const
-{
-	return m_lastShown;
 }
 
 // --------------------------------------------------------------------------------------
@@ -538,15 +582,6 @@ uint32_t Tr2Painter::PaintStrokes( uint32_t budget )
 		return 0;
 	}
 	auto& pool = Tr2PainterPool::Get();
-	// No room for this painter when there was none for one seen as much or more
-	if( pool.IsShortFor( this ) )
-	{
-		if( GetStrokesWaiting() != 0 )
-		{
-			m_shortOfRoom = true;
-		}
-		return 0;
-	}
 	// A stroke lasts at most maxStainTime from now. It may have been kept under a longer maxStainTime, and the bricks hold
 	// expiries on a clock that only reaches that far ahead, so later expiries are clamped.
 	uint32_t latestStep = pool.ToStrokeStep( pool.GetPaintTime() + double( pool.GetMaxStainTime() ) );
@@ -563,14 +598,19 @@ uint32_t Tr2Painter::PaintStrokes( uint32_t budget )
 		// already reached just take its segment twice.
 		if( !PaintStroke( stroke ) )
 		{
-			m_shortOfRoom = true;
-			pool.NoteShort( this );
+			WaitForRoom();
 			break;
 		}
 		++m_strokesPainted;
 		++painted;
 	}
 	return painted;
+}
+
+void Tr2Painter::WaitForRoom()
+{
+	// Without a table the strokes wait for one, not for room
+	m_shortOfRoom = m_table != NO_SLOT && GetStrokesWaiting() != 0;
 }
 
 bool Tr2Painter::PaintStroke( const Stroke& stroke )
@@ -611,53 +651,30 @@ bool Tr2Painter::PaintBrick( const uint32_t brick[3], uint32_t type, uint32_t ex
 {
 	auto& pool = Tr2PainterPool::Get();
 	auto local = Grid::NodeIndex( brick, 0 );
-	auto page = FindPage( brick, false );
+	uint32_t missing = 0;
+	auto page = FindPage( brick, false, &missing );
 	if( page == NO_SLOT || pool.GetEntry( page, local ) == NO_SLOT )
 	{
-		// Units for a slot and the nodes missing on the way to its page: painters seen less than this one give theirs up,
-		// else the stroke waits
-		while( !pool.HasFreeUnits( 1 + MissingNodes( brick ) ) )
+		// Units for a slot and the nodes missing on the way to its page: painters smaller on screen than this one give
+		// theirs up, else the stroke waits
+		if( !pool.Reserve( this, 1 + missing ) )
 		{
-			if( !pool.DropPainterBelow( this ) )
-			{
-				return false;
-			}
+			return false;
 		}
-		auto slot = pool.TakeSlot( expiryStep );
-		page = FindPage( brick, true );
+		// Only other painters' bricks were dropped, so the nodes missing are as counted, and there are units for them
 		if( page == NO_SLOT )
 		{
-			pool.ReturnSlot( slot );
-			return true;
+			page = FindPage( brick, true );
+			CCP_ASSERT( page != NO_SLOT );
 		}
-		pool.PlaceSlot( slot, this, brick, page, local );
+		pool.PlaceSlot( pool.TakeSlot( expiryStep ), this, brick, page, local );
 		++m_units;
 	}
 	pool.PaintBrick( page, local, type, expiryStep, segment );
 	return true;
 }
 
-uint32_t Tr2Painter::MissingNodes( const uint32_t brick[3] ) const
-{
-	// As FindPage makes them: a missing node, and one on each level below it
-	auto& pool = Tr2PainterPool::Get();
-	auto node = m_top[m_grid.TopIndex( brick )];
-	if( node == NO_SLOT )
-	{
-		return m_grid.depth;
-	}
-	for( uint32_t level = m_grid.depth - 1; level > 0; --level )
-	{
-		node = pool.GetEntry( node, Grid::NodeIndex( brick, level ) );
-		if( node == NO_SLOT )
-		{
-			return level;
-		}
-	}
-	return 0;
-}
-
-uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make )
+uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make, uint32_t* missing )
 {
 	auto& pool = Tr2PainterPool::Get();
 	auto top = m_grid.TopIndex( brick );
@@ -666,6 +683,10 @@ uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make )
 	{
 		if( !make || !pool.HasFreeUnits( m_grid.depth ) )
 		{
+			if( missing )
+			{
+				*missing = m_grid.depth;
+			}
 			return NO_SLOT;
 		}
 		node = pool.AllocateNode();
@@ -683,6 +704,10 @@ uint32_t Tr2Painter::FindPage( const uint32_t brick[3], bool make )
 			// This level's node and one on each level below it
 			if( !make || !pool.HasFreeUnits( level ) )
 			{
+				if( missing )
+				{
+					*missing = level;
+				}
 				return NO_SLOT;
 			}
 			child = pool.AllocateNode();
@@ -820,7 +845,6 @@ void Tr2Painter::BeginFrame( double now )
 	}
 	if( IsShown() )
 	{
-		m_lastShown = now;
 		// Paint that had no room for a table takes one once there is room
 		if( m_table == NO_SLOT && m_grid.valid && HasPaint() )
 		{
@@ -883,7 +907,6 @@ void Tr2Painter::ShiftTimes( double shift )
 	{
 		segment.birth += shift;
 	}
-	m_lastShown += shift;
 }
 
 uint32_t Tr2Painter::GetStrokesWaiting() const

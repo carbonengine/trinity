@@ -726,25 +726,14 @@ protected:
 	/////////////////////////////////////////////////////////////////////////////////////
 	// Paint on the object's mesh, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
 	Tr2PainterPtr m_painter;
-	// A view has shown the painter's paint since the object last updated it
-	bool m_painterShown = false;
-	// The metres a pixel spans at the nearest point of the object in the views it was visible in since then, shown or
-	// not, the smallest of them; the float maximum for none. Views run one after another, so a plain float does.
-	float m_painterMetresPerPixel = std::numeric_limits<float>::max();
-	// The object's diameter on screen in pixels in the views it was visible in since then, the largest of them, shown or
-	// not; 0 for none. The painter pool sets its fade-out size from these.
-	float m_painterPixelDiameter = 0.0f;
 
 	/**
-	 * @brief Sets the paint's fade for the view whose visibility was just updated, from the object's size on screen and
-	 * the painter pool's fade-out size, and notes that size for the painter; where the view shows the paint, notes that
-	 * too, along with how many metres a pixel spans there.
-	 * @param meshSized Whether this view estimated the mesh's pixel diameter, rather than only the bounds with children.
+	 * @brief Sets the paint's fade for the view whose visibility was just updated, from the painter, which notes the
+	 * view: the bounds with children and their size on screen.
 	 */
-	void UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized );
+	void UpdatePainterVisibility( const EveUpdateContext& updateContext );
 	/**
-	 * @brief Gives the painter, if any, the object's transform, box and mesh, and what the views since the last call
-	 * saw of the paint, and puts its index in the per-object data. Before the children update, as they copy that data.
+	 * @brief Gives the painter, if any, the object's transform, box and mesh, and puts its index in the per-object data. Before the children update, as they copy that data.
 	 */
 	void UpdatePainter();
 

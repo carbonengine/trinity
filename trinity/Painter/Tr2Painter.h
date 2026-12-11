@@ -8,6 +8,7 @@
 #include <deque>
 
 BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
+class EveUpdateContext;
 
 /**
  * @brief Paint that brush strokes leave on its owner, written by the GPU. Set it as an EveSpaceObject2's or an
@@ -27,7 +28,7 @@ BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
  * - The stain is kept as a stroke until it expires, and painted into bricks of 8^3 texels over the painter's bounds,
  *   at texelSize whatever the bounds' size. The painter works out which bricks a stroke reaches; Tr2PainterPool
  *   gives them slots, and its Splat pass writes the texels. The bricks are a cache: a hidden painter frees its own, the pool
- *   may take a shown painter's for one clearly nearer, and the painter paints its strokes again once there is room.
+ *   may take a shown painter's for one clearly bigger on screen, and the painter paints its strokes again once there is room.
  *
  * Bricks are found through a tree: a top-level table over the bounds, then levels of nodes of 4^3 entries down to the
  * pages, which hold 4^3 bricks. Small bounds need only pages; larger ones get as many levels above them as keep the
@@ -60,8 +61,11 @@ public:
 	 * local bounding box.
 	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry, and
 	 * the bounds grow to hold their boxes.
+	 * @param alwaysShown False when the owner calls UpdateView for the views it is visible in, as an EveSpaceObject2 does,
+	 * and an EveEffectRoot2 with a bounding sphere: the painter then takes its visibility from them at each pool update,
+	 * hidden while none shows the paint. True when the owner can't measure its views: its paint stays shown.
 	 */
-	void UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children );
+	void UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children, bool alwaysShown );
 
 	/**
 	 * @brief Paints a segment in the owner's object space, stamped with the pool's paint time minus its age: keeps its
@@ -77,16 +81,26 @@ public:
 	 */
 	void Clear();
 	/**
-	 * @brief Reports whether the paint is shown, as an EveSpaceObject2 owner does every frame after UpdateOwner. While the last report says
+	 * @brief Reports whether the paint is shown, as the pool does from the views of an owner that reports them. While the last report says
 	 * hidden, the painter frees its table and bricks at the next pool update, strokes wait to go into the bricks, and
 	 * impacts aren't drawn. A painter nothing reports on counts as shown.
 	 * @param metresPerPixel The metres a pixel spans at the nearest point of the owner, in the views it is visible in,
 	 * shown or not, the smallest of them; 0 when no view measured, which keeps the last measure (level 0 until there is
 	 * one).
 	 * @param pixelDiameter The owner's diameter on screen in pixels, in the views it is visible in, the largest of them,
-	 * shown or not; 0 for none. The pool sets its fade-out size from these (Tr2PainterPool::GetFadeOutPixels).
+	 * shown or not; 0 for none. The pool sets its fade-out size from these (Tr2PainterPool::GetFadeOutPixels), and gives
+	 * room to the painters biggest on screen first.
 	 */
 	void ReportVisibility( bool shown, float metresPerPixel, float pixelDiameter );
+	/**
+	 * @brief Called by the owner for each view it is visible in, in parallel with other objects' views: notes the view
+	 * for the pool's next update, and returns the paint's fade there (PerObjectPS.PainterFade). The fade is 0 up to the
+	 * low detail threshold, or up to the pool's fade-out size where that is larger, then rises to 1 over a quarter of the
+	 * way from the low detail threshold to the medium one, as the owner fades its SH lighting in.
+	 * @param sphere The owner's bounding sphere with children, in world space.
+	 * @param pixelDiameter The sphere's diameter on screen in this view, in pixels.
+	 */
+	float UpdateView( const EveUpdateContext& updateContext, const Vector4& sphere, float pixelDiameter );
 
 	/**
 	 * @brief Where this painter's header starts in the PainterData buffer; 0 while there is nothing to sample.
@@ -168,10 +182,15 @@ private:
 	// Called by Tr2PainterPool
 
 	/**
+	 * @brief Reports what the owner's views noted since the last pool update (ReportVisibility), and starts noting
+	 * them again; nothing for an owner that doesn't report its views.
+	 */
+	void TakeViews();
+	/**
 	 * @brief Takes the owner's bounds and scale where they are left to it, gives the paintable child meshes their
 	 * entries, paints the segments waiting for the bounds once they are known, and forgets expired strokes and ended
-	 * impacts. Frees the table and the bricks while hidden or without paint; while shown, moves to the level the last
-	 * report asks for and takes a table for paint without one.
+	 * impacts. Frees the table and the bricks while hidden or without paint, moves to the level the last report asks for, hidden
+	 * or not, and while shown takes a table for paint without one.
 	 */
 	void BeginFrame( double now );
 	bool IsShown() const;
@@ -185,16 +204,15 @@ private:
 		return m_topUsed != 0;
 	}
 	/**
-	 * @brief The time of the last frame the painter was shown.
-	 */
-	double GetLastShown() const;
-	/**
 	 * @brief Paints strokes that aren't in the bricks yet, in the order they were painted; none without a table. Stops at
-	 * a stroke that finds no room, and paints none while the pool found none this frame for a painter seen as much or
-	 * more: the strokes wait.
+	 * a stroke that finds no room: the strokes wait.
 	 * @return How many it painted, at most budget.
 	 */
 	uint32_t PaintStrokes( uint32_t budget );
+	/**
+	 * @brief Marks the painter short of room this frame if it holds a table and has strokes waiting.
+	 */
+	void WaitForRoom();
 	/**
 	 * @brief Appends the impacts to draw this frame to the frame's words (Tr2PainterImpacts::Pack), and uploads where
 	 * they start in the header if that changed. None while hidden.
@@ -294,21 +312,19 @@ private:
 	 */
 	bool ReachesBounds( const Vector3& p0, const Vector3& p1, float reach ) const;
 	/**
-	 * @return False when a brick it reaches found no room: too few free units for a slot and nodes, nor a painter seen
-	 * less to take them from. The bricks before it have its segment.
+	 * @return False when a brick it reaches found no room: too few free units for a slot and nodes, nor a painter clearly
+	 * smaller on screen to take them from. The bricks before it have its segment.
 	 */
 	bool PaintStroke( const Stroke& stroke );
 	bool PaintBrick( const uint32_t brick[3], uint32_t type, uint32_t expiryStep, uint32_t segment );
 	/**
-	 * @brief The nodes FindPage would make on the way to a brick's page.
-	 */
-	uint32_t MissingNodes( const uint32_t brick[3] ) const;
-	/**
 	 * @brief The page that holds a brick, down the tree from the top-level table.
 	 * @param make Take the nodes missing on the way. They are taken all at once, so none is left empty.
+	 * @param missing Set, when it returns NO_SLOT, to the nodes missing on the way: a missing node and one on each level
+	 * below it.
 	 * @return NO_SLOT when a node is missing and isn't made, or there aren't enough free to make them.
 	 */
-	uint32_t FindPage( const uint32_t brick[3], bool make );
+	uint32_t FindPage( const uint32_t brick[3], bool make, uint32_t* missing = nullptr );
 	/**
 	 * @brief Frees a node of a level, the nodes below it and their bricks' slots, leaving the entry above to the caller.
 	 */
@@ -398,7 +414,13 @@ private:
 	float m_reportedMetresPerPixel = 0.0f;
 	// As the last report gave it; 0 for not visible
 	float m_reportedPixelDiameter = 0.0f;
-	double m_lastShown = 0.0;
+	// What the owner's views noted since the last pool update, as ReportVisibility takes it: whether any shows the
+	// paint, the smallest metres per pixel (the float maximum for none) and the largest diameter. An owner's views run
+	// one after another, so plain fields do while the painter has one owner.
+	bool m_alwaysShown = true;
+	bool m_viewShown = false;
+	float m_viewMetresPerPixel = std::numeric_limits<float>::max();
+	float m_viewPixelDiameter = 0.0f;
 };
 
 TYPEDEF_BLUECLASS( Tr2Painter );

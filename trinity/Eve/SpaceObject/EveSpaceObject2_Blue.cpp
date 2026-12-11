@@ -328,7 +328,7 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_PROPERTY( "audioGeometry", GetAudioGeometry, SetAudioGeometry, "Audio geometry interface for Wwise Spatial Audio occlusion and diffraction processing." )
 
 		MAP_ATTRIBUTE( "impactOverlay", m_impactOverlay, "object for rendering damage/impact fx on this space object.", Be::READWRITE | Be::PERSIST )
-		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object's mesh, in its object space; None for no paint. The object updates it every frame and puts its index in PerObjectPS.PainterIndex, which its children inherit, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READWRITE | Be::PERSIST )
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object's mesh, in its object space; None for no paint. The object updates it every frame and puts its index in PerObjectPS.PainterIndex, which its children inherit, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh). A painter has one owner: don't set the same painter on another object or effect, as their views would update it at the same time", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "decals", m_decals, "list of all decals on this space object.", Be::READ | Be::PERSIST )
 
 		MAP_ATTRIBUTE(

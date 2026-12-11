@@ -306,10 +306,10 @@ struct Segment
  *
  * Tr2Painter::PaintSegment paints segments in a painter's object space. Painters keep what was painted on the CPU, as
  * segments: the strokes (each segment's stain, until it expires) and the impacts (until they end). Every frame the pool uploads the impacts of the painters that are shown, which shaders draw
- * exactly, and paints shown painters' new strokes into the bricks: the CPU gives each brick a slot, and a compute pass
+ * exactly, and paints shown painters' new strokes into the bricks, biggest on screen first: the CPU gives each brick a slot, and a compute pass
  * (Painter.fx, Splat) writes the texels. So the bricks are a cache of the strokes. A hidden painter frees its table
  * and bricks, and its strokes wait until it is shown. When a painter needs units for a slot and nodes and too few are
- * free, the pool takes all the bricks of the shown painter furthest away, if at least 1.5 times as far; its strokes
+ * free, the pool takes all the bricks of the painter smallest on screen, if at least 1.5 times smaller; its strokes
  * wait to go into new bricks. When no painter below it holds bricks, the stroke waits. Owners keep the pool from
  * filling by fading out the paint of the painters smallest on screen (GetFadeOutPixels).
  *
@@ -357,22 +357,27 @@ public:
 	 * @brief Sets the capacities of the units (66 words each, a stain brick slot or a node), the table region (in words,
 	 * shared by every painter's header and top-level table) and the impact region (in words, shared by the frame's
 	 * impacts and their cell grids: 12 words an impact, and a grid of 516 words and its index list per painter drawing
-	 * any). Fails while any painter holds a table.
+	 * any).
+	 * @return False, after logging why, while any painter holds a table, for 0 units, or when the buffer would need more
+	 * than MAX_BUFFER_WORDS; the capacities are then unchanged.
 	 */
-	BlueStdResult SetCapacities( uint32_t units, uint32_t tableWords, uint32_t impactWords );
+	bool SetCapacities( uint32_t units, uint32_t tableWords, uint32_t impactWords );
 	/**
 	 * @brief Sets the longest a stain lasts, which sets the stain clock's step (maxStainTime / MAX_STAIN_STEPS), and how
 	 * long stains take to fade out before they expire. maxStainTime can only change while no painter holds bricks.
+	 * @return False, after logging why, unless maxStainTime is above 0 and fadeTime 0 or above, both finite, or when
+	 * maxStainTime changes while any painter holds bricks; the times are then unchanged.
 	 */
-	BlueStdResult SetStainTimes( float maxStainTime, float fadeTime );
+	bool SetStainTimes( float maxStainTime, float fadeTime );
 	float GetMaxStainTime() const;
 	float GetStainFadeTime() const;
 	/**
 	 * @brief Sets how many pixels a stain texel may span where a painter's owner is nearest the camera: each painter
 	 * takes the coarsest level whose texel spans no more. Larger values take fewer bricks, smaller ones show sharper
 	 * stain. Must be above 0 and finite.
+	 * @return False, after logging why, unless it is above 0 and finite; texelPixels is then unchanged.
 	 */
-	BlueStdResult SetTexelPixels( float texelPixels );
+	bool SetTexelPixels( float texelPixels );
 	float GetTexelPixels() const;
 	/**
 	 * @brief The size on screen, in pixels, at or below which painters' owners fade their paint out fully, so they give up
@@ -499,27 +504,18 @@ private:
 	 */
 	uint32_t AddSegment( const Vector3& p0, const Vector3& p1, float radius );
 	/**
-	 * @brief Takes a free unit for the slot of a brick that has none, placed with PlaceSlot or given back with ReturnSlot.
+	 * @brief Takes a free unit for the slot of a brick that has none, placed with PlaceSlot.
 	 * Check HasFreeUnits first.
 	 * @param expiryStep The step of the stroke clock its stain expires at (ToStrokeStep).
 	 */
 	uint32_t TakeSlot( uint32_t expiryStep );
 	/**
-	 * @brief Makes room for a painter that needs units for a slot and nodes: takes all the bricks of the painter seen
-	 * least below it, the one furthest away (the most metres a pixel), if at least 1.5 times as far (CanDrop); hidden
-	 * painters hold none. The painter that loses its bricks keeps its strokes, which wait for room.
-	 * @return False when no painter seen less than it holds bricks: its stroke waits.
+	 * @brief Makes count units free for a painter that needs them for a slot and nodes: while too few are, takes all the
+	 * bricks of the lowest ranked painter holding any, the smallest on screen (m_painters), if at least 1.5 times smaller;
+	 * hidden painters hold none. The painters that lose their bricks keep their strokes, which wait for room.
+	 * @return False when they can't be, as no painter that much smaller holds bricks: the painter's stroke waits.
 	 */
-	bool DropPainterBelow( const Tr2Painter* painter );
-	/**
-	 * @brief Whether a painter that ran short of room this frame is seen at least as much as this one, so this one finds
-	 * no room either.
-	 */
-	bool IsShortFor( const Tr2Painter* painter ) const;
-	/**
-	 * @brief A painter's stroke waits for room this frame.
-	 */
-	void NoteShort( const Tr2Painter* painter );
+	bool Reserve( const Tr2Painter* painter, uint32_t count );
 	/**
 	 * @brief The step of the stroke clock a stain expiring then expires at, rounded up, as strokes hold it: modulo
 	 * STROKE_CLOCK_STEPS, and modulo STAIN_CLOCK_STEPS the step palette entries hold.
@@ -535,10 +531,6 @@ private:
 	 * @brief Frees a slot, leaving its brick's page entry to the caller.
 	 */
 	void ReleaseSlot( uint32_t slot );
-	/**
-	 * @brief Gives back a slot from TakeSlot, counting its brick as dropped: no node was free for its page.
-	 */
-	void ReturnSlot( uint32_t slot );
 	/**
 	 * @brief Queues the segment for a brick that has a slot, with the entry of the slot's palette its stain takes. The
 	 * slot lasts until the segment's stain expires, if later.
@@ -606,27 +598,18 @@ private:
 	 * @brief Frees a slot and has its painter drop the brick from its tree.
 	 */
 	void DropSlot( uint32_t slot );
-	/**
-	 * @brief Whether painter a is seen less than painter b: hidden below shown, hidden longer below hidden, and shown
-	 * further away (more metres a pixel) below shown.
-	 */
-	static bool IsSeenLess( const Tr2Painter* a, const Tr2Painter* b );
-	/**
-	 * @brief IsSeenLess, but between shown painters only with 1.5 times the metres a pixel: what a painter may take
-	 * bricks from.
-	 */
-	static bool IsClearlySeenLess( const Tr2Painter* a, const Tr2Painter* b );
-	/**
-	 * @brief Whether a painter's bricks may be taken: it holds some.
-	 */
-	bool CanDrop( const Tr2Painter* painter ) const;
 	void RetireExpiredStain( double now );
+	/**
+	 * @brief Ranks the painters by their owners' reported size on screen, biggest first, in m_painters.
+	 */
+	void RankPainters();
 	/**
 	 * @brief Works out m_fadeOutPixels from the painters' reported sizes and the units they want.
 	 */
 	void UpdateFadeOut();
 	/**
-	 * @brief Paints shown painters' strokes that aren't in the bricks yet, up to a budget a frame.
+	 * @brief Paints shown painters' strokes that aren't in the bricks yet, up to a budget a frame, biggest on screen
+	 * first, until one finds no room.
 	 */
 	void PaintStrokes();
 	/**
@@ -760,12 +743,8 @@ private:
 	std::vector<uint32_t> m_pendingWords;
 	std::vector<Tr2BufferRegionAL> m_pendingRegions;
 
-	// The painter seen most that ran short of room this frame (PaintStrokes); null for none
-	const Tr2Painter* m_shortPainter = nullptr;
-
 	uint64_t m_droppedPainters = 0;
 	uint64_t m_droppedPainterBricks = 0;
-	uint64_t m_droppedBricks = 0;
 	uint64_t m_paletteMerges = 0;
 	uint64_t m_paletteEvictions = 0;
 	uint32_t m_impactsDrawn = 0;

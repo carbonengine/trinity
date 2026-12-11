@@ -216,6 +216,8 @@ protected:
 	PEveSpaceObjectChildVector m_effectChildren;
 	// Paint on the effect, sampled by its children's shaders through PerObjectPS.PainterIndex
 	Tr2PainterPtr m_painter;
+	// The paint's fade (PerObjectPS.PainterFade) in the last view the effect was in, from the painter
+	float m_painterFade = 1.0f;
 
 	Vector3 m_scaling;
 	Quaternion m_rotation;

@@ -97,7 +97,7 @@ class PainterTestCase(unittest.TestCase):
             self.pool.SetTexelPixels(DEFAULT_TEXEL_PIXELS)
 
     def setCapacities(self, *capacities):
-        self.pool.SetCapacities(*capacities)
+        self.assertTrue(self.pool.SetCapacities(*capacities))
         self.before = self.pool.GetStats()
 
     def used(self, name):
@@ -465,8 +465,8 @@ class TestPainterOwnerLayout(PainterTestCase):
 
 class TestPainterVisibility(PainterTestCase):
     """Strokes go into the bricks only while their painter is shown, and a hidden painter, or one without paint, frees its
-    table and bricks. When the pool runs out of slots it takes the bricks of the shown painter furthest away, if clearly
-    further than the one that needs them."""
+    table and bricks. When the pool runs out of slots it takes the bricks of the shown painter smallest on screen, if
+    clearly smaller than the one that needs them."""
 
     def test_hiddenPainterKeepsItsStrokesWaiting(self):
         painter = make_painter()
@@ -519,56 +519,56 @@ class TestPainterVisibility(PainterTestCase):
         for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed"):
             self.assertEqual(self.used(name), 0, name)
 
-    def test_fullPoolTakesTheBricksOfTheFurthestShownPainter(self):
+    def test_fullPoolTakesTheBricksOfTheSmallestShownPainter(self):
         # Two bricks, each with its page
         self.setCapacities(4, 4096, 16)
         # Under a metre a pixel: all at level 0
         near, far, further = (make_painter((i * APART, 0.0, 0.0)) for i in range(3))
-        for painter, metresPerPixel in ((near, 0.25), (far, 0.5), (further, 0.75)):
-            painter.ReportVisibility(True, metresPerPixel)
+        for painter, metresPerPixel, pixels in ((near, 0.25, 400.0), (far, 0.5, 200.0), (further, 0.75, 100.0)):
+            painter.ReportVisibility(True, metresPerPixel, pixels)
         self.impact(further, brick_centre(1))
         self.impact(far, brick_centre(1))
         self.impact(near, brick_centre(1))
         self.assertEqual((near.brickCount, far.brickCount, further.brickCount), (1, 1, 0))
         self.assertEqual((self.used("droppedPainters"), self.used("droppedPainterBricks"), self.used("nodesUsed")),
                          (1, 1, 2))
-        # It keeps its stroke, which waits for room at the next update: the painters holding bricks are nearer
+        # It keeps its stroke, which waits for room at the next update: the painters holding bricks are bigger on screen
         self.assertEqual((further.strokeCount, self.used("strokesWaiting")), (1, 1))
         self.pool.Update(NOW)
         self.assertEqual((further.brickCount, self.used("strokesWaitingForRoom")), (0, 1))
 
-    def test_waitingPainterTakesBricksOnceClearlyNearer(self):
+    def test_waitingPainterTakesBricksOnceClearlyBigger(self):
         # A brick and its page
         self.setCapacities(2, 4096, 16)
         first = make_painter()
         second = make_painter((APART, 0.0, 0.0))
-        first.ReportVisibility(True, 0.5)
-        second.ReportVisibility(True, 0.75)
+        first.ReportVisibility(True, 0.5, 200.0)
+        second.ReportVisibility(True, 0.75, 100.0)
         self.impact(first, brick_centre(1))
         self.impact(second, brick_centre(1))
         self.assertEqual((first.brickCount, second.brickCount, second.strokeCount), (1, 0, 1))
-        # Twice as near as the first: it takes the first's bricks, and the first's stroke waits in turn
-        second.ReportVisibility(True, 0.25)
+        # Twice as big on screen as the first: it takes the first's bricks, and the first's stroke waits in turn
+        second.ReportVisibility(True, 0.25, 400.0)
         self.pool.Update(NOW + 0.5)
         self.assertEqual((first.brickCount, second.brickCount, first.strokeCount), (0, 1, 1))
 
-    def test_painterDoesntTakeBricksFromOneAboutAsFar(self):
+    def test_painterDoesntTakeBricksFromOneAboutAsBig(self):
         self.setCapacities(2, 4096, 16)
         far = make_painter()
         near = make_painter((APART, 0.0, 0.0))
-        far.ReportVisibility(True, 0.6)
-        near.ReportVisibility(True, 0.5)
+        far.ReportVisibility(True, 0.6, 100.0)
+        near.ReportVisibility(True, 0.5, 120.0)
         self.impact(far, brick_centre(1))
-        # Under 1.5 times as far: the nearer one waits
+        # Under 1.5 times as big on screen: the bigger one waits
         self.impact(near, brick_centre(1))
         self.assertEqual((far.brickCount, near.brickCount, self.used("droppedPainters")), (1, 0, 0))
 
-    def test_furtherPainterWaitsRatherThanTakingANearerOnesBricks(self):
+    def test_smallerPainterWaitsRatherThanTakingABiggerOnesBricks(self):
         self.setCapacities(2, 4096, 16)
         near = make_painter()
         far = make_painter((APART, 0.0, 0.0))
-        near.ReportVisibility(True, 0.25)
-        far.ReportVisibility(True, 0.5)
+        near.ReportVisibility(True, 0.25, 400.0)
+        far.ReportVisibility(True, 0.5, 200.0)
         self.impact(near, brick_centre(1))
         self.impact(far, brick_centre(1))
         self.assertEqual((near.brickCount, far.brickCount, far.strokeCount), (1, 0, 1))
@@ -579,18 +579,16 @@ class TestPainterPoolCapacities(PainterTestCase):
     def test_capacitiesCantChangeWhilePainted(self):
         painter = make_painter()
         self.impact(painter, (20.0, 20.0))
-        with self.assertRaises(RuntimeError):
-            self.pool.SetCapacities(16, 4096, 16)
+        self.assertFalse(self.pool.SetCapacities(16, 4096, 16))
         painter.Clear()
-        self.pool.SetCapacities(80, 4096, 32)
+        self.assertTrue(self.pool.SetCapacities(80, 4096, 32))
         stats = self.pool.GetStats()
         self.assertEqual(tuple(stats[name] for name in CAPACITY_STATS), (80, 4096, 32))
 
     def test_invalidCapacities(self):
         # No units; more than 2^27 words of buffer, in units (66 words each) or in the table
         for capacities in ((0, 4096, 16), (1 << 21, 4096, 16), (16, 1 << 27, 16)):
-            with self.assertRaises(ValueError, msg=str(capacities)):
-                self.pool.SetCapacities(*capacities)
+            self.assertFalse(self.pool.SetCapacities(*capacities), msg=str(capacities))
 
     def test_settingCapacitiesDropsQueuedSegments(self):
         painter = make_painter()
@@ -617,8 +615,7 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.impact(painter, brick_centre(1))
         # In the next page along x: a page and a brick, with one unit left for them
         self.impact(painter, brick_centre(4))
-        self.assertEqual((painter.brickCount, self.used("strokesWaitingForRoom"), self.used("droppedBricks")),
-                         (1, 1, 0))
+        self.assertEqual((painter.brickCount, self.used("strokesWaitingForRoom")), (1, 1))
 
     def test_painterWhoseTableDoesntFitKeepsItsPaintUntilThereIsRoom(self):
         self.setCapacities(1024, TABLE_WORDS + 4, 16)
@@ -640,18 +637,16 @@ class TestPainterPoolCapacities(PainterTestCase):
 
     def test_stainTimes(self):
         for times in ((0.0, 10.0), (60.0, -1.0), (float("inf"), 10.0)):
-            with self.assertRaises(ValueError, msg=str(times)):
-                self.pool.SetStainTimes(*times)
+            self.assertFalse(self.pool.SetStainTimes(*times), msg=str(times))
         painter = make_painter()
         self.impact(painter, brick_centre(2))
         # The bricks hold expiries on the clock that maxStainTime sets
-        with self.assertRaises(RuntimeError):
-            self.pool.SetStainTimes(300.0, 10.0)
+        self.assertFalse(self.pool.SetStainTimes(300.0, 10.0))
         # The fade time can change at any time
-        self.pool.SetStainTimes(600.0, 10.0)
+        self.assertTrue(self.pool.SetStainTimes(600.0, 10.0))
         self.assertEqual(self.pool.stainFadeTime, 10.0)
         painter.Clear()
-        self.pool.SetStainTimes(300.0, 10.0)
+        self.assertTrue(self.pool.SetStainTimes(300.0, 10.0))
         self.assertEqual(self.pool.maxStainTime, 300.0)
 
     def test_strokesBeyondTheFrameBudgetWaitForTheNextUpdate(self):
@@ -665,6 +660,24 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.assertEqual(self.used("strokesWaiting"), 4)
         self.pool.Update(NOW)
         self.assertEqual(self.used("strokesWaiting"), 0)
+
+    def test_frameBudgetGoesToThePainterBiggestOnScreenFirst(self):
+        # Made first, but smaller on screen
+        small = make_painter()
+        big = make_painter((APART, 0.0, 0.0))
+        small.ReportVisibility(True, 0.5, 100.0)
+        big.ReportVisibility(True, 0.5, 400.0)
+        point = on_bottom(small, brick_centre(2))
+        small.PaintSegment(point, point, self.brush)
+        # The frame's 4096 strokes. Of two types, so none continues the last.
+        point = on_bottom(big, brick_centre(2))
+        brushes = (self.brush, make_brush(stainType=2))
+        for i in range(4096):
+            big.PaintSegment(point, point, brushes[i % 2])
+        self.pool.Update(NOW)
+        self.assertEqual((big.brickCount, small.brickCount, self.used("strokesWaiting")), (1, 0, 1))
+        self.pool.Update(NOW)
+        self.assertEqual((small.brickCount, self.used("strokesWaiting")), (1, 0))
 
 
 class TestPainterTree(PainterTestCase):
@@ -833,8 +846,7 @@ class TestPainterLod(PainterTestCase):
 
     def test_texelPixelsScalesTheLevel(self):
         for value in (0.0, -1.0, float("inf"), float("nan")):
-            with self.assertRaises(ValueError, msg=str(value)):
-                self.pool.SetTexelPixels(value)
+            self.assertFalse(self.pool.SetTexelPixels(value), msg=str(value))
         self.assertEqual(self.pool.texelPixels, DEFAULT_TEXEL_PIXELS)
         painter = make_painter()
         self.impact(painter, brick_centre(2))

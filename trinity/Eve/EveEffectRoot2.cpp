@@ -261,9 +261,9 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 
 	if( m_painter )
 	{
-		// Before the children, which take its index from GetPerObjectStructs. Nothing reports on its visibility, so its
-		// paint always shows.
-		m_painter->UpdateOwner( *this, m_effectChildren );
+		// Before the children, which take its index from GetPerObjectStructs. Its views report its visibility while it has
+		// a bounding sphere to measure; without one its paint always shows.
+		m_painter->UpdateOwner( *this, m_effectChildren, m_boundingSphere.w <= 0.0f );
 	}
 
 	if( !m_effectChildren.empty() )
@@ -292,6 +292,18 @@ void EveEffectRoot2::UpdateVisibility( const EveUpdateContext& updateContext, co
 	if( !m_display )
 	{
 		return;
+	}
+
+	if( m_painter && m_boundingSphere.w > 0.0f )
+	{
+		// The painter notes the view and gives the paint's fade there; a view the effect isn't in keeps the last fade
+		Vector4 sphere = m_boundingSphere;
+		BoundingSphereTransform( m_lastUpdateMatrix, sphere );
+		const auto& frustum = updateContext.GetFrustum();
+		if( frustum.IsSphereVisible( &sphere ) )
+		{
+			m_painterFade = m_painter->UpdateView( updateContext, sphere, frustum.GetPixelSizeAccross( &sphere ) );
+		}
 	}
 
 	if( m_dynamicLODSelection )
@@ -529,9 +541,9 @@ void EveEffectRoot2::GetPerObjectStructs( EveSpaceObjectVSData& vsData, EveSpace
 	psData.shipData.y = 1.f;
 	// boundingsphere
 	psData.shipData.w = 1.f;
-	// Effect roots don't measure their size on screen: their paint always shows
+	// Without a bounding sphere the effect doesn't measure its size on screen: its paint always shows
 	psData.painterIndex = GetPainterIndex( nullptr );
-	psData.painterFade = 1.f;
+	psData.painterFade = m_boundingSphere.w > 0.0f ? m_painterFade : 1.f;
 }
 
 uint32_t EveEffectRoot2::GetPainterIndex( const EveSpaceObjectChild* mesh ) const
