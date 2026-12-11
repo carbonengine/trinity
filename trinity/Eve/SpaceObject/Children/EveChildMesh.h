@@ -205,6 +205,7 @@ public:
 
 	void CollectOwnedLocatorSets( const Matrix& parentTransform, std::vector<EveChildLocatorSetsSource>& out ) const override;
 	void CollectOwnedGeometry( TriBatchType type, const Matrix& parentTransform, std::vector<EveChildGeometry>& out, std::vector<EveChildGeometryArea>& areaPool ) const override;
+	void CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const override;
 	void SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets );
 	void InvalidateOwnerMergedLocators( LocatorInvalidationReason reason );
 
@@ -280,6 +281,8 @@ protected:
 	bool m_isVisible;
 	bool m_instancesVisible;
 	bool m_castShadow;
+	// It shows the owner's painter's paint; off, it shows none
+	bool m_paintable = false;
 	bool m_updateAnimation;
 	bool m_bakeMorphs;
 	bool m_dirtyRtMesh;

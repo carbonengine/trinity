@@ -38,7 +38,7 @@ public:
 	ALResult MapForWriting( void*& data, Tr2RenderContextAL& renderContext );
 	void UnmapForWriting( Tr2RenderContextAL& renderContext );
 
-	ALResult UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext );
+	ALResult UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext );
 	void Describe( Tr2DeviceResourceDescriptionAL& description ) const;
 	ALResult SetName( const char* name );
 

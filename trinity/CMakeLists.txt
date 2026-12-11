@@ -932,6 +932,17 @@ set(_SOURCES
     Lights/Tr2TexturedPointLight.cpp
     Lights/Tr2TexturedPointLight.h
     Lights/Tr2TexturedPointLight_Blue.cpp
+    Painter/Tr2Brush.cpp
+    Painter/Tr2Brush.h
+    Painter/Tr2Brush_Blue.cpp
+    Painter/Tr2Painter.cpp
+    Painter/Tr2Painter.h
+    Painter/Tr2Painter_Blue.cpp
+    Painter/Tr2PainterImpacts.cpp
+    Painter/Tr2PainterImpacts.h
+    Painter/Tr2PainterPool.cpp
+    Painter/Tr2PainterPool.h
+    Painter/Tr2PainterPool_Blue.cpp
     Raytracing/Tr2RaytracingGeometry.cpp
     Raytracing/Tr2RaytracingGeometry.h
     Raytracing/Tr2RaytracingGeometry_Blue.cpp

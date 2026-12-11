@@ -57,6 +57,7 @@ BLUE_DECLARE( EveSpaceObject2 );
 BLUE_DECLARE_VECTOR( EveSpaceObject2 );
 BLUE_DECLARE( TriGeometryRes );
 BLUE_DECLARE( Tr2GeometryProvider );
+BLUE_DECLARE( Tr2Painter );
 BLUE_DECLARE( Tr2MeshBase );
 BLUE_DECLARE( Tr2MeshArea );
 BLUE_DECLARE_VECTOR( Tr2MeshArea );
@@ -142,6 +143,13 @@ struct EveSpaceObjectPSData
 	Vector4 screenSize;
 
 	Vector4 customData = { 0, 0, 0, 0 };
+
+	// Tr2Painter::GetBufferIndex of the object's painter, 0 = none (PainterIndex in Painter.fxh)
+	uint32_t painterIndex = 0;
+	// How much of the paint shows by the object's size on screen (EveSpaceObject2::UpdatePainterVisibility); shaders
+	// multiply by it
+	float painterFade = 1.0f;
+	uint32_t painterPadding[2] = { 0, 0 };
 };
 
 struct EveSpacePerObjectData
@@ -272,6 +280,7 @@ public:
 	}
 	void SetMesh( Tr2MeshBase* mesh );
 
+
 	void PlayAnimation( const char* animName, bool replace, int loopCount, float start, float speed, Be::OptionalWithDefaultValue<bool, true> clearWhenDone );
 	void PlayAnimationOnce( const char* animName );
 	void PlayAnimationEx( const char* animName, int loopCount, float start, float speed, Be::OptionalWithDefaultValue<bool, true> clearWhenDone );
@@ -302,7 +311,8 @@ public:
 	virtual void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer );
 	virtual void SetProceduralContainerVariable( const char* name, float value ) override;
 	virtual bool IsPickable() const;
-	virtual void GetParentData( IEveSpaceObject2::ParentData* pd ) const;
+	virtual void GetParentData( IEveSpaceObject2::ParentData * pd ) const;
+	uint32_t GetPainterIndex( const EveSpaceObjectChild* mesh ) const override;
 	void InvalidateMergedLocators( LocatorInvalidationReason reason ) override;
 
 	void EnsureChildLocatorMerged() const;
@@ -712,6 +722,27 @@ protected:
 	// Damage
 	EveImpactOverlayPtr m_impactOverlay;
 	int m_lastDamageLocatorHit;
+
+	/////////////////////////////////////////////////////////////////////////////////////
+	// Paint on the object's mesh, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
+	Tr2PainterPtr m_painter;
+	// A view has shown the painter's paint since the object last updated it
+	bool m_painterShown = false;
+	// The metres a pixel spans at the nearest point of the object in those views, the smallest of them; the float maximum
+	// for none. Views run one after another, so a plain float does.
+	float m_painterMetresPerPixel = std::numeric_limits<float>::max();
+
+	/**
+	 * @brief Sets the paint's fade for the view whose visibility was just updated and, where the view shows the paint,
+	 * notes that for the painter along with how many metres a pixel spans there.
+	 * @param meshSized Whether this view estimated the mesh's pixel diameter, rather than only the bounds with children.
+	 */
+	void UpdatePainterVisibility( const EveUpdateContext& updateContext, bool meshSized );
+	/**
+	 * @brief Gives the painter, if any, the object's transform, box and mesh, and what the views since the last call
+	 * saw of the paint, and puts its index in the per-object data. Before the children update, as they copy that data.
+	 */
+	void UpdatePainter();
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// PlacementObservers

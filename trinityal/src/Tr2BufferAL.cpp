@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "../include/Tr2BufferAL.h"
+#include "../include/Tr2RenderContextAL.h"
 
 #include TRINITY_AL_PLATFORM_INCLUDE( Tr2BufferAL )
 
@@ -146,7 +147,36 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 
 ALResult Tr2BufferAL::UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext )
 {
-	return m_buffer->UpdateBuffer( offset, size, data, renderContext );
+	Tr2BufferRegionAL region = { offset, 0, size };
+	uint32_t regionCount = size ? 1 : 0; // If size is 0, the region is ignored, but the call is still valid
+	return UpdateBufferRegions( &region, regionCount, data, size, renderContext );
+}
+
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext )
+{
+	// The platforms only do the copies, so everything they rely on is checked here
+	if( !IsValid() || !renderContext.IsValid() || !HasFlag( GetDesc().cpuUsage, Tr2CpuUsage::WRITE ) )
+	{
+		return E_INVALIDCALL;
+	}
+	if( regionCount == 0 )
+	{
+		return S_OK;
+	}
+	if( !regions || !data )
+	{
+		return E_INVALIDARG;
+	}
+	uint64_t bufferSize = GetSize();
+	for( uint32_t i = 0; i < regionCount; ++i )
+	{
+		const auto& region = regions[i];
+		if( region.size == 0 || uint64_t( region.dstOffset ) + region.size > bufferSize || uint64_t( region.srcOffset ) + region.size > dataSize )
+		{
+			return E_INVALIDARG;
+		}
+	}
+	return m_buffer->UpdateBufferRegions( regions, regionCount, data, dataSize, renderContext );
 }
 
 uint32_t Tr2BufferAL::GetSrvIndexInHeap() const

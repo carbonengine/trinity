@@ -38,6 +38,15 @@ public:
 };
 
 
+// One copy in Tr2BufferAL::UpdateBufferRegions: size bytes from srcOffset in the source data to dstOffset in the buffer
+struct Tr2BufferRegionAL
+{
+	uint32_t dstOffset;
+	uint32_t srcOffset;
+	uint32_t size;
+};
+
+
 class Tr2BufferAL
 {
 public:
@@ -83,7 +92,18 @@ public:
 	ALResult MapForWriting( void*& data, Tr2RenderContextAL& renderContext );
 	void UnmapForWriting( Tr2RenderContextAL& renderContext );
 
+	// Copies size bytes of data to offset in the buffer: UpdateBufferRegions with one region
 	ALResult UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext );
+	/**
+	 * @brief Copies several regions of one block of data into the buffer as a single update, in order, so a later region
+	 * wins where regions overlap. The buffer needs Tr2CpuUsage::WRITE. Where each update has a fixed cost (a staging
+	 * allocation and barriers on DX12, a staging buffer on Metal) it is paid once for all the regions.
+	 * @param regions Regions to copy; none may be empty.
+	 * @param regionCount Number of regions.
+	 * @param data Source data the regions' srcOffset count from.
+	 * @param dataSize Size of data in bytes; every region must lie inside it.
+	 */
+	ALResult UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext );
 
 	uint32_t GetSrvIndexInHeap() const;
 	uint32_t GetUavIndexInHeap() const;

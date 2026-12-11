@@ -401,42 +401,32 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 	}
 }
 
-ALResult Tr2BufferAL::UpdateBuffer( uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t, Tr2RenderContextAL& renderContext )
 {
-	if( !renderContext.IsValid() || !IsValid() )
-	{
-		return E_INVALIDCALL;
-	}
-	if( offset + size > m_desc.stride * m_desc.count )
-	{
-		return E_INVALIDARG;
-	}
-	if( size == 0 )
-	{
-		return S_OK;
-	}
-
+	auto src = static_cast<const uint8_t*>( data );
 	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )
 	{
+		// One map for all the regions
 		void* ptr;
 		CR_RETURN_HR( MapForWriting( ptr, renderContext ) );
-
-		uint8_t* dst = static_cast<uint8_t*>( ptr ) + offset;
-		const uint8_t* src = static_cast<const uint8_t*>( data );
-
-		memcpy( dst, src, size );
+		auto dst = static_cast<uint8_t*>( ptr );
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			memcpy( dst + region.dstOffset, src + region.srcOffset, region.size );
+		}
 		UnmapForWriting( renderContext );
-	}
-	else if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE ) )
-	{
-		D3D11_BOX box = { offset, 0, 0, offset + size, 1, 1 };
-		renderContext.m_context->UpdateSubresource( m_buffer, 0, &box, data, 0, 0 );
 	}
 	else
 	{
-		return E_INVALIDCALL;
+		// UpdateSubresource has no fixed cost to share between regions, so each region gets its own
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			D3D11_BOX box = { region.dstOffset, 0, 0, region.dstOffset + region.size, 1, 1 };
+			renderContext.m_context->UpdateSubresource( m_buffer, 0, &box, src + region.srcOffset, 0, 0 );
+		}
 	}
-
 	return S_OK;
 }
 

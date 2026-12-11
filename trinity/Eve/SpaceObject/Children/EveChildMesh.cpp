@@ -997,6 +997,8 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 	{
 		params.spaceObjectParent->GetPerObjectStructs( m_vsData, m_psData );
 		params.spaceObjectParent->GetParentData( &m_parentData );
+		// Its own entry on the owner's painter, which takes its position into the painter's grid
+		m_psData.painterIndex = m_paintable ? params.spaceObjectParent->GetPainterIndex( this ) : 0;
 
 		if( m_inheritOverlayEffects )
 		{
@@ -2017,6 +2019,21 @@ void EveChildMesh::CollectOwnedGeometry( TriBatchType type, const Matrix& parent
 	EveCollectAreas( type, m_mesh, areaPool );
 	source.areaCount = uint32_t( areaPool.size() ) - source.areaStart;
 	out.push_back( source );
+}
+
+void EveChildMesh::CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const
+{
+	if( !m_paintable || !m_mesh || !m_mesh->GetGeometryResource() )
+	{
+		return;
+	}
+	// Only opaque areas show the paint
+	Tr2MeshAreaVector* areas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
+	if( !areas || areas->empty() )
+	{
+		return;
+	}
+	out.push_back( { this, ComputeLocalTransform() * parentTransform } );
 }
 
 void EveChildMesh::SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets )
