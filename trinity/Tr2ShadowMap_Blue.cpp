@@ -34,8 +34,8 @@ const Be::ClassInfo* Tr2ShadowMap::ExposeToBlue()
 		MAP_ATTRIBUTE(
 			"splitCount",
 			m_splitCount,
-			"How many splits",
-			Be::READ | Be::NOTIFY )
+			"How many splits (1 to 16). Splits are used nearest first, so fewer splits also shorten the shadow range unless the split distances are set too",
+			Be::READWRITE | Be::NOTIFY )
 
 		MAP_ATTRIBUTE(
 			"cascadeEffect",

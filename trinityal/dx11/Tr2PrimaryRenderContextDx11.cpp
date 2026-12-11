@@ -37,6 +37,8 @@ struct NullContext;
 extern NullContext s_nullContext;
 }
 
+extern bool g_requestDebugMarkers;
+
 Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_usingEXDevice( false ),
 	m_softwareAdapter( false ),
@@ -92,6 +94,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_dxgiOutput = nullptr;
 	//m_context			= nullptr;
 	m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
+	m_annotation = nullptr;
 
 	m_zeroVertexBuffer = Tr2BufferAL();
 
@@ -188,6 +191,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 
 
 	m_context.Release();
+	m_annotation = nullptr;
 
 	D3D_DRIVER_TYPE driverType = D3D_DRIVER_TYPE_UNKNOWN;
 	if( pp.software )
@@ -383,6 +387,10 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	Tr2RenderContextAL::m_secondarySwapChain = m_swapChain;
 	Tr2RenderContextAL::m_secondaryDevice11 = m_d3dDevice11;
 	Tr2RenderContextAL::m_context = m_context;
+	if( g_requestDebugMarkers )
+	{
+		m_annotation = CComQIPtr<ID3DUserDefinedAnnotation>( m_context );
+	}
 	Tr2RenderContextAL::m_secondaryDefaultBackBuffer = m_defaultBackBuffer;
 	Tr2RenderContextAL::m_boundDepthStencil = Tr2TextureAL();
 
