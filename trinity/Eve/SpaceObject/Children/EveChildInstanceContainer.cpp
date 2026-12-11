@@ -389,8 +389,14 @@ void EveChildInstanceContainer::UpdateSyncronous( const EveUpdateContext& update
 {
 	if( !m_display )
 	{
+		if( m_childrenUpdated )
+		{
+			UnregisterAudioGeometry();
+			m_childrenUpdated = false;
+		}
 		return;
 	}
+	m_childrenUpdated = true;
 
 	if( m_reset )
 	{
@@ -689,6 +695,18 @@ void EveChildInstanceContainer::SetOwner( IEveSpaceObject2* owner )
 		{
 			m_source->SetOwner( owner );
 		}
+	}
+}
+
+void EveChildInstanceContainer::UnregisterAudioGeometry()
+{
+	for( auto& child : m_instances )
+	{
+		child->UnregisterAudioGeometry();
+	}
+	if( m_source )
+	{
+		m_source->UnregisterAudioGeometry();
 	}
 }
 

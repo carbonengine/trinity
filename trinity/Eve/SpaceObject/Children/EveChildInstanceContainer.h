@@ -55,30 +55,31 @@ public:
 	//////////////////////////////////////////////////////////////////////////////////////
 	// EveSpaceObjectChild
 	void UpdateVisibility( const EveUpdateContext& updateContext, const Matrix& parentTransform, Tr2Lod parentLod );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables );
-	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
-	void RegisterWithQuadRenderer( Tr2QuadRenderer & quadRenderer );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables );
+	bool GetBoundingSphere( Vector4& sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
+	void RegisterWithQuadRenderer( Tr2QuadRenderer& quadRenderer );
 	void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const;
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, Matrix& parentTransform );
-	void GetLocalToWorldTransform( Matrix & transform ) const;
+	void GetLocalToWorldTransform( Matrix& transform ) const;
 	void ChangeLOD( Tr2Lod lod );
 	void SetOrigin( Origin origin );
 	void SetShaderOption( const BlueSharedString& name, const BlueSharedString& value ) override;
 	bool IsAlwaysOn() const override;
 	void SetInheritProperties( const Color* colorSet );
-	void GetWorldVelocity( Vector3 & velocity ) const;
+	void GetWorldVelocity( Vector3& velocity ) const;
 	void Setup( const Vector3* scale, const Quaternion* rotation, const Vector3* translation, Tr2Lod lowestLodVisible );
-	void AddTransformModifier( IEveChildTransformModifier * modifier ) override;
-	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void AddTransformModifier( IEveChildTransformModifier* modifier ) override;
+	void SetOwner( IEveSpaceObject2* owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IEveEffectChildrenOwner
 	EveSpaceObjectChildPtr GetEffectChildByName( const char* name ) const;
-	void AddToEffectChildrenList( EveSpaceObjectChild * child );
-	void RemoveFromEffectChildrenList( EveSpaceObjectChild * child );
+	void AddToEffectChildrenList( EveSpaceObjectChild* child );
+	void RemoveFromEffectChildrenList( EveSpaceObjectChild* child );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2ControllerOwner
@@ -100,12 +101,12 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2DebugRenderable
-	void GetDebugOptions( Tr2DebugRendererOptions & options );
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer );
+	void GetDebugOptions( Tr2DebugRendererOptions& options );
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	bool OnModified( Be::Var * value ) override;
+	bool OnModified( Be::Var* value ) override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IListNotify
@@ -130,10 +131,10 @@ public:
 	void UpdateInstance( const uint32_t index, const Vector3& scale, const Quaternion& rotation, const Vector3& translation );
 
 	EveSpaceObjectChildPtr GetSource();
-	void SetSource( EveSpaceObjectChild * source );
+	void SetSource( EveSpaceObjectChild* source );
 
 protected:
-	void CreateInstances( IEveSpaceObject2 * parent );
+	void CreateInstances( IEveSpaceObject2* parent );
 	void RunOnInstances( std::function<void( EveSpaceObjectChild* )> func ) const;
 
 protected:
@@ -146,6 +147,8 @@ protected:
 
 	// Whether one of the update methods has been called; until then, the object cannot be rendered
 	bool m_hasUpdated = false;
+	// True while UpdateSyncronous updates the children. Their audio geometry is unregistered when it stops.
+	bool m_childrenUpdated = false;
 
 	EveChildInheritPropertiesPtr m_inheritProperties;
 	Origin m_origin;

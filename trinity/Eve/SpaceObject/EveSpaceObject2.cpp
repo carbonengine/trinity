@@ -525,8 +525,17 @@ void EveSpaceObject2::UpdateSyncronous( const EveUpdateContext& updateContext )
 
 	if( !m_update )
 	{
+		if( m_effectChildrenUpdated )
+		{
+			for( auto& child : m_effectChildren )
+			{
+				child->UnregisterAudioGeometry();
+			}
+			m_effectChildrenUpdated = false;
+		}
 		return;
 	}
+	m_effectChildrenUpdated = true;
 
 	// Particle Systems
 	// Get the reference position

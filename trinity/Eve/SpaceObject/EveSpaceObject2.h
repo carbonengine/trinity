@@ -601,6 +601,8 @@ protected:
 	std::string m_dna;
 
 	bool m_update;
+	// True while UpdateSyncronous updates the effect children. Their audio geometry is unregistered when it stops.
+	bool m_effectChildrenUpdated = false;
 	bool m_display;
 	bool m_mute;
 	bool m_allowLodSelection;

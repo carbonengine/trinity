@@ -380,6 +380,14 @@ void EveChildRef::SetOwner( IEveSpaceObject2* owner )
 	}
 }
 
+void EveChildRef::UnregisterAudioGeometry()
+{
+	if( m_child )
+	{
+		m_child->UnregisterAudioGeometry();
+	}
+}
+
 void EveChildRef::SetPartTag( PartTag tag )
 {
 	if( GetPartTag() != tag )

@@ -63,22 +63,23 @@ public:
 	virtual void OnListModified( long event, ssize_t key, ssize_t key2, IRoot* value, const IList* list );
 	//////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	virtual bool OnModified( Be::Var * val );
+	virtual bool OnModified( Be::Var* val );
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// EveSpaceObjectChild
 	void SetShaderOption( const BlueSharedString& name, const BlueSharedString& value ) override;
 	bool IsAlwaysOn() const override;
-	void AddTransformModifier( IEveChildTransformModifier * modifier ) override;
+	void AddTransformModifier( IEveChildTransformModifier* modifier ) override;
 	void SetProceduralContainerVariable( const char* name, float value ) override;
-	void SetOwner( IEveSpaceObject2 * owner ) override;
+	void SetOwner( IEveSpaceObject2* owner ) override;
+	void UnregisterAudioGeometry() override;
 	void SetPartTag( PartTag tag ) override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IEveEffectChildrenOwner
 	EveSpaceObjectChildPtr GetEffectChildByName( const char* name ) const;
-	void AddToEffectChildrenList( EveSpaceObjectChild * child );
-	void RemoveFromEffectChildrenList( EveSpaceObjectChild * child );
+	void AddToEffectChildrenList( EveSpaceObjectChild* child );
+	void RemoveFromEffectChildrenList( EveSpaceObjectChild* child );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2ControllerOwner
@@ -86,7 +87,7 @@ public:
 	void HandleControllerEvent( const char* name ) override;
 	void StartControllers();
 	bool GetControllerValueByName( const char* name, float& out );
-	void AddController( ITr2Controller * controller );
+	void AddController( ITr2Controller* controller );
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// EveEntity
@@ -100,34 +101,34 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IEveSpaceObjectAttachmentOwner
-	void AddAttachment( IEveSpaceObjectAttachment * attachment );
+	void AddAttachment( IEveSpaceObjectAttachment* attachment );
 	void ClearAttachments();
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2Renderable
-	void GetBatches( ITriRenderBatchAccumulator * batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
+	void GetBatches( ITriRenderBatchAccumulator* batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
 	bool HasTransparentBatches();
 	float GetSortValue();
-	Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator * accumulator );
+	Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator* accumulator );
 
 	uint32_t GetPerObjectDataSize( Tr2RenderContextEnum::ShaderType shaderType ) const;
 	void UpdatePerObjectBuffer( Tr2RenderContextEnum::ShaderType shaderType, uint32_t size, void* );
 
 	void UpdateVisibility( const EveUpdateContext& updateContext, const Matrix& parentTransform, Tr2Lod parentLod );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables );
-	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
-	void RegisterWithQuadRenderer( Tr2QuadRenderer & quadRenderer );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables );
+	bool GetBoundingSphere( Vector4& sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
+	void RegisterWithQuadRenderer( Tr2QuadRenderer& quadRenderer );
 	void AddQuadsToQuadRenderer( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const;
 
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext, Matrix& parentTransform );
-	void GetLocalToWorldTransform( Matrix & transform ) const;
+	void GetLocalToWorldTransform( Matrix& transform ) const;
 	void ChangeLOD( Tr2Lod lod );
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// ITr2LightOwner
-	void GetLights( Tr2LightManager & lightManager ) const override;
+	void GetLights( Tr2LightManager& lightManager ) const override;
 
 	void SetOrigin( Origin origin );
 
@@ -145,15 +146,15 @@ public:
 	void PlayAllCurveSets() override;
 	void StopAllCurveSets() override;
 
-	void GetDebugOptions( Tr2DebugRendererOptions & options );
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer );
+	void GetDebugOptions( Tr2DebugRendererOptions& options );
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer );
 
-	void GetWorldVelocity( Vector3 & velocity ) const;
+	void GetWorldVelocity( Vector3& velocity ) const;
 	void SetInheritProperties( const Color* colorSet ) override;
 
 	float GetOwnerMaxSpeed() const;
 
-	void SetAnimationOwner( ITr2GrannyAnimationOwner * animationOwner );
+	void SetAnimationOwner( ITr2GrannyAnimationOwner* animationOwner );
 
 	enum DisplayQualityModifier
 	{
@@ -199,6 +200,8 @@ protected:
 	bool m_mute;
 	// Has UpdateSynchronous/UpdateAsynchronous been called: until it was, the object can not be rendered
 	bool m_hasUpdated = false;
+	// True while UpdateSyncronous updates the children. Their audio geometry is unregistered when it stops.
+	bool m_childrenUpdated = false;
 	DisplayQualityModifier m_displayFilter;
 	bool m_isAlwaysOn;
 	bool m_isPlacementRoot;

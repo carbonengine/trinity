@@ -267,6 +267,11 @@ public:
 	virtual void SetOwner( IEveSpaceObject2* owner );
 
 	/**
+	 * @brief Removes the audio geometry of this child and its children.
+	 */
+	virtual void UnregisterAudioGeometry();
+
+	/**
 	 * @brief Returns the parent child object of this child. It may return nullptr if the child is not currently attached to a parent child object.
 	 * @return Parent child object of this child, or nullptr if not attached.
 	 */

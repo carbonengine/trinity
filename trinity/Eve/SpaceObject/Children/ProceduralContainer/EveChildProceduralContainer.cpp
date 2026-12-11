@@ -139,6 +139,10 @@ void EveChildProceduralContainer::ConfigureSelectedObject()
 	{
 		entity->UnRegister( registry );
 	}
+	if( m_selectedObject )
+	{
+		m_selectedObject->UnregisterAudioGeometry();
+	}
 	UnregisterChild( m_selectedObject );
 	m_selectedObject = child;
 	RegisterChild( m_selectedObject );
@@ -392,6 +396,14 @@ void EveChildProceduralContainer::SetOwner( IEveSpaceObject2* owner )
 		{
 			m_selectedObject->SetOwner( owner );
 		}
+	}
+}
+
+void EveChildProceduralContainer::UnregisterAudioGeometry()
+{
+	if( m_selectedObject )
+	{
+		m_selectedObject->UnregisterAudioGeometry();
 	}
 }
 
