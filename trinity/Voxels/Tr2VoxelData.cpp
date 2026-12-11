@@ -143,6 +143,15 @@ BluePy WrapPayloadElement( const Tr2VoxelData::Dimensions& dimensions, const Tr2
 
 }
 
+bool Tr2VoxelData::Dimensions::operator==( const Dimensions& other ) const
+{
+	return width == other.width && height == other.height && depth == other.depth;
+}
+
+bool Tr2VoxelData::Dimensions::operator!=( const Dimensions& other ) const
+{
+	return !(*this == other);
+}
 
 bool Tr2VoxelData::PayloadType::IsValid() const
 {
@@ -407,7 +416,7 @@ BluePy Tr2VoxelData::SetVoxels( const std::vector<size_t>& channels, PyObject* s
 		return {};
 	}
 
-	auto setIter = BluePy( PyObject_GetIter( set ), true );
+	auto setIter = BluePy( PyObject_GetIter( set ) );
 	if( !setIter )
 	{
 		PyErr_SetString( PyExc_TypeError, "SetVoxels the second argument must be a sequence of tuples of the form ((x, y, z), p0, p1,...)" );
@@ -463,6 +472,7 @@ BluePy Tr2VoxelData::SetVoxels( const std::vector<size_t>& channels, PyObject* s
 
 BluePy Tr2VoxelData::SetAllVoxels( const std::vector<size_t>& channels, PyObject* set )
 {
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	for( auto channelIndex : channels )
 	{
 		if( channelIndex >= m_payload.size() )
@@ -477,7 +487,7 @@ BluePy Tr2VoxelData::SetAllVoxels( const std::vector<size_t>& channels, PyObject
 		return {};
 	}
 
-	auto setIter = BluePy( PyObject_GetIter( set ), true );
+	auto setIter = BluePy( PyObject_GetIter( set ) );
 	if( !setIter )
 	{
 		PyErr_SetString( PyExc_TypeError, "SetAllVoxels the second argument must be a sequence of tuples of the form (p0, p1,...)" );
@@ -594,6 +604,180 @@ BluePy Tr2VoxelData::PyGetPayloadData( size_t index, const Coord& coord )
 	default:
 		return {};
 	}
+}
+
+BluePy Tr2VoxelData::PopulateSdf( Tr2VoxelData* occupancyData, size_t occupancyChannelIndex, size_t sdfChannelIndex, PyObject* getSdf )
+{
+	TRINITY_STATS_ZONE( __FUNCTION__ );
+	if( !occupancyData )
+	{
+		PyErr_SetString( PyExc_ValueError, "Occupancy data is null" );
+		return {};
+	}
+	if( occupancyData->GetDimensions() != m_dimensions )
+	{
+		PyErr_SetString( PyExc_ValueError, "Occupancy data dimensions do not match" );
+		return {};
+	}
+	if( occupancyData->GetPayloadChannelCount() <= occupancyChannelIndex )
+	{
+		PyErr_SetString( PyExc_IndexError, "Occupancy channel index out of range" );
+		return {};
+	}
+	if( GetPayloadChannelCount() <= sdfChannelIndex )
+	{
+		PyErr_SetString( PyExc_IndexError, "SDF channel index out of range" );
+		return {};
+	}
+	auto occupancy = occupancyData->GetPayloadSnapshot( occupancyChannelIndex );
+	if( occupancy.m_type.type != Tr2VoxelDataType::Boolean || occupancy.m_type.elementCount != 1 )
+	{
+		PyErr_SetString( PyExc_ValueError, "Occupancy channel must be a single boolean channel" );
+		return {};
+	}
+	if( !getSdf || !PyCallable_Check( getSdf ) )
+	{
+		PyErr_SetString( PyExc_TypeError, "getSdf must be a callable" );
+		return {};
+	}
+	const auto isFloatChannel = m_payload[sdfChannelIndex].type.type == Tr2VoxelDataType::Float;
+	const auto isNormalizedInt8Channel = m_payload[sdfChannelIndex].type.type == Tr2VoxelDataType::Int8 && m_payload[sdfChannelIndex].type.normalized;
+	if( ( !isFloatChannel && !isNormalizedInt8Channel ) || m_payload[sdfChannelIndex].type.elementCount != 1 )
+	{
+		PyErr_SetString( PyExc_ValueError, "SDF channel must be a single float or normalized int8 channel" );
+		return {};
+	}
+
+
+	{
+		std::lock_guard guard( m_payloadMutex );
+
+		auto& payload = m_payload[sdfChannelIndex];
+		if( payload.current.readerCount )
+		{
+			auto& snapshot = payload.old.emplace_back();
+			snapshot.readerCount = payload.current.readerCount;
+			std::swap( snapshot.data, payload.current.data );
+			payload.current.data.insert( payload.current.data.begin(), snapshot.data.begin(), snapshot.data.end() );
+			payload.current.readerCount = 0;
+		}
+	}
+
+	auto GetOccupancy = [&]( const Coord& coord, const Coord& diff ) {
+		Coord c = { coord.x + diff.x, coord.y + diff.y, coord.z + diff.z };
+		if( !IsWithinBounds( c ) )
+		{
+			return false;
+		}
+		return Tr2VoxelData::GetPackedBit( occupancy.m_data, c.x + m_dimensions.width * ( c.y + m_dimensions.height * c.z ) );
+	};
+
+	auto SetSdf = [&]( const Coord& coord, float value ) {
+		size_t index = coord.x + m_dimensions.width * ( coord.y + m_dimensions.height * coord.z );
+		auto& dest = m_payload[sdfChannelIndex];
+		auto bytesPerPixel = dest.type.GetBytesPerValue();
+		if( dest.type.type == Tr2VoxelDataType::Float )
+		{
+			reinterpret_cast<float*>( dest.current.data.data() + index * bytesPerPixel )[0] = value;
+		}
+		else
+		{
+			reinterpret_cast<int8_t*>( dest.current.data.data() + index * bytesPerPixel )[0] = DenormalizedValue<int8_t>( value );
+		}
+	};
+
+	// Bitmask for 3x3x3 neighborhood, where each bit represents whether the corresponding neighbor is occupied.
+	uint32_t neighbors = 0;
+	constexpr uint32_t allNeighborsOccupied = ( 1u << 27 ) - 1;
+
+	auto SetNeighbor = [&]( const Coord& diff, bool occupied ) {
+		int32_t x = int32_t( diff.x + 1 );
+		int32_t y = int32_t( diff.y + 1 );
+		int32_t z = int32_t( diff.z + 1 );
+		int32_t bit = z * 9 + y * 3 + x;
+		if( occupied )
+		{
+			neighbors |= 1 << bit;
+		}
+		else
+		{
+			neighbors &= ~( 1 << bit );
+		}
+	};
+
+	auto GetNeighbor = [&]( const Coord& diff ) {
+		int32_t x = int32_t( diff.x + 1 );
+		int32_t y = int32_t( diff.y + 1 );
+		int32_t z = int32_t( diff.z + 1 );
+		int32_t bit = z * 9 + y * 3 + x;
+		return ( neighbors >> bit ) & 1;
+	};
+
+	for( uint32_t z = 0; z < m_dimensions.depth; ++z )
+	{
+		for( uint32_t y = 0; y < m_dimensions.height; ++y )
+		{
+			for( int32_t dz = -1; dz <= 1; ++dz )
+			{
+				for( int32_t dy = -1; dy <= 1; ++dy )
+				{
+					SetNeighbor( { 0, dy, dz }, false );
+					SetNeighbor( { 1, dy, dz }, GetOccupancy( { 0, int32_t( y ), int32_t( z ) }, { 0, dy, dz } ) );
+				}
+			}
+			for( uint32_t x = 0; x < m_dimensions.width; ++x )
+			{
+				Coord coord{ int32_t( x ), int32_t( y ), int32_t( z ) };
+				for( int32_t dz = -1; dz <= 1; ++dz )
+				{
+					for( int32_t dy = -1; dy <= 1; ++dy )
+					{
+						SetNeighbor( { -1, dy, dz }, GetNeighbor( { 0, dy, dz } ) );
+						SetNeighbor( { 0, dy, dz }, GetNeighbor( { 1, dy, dz } ) );
+						SetNeighbor( { 1, dy, dz }, GetOccupancy( coord, { 1, dy, dz } ) );
+					}
+				}
+
+				bool hasDifferentOccupancies = neighbors != 0 && neighbors != allNeighborsOccupied;
+
+				if( !hasDifferentOccupancies )
+				{
+					if( neighbors != 0 )
+					{
+						SetSdf( coord, -1.f );
+					}
+					else
+					{
+						SetSdf( coord, 1.f );
+					}
+				}
+				else
+				{
+					BluePy args{ Py_BuildValue( "(iii)", x, y, z ) };
+					if( !args )
+					{
+						return {};
+					}
+					BluePy result{ PyObject_Call( getSdf, args.o, nullptr ) };
+					if( !result )
+					{
+						return {};
+					}
+					if( !PyFloat_Check( result.o ) )
+					{
+						PyErr_SetString( PyExc_TypeError, "getSdf must return a float" );
+						return {};
+					}
+					SetSdf( coord, float( PyFloat_AS_DOUBLE( result.o ) ) );
+				}
+			}
+		}
+	}
+
+	ModifiedChannels modifiedChannels;
+	modifiedChannels.MarkChannelModified( sdfChannelIndex );
+	BroadcastDataChanged( modifiedChannels );
+	return BluePy( Py_None, true );
 }
 
 template <typename Dst>
