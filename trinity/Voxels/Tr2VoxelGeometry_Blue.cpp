@@ -98,14 +98,6 @@ const Be::ClassInfo* Tr2VoxelGeometry::ExposeToBlue()
 		MAP_ATTRIBUTE( "cleaveDepth", m_cleaveDepth, "", Be::PERSISTONLY )
 		MAP_PROPERTY( "cleaveDepth", GetCleaveDepth, SetCleaveDepth, "Deepest cleave cap, in cells; 0 disables cleaves\n\n:jessica-group: Cuts" )
 
-		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
-			"__init__",
-			Create,
-			3,
-			"Initializes the voxel geometry\n\n"
-			":param voxelData: Tr2VoxelData object containing the voxel data\n"
-			":param sdfChannelIndex: Index of the SDF channel\n"
-			":param occupancyChannelIndex: Index of the occupancy channel\n" )
 		MAP_METHOD_AND_WRAP(
 			"LockBuild",
 			LockBuild,
