@@ -31,14 +31,17 @@ function(create_new_build_config config prototype)
     string(TOUPPER ${config} CONFIG)
     string(TOUPPER ${prototype} PROTOTYPE)
 
-    set(CMAKE_CXX_FLAGS_${CONFIG}
-        ${CMAKE_CXX_FLAGS_${PROTOTYPE}} CACHE STRING
-        "Flags used by the C++ compiler during ${config} builds."
-        FORCE)
-    set(CMAKE_C_FLAGS_${CONFIG}
-        ${CMAKE_C_FLAGS_${PROTOTYPE}} CACHE STRING
-        "Flags used by the C compiler during ${config} builds."
-        FORCE)
+    # Copies the compiler flags of every language enabled so far: languages enabled after this
+    # call get no flags for the new configuration.
+    get_property(languages GLOBAL PROPERTY ENABLED_LANGUAGES)
+    list(REMOVE_ITEM languages NONE)
+    foreach(lang IN LISTS languages)
+        set(CMAKE_${lang}_FLAGS_${CONFIG}
+            "${CMAKE_${lang}_FLAGS_${PROTOTYPE}}" CACHE STRING
+            "Flags used by the ${lang} compiler during ${config} builds."
+            FORCE)
+        mark_as_advanced(CMAKE_${lang}_FLAGS_${CONFIG})
+    endforeach()
     set(CMAKE_EXE_LINKER_FLAGS_${CONFIG}
         ${CMAKE_EXE_LINKER_FLAGS_${PROTOTYPE}} CACHE STRING
         "Flags used for linking binaries during ${config} builds."
@@ -52,8 +55,6 @@ function(create_new_build_config config prototype)
         "Flags used by the shared libraries linker during ${config} builds."
         FORCE)
     mark_as_advanced(
-        CMAKE_CXX_FLAGS_${CONFIG}
-        CMAKE_C_FLAGS_${CONFIG}
         CMAKE_EXE_LINKER_FLAGS_${CONFIG}
         CMAKE_SHARED_LINKER_FLAGS_${CONFIG})
 endfunction()
@@ -72,7 +73,8 @@ function(add_trinity_dev_debug_flags target)
         set_target_properties(${target} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_TRINITYDEV OFF)
         target_link_options(${target} PRIVATE "$<IF:$<CONFIG:TrinityDev>,/LTCG:OFF,>")
     elseif(APPLE)
-        target_compile_options(${target} PRIVATE "$<IF:$<CONFIG:TrinityDev>,-Og,>")
+        # No optimization, as /Od on MSVC, so that TrinityDev can be debugged
+        target_compile_options(${target} PRIVATE "$<IF:$<CONFIG:TrinityDev>,-O0,>")
     endif()
 endfunction()
 
