@@ -103,7 +103,7 @@ bool Tr2PainterImpacts::Merge( const Impact& impact )
 		return false;
 	}
 	// Measured from the latest impact's start, where float is most precise
-	float tolerance2 = std::max( 0.001f * impact.radius * impact.radius, 0.001f );
+	float tolerance2 = 0.001f * impact.radius * impact.radius;
 	Segment lastLine( last.p1 - last.p0 );
 	if( lastLine.Distance2( impact.p0 - last.p0 ) <= tolerance2 && lastLine.Distance2( impact.p1 - last.p0 ) <= tolerance2 )
 	{

@@ -36,6 +36,7 @@
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
 #include "Eve/SpaceObject/Children/EveChildMesh.h"
 #include "Painter/Tr2Painter.h"
+#include "Painter/Tr2PainterPool.h"
 #include "Shader/Tr2Shader.h"
 
 #include "../../Tr2RingBuffer.h"
@@ -1420,10 +1421,12 @@ void EveSpaceObject2::UpdateShLighting( Tr2ShLightingManager& manager, const Eve
 namespace
 {
 // How much of an object's paint shows by its size on screen (PerObjectPS.PainterFade): 0 up to the low detail
-// threshold, rising to 1 over a quarter of the way to the medium one, as UpdateShLighting fades the SH lighting in
-float GetPainterFade( float pixelDiameter, float lowDetailThreshold, float mediumDetailThreshold )
+// threshold, or up to the painter pool's fade-out size where that is larger, then rising to 1 over a quarter of the way
+// from the low detail threshold to the medium one, as UpdateShLighting fades the SH lighting in
+float GetPainterFade( float pixelDiameter, float fadeOutPixels, float lowDetailThreshold, float mediumDetailThreshold )
 {
-	if( !( pixelDiameter > lowDetailThreshold ) )
+	float fadeStart = std::max( lowDetailThreshold, fadeOutPixels );
+	if( !( pixelDiameter > fadeStart ) )
 	{
 		return 0.0f;
 	}
@@ -1432,7 +1435,7 @@ float GetPainterFade( float pixelDiameter, float lowDetailThreshold, float mediu
 	{
 		return 1.0f;
 	}
-	return std::min( ( pixelDiameter - lowDetailThreshold ) / fadeRange, 1.0f );
+	return std::min( ( pixelDiameter - fadeStart ) / fadeRange, 1.0f );
 }
 }
 
@@ -1446,30 +1449,33 @@ void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateCon
 	}
 	// The paint is on the object's own mesh, so its size decides; meshless or unsized objects use their bounds
 	float diameter = meshSized ? m_estimatedPixelDiameter : m_estimatedPixelDiameterWithChildren;
-	float fade = GetPainterFade( diameter, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
+	m_painterPixelDiameter = std::max( m_painterPixelDiameter, diameter );
+	auto pool = Tr2PainterPool::GetIfCreated();
+	float fadeOutPixels = pool ? pool->GetFadeOutPixels() : 0.0f;
+	float fade = GetPainterFade( diameter, fadeOutPixels, updateContext.GetLowDetailThreshold(), updateContext.GetMediumDetailThreshold() );
 	m_psData.painterFade = fade;
+	// The paint counts as shown if any view shows it; UpdatePainter reports that to the painter
 	if( fade > 0.0f )
 	{
-		// UpdatePainter hands these to the painter
 		m_painterShown = true;
-		// The metres a pixel spans at the nearest point of the sphere this view's diameter was estimated from: the
-		// mesh's, from the box EstimatePixelDiameter just took (the object's bounding sphere without a mesh), or the
-		// bounds with children
-		Vector4 sphere( m_boundingSphereWorldCenter, m_boundingSphereWorldRadius );
-		if( !meshSized )
-		{
-			GetBoundingSphere( sphere, EVE_BOUNDS_WITH_CHILDREN );
-		}
-		else if( m_mesh )
-		{
-			BoundingSphereFromBox( sphere, m_localAabbMin, m_localAabbMax, &m_worldTransform );
-		}
-		const auto& frustum = updateContext.GetFrustum();
-		if( frustum.m_halfWidthProjection > 0.0f )
-		{
-			float distance = std::max( Length( sphere.GetXYZ() - frustum.m_viewPos ) - sphere.w, frustum.m_zNear );
-			m_painterMetresPerPixel = std::min( m_painterMetresPerPixel, distance / frustum.m_halfWidthProjection );
-		}
+	}
+	// The metres a pixel spans at the nearest point of the sphere this view's diameter was estimated from: the
+	// mesh's, from the box EstimatePixelDiameter just took (the object's bounding sphere without a mesh), or the
+	// bounds with children. Measured faded out too, so a hidden painter's level follows the camera.
+	Vector4 sphere( m_boundingSphereWorldCenter, m_boundingSphereWorldRadius );
+	if( !meshSized )
+	{
+		GetBoundingSphere( sphere, EVE_BOUNDS_WITH_CHILDREN );
+	}
+	else if( m_mesh )
+	{
+		BoundingSphereFromBox( sphere, m_localAabbMin, m_localAabbMax, &m_worldTransform );
+	}
+	const auto& frustum = updateContext.GetFrustum();
+	if( frustum.m_halfWidthProjection > 0.0f )
+	{
+		float distance = std::max( Length( sphere.GetXYZ() - frustum.m_viewPos ) - sphere.w, frustum.m_zNear );
+		m_painterMetresPerPixel = std::min( m_painterMetresPerPixel, distance / frustum.m_halfWidthProjection );
 	}
 }
 
@@ -1481,10 +1487,12 @@ void EveSpaceObject2::UpdatePainter()
 		return;
 	}
 	m_painter->UpdateOwner( *this, m_effectChildren );
+	// Report what the views measured since the last update, then reset the measures for the next frame's views
 	float metresPerPixel = m_painterMetresPerPixel < std::numeric_limits<float>::max() ? m_painterMetresPerPixel : 0.0f;
-	m_painter->ReportVisibility( m_painterShown, metresPerPixel );
+	m_painter->ReportVisibility( m_painterShown, metresPerPixel, m_painterPixelDiameter );
 	m_painterShown = false;
 	m_painterMetresPerPixel = std::numeric_limits<float>::max();
+	m_painterPixelDiameter = 0.0f;
 	m_psData.painterIndex = m_painter->GetSampleIndex( nullptr );
 }
 

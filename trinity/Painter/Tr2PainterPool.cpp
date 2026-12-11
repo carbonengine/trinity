@@ -18,7 +18,7 @@ CCP_STATS_DECLARE( painterUpdateTime, "Trinity/Painter/UpdateTime", true, CST_TI
 CCP_STATS_DECLARE( painterSegments, "Trinity/Painter/Segments", true, CST_COUNTER_LOW, "Stroke segments going into bricks per frame, new or painted again" );
 CCP_STATS_DECLARE( painterSplatBricks, "Trinity/Painter/SplatBricks", true, CST_COUNTER_LOW, "Bricks the Splat pass painted per frame" );
 CCP_STATS_DECLARE( painterBytesUploaded, "Trinity/Painter/BytesUploaded", true, CST_COUNTER_HIGH, "Bytes sent to the GPU per frame: buffer updates and the Splat input" );
-CCP_STATS_DECLARE( painterEvictedBricks, "Trinity/Painter/EvictedBricks", true, CST_COUNTER_LOW, "Stain bricks evicted per frame, as no slot was free" );
+CCP_STATS_DECLARE( painterDroppedPainterBricks, "Trinity/Painter/DroppedPainterBricks", true, CST_COUNTER_LOW, "Stain bricks taken per frame from painters seen less than one that needed room" );
 CCP_STATS_DECLARE( painterPaletteEvictions, "Trinity/Painter/PaletteEvictions", true, CST_COUNTER_LOW, "Stains lost per frame from bricks whose palette was full" );
 // What the pool holds, at the end of each update
 CCP_STATS_DECLARE( painterPainters, "Trinity/Painter/Painters", false, CST_COUNTER_LOW, "Tr2Painters" );
@@ -27,6 +27,7 @@ CCP_STATS_DECLARE( painterNodes, "Trinity/Painter/Nodes", false, CST_COUNTER_LOW
 CCP_STATS_DECLARE( painterTableWords, "Trinity/Painter/TableWords", false, CST_COUNTER_HIGH, "Table words in use: painters' headers and top-level tables" );
 CCP_STATS_DECLARE( painterStrokes, "Trinity/Painter/Strokes", false, CST_COUNTER_LOW, "Strokes kept, their stain not yet expired" );
 CCP_STATS_DECLARE( painterStrokesWaiting, "Trinity/Painter/StrokesWaiting", false, CST_COUNTER_LOW, "Strokes not yet painted into bricks" );
+CCP_STATS_DECLARE( painterStrokesWaitingForRoom, "Trinity/Painter/StrokesWaitingForRoom", false, CST_COUNTER_LOW, "Strokes of painters that found no slot or nodes for a stroke this frame" );
 CCP_STATS_DECLARE( painterImpacts, "Trinity/Painter/Impacts", false, CST_COUNTER_LOW, "Impacts drawn" );
 CCP_STATS_DECLARE( painterBufferBytes, "Trinity/Painter/BufferBytes", false, CST_MEMORY, "Size of the paint buffer (0 while it doesn't exist)" );
 
@@ -133,7 +134,7 @@ void Tr2PainterPool::LogImpactRegionFull()
 {
 	if( !m_impactRegionFullLogged )
 	{
-		CCP_LOGERR( "Tr2Painter: the painter pool's impact region is full, so painters draw fewer impacts than they have; raise impactWords with SetCapacities" );
+		CCP_LOGWARN( "Tr2Painter: the painter pool's impact region is full, so painters draw fewer impacts than they have; raise impactWords with SetCapacities" );
 		m_impactRegionFullLogged = true;
 	}
 }
@@ -149,58 +150,51 @@ void Tr2PainterPool::CountUpload( uint64_t bytes )
 
 void Tr2PainterPool::ResetAll()
 {
-	m_nodeBase = POOL_HEADER_WORDS;
-	m_stainBase = m_nodeBase + m_nodeCapacity * NODE_ENTRIES;
-	m_tableBase = m_stainBase + m_stainCapacity * STAIN_SLOT_WORDS;
+	m_unitBase = POOL_HEADER_WORDS;
+	m_tableBase = m_unitBase + m_unitCapacity * UNIT_WORDS;
 	m_impactBase = m_tableBase + m_tableCapacity;
 	// SetCapacities keeps this within MAX_BUFFER_WORDS
 	m_bufferWords = m_impactBase + m_impactWords;
 
-	m_slots.assign( m_stainCapacity, Slot() );
-	m_slotOrder.clear();
-	m_freeSlots.resize( m_stainCapacity );
-	for( uint32_t i = 0; i < m_stainCapacity; ++i )
+	m_slots.assign( m_unitCapacity, Slot() );
+	m_nodes.assign( m_unitCapacity, Node() );
+	m_freeUnits.resize( m_unitCapacity );
+	for( uint32_t i = 0; i < m_unitCapacity; ++i )
 	{
-		// Popped from the back, so slot 0 goes first
-		m_freeSlots[i] = m_stainCapacity - 1 - i;
+		// Popped from the back, so unit 0 goes first
+		m_freeUnits[i] = m_unitCapacity - 1 - i;
 	}
+	m_slotsUsed = 0;
+	m_nodesUsed = 0;
+	std::fill_n( m_expiryHeads, STAIN_CLOCK_STEPS, NO_SLOT );
 	m_dirtyPalettes.clear();
-	m_nodes.assign( m_nodeCapacity, Node() );
-	m_nodeEntries.assign( size_t( m_nodeCapacity ) * NODE_ENTRIES, 0u );
-	m_freeNodes.resize( m_nodeCapacity );
-	for( uint32_t i = 0; i < m_nodeCapacity; ++i )
-	{
-		m_freeNodes[i] = m_nodeCapacity - 1 - i;
-	}
+	m_nodeEntries.clear();
+	m_freeEntryBlocks.clear();
 	m_dirtyNodes.clear();
 	m_freeTable.clear();
 	m_freeTable.emplace( m_tableBase, m_tableCapacity );
+	m_retiredTable.clear();
 	m_tableUsed = 0;
 	m_segments.clear();
 	m_hits.clear();
 }
 
-BlueStdResult Tr2PainterPool::SetCapacities( uint32_t stainBricks, uint32_t nodes, uint32_t tableWords, uint32_t impactWords )
+BlueStdResult Tr2PainterPool::SetCapacities( uint32_t units, uint32_t tableWords, uint32_t impactWords )
 {
-	if( stainBricks == 0 )
+	if( units == 0 )
 	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Stain brick capacity must be at least 1" );
+		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Unit capacity must be at least 1" );
 	}
-	if( nodes == 0 || nodes > MAX_NODES )
-	{
-		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Node capacity must be between 1 and 1048575" );
-	}
-	uint64_t words = POOL_HEADER_WORDS + uint64_t( nodes ) * NODE_ENTRIES + uint64_t( stainBricks ) * STAIN_SLOT_WORDS + tableWords + impactWords;
+	uint64_t words = POOL_HEADER_WORDS + uint64_t( units ) * UNIT_WORDS + uint64_t( tableWords ) + uint64_t( impactWords );
 	if( words > MAX_BUFFER_WORDS )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Capacities need more than 2^27 words of buffer; lower them" );
 	}
-	if( m_freeNodes.size() != m_nodes.size() || m_tableUsed != 0 )
+	if( m_freeUnits.size() != m_unitCapacity || m_tableUsed != 0 )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "Capacities can only change while no painter holds a table; clear the painters first" );
 	}
-	m_stainCapacity = stainBricks;
-	m_nodeCapacity = nodes;
+	m_unitCapacity = units;
 	m_tableCapacity = tableWords;
 	m_impactWords = impactWords;
 	m_impactRegionFullLogged = false;
@@ -217,13 +211,33 @@ BlueStdResult Tr2PainterPool::SetStainTimes( float maxStainTime, float fadeTime 
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "maxStainTime must be above 0, and fadeTime 0 or above" );
 	}
 	// The bricks hold expiries on the clock, which a new step would move
-	if( maxStainTime != m_maxStainTime && m_freeNodes.size() != m_nodes.size() )
+	if( maxStainTime != m_maxStainTime && m_freeUnits.size() != m_unitCapacity )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "maxStainTime can only change while no painter holds bricks; clear the painters first" );
 	}
+	if( maxStainTime != m_maxStainTime )
+	{
+		// Strokes hold the steps they expire at: they keep their expiries on the new clock
+		std::vector<double> expiries;
+		for( auto painter : m_painters )
+		{
+			for( const auto& stroke : painter->m_strokes )
+			{
+				expiries.push_back( GetPaintTime() + StepsLeft( stroke.expiryStep, STROKE_CLOCK_STEPS ) * m_stainStep );
+			}
+		}
+		m_stainStep = double( maxStainTime ) / MAX_STAIN_STEPS;
+		size_t next = 0;
+		for( auto painter : m_painters )
+		{
+			for( auto& stroke : painter->m_strokes )
+			{
+				stroke.expiryStep = ToStrokeStep( expiries[next++] );
+			}
+		}
+	}
 	m_maxStainTime = maxStainTime;
 	m_stainFadeTime = fadeTime;
-	m_stainStep = double( maxStainTime ) / MAX_STAIN_STEPS;
 	return BlueStdResult();
 }
 
@@ -253,6 +267,37 @@ float Tr2PainterPool::GetTexelPixels() const
 	return m_texelPixels;
 }
 
+float Tr2PainterPool::GetFadeOutPixels() const
+{
+	return m_fadeOutPixels;
+}
+
+void Tr2PainterPool::UpdateFadeOut()
+{
+	// The painters with paint whose owners a view sees, biggest on screen first: the first one that takes the units they
+	// want past 3/4 of the pool fades out, and every one no bigger than it
+	std::vector<const Tr2Painter*> seen;
+	for( auto painter : m_painters )
+	{
+		if( painter->m_reportedPixelDiameter > 0.0f && painter->HasPaint() )
+		{
+			seen.push_back( painter );
+		}
+	}
+	std::sort( seen.begin(), seen.end(), []( const Tr2Painter* a, const Tr2Painter* b ) { return a->m_reportedPixelDiameter > b->m_reportedPixelDiameter; } );
+	m_fadeOutPixels = 0.0f;
+	uint64_t units = 0;
+	for( auto painter : seen )
+	{
+		units += painter->GetUnitsWanted();
+		if( units * 4 > uint64_t( m_unitCapacity ) * 3 )
+		{
+			m_fadeOutPixels = painter->m_reportedPixelDiameter;
+			break;
+		}
+	}
+}
+
 void Tr2PainterPool::CountStrokes( uint64_t& strokes, uint64_t& strokesWaiting ) const
 {
 	strokes = 0;
@@ -262,6 +307,16 @@ void Tr2PainterPool::CountStrokes( uint64_t& strokes, uint64_t& strokesWaiting )
 		strokes += painter->GetStrokeCount();
 		strokesWaiting += painter->GetStrokesWaiting();
 	}
+}
+
+uint64_t Tr2PainterPool::CountStrokesWaitingForRoom() const
+{
+	uint64_t strokes = 0;
+	for( auto painter : m_painters )
+	{
+		strokes += painter->m_shortOfRoom ? painter->GetStrokesWaiting() : 0;
+	}
+	return strokes;
 }
 
 uint64_t Tr2PainterPool::GetBufferBytes() const
@@ -275,12 +330,14 @@ std::map<std::string, uint64_t> Tr2PainterPool::GetStats() const
 	uint64_t strokesWaiting;
 	CountStrokes( strokes, strokesWaiting );
 	std::map<std::string, uint64_t> stats{
-		{ "stainBricksCapacity", m_stainCapacity },
-		{ "stainBricksUsed", m_slotOrder.size() },
-		{ "evictedStainBricks", m_evicted },
-		{ "droppedHiddenPainters", m_droppedHiddenPainters },
-		{ "nodesCapacity", m_nodes.size() },
-		{ "nodesUsed", m_nodes.size() - m_freeNodes.size() },
+		{ "unitsCapacity", m_unitCapacity },
+		{ "unitsUsed", m_unitCapacity - m_freeUnits.size() },
+		{ "stainBricksUsed", m_slotsUsed },
+		{ "nodesUsed", m_nodesUsed },
+		{ "droppedPainters", m_droppedPainters },
+		{ "droppedPainterBricks", m_droppedPainterBricks },
+		{ "strokesWaitingForRoom", CountStrokesWaitingForRoom() },
+		{ "fadeOutPixels", uint64_t( m_fadeOutPixels ) },
 		{ "tableWordsCapacity", m_tableCapacity },
 		{ "tableWordsUsed", m_tableUsed },
 		{ "impactWordsCapacity", m_impactWords },
@@ -324,19 +381,6 @@ void Tr2PainterPool::OnSimClockRebase( Be::Time oldTime, Be::Time newTime )
 		m_now += shift;
 	}
 	m_stainClockOrigin += shift;
-	m_slotOrder.clear();
-	for( uint32_t slot = 0; slot < m_slots.size(); ++slot )
-	{
-		if( m_slots[slot].page != NO_SLOT )
-		{
-			m_slots[slot].expiry += shift;
-			for( auto& expiry : m_slots[slot].entryExpiry )
-			{
-				expiry += shift;
-			}
-			m_slotOrder.emplace( m_slots[slot].expiry, slot );
-		}
-	}
 	for( auto painter : m_painters )
 	{
 		painter->ShiftTimes( shift );
@@ -374,8 +418,32 @@ uint32_t Tr2PainterPool::AllocateTable( uint32_t words )
 
 void Tr2PainterPool::FreeTable( uint32_t offset, uint32_t words )
 {
-	m_tableFullLogged = false;
 	m_tableUsed -= words;
+	// Objects updated before this frame's RunFrame keep the offsets they took then, and draw with them: the range reads
+	// as no paint from this frame's uploads on, and is only taken again once every object has taken its new offsets
+	std::vector<uint32_t> zeros( words, 0u );
+	Upload( offset, words, zeros.data() );
+	m_retiredTable.push_back( { offset, words, m_framesTotal } );
+}
+
+void Tr2PainterPool::ReleaseRetiredTables()
+{
+	// Freed during RunFrame N, or between N and N + 1 while objects update: free again from RunFrame N + 2, when the
+	// objects' updates have taken offsets uploaded in N + 1
+	auto kept = std::remove_if( m_retiredTable.begin(), m_retiredTable.end(), [this]( const RetiredTable& retired ) {
+		if( retired.frame + 2 > m_framesTotal )
+		{
+			return false;
+		}
+		ReturnTable( retired.offset, retired.words );
+		return true;
+	} );
+	m_retiredTable.erase( kept, m_retiredTable.end() );
+}
+
+void Tr2PainterPool::ReturnTable( uint32_t offset, uint32_t words )
+{
+	m_tableFullLogged = false;
 	// Merge with the free ranges on either side
 	auto next = m_freeTable.lower_bound( offset );
 	if( next != m_freeTable.end() && offset + words == next->first )
@@ -394,28 +462,44 @@ void Tr2PainterPool::FreeTable( uint32_t offset, uint32_t words )
 // --------------------------------------------------------------------------------------
 // Nodes
 
-bool Tr2PainterPool::HasFreeNodes( uint32_t count ) const
+bool Tr2PainterPool::HasFreeUnits( uint32_t count ) const
 {
-	return m_freeNodes.size() >= count;
+	return m_freeUnits.size() >= count;
 }
 
 uint32_t Tr2PainterPool::AllocateNode()
 {
-	auto node = m_freeNodes.back();
-	m_freeNodes.pop_back();
+	auto node = m_freeUnits.back();
+	m_freeUnits.pop_back();
+	++m_nodesUsed;
 	m_nodes[node].used = 0;
-	// Its entries are all 0 since it was freed: uploaded before the GPU reaches it through the entry above
+	// A block of entries freed earlier, which are all 0, or a new one
+	if( !m_freeEntryBlocks.empty() )
+	{
+		m_nodes[node].entries = m_freeEntryBlocks.back();
+		m_freeEntryBlocks.pop_back();
+	}
+	else
+	{
+		m_nodes[node].entries = uint32_t( m_nodeEntries.size() / NODE_ENTRIES );
+		m_nodeEntries.resize( m_nodeEntries.size() + NODE_ENTRIES, 0u );
+	}
+	// Uploaded before the GPU reaches it through the entry above
 	m_dirtyNodes.insert( node );
 	return node;
 }
 
 void Tr2PainterPool::FreeNode( uint32_t node )
 {
-	// Cleared now and uploaded when it is taken again: the entry above it goes, so the GPU doesn't read it meanwhile
-	std::fill_n( m_nodeEntries.begin() + size_t( node ) * NODE_ENTRIES, NODE_ENTRIES, 0u );
-	m_nodes[node].used = 0;
-	++m_nodes[node].generation;
-	m_freeNodes.push_back( node );
+	// The entry above it goes, so the GPU doesn't read the unit as a node again; its block is cleared for the next node
+	auto& n = m_nodes[node];
+	std::fill_n( m_nodeEntries.begin() + size_t( n.entries ) * NODE_ENTRIES, NODE_ENTRIES, 0u );
+	m_freeEntryBlocks.push_back( n.entries );
+	n.entries = NO_SLOT;
+	n.used = 0;
+	++n.generation;
+	--m_nodesUsed;
+	m_freeUnits.push_back( node );
 }
 
 bool Tr2PainterPool::IsNodeEmpty( uint32_t node ) const
@@ -425,13 +509,19 @@ bool Tr2PainterPool::IsNodeEmpty( uint32_t node ) const
 
 uint32_t Tr2PainterPool::GetEntry( uint32_t node, uint32_t index ) const
 {
-	auto entry = m_nodeEntries[size_t( node ) * NODE_ENTRIES + index];
+	// A segment's page may have been freed since, and its unit taken for a slot
+	auto block = m_nodes[node].entries;
+	if( block == NO_SLOT )
+	{
+		return NO_SLOT;
+	}
+	auto entry = m_nodeEntries[size_t( block ) * NODE_ENTRIES + index];
 	return entry != 0 ? entry - 1 : NO_SLOT;
 }
 
 void Tr2PainterPool::SetEntry( uint32_t node, uint32_t index, uint32_t value )
 {
-	auto& entry = m_nodeEntries[size_t( node ) * NODE_ENTRIES + index];
+	auto& entry = m_nodeEntries[size_t( m_nodes[node].entries ) * NODE_ENTRIES + index];
 	if( entry == 0 && value != NO_SLOT )
 	{
 		++m_nodes[node].used;
@@ -457,22 +547,48 @@ uint32_t Tr2PainterPool::CountBricks( const Tr2Painter* painter ) const
 // --------------------------------------------------------------------------------------
 // Slots
 
-uint32_t Tr2PainterPool::TakeSlot( double expiry )
+uint32_t Tr2PainterPool::TakeSlot( uint32_t expiryStep )
 {
-	if( m_freeSlots.empty() && !DropHiddenPainter() )
-	{
-		++m_evicted;
-		CCP_STATS_INC( painterEvictedBricks );
-		DropSlot( m_slotOrder.begin()->second );
-	}
-	auto slot = m_freeSlots.back();
-	m_freeSlots.pop_back();
+	auto slot = m_freeUnits.back();
+	m_freeUnits.pop_back();
+	++m_slotsUsed;
 	m_slots[slot] = Slot();
-	m_slots[slot].expiry = expiry;
-	// Its texels hold whatever the last brick left: Splat empties them all
+	// Its texels hold whatever the unit last held: Splat empties them all
 	m_slots[slot].clear = STAIN_ALL_ENTRIES;
-	m_slotOrder.emplace( expiry, slot );
+	LinkSlot( slot, expiryStep & ( STAIN_CLOCK_STEPS - 1 ) );
 	return slot;
+}
+
+void Tr2PainterPool::LinkSlot( uint32_t slot, uint32_t expiryStep )
+{
+	auto& s = m_slots[slot];
+	s.expiryStep = expiryStep;
+	s.previous = NO_SLOT;
+	s.next = m_expiryHeads[expiryStep];
+	if( s.next != NO_SLOT )
+	{
+		m_slots[s.next].previous = slot;
+	}
+	m_expiryHeads[expiryStep] = slot;
+}
+
+void Tr2PainterPool::UnlinkSlot( uint32_t slot )
+{
+	auto& s = m_slots[slot];
+	if( s.previous != NO_SLOT )
+	{
+		m_slots[s.previous].next = s.next;
+	}
+	else
+	{
+		m_expiryHeads[s.expiryStep] = s.next;
+	}
+	if( s.next != NO_SLOT )
+	{
+		m_slots[s.next].previous = s.previous;
+	}
+	s.previous = NO_SLOT;
+	s.next = NO_SLOT;
 }
 
 void Tr2PainterPool::PlaceSlot( uint32_t slot, Tr2Painter* painter, const uint32_t brick[3], uint32_t page, uint32_t local )
@@ -491,19 +607,13 @@ void Tr2PainterPool::ReturnSlot( uint32_t slot )
 	ReleaseSlot( slot );
 }
 
-void Tr2PainterPool::SetSlotExpiry( uint32_t slot, double expiry )
-{
-	m_slotOrder.erase( { m_slots[slot].expiry, slot } );
-	m_slots[slot].expiry = expiry;
-	m_slotOrder.emplace( expiry, slot );
-}
-
 void Tr2PainterPool::ReleaseSlot( uint32_t slot )
 {
-	m_slotOrder.erase( { m_slots[slot].expiry, slot } );
+	UnlinkSlot( slot );
 	// Its palette too: the next brick's first paint makes the palette dirty, and nothing reads the slot until then
 	m_slots[slot] = Slot();
-	m_freeSlots.push_back( slot );
+	--m_slotsUsed;
+	m_freeUnits.push_back( slot );
 }
 
 void Tr2PainterPool::DropSlot( uint32_t slot )
@@ -515,99 +625,169 @@ void Tr2PainterPool::DropSlot( uint32_t slot )
 	painter->DropBrick( brick );
 }
 
-bool Tr2PainterPool::DropHiddenPainter()
+bool Tr2PainterPool::IsSeenLess( const Tr2Painter* a, const Tr2Painter* b )
 {
-	// The painters, not the nodes: this runs for every slot taken while none is free
-	Tr2Painter* hidden = nullptr;
-	for( auto painter : m_painters )
+	if( a->IsShown() != b->IsShown() )
 	{
-		if( painter->HoldsBricks() && !painter->IsShown() && ( !hidden || painter->GetLastShown() < hidden->GetLastShown() ) )
+		return !a->IsShown();
+	}
+	if( !a->IsShown() )
+	{
+		return a->GetLastShown() < b->GetLastShown();
+	}
+	// 0 until a report measures: counts as nearest
+	return a->m_reportedMetresPerPixel > b->m_reportedMetresPerPixel;
+}
+
+bool Tr2PainterPool::IsClearlySeenLess( const Tr2Painter* a, const Tr2Painter* b )
+{
+	// Between shown painters, by a margin of distance, so painters about as far away don't take each other's bricks in
+	// turn
+	if( a->IsShown() && b->IsShown() )
+	{
+		return a->m_reportedMetresPerPixel > 1.5f * b->m_reportedMetresPerPixel;
+	}
+	return IsSeenLess( a, b );
+}
+
+bool Tr2PainterPool::CanDrop( const Tr2Painter* painter ) const
+{
+	return painter->HoldsBricks();
+}
+
+bool Tr2PainterPool::DropPainterBelow( const Tr2Painter* painter )
+{
+	TRINITY_STATS_ZONE( __FUNCTION__ );
+	// The painters, not the nodes: a drop frees all of a painter's bricks, so this runs about once per painter dropped
+	Tr2Painter* least = nullptr;
+	for( auto other : m_painters )
+	{
+		if( CanDrop( other ) && IsClearlySeenLess( other, painter ) && ( !least || IsSeenLess( other, least ) ) )
 		{
-			hidden = painter;
+			least = other;
 		}
 	}
-	if( !hidden )
+	if( !least )
 	{
 		return false;
 	}
-	++m_droppedHiddenPainters;
-	hidden->DropBricks();
+	auto used = m_slotsUsed;
+	// Its strokes wait for room to go into new bricks
+	least->DropBricks();
+	++m_droppedPainters;
+	m_droppedPainterBricks += used - m_slotsUsed;
+	CCP_STATS_ADD( painterDroppedPainterBricks, used - m_slotsUsed );
 	return true;
 }
 
-void Tr2PainterPool::PaintBrick( uint32_t page, uint32_t local, uint32_t type, double expiry, uint32_t segment )
+bool Tr2PainterPool::IsShortFor( const Tr2Painter* painter ) const
+{
+	return m_shortPainter && !IsSeenLess( m_shortPainter, painter );
+}
+
+void Tr2PainterPool::NoteShort( const Tr2Painter* painter )
+{
+	if( !m_shortPainter || IsSeenLess( m_shortPainter, painter ) )
+	{
+		m_shortPainter = painter;
+	}
+}
+
+uint32_t Tr2PainterPool::ToStrokeStep( double expiry ) const
+{
+	return uint32_t( int64_t( std::ceil( ToStainSteps( expiry ) ) ) & ( STROKE_CLOCK_STEPS - 1 ) );
+}
+
+double Tr2PainterPool::StepsLeft( uint32_t step, uint32_t period ) const
+{
+	double clock = ToStainSteps( GetPaintTime() );
+	double left = double( step ) - ( clock - double( period ) * std::floor( clock / double( period ) ) );
+	if( left <= -0.5 * double( period ) )
+	{
+		left += double( period );
+	}
+	else if( left > 0.5 * double( period ) )
+	{
+		left -= double( period );
+	}
+	return left;
+}
+
+void Tr2PainterPool::PaintBrick( uint32_t page, uint32_t local, uint32_t type, uint32_t expiryStep, uint32_t segment )
 {
 	auto slot = GetEntry( page, local );
+	uint32_t step = expiryStep & ( STAIN_CLOCK_STEPS - 1 );
 	uint32_t stales = 0;
-	auto entry = AssignPaletteEntry( slot, type, expiry, stales );
-	if( expiry > m_slots[slot].expiry )
+	auto entry = AssignPaletteEntry( slot, type, step, stales );
+	if( StepsLeft( step, STAIN_CLOCK_STEPS ) > StepsLeft( m_slots[slot].expiryStep, STAIN_CLOCK_STEPS ) )
 	{
-		SetSlotExpiry( slot, expiry );
+		UnlinkSlot( slot );
+		LinkSlot( slot, step );
 	}
 	m_hits.push_back( { page, local, m_nodes[page].generation, segment, entry, stales } );
 }
 
-uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, double expiry, uint32_t& stales )
+uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, uint32_t expiryStep, uint32_t& stales )
 {
 	auto& slot = m_slots[slotIndex];
 	// Segments queued for the brick before the slot's first paint were for a slot it held before
 	stales = slot.assigned == 0 ? STAIN_ALL_ENTRIES : 0;
 	bool changed = false;
-	// Expired entries are emptied first: their texels show no stain, and the entry can be reused. A brick lives at most
-	// MAX_STAIN_STEPS after it was last painted, so until then an expired entry still reads as expired; but painting
-	// keeps the brick alive, and an entry that expired long before would come round on the 256-step clock as one still
-	// to come.
+	// Expired entries are emptied first, at the step the GPU stops drawing them: their texels show no stain, and the
+	// entry can be reused. A brick lives at most MAX_STAIN_STEPS after it was last painted, so until then an expired entry
+	// still reads as expired; but painting keeps the brick alive, and an entry that expired long before would come round
+	// on the 256-step clock as one still to come.
+	double stepsLeft[STAIN_PALETTE_ENTRIES] = {};
 	for( uint32_t entry = 1; entry < STAIN_PALETTE_ENTRIES; ++entry )
 	{
-		if( slot.entries[entry] != 0 && slot.entryExpiry[entry] <= m_now )
+		stepsLeft[entry] = StepsLeft( PaletteEntryStep( slot.entries[entry] ), STAIN_CLOCK_STEPS );
+		if( slot.entries[entry] != 0 && stepsLeft[entry] <= 0.0 )
 		{
 			slot.entries[entry] = 0;
 			changed = true;
 		}
 	}
-	// The step it expires at is rounded up, so a stain shows for all of its time, even one shorter than a step. The CPU
-	// empties the entry, or frees the brick, at the exact expiry, at most a step before the GPU would.
-	auto step = uint32_t( int64_t( std::ceil( ToStainSteps( expiry ) ) ) & ( STAIN_CLOCK_STEPS - 1 ) );
-	uint32_t value = PackPaletteEntry( type, step );
-	// The entry holding this stain, the first empty entry, the entry of this type that expires last and the entry that
-	// expires soonest; 0 for none
-	uint32_t same = 0;
-	uint32_t empty = 0;
-	uint32_t sameType = 0;
-	uint32_t soonest = 0;
+	// The step it expires at is rounded up, so a stain shows for all of its time, even one shorter than a step
+	uint32_t packed = PackPaletteEntry( type, expiryStep );
+	double newStepsLeft = StepsLeft( expiryStep, STAIN_CLOCK_STEPS );
+	// Candidates, 0 for none: the entry already holding this exact stain, the first empty entry, the entry of this type
+	// that expires last, and the entry that expires soonest
+	uint32_t sameStain = 0;
+	uint32_t firstEmpty = 0;
+	uint32_t latestOfType = 0;
+	uint32_t soonestToExpire = 0;
 	for( uint32_t entry = 1; entry < STAIN_PALETTE_ENTRIES; ++entry )
 	{
 		uint32_t current = slot.entries[entry];
 		if( current == 0 )
 		{
-			if( empty == 0 )
+			if( firstEmpty == 0 )
 			{
-				empty = entry;
+				firstEmpty = entry;
 			}
 			continue;
 		}
-		if( current == value )
+		if( current == packed )
 		{
-			same = entry;
+			sameStain = entry;
 		}
-		if( PaletteEntryType( current ) == type && ( sameType == 0 || slot.entryExpiry[entry] > slot.entryExpiry[sameType] ) )
+		if( PaletteEntryType( current ) == type && ( latestOfType == 0 || stepsLeft[entry] > stepsLeft[latestOfType] ) )
 		{
-			sameType = entry;
+			latestOfType = entry;
 		}
-		if( soonest == 0 || slot.entryExpiry[entry] < slot.entryExpiry[soonest] )
+		if( soonestToExpire == 0 || stepsLeft[entry] < stepsLeft[soonestToExpire] )
 		{
-			soonest = entry;
+			soonestToExpire = entry;
 		}
 	}
 	uint32_t entry = 0;
-	if( same != 0 )
+	if( sameStain != 0 )
 	{
-		entry = same;
-		slot.entryExpiry[entry] = std::max( slot.entryExpiry[entry], expiry );
+		entry = sameStain;
 	}
-	else if( empty != 0 )
+	else if( firstEmpty != 0 )
 	{
-		entry = empty;
+		entry = firstEmpty;
 		if( ( slot.assigned & ( 1u << entry ) ) != 0 )
 		{
 			// Texels still point at it, with a stain that has expired
@@ -615,21 +795,19 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 			stales |= 1u << entry;
 		}
 		slot.assigned |= 1u << entry;
-		slot.entries[entry] = uint16_t( value );
-		slot.entryExpiry[entry] = expiry;
+		slot.entries[entry] = uint16_t( packed );
 		changed = true;
 	}
-	else if( sameType != 0 )
+	else if( latestOfType != 0 )
 	{
 		// Every entry holds a live stain, so the segment shares the entry of its type that expires last. That entry
 		// takes the later expiry of the two: when it is the new one, the entry's older texels last a little longer, and
 		// otherwise the new texels do.
 		++m_paletteMerges;
-		entry = sameType;
-		if( expiry > slot.entryExpiry[entry] )
+		entry = latestOfType;
+		if( newStepsLeft > stepsLeft[entry] )
 		{
-			slot.entries[entry] = uint16_t( value );
-			slot.entryExpiry[entry] = expiry;
+			slot.entries[entry] = uint16_t( packed );
 			changed = true;
 		}
 	}
@@ -638,11 +816,10 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 		// Every entry holds a live stain of another type: the one that expires soonest loses its texels' stain now
 		++m_paletteEvictions;
 		CCP_STATS_INC( painterPaletteEvictions );
-		entry = soonest;
+		entry = soonestToExpire;
 		slot.clear |= 1u << entry;
 		stales |= 1u << entry;
-		slot.entries[entry] = uint16_t( value );
-		slot.entryExpiry[entry] = expiry;
+		slot.entries[entry] = uint16_t( packed );
 		changed = true;
 	}
 	if( changed && !slot.dirty )
@@ -655,11 +832,26 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 
 void Tr2PainterPool::RetireExpiredStain( double now )
 {
-	// A brick whose latest stain has expired shows nothing: give its slot back
-	while( !m_slotOrder.empty() && m_slotOrder.begin()->first <= now )
+	TRINITY_STATS_ZONE( __FUNCTION__ );
+	// A brick whose latest stain has expired shows nothing: give its slot back. A stain expiring at step s has expired
+	// once the clock reaches s, so the slots listed under the steps since the last retired one go, all of them after a
+	// whole turn of the clock. Time going back (only tests do, as rebases move the clock's origin) starts from now.
+	auto current = int64_t( std::floor( ToStainSteps( now ) ) );
+	if( !m_hasRetired || current < m_retiredStep )
 	{
-		DropSlot( m_slotOrder.begin()->second );
+		m_retiredStep = current;
+		m_hasRetired = true;
 	}
+	auto steps = std::min( current - m_retiredStep, int64_t( STAIN_CLOCK_STEPS ) );
+	for( int64_t step = current - steps + 1; step <= current; ++step )
+	{
+		auto& head = m_expiryHeads[uint32_t( step ) & ( STAIN_CLOCK_STEPS - 1 )];
+		while( head != NO_SLOT )
+		{
+			DropSlot( head );
+		}
+	}
+	m_retiredStep = current;
 }
 
 // --------------------------------------------------------------------------------------
@@ -681,8 +873,10 @@ uint32_t Tr2PainterPool::AddSegment( const Vector3& p0, const Vector3& p1, float
 
 void Tr2PainterPool::PaintStrokes()
 {
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	// Hidden painters' strokes wait until they are shown
 	uint32_t budget = STROKES_PER_FRAME;
+	m_shortPainter = nullptr;
 	for( auto painter : m_painters )
 	{
 		if( painter->IsShown() )
@@ -694,6 +888,7 @@ void Tr2PainterPool::PaintStrokes()
 
 void Tr2PainterPool::UploadImpacts( double now )
 {
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	std::vector<uint32_t> words;
 	for( auto painter : m_painters )
 	{
@@ -707,65 +902,10 @@ void Tr2PainterPool::UploadImpacts( double now )
 
 void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 {
-	// One job per brick, listing the segments that reach it in the order they were painted, each with the palette entry
-	// it leaves, as Painter.fx's Splat reads them
-	std::sort( m_hits.begin(), m_hits.end(), []( const Hit& a, const Hit& b ) {
-		return std::tie( a.page, a.local, a.segment ) < std::tie( b.page, b.local, b.segment );
-	} );
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	std::vector<SplatJob> jobs;
 	std::vector<uint32_t> lists;
-	for( size_t first = 0, end = 0; first < m_hits.size(); first = end )
-	{
-		auto pageIndex = m_hits[first].page;
-		auto local = m_hits[first].local;
-		end = first;
-		while( end < m_hits.size() && m_hits[end].page == pageIndex && m_hits[end].local == local )
-		{
-			++end;
-		}
-		// The slot the brick has now: the one taken for the segments may have been freed since
-		auto slot = GetEntry( pageIndex, local );
-		if( slot == NO_SLOT )
-		{
-			continue;
-		}
-		const auto& page = m_nodes[pageIndex];
-		// From the last segment back, leaving out those whose stain is gone. Segments that reached the page before it
-		// was freed were for a brick that is gone. A segment whose entry a later one reassigned, or that came before
-		// the brick took this slot, points at an entry that now holds another stain.
-		auto listStart = uint32_t( lists.size() );
-		lists.push_back( 0 );
-		uint32_t stale = 0;
-		for( size_t i = end; i > first; --i )
-		{
-			const auto& hit = m_hits[i - 1];
-			if( hit.generation != page.generation )
-			{
-				continue;
-			}
-			if( ( stale & ( 1u << hit.entry ) ) == 0 )
-			{
-				lists.push_back( hit.segment | hit.entry << LIST_ENTRY_SHIFT );
-			}
-			stale |= hit.stales;
-		}
-		std::reverse( lists.begin() + listStart + 1, lists.end() );
-		lists[listStart] = uint32_t( lists.size() ) - listStart - 1;
-		if( lists[listStart] == 0 )
-		{
-			lists.resize( listStart );
-			continue;
-		}
-		const auto& s = m_slots[slot];
-		SplatJob job = {};
-		job.origin = s.painter->GetBrickOrigin( s.brick );
-		job.texelSize = s.painter->GetTexel();
-		job.stainStart = m_stainBase + slot * STAIN_SLOT_WORDS;
-		job.clearEntries = m_slots[slot].clear;
-		job.listStart = listStart;
-		m_slots[slot].clear = 0;
-		jobs.push_back( job );
-	}
+	BuildSplatJobs( jobs, lists );
 	m_hits.clear();
 	auto jobCount = uint32_t( jobs.size() );
 	if( jobCount == 0 )
@@ -787,7 +927,7 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 	{
 		if( !m_inputTooLargeLogged )
 		{
-			CCP_LOGERR( "Tr2Painter: a frame has 2^%u segments or more; this frame's paint is lost, and the painters paint their strokes again", LIST_ENTRY_SHIFT );
+			CCP_LOGWARN( "Tr2Painter: a frame has 2^%u segments or more; this frame's paint is lost, and the painters paint their strokes again", LIST_ENTRY_SHIFT );
 			m_inputTooLargeLogged = true;
 		}
 		m_segments.clear();
@@ -808,6 +948,67 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 	Tr2Renderer::RunComputeShader( m_effect, BlueSharedString( "Splat" ), groupsX, groupsY, 1, renderContext );
 	m_jobsTotal += jobCount;
 	CCP_STATS_ADD( painterSplatBricks, jobCount );
+}
+
+void Tr2PainterPool::BuildSplatJobs( std::vector<SplatJob>& jobs, std::vector<uint32_t>& lists )
+{
+	// One job per brick, listing the segments that reach it in the order they were painted, each with the palette entry
+	// it leaves, as Painter.fx's Splat reads them
+	std::sort( m_hits.begin(), m_hits.end(), []( const Hit& a, const Hit& b ) {
+		return std::tie( a.page, a.local, a.segment ) < std::tie( b.page, b.local, b.segment );
+	} );
+	for( size_t first = 0, end = 0; first < m_hits.size(); first = end )
+	{
+		auto pageIndex = m_hits[first].page;
+		auto local = m_hits[first].local;
+		end = first;
+		while( end < m_hits.size() && m_hits[end].page == pageIndex && m_hits[end].local == local )
+		{
+			++end;
+		}
+		// The slot the brick has now: the one taken for the segments may have been freed since
+		auto slot = GetEntry( pageIndex, local );
+		if( slot == NO_SLOT )
+		{
+			continue;
+		}
+		const auto& page = m_nodes[pageIndex];
+		// From the last segment back, leaving out those whose stain is gone. Segments that reached the page before it
+		// was freed were for a brick that is gone. A segment whose entry a later one reassigned, or that came before
+		// the brick took this slot, points at an entry that now holds another stain.
+		auto listStart = uint32_t( lists.size() );
+		lists.push_back( 0 );
+		uint32_t staleEntries = 0;
+		for( size_t i = end; i > first; --i )
+		{
+			const auto& hit = m_hits[i - 1];
+			if( hit.generation != page.generation )
+			{
+				continue;
+			}
+			if( ( staleEntries & ( 1u << hit.entry ) ) == 0 )
+			{
+				lists.push_back( hit.segment | hit.entry << LIST_ENTRY_SHIFT );
+			}
+			staleEntries |= hit.stales;
+		}
+		std::reverse( lists.begin() + listStart + 1, lists.end() );
+		lists[listStart] = uint32_t( lists.size() ) - listStart - 1;
+		if( lists[listStart] == 0 )
+		{
+			lists.resize( listStart );
+			continue;
+		}
+		const auto& s = m_slots[slot];
+		SplatJob job = {};
+		job.origin = s.painter->GetBrickOrigin( s.brick );
+		job.texelSize = s.painter->GetTexel();
+		job.stainStart = m_unitBase + slot * UNIT_WORDS;
+		job.clearEntries = m_slots[slot].clear;
+		job.listStart = listStart;
+		m_slots[slot].clear = 0;
+		jobs.push_back( job );
+	}
 }
 
 bool Tr2PainterPool::UploadInput( Input& input, const char* name, uint32_t stride, uint32_t count, const void* data, Tr2RenderContext& renderContext )
@@ -860,14 +1061,17 @@ void Tr2PainterPool::Update( double now )
 
 void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 {
-	TRINITY_STATS_ZONE( "Tr2PainterPool::RunFrame" );
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	auto start = CcpGetTimestamp();
 	ON_BLOCK_EXIT( [&] { EndFrame( NanosecondsSince( start ) ); } );
 	m_now = now;
 	m_hasTime = true;
 	++m_framesTotal;
 	m_impactsDrawn = 0;
+	// Before the painters take tables
+	ReleaseRetiredTables();
 	RetireExpiredStain( now );
+	UpdateFadeOut();
 	for( auto painter : m_painters )
 	{
 		painter->BeginFrame( now );
@@ -899,14 +1103,7 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 		m_bufferLost = true;
 		return;
 	}
-	double clock = ToStainSteps( now );
-	clock -= STAIN_CLOCK_STEPS * std::floor( clock / STAIN_CLOCK_STEPS );
-	PoolHeader header = {};
-	header.nodeBase = m_nodeBase;
-	header.stainBase = m_stainBase;
-	header.stainClock = float( clock );
-	header.stainFadeSteps = float( m_stainFadeTime / m_stainStep );
-	Upload( 0, POOL_HEADER_WORDS, &header );
+	UploadPoolHeader( now );
 	// Before the tables, which hold where each painter's impacts are
 	UploadImpacts( now );
 	for( auto painter : m_painters )
@@ -914,27 +1111,9 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 		painter->UploadTable( m_uploadAll );
 	}
 	m_uploadAll = false;
-	for( auto node : m_dirtyNodes )
-	{
-		Upload( m_nodeBase + node * NODE_ENTRIES, NODE_ENTRIES, &m_nodeEntries[size_t( node ) * NODE_ENTRIES] );
-	}
-	m_dirtyNodes.clear();
+	UploadDirtyNodes();
 	// Splat writes only the texels after a slot's palette, so the palettes go with the other uploads, before it
-	for( auto slot : m_dirtyPalettes )
-	{
-		auto& s = m_slots[slot];
-		if( s.dirty )
-		{
-			uint32_t palette[STAIN_PALETTE_WORDS];
-			for( uint32_t i = 0; i < STAIN_PALETTE_WORDS; ++i )
-			{
-				palette[i] = uint32_t( s.entries[2 * i] ) | uint32_t( s.entries[2 * i + 1] ) << 16;
-			}
-			Upload( m_stainBase + slot * STAIN_SLOT_WORDS, STAIN_PALETTE_WORDS, palette );
-			s.dirty = false;
-		}
-	}
-	m_dirtyPalettes.clear();
+	UploadDirtyPalettes();
 	FlushUploads( renderContext );
 	if( !m_buffer.IsValid() )
 	{
@@ -948,19 +1127,65 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 	renderContext.ResetResourceBindings();
 }
 
+void Tr2PainterPool::UploadPoolHeader( double now )
+{
+	double clock = ToStainSteps( now );
+	clock -= STAIN_CLOCK_STEPS * std::floor( clock / STAIN_CLOCK_STEPS );
+	PoolHeader header = {};
+	header.unitBase = m_unitBase;
+	header.stainClock = float( clock );
+	header.stainFadeSteps = float( m_stainFadeTime / m_stainStep );
+	Upload( 0, POOL_HEADER_WORDS, &header );
+}
+
+void Tr2PainterPool::UploadDirtyNodes()
+{
+	for( auto node : m_dirtyNodes )
+	{
+		// A node freed since is no longer reached, and its unit may hold a slot now
+		auto block = m_nodes[node].entries;
+		if( block != NO_SLOT )
+		{
+			Upload( m_unitBase + node * UNIT_WORDS, NODE_ENTRIES, &m_nodeEntries[size_t( block ) * NODE_ENTRIES] );
+		}
+	}
+	m_dirtyNodes.clear();
+}
+
+void Tr2PainterPool::UploadDirtyPalettes()
+{
+	for( auto slot : m_dirtyPalettes )
+	{
+		auto& s = m_slots[slot];
+		if( s.dirty )
+		{
+			uint32_t palette[STAIN_PALETTE_WORDS];
+			for( uint32_t i = 0; i < STAIN_PALETTE_WORDS; ++i )
+			{
+				palette[i] = uint32_t( s.entries[2 * i] ) | uint32_t( s.entries[2 * i + 1] ) << 16;
+			}
+			Upload( m_unitBase + slot * UNIT_WORDS, STAIN_PALETTE_WORDS, palette );
+			s.dirty = false;
+		}
+	}
+	m_dirtyPalettes.clear();
+}
+
 void Tr2PainterPool::EndFrame( uint64_t updateNanoseconds )
 {
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	m_updateNanoseconds += updateNanoseconds;
 	g_ccpStatistics_painterUpdateTime.Add( double( updateNanoseconds ) * 1e-9 );
 	uint64_t strokes;
 	uint64_t strokesWaiting;
 	CountStrokes( strokes, strokesWaiting );
 	CCP_STATS_SET( painterPainters, m_painters.size() );
-	CCP_STATS_SET( painterStainBricks, m_slotOrder.size() );
-	CCP_STATS_SET( painterNodes, m_nodes.size() - m_freeNodes.size() );
+	CCP_STATS_SET( painterStainBricks, m_slotsUsed );
+	CCP_STATS_SET( painterNodes, m_nodesUsed );
 	CCP_STATS_SET( painterTableWords, m_tableUsed );
 	CCP_STATS_SET( painterStrokes, strokes );
 	CCP_STATS_SET( painterStrokesWaiting, strokesWaiting );
+	CCP_STATS_SET( painterStrokesWaitingForRoom, CountStrokesWaitingForRoom() );
 	CCP_STATS_SET( painterImpacts, m_impactsDrawn );
 	CCP_STATS_SET( painterBufferBytes, GetBufferBytes() );
 }
@@ -1033,6 +1258,7 @@ bool Tr2PainterPool::Upload( uint32_t offset, uint32_t count, const void* data )
 
 void Tr2PainterPool::FlushUploads( Tr2RenderContext& renderContext )
 {
+	TRINITY_STATS_ZONE( __FUNCTION__ );
 	if( m_pendingRegions.empty() )
 	{
 		return;

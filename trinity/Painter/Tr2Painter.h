@@ -21,12 +21,13 @@ BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
  * set.
  *
  * PaintSegment paints a segment in the owner's object space with a Tr2Brush. The caller finds where paint lands (a
- * pick, a ray cast, a hit from the simulation); the painter only keeps what the segment leaves, an impact and a stain:
+ * pick, a ray cast, a hit from the simulation); the painter only keeps what the segment leaves, an impact and a stain,
+ * and holds room in the pool (a table, and bricks) only while it is shown and has some:
  * - The impact is kept until it ends, and shaders draw it exactly from the frame's list of impacts.
  * - The stain is kept as a stroke until it expires, and painted into bricks of 8^3 texels over the painter's bounds,
  *   at texelSize whatever the bounds' size. The painter works out which bricks a stroke reaches; Tr2PainterPool
- *   gives them slots, and its Splat pass writes the texels. The bricks are a cache: the pool may take a hidden painter's
- *   bricks, and the painter paints its strokes again once shown.
+ *   gives them slots, and its Splat pass writes the texels. The bricks are a cache: a hidden painter frees its own, the pool
+ *   may take a shown painter's for one clearly nearer, and the painter paints its strokes again once there is room.
  *
  * Bricks are found through a tree: a top-level table over the bounds, then levels of nodes of 4^3 entries down to the
  * pages, which hold 4^3 bricks. Small bounds need only pages; larger ones get as many levels above them as keep the
@@ -35,8 +36,8 @@ BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
  * Strokes go into the bricks at the pool's next update, while the painter is shown.
  *
  * The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's
- * texelPixels pixels where the owner's views see it nearest. The painter goes finer at once, and coarser only once it
- * has wanted to for a while. A new level drops the bricks and paints the strokes into bricks of the new texel.
+ * texelPixels pixels where the owner's views see it nearest, taken at every update, hidden or not. A new level drops the
+ * bricks and paints the strokes into bricks of the new texel.
  */
 BLUE_CLASS( Tr2Painter ) :
 	public IInitialize,
@@ -77,12 +78,15 @@ public:
 	void Clear();
 	/**
 	 * @brief Reports whether the paint is shown, as an EveSpaceObject2 owner does every frame after UpdateOwner. While the last report says
-	 * hidden, strokes wait to go into the bricks, impacts aren't drawn, the pool may take the bricks, and the level
-	 * stays as it is. A painter nothing reports on counts as shown.
-	 * @param metresPerPixel The metres a pixel spans at the nearest point of the owner, in the views that show it, the
-	 * smallest of them; 0 when no view measured, which keeps the last measure (level 0 until there is one).
+	 * hidden, the painter frees its table and bricks at the next pool update, strokes wait to go into the bricks, and
+	 * impacts aren't drawn. A painter nothing reports on counts as shown.
+	 * @param metresPerPixel The metres a pixel spans at the nearest point of the owner, in the views it is visible in,
+	 * shown or not, the smallest of them; 0 when no view measured, which keeps the last measure (level 0 until there is
+	 * one).
+	 * @param pixelDiameter The owner's diameter on screen in pixels, in the views it is visible in, the largest of them,
+	 * shown or not; 0 for none. The pool sets its fade-out size from these (Tr2PainterPool::GetFadeOutPixels).
 	 */
-	void ReportVisibility( bool shown, float metresPerPixel );
+	void ReportVisibility( bool shown, float metresPerPixel, float pixelDiameter );
 
 	/**
 	 * @brief Where this painter's header starts in the PainterData buffer; 0 while there is nothing to sample.
@@ -108,7 +112,8 @@ public:
 private:
 	friend class Tr2PainterPool;
 
-	// Where the bricks are: brick b along an axis holds texels 7b to 7b + 7, faces included
+	// How the bounds are divided into bricks. Brick b along an axis holds texels 7b to 7b + 7, sharing its faces with its
+	// neighbours.
 	struct Grid
 	{
 		bool valid = false;
@@ -137,16 +142,19 @@ private:
 		static uint32_t NodeIndex( const uint32_t brick[3], uint32_t level );
 	};
 
-	// A segment's stain, kept until it expires so it can be painted into the bricks again
+	// A segment's stain, kept until it expires so it can be painted into the bricks again: 32 B
 	struct Stroke
 	{
 		Vector3 p0;
 		Vector3 p1;
 		// In object units
 		float radius;
-		uint32_t type;
-		double expiry;
+		uint32_t type : 8;
+		// The step of the stroke clock it expires at (Tr2PainterPool::ToStrokeStep), which moves with the stain clock's
+		// origin, so sim clock rebases leave it as it is
+		uint32_t expiryStep : 24;
 	};
+	static_assert( sizeof( Stroke ) == 32, "A stroke takes 32 B" );
 
 	// A segment PaintSegment painted before the bounds were known
 	struct PendingSegment
@@ -157,15 +165,21 @@ private:
 		double birth = 0.0;
 	};
 
-	// For Tr2PainterPool
+	// Called by Tr2PainterPool
 
 	/**
 	 * @brief Takes the owner's bounds and scale where they are left to it, gives the paintable child meshes their
-	 * entries, paints the segments waiting for the bounds once they are known, forgets expired strokes and ended impacts,
-	 * and while shown moves to the level the last report asks for.
+	 * entries, paints the segments waiting for the bounds once they are known, and forgets expired strokes and ended
+	 * impacts. Frees the table and the bricks while hidden or without paint; while shown, moves to the level the last
+	 * report asks for and takes a table for paint without one.
 	 */
 	void BeginFrame( double now );
 	bool IsShown() const;
+	/**
+	 * @brief The units the painter is expected to hold in bricks: what it holds, or held the last time it dropped them
+	 * scaled to its level, and at least a brick and the nodes down to it.
+	 */
+	uint32_t GetUnitsWanted() const;
 	bool HoldsBricks() const
 	{
 		return m_topUsed != 0;
@@ -175,7 +189,9 @@ private:
 	 */
 	double GetLastShown() const;
 	/**
-	 * @brief Paints strokes that aren't in the bricks yet, in the order they were painted.
+	 * @brief Paints strokes that aren't in the bricks yet, in the order they were painted; none without a table. Stops at
+	 * a stroke that finds no room, and paints none while the pool found none this frame for a painter seen as much or
+	 * more: the strokes wait.
 	 * @return How many it painted, at most budget.
 	 */
 	uint32_t PaintStrokes( uint32_t budget );
@@ -218,6 +234,14 @@ private:
 	 * @return Whether the painter kept an impact or a stroke.
 	 */
 	bool KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* brush, double now, double birth );
+	/**
+	 * @brief Appends a stroke, or lengthens the last one when the stroke continues its line with the same stain.
+	 */
+	void AddStroke( const Stroke& stroke );
+	/**
+	 * @brief Removes the strokes whose stain has expired, keeping the order of the rest.
+	 */
+	void ForgetExpiredStrokes();
 	void PaintPendingSegments( double now );
 	/**
 	 * @brief Whether the bounds have volume; while they don't, the painter takes exactly the box its owner needs.
@@ -238,8 +262,8 @@ private:
 	bool GrowBounds( const Vector3& needMin, const Vector3& needMax );
 	/**
 	 * @brief Makes the grid again at the current level, for new bounds or sizes: drops the bricks and keeps the strokes,
-	 * which go into the new bricks, and the impacts. Clears all paint when there is no grid, or no table for it. Segments
-	 * waiting for the bounds are kept.
+	 * which go into the new bricks, and the impacts. Clears all paint when there is no grid; without room for a table the
+	 * paint waits for one. Segments waiting for the bounds are kept.
 	 */
 	void RebuildGrid();
 	/**
@@ -252,12 +276,12 @@ private:
 	 */
 	Grid MakeGrid( uint32_t level, uint64_t maxTopEntries ) const;
 	/**
-	 * @brief Moves to the level the last report asks for: a finer one at once, a coarser one once it has been wanted
-	 * for COARSER_DELAY.
+	 * @brief Moves to the level the last report asks for.
 	 */
-	void UpdateLevel( double now );
+	void UpdateLevel();
 	/**
-	 * @brief Drops the bricks and makes the grid at a level. The strokes are kept, and go into the new bricks.
+	 * @brief Drops the bricks and makes the grid at a level, and takes the table again if its size changes. The strokes
+	 * are kept, and go into the new bricks.
 	 */
 	void SetLevel( uint32_t level );
 	/**
@@ -269,8 +293,16 @@ private:
 	 * @brief Whether the box around a segment, grown by its reach, overlaps the bounds.
 	 */
 	bool ReachesBounds( const Vector3& p0, const Vector3& p1, float reach ) const;
-	void PaintStroke( const Stroke& stroke );
-	void PaintBrick( const uint32_t brick[3], uint32_t type, double expiry, uint32_t segment );
+	/**
+	 * @return False when a brick it reaches found no room: too few free units for a slot and nodes, nor a painter seen
+	 * less to take them from. The bricks before it have its segment.
+	 */
+	bool PaintStroke( const Stroke& stroke );
+	bool PaintBrick( const uint32_t brick[3], uint32_t type, uint32_t expiryStep, uint32_t segment );
+	/**
+	 * @brief The nodes FindPage would make on the way to a brick's page.
+	 */
+	uint32_t MissingNodes( const uint32_t brick[3] ) const;
 	/**
 	 * @brief The page that holds a brick, down the tree from the top-level table.
 	 * @param make Take the nodes missing on the way. They are taken all at once, so none is left empty.
@@ -284,20 +316,25 @@ private:
 	bool AcquireTable();
 	void ReleaseTable();
 	/**
+	 * @brief Whether there is paint to keep: strokes or impacts.
+	 */
+	bool HasPaint() const;
+	/**
 	 * @brief Gives the paintable child meshes in m_paintableMeshes an entry, with their transform to the owner as it is
 	 * now, drops those of meshes no longer there, and places the entries in the table region while there is a table.
 	 * @param meshesMin, meshesMax Grown to hold each paintable mesh's box where its entry samples the grid.
 	 */
 	void SyncMeshEntries( Vector3& meshesMin, Vector3& meshesMax );
 	void PlaceMeshEntries();
-	// UploadTable's parts: the header and top-level table; the entries, which point at the header
+	// The two parts of UploadTable: the header with the top-level table, and the mesh entries, which point at the header
 	void UploadHeader();
 	void UploadMeshEntries( bool all );
 
-	// Grown to hold the owner's box and its paintable meshes'; no volume: exactly those
+	// Grow to hold the owner's box and its paintable meshes' boxes. While they have no volume, the next box is taken
+	// exactly.
 	Vector3 m_boundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_boundsMax = Vector3( 0.0f, 0.0f, 0.0f );
-	// 0: the owner's scale
+	// 0 until set; while 0, the painter takes its owner's scale, once (FitOwnerLayout)
 	float m_metresPerUnit = 0.0f;
 	float m_texelSize = 1.0f;
 	// The owner's scale (0 for none), for a metresPerUnit left to it, and its local bounding box (if it has a finite
@@ -330,17 +367,19 @@ private:
 	Grid m_grid;
 	// The grid's level: its texel is texelSize * 2^level
 	uint32_t m_level = 0;
-	// A coarser level has been wanted since m_coarserSince
-	bool m_wantsCoarser = false;
-	double m_coarserSince = 0.0;
+	// Some of this painter's strokes had to wait for room this frame
+	bool m_shortOfRoom = false;
+	// Units the painter holds: its nodes and its bricks' slots
+	uint32_t m_units = 0;
+	// Units the painter held the last time it dropped all its bricks, scaled to the current level
+	uint32_t m_unitsForBricks = 0;
 	// Per top-level entry, its node in the pool; NO_SLOT for none
 	std::vector<uint32_t> m_top;
 	// Top-level entries with a node: the painter holds bricks while any has one
 	uint32_t m_topUsed = 0;
 	// Where the header and top-level table are in the pool's buffer; NO_SLOT while there is no paint
 	uint32_t m_table = Tr2PainterLayout::NO_SLOT;
-	// The table's size in words: the header and level 0's top-level table, which every level's fits in, so the table
-	// stays where it is when the level changes. Only RebuildGrid changes it, once the table is freed.
+	// The table's size in words: the header and the level's top-level table. SetLevel changes it, once the table is freed.
 	uint32_t m_tableWords = 0;
 	bool m_tableDirty = false;
 	bool m_tableUploaded = false;
@@ -357,6 +396,8 @@ private:
 	bool m_reportedShown = true;
 	// The last measure a report gave; 0 until one did
 	float m_reportedMetresPerPixel = 0.0f;
+	// As the last report gave it; 0 for not visible
+	float m_reportedPixelDiameter = 0.0f;
 	double m_lastShown = 0.0;
 };
 

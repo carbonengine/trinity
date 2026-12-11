@@ -7,7 +7,7 @@ BLUE_DEFINE( Tr2Painter );
 
 const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 {
-	EXPOSURE_BEGIN( Tr2Painter, "Paint that brush strokes leave on its owner, in the owner's object space, written by the GPU. Set it as a space object's or an effect root's painter, which it takes its bounds and metresPerUnit from unless they are set; its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ) from Carbon/SpaceScene/Painter.fxh. Paint it with PaintSegment, in the owner's object space: the caller finds where paint lands. A Tr2Brush leaves an impact, drawn exactly until it ends, and a stain, kept as a stroke until it expires and painted into bricks at texelSize, however large the bounds. Strokes go into the bricks at the pool's next update while the painter is shown; the bricks are a cache the pool may take from hidden painters, which paint their strokes again once shown. The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's texelPixels pixels where the owner is nearest; a new level drops the bricks and paints the strokes again" )
+	EXPOSURE_BEGIN( Tr2Painter, "Paint that brush strokes leave on its owner, in the owner's object space, written by the GPU. Set it as a space object's or an effect root's painter, which it takes its bounds and metresPerUnit from unless they are set; its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ) from Carbon/SpaceScene/Painter.fxh. Paint it with PaintSegment, in the owner's object space: the caller finds where paint lands. A Tr2Brush leaves an impact, drawn exactly until it ends, and a stain, kept as a stroke until it expires and painted into bricks at texelSize, however large the bounds. Strokes go into the bricks at the pool's next update while the painter is shown; the bricks are a cache the pool may take for a painter seen more (hidden painters first, then the furthest), and a painter paints its strokes again once there is room. The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's texelPixels pixels where the owner is nearest; a new level drops the bricks and paints the strokes again" )
 		MAP_INTERFACE( Tr2Painter )
 		MAP_INTERFACE( IInitialize )
 		MAP_INTERFACE( INotify )
@@ -22,7 +22,7 @@ const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 		MAP_PROPERTY_READONLY( "strokeCount", GetStrokeCount, "Number of strokes kept: segments' stain that hasn't expired" )
 		MAP_PROPERTY_READONLY( "impactCount", GetImpactCount, "Number of impacts that haven't ended" )
 		MAP_PROPERTY_READONLY( "depth", GetDepth, "Levels of nodes on the way from the top-level table to a brick, the pages included: 1 for bounds small enough that the table reaches the pages directly; 0 while the bounds aren't valid" )
-		MAP_PROPERTY_READONLY( "level", GetLevel, "The level of detail, 0 (the finest) to 8: the texel is texelSize * 2^level. Each update while shown, the painter takes the coarsest level whose texel spans at most the pool's texelPixels pixels at the reported metres per pixel; finer at once, coarser once wanted for a second, with a quarter-level margin. Level 0 without a report" )
+		MAP_PROPERTY_READONLY( "level", GetLevel, "The level of detail, 0 (the finest) to 8: the texel is texelSize * 2^level. Each update while shown, the painter takes the coarsest level whose texel spans at most the pool's texelPixels pixels at the reported metres per pixel. Level 0 without a report" )
 		MAP_PROPERTY_READONLY( "texel", GetLevelTexelSize, "The stain texel at the current level, in metres: texelSize * 2^level; 0 while the bounds aren't valid" )
 
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
@@ -39,8 +39,9 @@ const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 			"ReportVisibility",
 			ReportVisibility,
 			1,
-			"Reports whether the paint is shown, as a space object owner does every frame. While the last report says hidden, strokes wait to go into the bricks, impacts aren't drawn, the pool may take the bricks for other painters, and the level stays as it is. A painter nothing reports on counts as shown.\n"
+			"Reports whether the paint is shown, as a space object owner does every frame. While the last report says hidden, the painter frees its table and bricks, strokes wait to go into the bricks, impacts aren't drawn, and the level stays as it is. A painter nothing reports on counts as shown.\n"
 			":param shown: whether a view shows the paint\n"
-			":param metresPerPixel: the metres a pixel spans at the nearest point of the owner, in the views that show it, the smallest of them (default 0); 0 for unknown, which asks for level 0" )
+			":param metresPerPixel: the metres a pixel spans at the nearest point of the owner, in the views that show it, the smallest of them (default 0); 0 for unknown, which asks for level 0\n"
+			":param pixelDiameter: the owner's diameter on screen in pixels, in the views it is visible in, the largest of them, shown or not (default 0); 0 for none. The pool sets its fadeOutPixels from these" )
 	EXPOSURE_END()
 }

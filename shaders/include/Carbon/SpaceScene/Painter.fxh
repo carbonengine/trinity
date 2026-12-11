@@ -22,20 +22,19 @@
 // - At the header index: the painter's header (PainterHeader), then its top-level table: one entry per 4^depth bricks
 //   along each axis, node + 1 (0 = nothing there).
 // - Bricks of 8^3 texels share faces with their neighbours, so brick b covers texels 7b to 7b + 7 along each axis.
-// - Node n at nodeBase + 64 n: 4^3 entries (256 B). Below the top-level table come depth levels of nodes (at most 7),
-//   each covering 4 of the level below along each axis; an entry is the node a level below + 1. Level 0 nodes are
-//   pages, whose entries are a brick's stain slot + 1, for 4^3 bricks. 0 = none.
-// - Stain slot s at stainBase + 136 s (PAINTER_STAIN_ below): a palette, then a 4-bit index into it per texel, then a
-//   4-bit distance per texel to its stain's edge.
-//   - The palette: 16 entries of 16 bits, two to a word (the lower first). An entry is a type in bits 0-7 (0 = none)
+// - Unit u at unitBase + 66 u (PAINTER_UNIT_WORDS) holds a node or a brick's stain slot.
+// - A node's unit starts with its 4^3 entries. Below the top-level table come depth levels of nodes (at most 8), each
+//   covering 4 of the level below along each axis; an entry is the unit of the node a level below + 1. Level 0 nodes
+//   are pages, whose entries are the unit of a brick's stain slot + 1, for 4^3 bricks. 0 = none.
+// - A stain slot (PAINTER_STAIN_ below) is a palette, then a word per x-row of texels.
+//   - The palette: 4 entries of 16 bits, two to a word (the lower first). An entry is a type in bits 0-7 (0 = none)
 //     and the step of the stain clock it expires at in bits 8-15 (PainterPaletteEntry). Entry 0 is never used: index 0
 //     means no stain. The CPU uploads it.
-//   - The texels' indices: word y + 8z of them holds the x-row of 8 texels, x in bits 4x to 4x + 3. The Splat pass
-//     writes them.
-//   - The texels' distances, laid out as the indices: d texels to the edge of the stain the index points at, negative
-//     inside and clamped to [-1, 1], as round( 7 d ) + 7. Texels just outside a stroke hold its entry and a distance
-//     over 0, so the sampler can interpolate the distances and put the edge between texels. The Splat pass writes
-//     them; an empty texel's distance means nothing.
+//   - Word y + 8z of the rows holds the x-row of 8 texels, texel x in bits 4x to 4x + 3: a 2-bit index into the palette
+//     in bits 4x and 4x + 1, and a 2-bit distance in bits 4x + 2 and 4x + 3. The distance is d texels to the edge of the
+//     stain the index points at, negative inside and clamped to [-1, 1], as round( 1.5 d ) + 1.5, so -1, -1/3, 1/3 or
+//     1. Texels just outside a stroke hold its entry and a distance over 0, so the sampler can interpolate the
+//     distances and put the edge between texels. The Splat pass writes them; an empty texel's distance means nothing.
 // - The frame's impacts (PainterImpact), in their painters' object units, each painter's followed by their cell grid.
 // - Texels in a brick and entries in a node go x fastest, then y, then z.
 
@@ -48,18 +47,21 @@ static const uint PAINTER_BRICK_TEXELS = 8;
 static const uint PAINTER_BRICK_SPAN = PAINTER_BRICK_TEXELS - 1;
 static const uint PAINTER_NODE_SIDE_BITS = 2;
 static const uint PAINTER_NODE_SIDE = 1 << PAINTER_NODE_SIDE_BITS;
-static const uint PAINTER_NODE_WORDS = PAINTER_NODE_SIDE * PAINTER_NODE_SIDE * PAINTER_NODE_SIDE;
 
-// A texel's palette index and its distance take 4 bits each
-static const uint PAINTER_STAIN_INDEX_BITS = 4;
+// A texel takes 4 bits of its row's word: its palette index in the lower 2, its distance in the upper 2
+static const uint PAINTER_STAIN_TEXEL_BITS = 4;
+static const uint PAINTER_STAIN_TEXEL_MASK = ( 1 << PAINTER_STAIN_TEXEL_BITS ) - 1;
+static const uint PAINTER_STAIN_INDEX_BITS = 2;
 static const uint PAINTER_STAIN_INDEX_MASK = ( 1 << PAINTER_STAIN_INDEX_BITS ) - 1;
-// Distances are kept in [-1, 1] texels, in steps of 1/7
-static const float PAINTER_STAIN_DISTANCE_STEPS = 7.0;
-// A stain slot, field by field as Tr2PainterLayout::StainSlot: where each field starts in it, then the slot's size
+static const uint PAINTER_STAIN_DISTANCE_SHIFT = PAINTER_STAIN_INDEX_BITS;
+static const uint PAINTER_STAIN_DISTANCE_MASK = 3;
+// Distances are kept in [-1, 1] texels, in 4 levels 2/3 apart
+static const float PAINTER_STAIN_DISTANCE_STEPS = 1.5;
+// A stain slot, field by field as Tr2PainterLayout::StainSlot: where each field starts in it, then the size of a unit,
+// which holds a stain slot or a node
 static const uint PAINTER_STAIN_PALETTE = 0;
-static const uint PAINTER_STAIN_INDICES = PAINTER_STAIN_PALETTE + 8;
-static const uint PAINTER_STAIN_DISTANCES = PAINTER_STAIN_INDICES + PAINTER_BRICK_TEXELS * PAINTER_BRICK_TEXELS;
-static const uint PAINTER_STAIN_SLOT_WORDS = PAINTER_STAIN_DISTANCES + PAINTER_BRICK_TEXELS * PAINTER_BRICK_TEXELS;
+static const uint PAINTER_STAIN_ROWS = PAINTER_STAIN_PALETTE + 2;
+static const uint PAINTER_UNIT_WORDS = PAINTER_STAIN_ROWS + PAINTER_BRICK_TEXELS * PAINTER_BRICK_TEXELS;
 
 // The words of PainterHeader (where the top-level table starts), of PainterMeshEntry and of PainterImpact
 static const uint PAINTER_HEADER_WORDS = 10;
@@ -88,10 +90,10 @@ struct PainterSample
     float stainFade;
 };
 
-// A texel's distance to its stain's edge, from its 4 bits (the lowest of code)
+// A texel's distance to its stain's edge, from its 2 bits (the lowest of code)
 float PainterStainDistance( uint code )
 {
-    return float( code & PAINTER_STAIN_INDEX_MASK ) / PAINTER_STAIN_DISTANCE_STEPS - 1.0;
+    return float( code & PAINTER_STAIN_DISTANCE_MASK ) / PAINTER_STAIN_DISTANCE_STEPS - 1.0;
 }
 
 float4 _PainterUnpackHalf4( uint rg, uint ba )
@@ -103,9 +105,8 @@ float4 _PainterUnpackHalf4( uint rg, uint ba )
 // same place here and in PainterLoadPoolHeader.
 struct PainterPoolHeader
 {
-    // First word of the node region and of the stain region
-    uint nodeBase;
-    uint stainBase;
+    // First word of the unit region, which holds the nodes and the stain slots
+    uint unitBase;
     // Now on the stain clock: steps since its origin, modulo 256
     float stainClock;
     // Steps a stain fades out over before it expires; 0 for no fade
@@ -156,7 +157,7 @@ struct PainterImpact
     uint2 colour;
 };
 
-// The word at word, or the 3 from it, moving word past them: the loaders read a record's fields in order
+// Read the word (or 3 words) at `word` and advance `word` past them, so the loaders below read a record's fields in order
 uint _PainterRead( inout uint word )
 {
     uint value = PainterData[word];
@@ -183,8 +184,7 @@ PainterPoolHeader PainterLoadPoolHeader()
 {
     uint word = 0;
     PainterPoolHeader header;
-    header.nodeBase = _PainterRead( word );
-    header.stainBase = _PainterRead( word );
+    header.unitBase = _PainterRead( word );
     header.stainClock = asfloat( _PainterRead( word ) );
     header.stainFadeSteps = asfloat( _PainterRead( word ) );
     return header;
@@ -230,8 +230,8 @@ PainterImpact PainterLoadImpact( uint word )
     return impact;
 }
 
-// Entry index of the palette of the stain slot at stainStart: a stain type in bits 0-7 (0 = none), and the step of the
-// stain clock it expires at in bits 8-15. Entries go two to a word, the lower first.
+// Reads entry `index` of the palette of the stain slot at stainStart. An entry holds a stain type in bits 0-7 (0 = none)
+// and the step of the stain clock it expires at in bits 8-15. Entries go two to a word, the lower first.
 uint PainterPaletteEntry( uint stainStart, uint index )
 {
     return ( PainterData[stainStart + PAINTER_STAIN_PALETTE + index / 2] >> ( 16 * ( index & 1 ) ) ) & 0xffff;
@@ -274,7 +274,7 @@ float PainterStainStepsLeft( uint stain )
     return left;
 }
 
-void _PainterSampleImpacts( PainterHeader header, float3 posObj, inout PainterSample result )
+void _PainterSampleImpacts( PainterHeader header, float3 posGrid, inout PainterSample result )
 {
     if( header.impactCount == 0 )
     {
@@ -284,16 +284,16 @@ void _PainterSampleImpacts( PainterHeader header, float3 posObj, inout PainterSa
     // unit moves gridWord to the list starts
     uint gridWord = header.impactStart + header.impactCount * PAINTER_IMPACT_WORDS;
     float3 cellsPerUnit = _PainterReadFloat3( gridWord );
-    uint3 cell = uint3( clamp( floor( ( posObj - header.origin ) * cellsPerUnit ), 0.0, float( PAINTER_IMPACT_CELLS_SIDE - 1 ) ) );
+    uint3 cell = uint3( clamp( floor( ( posGrid - header.origin ) * cellsPerUnit ), 0.0, float( PAINTER_IMPACT_CELLS_SIDE - 1 ) ) );
     uint startWord = gridWord + cell.x + PAINTER_IMPACT_CELLS_SIDE * ( cell.y + PAINTER_IMPACT_CELLS_SIDE * cell.z );
-    uint first = PainterData[startWord];
-    uint end = PainterData[startWord + 1];
+    uint listStart = PainterData[startWord];
+    uint listEnd = PainterData[startWord + 1];
     uint listWord = gridWord + PAINTER_IMPACT_CELLS + 1;
-    for( uint n = first; n < end; ++n )
+    for( uint n = listStart; n < listEnd; ++n )
     {
-        uint i = PainterData[listWord + n];
-        PainterImpact impact = PainterLoadImpact( header.impactStart + i * PAINTER_IMPACT_WORDS );
-        float distance = PainterSegmentDistance( posObj, impact.p0, impact.p1 );
+        uint impactNumber = PainterData[listWord + n];
+        PainterImpact impact = PainterLoadImpact( header.impactStart + impactNumber * PAINTER_IMPACT_WORDS );
+        float distance = PainterSegmentDistance( posGrid, impact.p0, impact.p1 );
         if( distance < impact.radius )
         {
             // pow( 0, 0 ) is NaN on the GPU: a falloff of 0 is a flat weight of 1
@@ -312,52 +312,58 @@ void _PainterSampleImpacts( PainterHeader header, float3 posObj, inout PainterSa
     }
 }
 
-void _PainterSampleStain( uint headerIndex, PainterHeader header, float3 posObj, inout PainterSample result )
+// Finds the stain slot of a brick by walking the painter's tree from its top-level table down to the brick's page.
+// Returns the slot's first word, or 0 when the brick is outside the table or has no slot (a slot never starts at 0, as
+// the pool's header is there).
+uint _PainterFindStainSlot( uint headerIndex, PainterHeader header, float3 brickF )
 {
-    // The brick the position is in, and its top-level entry
-    float3 texels = ( posObj - header.origin ) * header.texelsPerUnit;
-    float3 brickF = floor( texels / float( PAINTER_BRICK_SPAN ) );
     uint3 topDimensions = header.topDimensions;
     uint3 brick = uint3( max( brickF, 0.0 ) );
     uint3 top = brick >> ( PAINTER_NODE_SIDE_BITS * header.depth );
     if( any( brickF < 0.0 ) || any( top >= topDimensions ) )
     {
-        return;
+        return 0;
     }
     uint entry = PainterData[headerIndex + PAINTER_HEADER_WORDS + top.x + topDimensions.x * ( top.y + topDimensions.y * top.z )];
-    // Down the nodes to the brick's page, whose entry is the brick's stain slot + 1
+    // Each entry is a unit + 1 (0 = none): a node a level down, and in the page at level 0, the brick's stain slot
     PainterPoolHeader pool = PainterLoadPoolHeader();
     [loop]
     for( uint level = header.depth; level > 0 && entry != 0; --level )
     {
         uint3 index = ( brick >> ( PAINTER_NODE_SIDE_BITS * ( level - 1 ) ) ) & ( PAINTER_NODE_SIDE - 1 );
-        entry = PainterData[pool.nodeBase + ( entry - 1 ) * PAINTER_NODE_WORDS + index.x + PAINTER_NODE_SIDE * ( index.y + PAINTER_NODE_SIDE * index.z )];
+        entry = PainterData[pool.unitBase + ( entry - 1 ) * PAINTER_UNIT_WORDS + index.x + PAINTER_NODE_SIDE * ( index.y + PAINTER_NODE_SIDE * index.z )];
     }
     if( entry == 0 )
     {
+        return 0;
+    }
+    return pool.unitBase + ( entry - 1 ) * PAINTER_UNIT_WORDS;
+}
+
+void _PainterSampleStain( uint headerIndex, PainterHeader header, float3 posGrid, inout PainterSample result )
+{
+    float3 texels = ( posGrid - header.origin ) * header.texelsPerUnit;
+    float3 brickF = floor( texels / float( PAINTER_BRICK_SPAN ) );
+    uint stainStart = _PainterFindStainSlot( headerIndex, header, brickF );
+    if( stainStart == 0 )
+    {
         return;
     }
-    uint stainStart = pool.stainBase + ( entry - 1 ) * PAINTER_STAIN_SLOT_WORDS;
+    PainterPoolHeader pool = PainterLoadPoolHeader();
 
     // The 8 texels around the position, all in the brick thanks to the shared faces, each with its trilinear weight
     float fadeSteps = pool.stainFadeSteps;
     float3 local = texels - float( PAINTER_BRICK_SPAN ) * brickF;
     uint3 base = min( uint3( local ), PAINTER_BRICK_SPAN - 1 );
     float3 fraction = local - float3( base );
-    // The x-rows of indices and of distances they are in: (y, z), (y + 1, z), (y, z + 1) and (y + 1, z + 1)
+    // The x-rows they are in: (y, z), (y + 1, z), (y, z + 1) and (y + 1, z + 1)
     uint row = base.y + PAINTER_BRICK_TEXELS * base.z;
-    uint rowStart = stainStart + PAINTER_STAIN_INDICES + row;
+    uint rowStart = stainStart + PAINTER_STAIN_ROWS + row;
     uint rows[4];
     rows[0] = PainterData[rowStart];
     rows[1] = PainterData[rowStart + 1];
     rows[2] = PainterData[rowStart + PAINTER_BRICK_TEXELS];
     rows[3] = PainterData[rowStart + PAINTER_BRICK_TEXELS + 1];
-    uint distanceStart = stainStart + PAINTER_STAIN_DISTANCES + row;
-    uint distanceRows[4];
-    distanceRows[0] = PainterData[distanceStart];
-    distanceRows[1] = PainterData[distanceStart + 1];
-    distanceRows[2] = PainterData[distanceStart + PAINTER_BRICK_TEXELS];
-    distanceRows[3] = PainterData[distanceStart + PAINTER_BRICK_TEXELS + 1];
     uint types[8];
     float distances[8];
     float weights[8];
@@ -368,34 +374,35 @@ void _PainterSampleStain( uint headerIndex, PainterHeader header, float3 posObj,
         uint3 offset = uint3( corner & 1, ( corner >> 1 ) & 1, corner >> 2 );
         float3 axisWeights = lerp( 1.0 - fraction, fraction, float3( offset ) );
         // Its palette index, and the palette entry it points at: none for index 0
-        uint shift = PAINTER_STAIN_INDEX_BITS * ( base.x + offset.x );
-        uint index = ( rows[corner >> 1] >> shift ) & PAINTER_STAIN_INDEX_MASK;
+        uint texel = rows[corner >> 1] >> ( PAINTER_STAIN_TEXEL_BITS * ( base.x + offset.x ) );
+        uint index = texel & PAINTER_STAIN_INDEX_MASK;
         uint stain = index != 0 ? PainterPaletteEntry( stainStart, index ) : 0;
         float left = PainterStainStepsLeft( stain );
         types[corner] = left > 0.0 ? PainterPaletteEntryType( stain ) : 0;
-        distances[corner] = PainterStainDistance( distanceRows[corner >> 1] >> shift );
+        distances[corner] = PainterStainDistance( texel >> PAINTER_STAIN_DISTANCE_SHIFT );
         weights[corner] = axisWeights.x * axisWeights.y * axisWeights.z;
         fades[corner] = fadeSteps > 0.0 ? saturate( left / fadeSteps ) : 1.0;
     }
-    // The type the position is deepest in: each type's distance interpolated, with the texels of other types and the
-    // empty ones as outside (1). Its fade is its texels' average.
+    // Pick the type the position is deepest in. For each corner's type, interpolate the distance over all 8 corners,
+    // counting corners of other types and empty ones as fully outside (1). Its fade is the weighted average over the
+    // corners of that type.
     [unroll]
-    for( uint i = 0; i < 8; ++i )
+    for( uint candidate = 0; candidate < 8; ++candidate )
     {
         float distance = 0.0;
         float fade = 0.0;
         float weight = 0.0;
         [unroll]
-        for( uint j = 0; j < 8; ++j )
+        for( uint other = 0; other < 8; ++other )
         {
-            bool same = types[j] == types[i];
-            distance += weights[j] * ( same ? distances[j] : 1.0 );
-            fade += same ? weights[j] * fades[j] : 0.0;
-            weight += same ? weights[j] : 0.0;
+            bool sameType = types[other] == types[candidate];
+            distance += weights[other] * ( sameType ? distances[other] : 1.0 );
+            fade += sameType ? weights[other] * fades[other] : 0.0;
+            weight += sameType ? weights[other] : 0.0;
         }
-        if( types[i] != 0 && distance < result.stainDistance )
+        if( types[candidate] != 0 && distance < result.stainDistance )
         {
-            result.stainType = types[i];
+            result.stainType = types[candidate];
             result.stainDistance = distance;
             result.stainFade = fade / max( weight, 1e-6 );
         }
