@@ -117,10 +117,10 @@ public:
 
 	void Update( float deltaT, Be::Time t, const Matrix& parentMatrix, float parentSpeed, const Vector3& parentAcceleration, const Quaternion& parentRotation );
 	// get the transformed bounding sphere, ready for use
-	void GetBoundingSphere( Vector4 & boundingSphere ) const;
+	void GetBoundingSphere( Vector4& boundingSphere ) const;
 	// rendering
 	void UpdateVisibility( const EveUpdateContext& updateContext );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables );
 	void UpdateTrails( float deltaT, Be::Time t );
 	float GetIntensity() const
 	{
@@ -129,12 +129,12 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2Renderable
-	virtual void GetBatches( ITriRenderBatchAccumulator * batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
+	virtual void GetBatches( ITriRenderBatchAccumulator* batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
 
 	virtual bool HasTransparentBatches();
 	virtual float GetSortValue();
 
-	virtual Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator * accumulator );
+	virtual Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator* accumulator );
 
 	EveBoosterSet2* m_boosterSet;
 
@@ -224,7 +224,7 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	virtual bool OnModified( Be::Var * value );
+	virtual bool OnModified( Be::Var* value );
 
 	//////////////////////////////////////////////////////////////////////////////////////////
 	// ITriDeviceResource
@@ -299,22 +299,22 @@ public:
 		const Color* warpHaloColor,
 		bool alwaysOn );
 	void SetLightData( float offset, float flickerAmplitude, float flickerFrequency, float radius, const Color& color, float warpRadius, const Color& warpColor );
-	void SetEffect( Tr2Effect * effect, Tr2Effect * effectFar );
+	void SetEffect( Tr2Effect* effect, Tr2Effect* effectFar );
 	void SetGlow( EveSpriteSetPtr glow );
 	void SetTrail( EveTrailsSetPtr trail );
 	// rendering
 	void UpdateVisibility( const EveUpdateContext& updateContext );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables );
 	// query booster intensity
 	float GetBoosterIntensity() const;
 	float GetBoosterIntensity( int index ) const;
 	// just debug info
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer );
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer );
 	// get the transformed bounding sphere, ready for use
-	void GetBoundingSphere( Vector4 & boundingSphere ) const;
+	void GetBoundingSphere( Vector4& boundingSphere ) const;
 
-	void RegisterWithQuadRenderer( Tr2QuadRenderer & pool );
-	void AddToQuadRenderer( Tr2QuadRenderer & pool, const Matrix& world );
+	void RegisterWithQuadRenderer( Tr2QuadRenderer& pool );
+	void AddToQuadRenderer( Tr2QuadRenderer& pool, const Matrix& world );
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// ITr2LightOwner

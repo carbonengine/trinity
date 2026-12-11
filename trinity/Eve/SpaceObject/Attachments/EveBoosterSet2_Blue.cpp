@@ -5,24 +5,25 @@
 
 BLUE_DEFINE( EveBoosterSet2Renderable );
 
-const Be::ClassInfo* EveBoosterSet2Renderable::ExposeToBlue(){
+const Be::ClassInfo* EveBoosterSet2Renderable::ExposeToBlue()
+{
 	EXPOSURE_BEGIN( EveBoosterSet2Renderable, "" )
 		MAP_INTERFACE( EveBoosterSet2Renderable )
-			MAP_INTERFACE( ITr2Renderable )
+		MAP_INTERFACE( ITr2Renderable )
 
-				MAP_ATTRIBUTE( "overallIntensity", m_overallIntensity, "The overall intensity of the boosters resulting from velo, acceleration, etc.", Be::READ )
-					MAP_ATTRIBUTE( "parentSpeed", m_parentSpeed, "The speed of the ship", Be::READWRITE )
-						MAP_ATTRIBUTE( "parentRotation", m_parentRotation, "The rotation of the ship", Be::READWRITE )
-							MAP_ATTRIBUTE( "trailsBoundsMin", m_trailsBoundsMin, "Minimum aa bounding box of the trails", Be::READ )
-								MAP_ATTRIBUTE( "trailsBoundsMax", m_trailsBoundsMax, "Maximum aa bounding box of the trails", Be::READ )
-									MAP_ATTRIBUTE( "trailsTimeDelta", m_trailsTimeDelta, "", Be::READWRITE | Be::PERSIST )
-										MAP_ATTRIBUTE( "trailIntensity", m_trailIntensity, "", Be::READ )
-											MAP_ATTRIBUTE( "trailsTotalLength", m_trailsTotalLength, "", Be::READ )
-												MAP_ATTRIBUTE( "isVisible", m_isVisible, "", Be::READ )
-													MAP_ATTRIBUTE( "trailsVisible", m_trailsVisible, "", Be::READ )
-														MAP_ATTRIBUTE( "boostersVisible", m_boostersVisible, "", Be::READ )
-															MAP_ATTRIBUTE( "boosterHighLod", m_boosterHighLod, "Are the boosters using high lods (using the near effect)", Be::READ )
-																EXPOSURE_END()
+		MAP_ATTRIBUTE( "overallIntensity", m_overallIntensity, "The overall intensity of the boosters resulting from velo, acceleration, etc.", Be::READ )
+		MAP_ATTRIBUTE( "parentSpeed", m_parentSpeed, "The speed of the ship", Be::READWRITE )
+		MAP_ATTRIBUTE( "parentRotation", m_parentRotation, "The rotation of the ship", Be::READWRITE )
+		MAP_ATTRIBUTE( "trailsBoundsMin", m_trailsBoundsMin, "Minimum aa bounding box of the trails", Be::READ )
+		MAP_ATTRIBUTE( "trailsBoundsMax", m_trailsBoundsMax, "Maximum aa bounding box of the trails", Be::READ )
+		MAP_ATTRIBUTE( "trailsTimeDelta", m_trailsTimeDelta, "", Be::READWRITE | Be::PERSIST )
+		MAP_ATTRIBUTE( "trailIntensity", m_trailIntensity, "", Be::READ )
+		MAP_ATTRIBUTE( "trailsTotalLength", m_trailsTotalLength, "", Be::READ )
+		MAP_ATTRIBUTE( "isVisible", m_isVisible, "", Be::READ )
+		MAP_ATTRIBUTE( "trailsVisible", m_trailsVisible, "", Be::READ )
+		MAP_ATTRIBUTE( "boostersVisible", m_boostersVisible, "", Be::READ )
+		MAP_ATTRIBUTE( "boosterHighLod", m_boosterHighLod, "Are the boosters using high lods (using the near effect)", Be::READ )
+	EXPOSURE_END()
 }
 
 
