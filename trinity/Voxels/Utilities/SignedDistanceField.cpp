@@ -1,10 +1,12 @@
 // Copyright © 2026 CCP ehf.
 
 #include "StdAfx.h"
-#include "Tr2SignedDistanceField.h"
+#include "SignedDistanceField.h"
 
+namespace voxelUtils
+{
 
-Tr2SignedDistanceField::Tr2SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& sdf, const LinearTransform& transform, const std::atomic<bool>& cancel ) :
+SignedDistanceField::SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& sdf, const LinearTransform& transform, const std::atomic<bool>& cancel ) :
 	m_dimensions( sdf.m_voxelData->GetDimensions() )
 {
 	const auto* suppliedValues = reinterpret_cast<const float*>( sdf.m_data );
@@ -46,23 +48,23 @@ Tr2SignedDistanceField::Tr2SignedDistanceField( const Tr2VoxelData::PayloadSnaps
 	BlurSdf( m_sdf, s_sdfBlurAlpha );
 }
 
-Tr2SignedDistanceField::Tr2SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& occupancy, const std::atomic<bool>& cancel ) :
+SignedDistanceField::SignedDistanceField( const Tr2VoxelData::PayloadSnapshot& occupancy, const std::atomic<bool>& cancel ) :
 	m_dimensions( occupancy.m_voxelData->GetDimensions() ),
 	m_sdf( CreateFieldFromOccupancy( occupancy, cancel ) )
 {
 }
 
-bool Tr2SignedDistanceField::IsValid() const
+bool SignedDistanceField::IsValid() const
 {
 	return !m_sdf.empty();
 }
 
-float Tr2SignedDistanceField::GetValue( size_t index ) const
+float SignedDistanceField::GetValue( size_t index ) const
 {
 	return m_sdf[index];
 }
 
-float Tr2SignedDistanceField::GetValue( int32_t x, int32_t y, int32_t z ) const
+float SignedDistanceField::GetValue( int32_t x, int32_t y, int32_t z ) const
 {
 	Tr2VoxelData::Coord coord = { x, y, z };
 	if( !IsInside( m_dimensions, coord ) )
@@ -72,7 +74,7 @@ float Tr2SignedDistanceField::GetValue( int32_t x, int32_t y, int32_t z ) const
 	return m_sdf[LinearIndex( m_dimensions, coord )];
 }
 
-Vector3 Tr2SignedDistanceField::GetGradient( int32_t x, int32_t y, int32_t z ) const
+Vector3 SignedDistanceField::GetGradient( int32_t x, int32_t y, int32_t z ) const
 {
 	const Int3 sample = { x, y, z };
 	const float value = GetValue( x, y, z );
@@ -97,7 +99,7 @@ Vector3 Tr2SignedDistanceField::GetGradient( int32_t x, int32_t y, int32_t z ) c
 	return gradient;
 }
 
-float Tr2SignedDistanceField::Sample( const Vector3& point ) const
+float SignedDistanceField::Sample( const Vector3& point ) const
 {
 	const Vector3 base( std::floor( point.x ), std::floor( point.y ), std::floor( point.z ) );
 	const Vector3 t = point - base;
@@ -113,7 +115,7 @@ float Tr2SignedDistanceField::Sample( const Vector3& point ) const
 	return value;
 }
 
-Vector3 Tr2SignedDistanceField::SampleGradient( const Vector3& point ) const
+Vector3 SignedDistanceField::SampleGradient( const Vector3& point ) const
 {
 	const Vector3 base( std::floor( point.x ), std::floor( point.y ), std::floor( point.z ) );
 	const Vector3 t = point - base;
@@ -129,12 +131,12 @@ Vector3 Tr2SignedDistanceField::SampleGradient( const Vector3& point ) const
 	return gradient;
 }
 
-float Tr2SignedDistanceField::GetCornerWeight( const Vector3& t, int32_t corner )
+float SignedDistanceField::GetCornerWeight( const Vector3& t, int32_t corner )
 {
 	return ( corner & 1 ? t.x : 1 - t.x ) * ( ( corner >> 1 ) & 1 ? t.y : 1 - t.y ) * ( corner >> 2 ? t.z : 1 - t.z );
 }
 
-bool Tr2SignedDistanceField::Min( const Tr2SignedDistanceField& other )
+bool SignedDistanceField::Min( const SignedDistanceField& other )
 {
 	if( m_sdf.size() != other.m_sdf.size() )
 	{
@@ -147,7 +149,7 @@ bool Tr2SignedDistanceField::Min( const Tr2SignedDistanceField& other )
 	return true;
 }
 
-bool Tr2SignedDistanceField::Max( const Tr2SignedDistanceField& other )
+bool SignedDistanceField::Max( const SignedDistanceField& other )
 {
 	if( m_sdf.size() != other.m_sdf.size() )
 	{
@@ -160,12 +162,12 @@ bool Tr2SignedDistanceField::Max( const Tr2SignedDistanceField& other )
 	return true;
 }
 
-const Tr2VoxelData::Dimensions& Tr2SignedDistanceField::GetDimensions() const
+const Tr2VoxelData::Dimensions& SignedDistanceField::GetDimensions() const
 {
 	return m_dimensions;
 }
 
-void Tr2SignedDistanceField::DownSample()
+void SignedDistanceField::DownSample()
 {
 	if( m_sdf.empty() )
 	{
@@ -251,23 +253,23 @@ void Tr2SignedDistanceField::DownSample()
 	m_dimensions.depth = Tr2VoxelData::CoordType( dstD );
 }
 
-bool Tr2SignedDistanceField::IsValidSdfChannelType( const Tr2VoxelData::PayloadType& type )
+bool SignedDistanceField::IsValidSdfChannelType( const Tr2VoxelData::PayloadType& type )
 {
 	return type.elementCount == 1 && ( type.type == Tr2VoxelDataType::Float || ( type.type == Tr2VoxelDataType::Int8 && type.normalized ) );
 }
 
-bool Tr2SignedDistanceField::IsValidOccupancyChannelType( const Tr2VoxelData::PayloadType& type )
+bool SignedDistanceField::IsValidOccupancyChannelType( const Tr2VoxelData::PayloadType& type )
 {
 	return type.elementCount == 1 && type.type == Tr2VoxelDataType::Boolean;
 }
 
 
-Tr2SignedDistanceField::Int3 Tr2SignedDistanceField::GetGridSize() const
+SignedDistanceField::Int3 SignedDistanceField::GetGridSize() const
 {
 	return { Tr2VoxelData::CoordType( m_dimensions.width ), Tr2VoxelData::CoordType( m_dimensions.height ), Tr2VoxelData::CoordType( m_dimensions.depth ) };
 }
 
-std::vector<float> Tr2SignedDistanceField::ComputeSdf( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
+std::vector<float> SignedDistanceField::ComputeSdf( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
 {
 	auto occupancy = [&]( size_t i ) {
 		return ( occupancyChannel.m_data[i / 8] & ( 1 << ( i % 8 ) ) ) != 0;
@@ -436,7 +438,7 @@ std::vector<float> Tr2SignedDistanceField::ComputeSdf( const Tr2VoxelData::Paylo
 	return sdf;
 }
 
-std::vector<float> Tr2SignedDistanceField::CreateFieldFromOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
+std::vector<float> SignedDistanceField::CreateFieldFromOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
 {
 	auto sdf = ComputeSdf( occupancyChannel, cancel );
 	if( cancel )
@@ -464,7 +466,7 @@ std::vector<float> Tr2SignedDistanceField::CreateFieldFromOccupancy( const Tr2Vo
 	return sdf;
 }
 
-void Tr2SignedDistanceField::BlurSdf( std::vector<float>& sdf, float alpha ) const
+void SignedDistanceField::BlurSdf( std::vector<float>& sdf, float alpha ) const
 {
 	const Int3 dims = GetGridSize();
 	// Decode into a copy padded by one ring of deep empty so every in-grid sample has its full blur stencil
@@ -519,4 +521,6 @@ void Tr2SignedDistanceField::BlurSdf( std::vector<float>& sdf, float alpha ) con
 			}
 		}
 	}
+}
+
 }

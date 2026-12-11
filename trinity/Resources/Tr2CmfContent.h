@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cmf/cmf.h>
+#include <cmf/bufferutils.h>
 
 class Tr2CmfContents
 {
@@ -23,6 +24,18 @@ public:
 	 * @param name The name for the cmf.
 	 */
 	Tr2CmfContents( const void* data, size_t size, const char* name );
+
+	/**
+	 * @brief Initializes a Tr2CmfContents instance using in-memory CMF data and buffers.
+	 * 
+	 * The provided data and buffers must remain valid for the lifetime of the Tr2CmfContents instance.
+	 * The constructor does not perform any validation of the provided data and buffers. All buffers
+	 * are assumed to be uncompressed. This constructor is intended for use with procedural resources.
+	 * 
+	 * @param data The CMF data source used to populate the contents.
+	 * @param buffers The buffer manager that provides access to buffers referenced by the CMF data.
+	 */
+	Tr2CmfContents( const cmf::Data& data, const cmf::BufferManager& buffers );
 
 	/**
 	 * @brief Returns true if the .cmf file was successfully read and parsed, false otherwise.
@@ -62,6 +75,8 @@ private:
 		std::unique_ptr<uint8_t[]> data;
 	};
 	std::vector<Section> m_sections;
+	const cmf::Data* m_data = nullptr;
+	const cmf::BufferManager* m_buffers = nullptr;
 
 	void Initialize( const void* data, size_t size, const char* name, cmf::ValidationOptions options );
 };
