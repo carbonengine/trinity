@@ -137,16 +137,27 @@ For example, to set the voxel at coordinates ``(0, 0, 0)`` with values ``(1.0, 0
 If the data contains any views attached to it, these views will be automatically updated to reflect the changes made through ``SetVoxels`` or ``SetAllVoxels``.
 Since view updates can be quite expensive, it is recommended to batch voxel updates whenever possible to minimize the performance impact.
 
+Another, very usage-specific way to set voxel data is to use the ``PopulateSdf(occupancyData : Tr2VoxelData, occupancyChannelIndex : int, sdfChannelIndex : int, getSdf : Callable[[int, int, int], float])`` method.
+This method is used to populate a signed distance function (SDF) channel based on occupancy data (primarily to be used by ``Tr2VoxelGeometry``). The reason for this 
+method is that SDF function may be expensive to compute, and this method tries to limit SDF function invocations. The method looks at the occupancy data of the neighboring voxels and only invokes the ``getSdf`` 
+callable for voxels that are on the boundary between occupied and empty voxels. For interior voxels, it sets the SDF value to either -1.0 or 1.0 for occupied and empty voxels, respectively.
+The argument ``occupancyData`` is a ``Tr2VoxelData`` instance containing occupancy data (which can be the same as the voxel data being updated), and ``occupancyChannelIndex`` is the index of the 
+channel in that data that contains occupancy information. The argument ``sdfChannelIndex`` is the index of the channel in the current voxel data that will be populated with SDF values. 
+There are restrictions on the types of occupancy and SDF channels: see `Meshes from voxel data`_ section for details.
+The argument ``getSdf`` is a callable that takes voxel coordinates (x, y, z) and returns the SDF value for that voxel.
+Note that if ``getSdf`` raises an exception, the method will stop processing and propagate the exception. The SDF values for voxels that were processed before the exception was raised will be set, 
+but the rest of the voxels will remain unchanged, and no listeners will be notified.
+
 It is also possible to pause view updates temporarily while performing multiple voxel updates to further improve performance. The ``Tr2VoxelData`` class provides methods
 ``PauseNotifications()`` and ``ResumeNotifications()`` to control the view update behavior explicitly.
 
 For querying the voxel data, the ``Tr2VoxelData`` class has ``GetPayloadData(channel : int, coords : Tuple[int, int, int])`` to retrieve the value of a specific channel for a voxel. 
 
-Persistance
+Persistence
 ^^^^^^^^^^^
 
 It is possible to persist ``Tr2VoxelData`` instances to .red files along with the data stored in them. The internal representation of ``Tr2VoxelData`` is stored as binary
-blobs in .red files. Because of that, the files (or rather the voxel data) are not human-readable or easily mergeable. Persistance is therefore mainly intended for 
+blobs in .red files. Because of that, the files (or rather the voxel data) are not human-readable or easily mergeable. Persistence is therefore mainly intended for 
 debugging or short-term storage rather than for storing in source control.
 
 
@@ -170,22 +181,6 @@ For example, a mesh generated from a 15x15x15 voxel grid would have its bounds f
 Building a mesh out of voxel data may take time, especially for large voxel grids. The build happens on a worker thread, so the main thread remains responsive during the mesh 
 generation process. Nevertheless, the build time would be perceived as latency, so it is important to be aware of the potential performance impact when working with large voxel 
 grids and complex mesh generation methods.
-
-Construction
-^^^^^^^^^^^^
-
-To construct a ``Tr2VoxelGeometry`` instance, you need to provide it with a reference to a ``Tr2VoxelData`` object containing the relevant voxel data, and channel indicies for the 
-occupancy and/or SDF data. For example:
-
-.. code-block:: python
-
-    geometry = trinity.Tr2VoxelGeometry(
-        data,  # Tr2VoxelData instance containing the voxel data
-        1,  # SDF channel
-        0  # Occupancy channel
-    )
-
-Note that all arguments are optional. It is possible to set them later using object's attributes.
 
 
 Defining the data
