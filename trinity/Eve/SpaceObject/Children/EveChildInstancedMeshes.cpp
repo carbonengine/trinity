@@ -77,7 +77,9 @@ void EveChildInstancedMeshes::UpdateAudioGeometry( bool allowAudioGeometry )
 	}
 
 	const bool moved = m_audioWorldTransform != m_worldTransform;
-	if( !m_audioGeometryDirty && !m_audioGeometryPending && !moved )
+	const float minSize = GetEveAudioOcclusionMinSize();
+	const bool sizeLimitChanged = m_audioMinSize != minSize;
+	if( !m_audioGeometryDirty && !m_audioGeometryPending && !moved && !sizeLimitChanged )
 	{
 		return;
 	}
@@ -110,6 +112,7 @@ void EveChildInstancedMeshes::UpdateAudioGeometry( bool allowAudioGeometry )
 	}
 
 	m_audioWorldTransform = m_worldTransform;
+	m_audioMinSize = minSize;
 	m_audioGeometryPending = false;
 	for( AudioInstance& audioInstance : m_audioInstances )
 	{

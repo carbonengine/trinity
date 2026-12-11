@@ -3,10 +3,43 @@
 #include "StdAfx.h"
 #include "EveAudioOccluder.h"
 #include "Resources/TriGeometryRes.h"
+#include "TriSettingsRegistrar.h"
 
+#include <algorithm>
 #include <atomic>
+#include <limits>
+
+static float s_eveAudioOcclusionMinSize = 500.0f;
+TRI_REGISTER_SETTING( "eveAudioOcclusionMinSize", s_eveAudioOcclusionMinSize );
 
 static std::atomic<uint64_t> s_nextInstanceId{ 1 };
+
+float GetEveAudioOcclusionMinSize()
+{
+	if( s_eveAudioOcclusionMinSize > 0.0f )
+	{
+		return s_eveAudioOcclusionMinSize;
+	}
+	return 0.0f;
+}
+
+static float OccluderSize( const Tr2AudGeometryData& data, const Matrix& m )
+{
+	const Vector3 box = data.m_maxBounds - data.m_minBounds;
+	const bool hasBounds = box.x >= 0.0f && box.y >= 0.0f && box.z >= 0.0f;
+	if( !hasBounds )
+	{
+		return std::numeric_limits<float>::max();
+	}
+
+	float sides[3] = {
+		box.x * Length( Vector3( m._11, m._12, m._13 ) ),
+		box.y * Length( Vector3( m._21, m._22, m._23 ) ),
+		box.z * Length( Vector3( m._31, m._32, m._33 ) ),
+	};
+	std::sort( sides, sides + 3 );
+	return sides[1];
+}
 
 EveAudioOccluder::EveAudioOccluder() :
 	m_instanceId( s_nextInstanceId++ )
@@ -59,7 +92,7 @@ void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry,
 		audioGeometry = geometry->GetAudioGeometry( meshIndex );
 	}
 
-	if( !audioGeometry )
+	if( !audioGeometry || OccluderSize( audioGeometry->m_data, worldTransform ) < GetEveAudioOcclusionMinSize() )
 	{
 		Release();
 		return;
