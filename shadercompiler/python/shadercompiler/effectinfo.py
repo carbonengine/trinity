@@ -142,14 +142,21 @@ class Constant(object):
                 self.type = 4
         self.dimension = stream.read_uint8()
         self.elements = stream.read_uint32()
+        if version >= 16:
+            self.stride = stream.read_uint32()
+        elif self.elements > 1:
+            # Older files don't store the stride. Each DX element starts on a new 16 byte register and takes whole
+            # registers; only the last one is shortened, by less than a register.
+            self.stride = ((self.size + 15) & ~15) // self.elements
+        else:
+            self.stride = 0
         self.is_srgb = stream.read_uint8() != 0
         self.is_autoregister = stream.read_uint8() != 0
         self.default_value = None
         self.trinity_type = None
         if self.type == 0:  # float
-            if self.elements > 1:
-                self.trinity_type = 'TriFloatArrayParameter'
-            else:
+            # Arrays have no parameter type.
+            if self.elements <= 1:
                 if self.dimension == 16 and 'Reflection' in self.name:
                     self.trinity_type = 'TriVariableParameter'
                 else:
@@ -159,8 +166,15 @@ class Constant(object):
         if self.type == 0:
             value = []
             if self.elements > 1:
+                # A flat list with dimension floats per element. An element without a default value reads as zeros.
+                count = min(self.dimension, self.stride // 4)
                 for i in range(self.elements):
-                    value.append(struct.unpack_from('f', data, self.offset + 4 * i)[0])
+                    offset = self.offset + i * self.stride
+                    if offset + 4 * count <= len(data):
+                        value.extend(struct.unpack_from('%df' % count, data, offset))
+                    else:
+                        value.extend([0.0] * count)
+                    value.extend([0.0] * (self.dimension - count))
                 self.default_value = value
             else:
                 for i in range(self.dimension):
@@ -169,7 +183,7 @@ class Constant(object):
                     except struct.error:
                         value.append(0.0)
                 if self.dimension == 16:
-                    self.default_value = tuple(value[0:4]), tuple(value[4:9]), tuple(value[8:13]), tuple(value[12:16])
+                    self.default_value = tuple(value[0:4]), tuple(value[4:8]), tuple(value[8:12]), tuple(value[12:16])
                 elif self.dimension == 1:
                     self.default_value = value[0]
                 else:
@@ -599,7 +613,7 @@ class EffectInfo(object):
         stream = self._stream
         version = stream.read_uint32()
         self._version = version
-        if version < 2 or version > 15:
+        if version < 2 or version > 16:
             raise RuntimeError('unsupported effect file version')
         if version >= 15:
             self._compilerVersion = stream.read_uint32()

@@ -55,6 +55,8 @@ struct Tr2EffectConstant
 	unsigned dimension;
 	// Number of elements (>1 if constant is an array)
 	unsigned elements;
+	// Distance in bytes between the starts of two array elements in the constant buffer; 0 if not an array
+	unsigned stride;
 	// Tr2SRGB annotation value
 	bool isSRGB;
 	// Autoregister annotation value
@@ -158,8 +160,6 @@ typedef TrackableStdVector<Tr2EffectParameterAnnotation> Tr2EffectParameterAnnot
 // Tr2HighLevelShader)
 typedef TrackableStdMap<const char*, Tr2EffectParameterAnnotationMap> Tr2EffectAnnotationMap;
 
-const int SHADER_CONSTANTS_MAX = 256 * sizeof( Vector4 );
-
 // ----------------------------------------------------------------------------------
 // Description:
 //   Represents per-render-stage inputs (shader, shader inputs).
@@ -173,6 +173,10 @@ struct Tr2EffectStageInput
 		INVALID = 0xffFFffFFu
 	};
 
+	// Reads size bytes of default constant values at offset. Default values are only stored up to the last
+	// constant with an initializer, so a value that isn't stored reads as zero.
+	void ReadConstantValue( uint32_t offset, void* value, size_t size ) const;
+
 	// If the stage was loaded from effect file
 	bool m_exists;
 	// Textures used in this stage
@@ -185,10 +189,8 @@ struct Tr2EffectStageInput
 	unsigned m_shader;
 	// Constants used by the shader
 	Tr2EffectConstantVector constants;
-	// Size of default constant buffer (in bytes)
-	unsigned m_constantValueSize;
-	// Default constant buffer contents
-	char constantValues[SHADER_CONSTANTS_MAX];
+	// Default constant buffer contents, up to the end of the last constant with a default value
+	TrackableStdVector<char> constantValues;
 	// Shader pipeline inputs
 	Tr2ShaderSignatureAL signature;
 	Tr2EffectParameterAnnotationMap annotation;

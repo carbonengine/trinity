@@ -53,6 +53,8 @@ set(_SOURCES
     ${GENERATED_SOURCES_DIR}/Preprocessor.h
     Preprocessor.y
     ShaderCompiler.cpp
+    ShaderConstants.cpp
+    ShaderConstants.h
     stdafx.cpp
     stdafx.h
     StringTable.cpp
@@ -69,6 +71,7 @@ set(_SOURCES
 
 set(_TEST_SOURCES
     tests/Bindless.cpp
+    tests/DefaultValuesTest.cpp
     tests/DeterminismTest.cpp
     tests/ForwardDeclarationTest.cpp
     tests/GlobalInputTest.cpp
