@@ -7,5 +7,7 @@ carbon-trinity Documentation
     :maxdepth: 1
     :caption: Subsystems
 
+    eve/painter
+
 .. doxygenclass:: EveSpaceObjectChild
     :members:
