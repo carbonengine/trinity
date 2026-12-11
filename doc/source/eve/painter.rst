@@ -400,7 +400,7 @@ Stain times
 
 ``pool.SetStainTimes(maxStainTime, fadeTime)`` sets the longest a stain lasts (default 600 s) and how long it fades
 out before it expires (default 30 s; 0 for none). Stain times are counted in whole steps of ``maxStainTime / 120``, 5 s
-at the default. It raises ``RuntimeError`` when ``maxStainTime`` changes while any painter holds bricks.
+at the default. It returns ``False`` and logs an error when ``maxStainTime`` changes while any painter holds bricks.
 
 Visibility
 ----------
