@@ -28,9 +28,10 @@ namespace
 // swapchains (mandatory on DX12) under DWM composition, so "covered by another window" is detected from
 // Win32 window geometry. Each poll tick enumerates the opaque top-level windows above us in Z-order once,
 // then tests a batch of quasirandomly placed points against their rects. The window only counts as hidden
-// once every sample of OCCLUSION_SAMPLES_REQUIRED consecutive samples was covered (or it is minimized), so
-// a partially visible window cannot be misdetected from one unlucky batch of points; a single visible
-// sample resets the run, so un-covering the window unthrottles on the next tick.
+// once every sample of OCCLUSION_SAMPLES_REQUIRED consecutive samples was covered, so a partially visible
+// window cannot be misdetected from one unlucky batch of points; a single visible sample resets the run,
+// so un-covering the window unthrottles on the next tick. A minimized window is not sampled at all: the
+// WM_SIZE handler owns WINDOW_HIDDEN for that case and the poll leaves the flag alone.
 const UINT_PTR OCCLUSION_TIMER_ID = 0xE7E0;
 const UINT OCCLUSION_POLL_MS = 250;
 const int OCCLUSION_SAMPLES_PER_TICK = 8;
@@ -81,20 +82,15 @@ void CollectOccludersAbove( HWND hwnd, std::vector<RECT>& rects )
 }
 
 // Per-tick occlusion sample; returns whether the window should currently count as hidden. Stateful: the
-// covered-sample run accumulates across ticks (see block comment above).
+// covered-sample run accumulates across ticks (see block comment above). Not for a minimized window (the
+// caller skips those): the false returned while the sample run is still short would clear the
+// WINDOW_HIDDEN that WM_SIZE has set.
 bool SampleWindowOcclusion( HWND hwnd )
 {
 	if( !hwnd )
 	{
 		g_occlusionCoveredSamples = 0;
 		return false;
-	}
-	// Minimized is unambiguous and must bypass sample accumulation: WM_SIZE/SIZE_MINIMIZED has already
-	// set WINDOW_HIDDEN, and returning false while the sample run is still short would clear it again.
-	if( ::IsIconic( hwnd ) )
-	{
-		g_occlusionCoveredSamples = 0;
-		return true;
 	}
 	RECT r;
 	if( !::GetWindowRect( hwnd, &r ) )
@@ -737,15 +733,27 @@ LRESULT Tr2MainWindow::WndProc( HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 	case WM_TIMER:
 		if( wParam == OCCLUSION_TIMER_ID && gTriDev )
 		{
-			// A focused window is on top and cannot be occluded, so the window scan only ever runs on a
-			// backgrounded client (near-zero cost on the active one). The focused path still resets the
-			// sample run so a later unfocus starts a fresh accumulation.
-			bool occluded = false;
-			if( HasFocus() )
+			if( ::IsIconic( m_hwnd ) )
+			{
+				// Minimized is owned by WM_SIZE: SIZE_MINIMIZED has set WINDOW_HIDDEN and the restore clears
+				// it again, so leave the flag alone here. A minimized window can still be the foreground
+				// window, and the foreground path below would otherwise clear the flag every tick.
 				g_occlusionCoveredSamples = 0;
+			}
 			else
-				occluded = SampleWindowOcclusion( m_hwnd );
-			gTriDev->SetThrottling( TriDevice::WINDOW_HIDDEN, occluded );
+			{
+				// The foreground window is the one the user is working in, so it is never throttled and the
+				// window scan only ever runs on a backgrounded client (near-zero cost on the active one).
+				// This asks for the system-wide foreground window rather than HasFocus(), because GetFocus()
+				// only reports the calling thread's own input state. The foreground path still resets the
+				// sample run so a later switch away starts a fresh accumulation.
+				bool occluded = false;
+				if( ::GetForegroundWindow() == m_hwnd )
+					g_occlusionCoveredSamples = 0;
+				else
+					occluded = SampleWindowOcclusion( m_hwnd );
+				gTriDev->SetThrottling( TriDevice::WINDOW_HIDDEN, occluded );
+			}
 		}
 		break;
 	case WM_ACTIVATE:
