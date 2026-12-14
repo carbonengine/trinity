@@ -81,6 +81,18 @@ const Be::ClassInfo* Tr2VoxelData::ExposeToBlue()
 			":param index: The index of the payload channel\n"
 			":param coord: The coordinates of the voxel (tuple of x, y, z)\n"
 			":return: The payload data for the specified channel\n" )
+		MAP_METHOD_AND_WRAP(
+			"PopulateSdf",
+			PopulateSdf,
+			"Populates an SDF channel of the voxel data based on pre-populated occupancy information and a Python function that computes the SDF value for some voxels.\n"
+			"This function tries to limit the number of calls to getSdf, by only calling it for voxels that are on the border between occupied and unoccupied regions.\n"
+			"If getSdf raises an exception, this method will leave the voxel data partially updated, and skip notifying listeners of the changes.\n\n"
+			":param occupancyData: Voxel data object containing occupancy information (can be the same as the voxel data object)\n"
+			":param occupancyChannelIndex: The index of the occupancy channel (occupancy must be a single boolean channel)\n"
+			":param sdfChannelIndex: The index of the SDF channel (SDF must be a single float or normalized int8 channel)\n"
+			":param getSdf: A Python callable that computes the SDF value for each voxel\n"
+			":type getSdf: Callable[[int, int, int], float]\n"
+		)
 	EXPOSURE_END()
 }
 

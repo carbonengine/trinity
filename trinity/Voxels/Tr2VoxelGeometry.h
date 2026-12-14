@@ -35,15 +35,6 @@ public:
 		DualContouring,
 	};
 
-	/**
-	 * @brief Creates or initializes the target object using optional voxel data and channel index settings.
-	 * @param voxelData Optional pointer to voxel data used during creation.
-	 * @param shapeChannelIndex Optional channel index identifying the shape data channel (defaults to -1).
-	 * @param occupancyChannelIndex Optional channel index identifying the occupancy data channel (defaults to -1).
-	 * @return A BlueStdResult value indicating whether the create operation succeeded or failed.
-	 */
-	BlueStdResult Create( Be::Optional<Tr2VoxelData*> voxelData, Be::Optional<int32_t> shapeChannelIndex, Be::Optional<int32_t> occupancyChannelIndex );
-
 	bool Initialize() override;
 	bool OnModified( Be::Var* value ) override;
 
