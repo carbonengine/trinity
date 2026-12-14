@@ -55,7 +55,7 @@ attributes is changed. Linking resolves both paths and, if both resolve, creates
 binding. It does nothing until the binding has an owner.
 
 Once linked, the binding copies its value every time the owner updates it, as soon as
-``bindingDelay`` has passed. The delay counts from the first time the binding is linked; when
+``bindingDelay`` has passed. The delay restarts every time the binding is linked; when
 the simulation clock is rebased, the start time is moved with it.
 
 Owners
