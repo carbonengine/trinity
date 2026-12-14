@@ -207,6 +207,71 @@ class TestVoxelGeometry(unittest.TestCase):
                     granny, _ = _build(geometry)
                     self.assertGreater(granny.GetMeshTriangleCount(0), 0)
 
+    def test_canCreateGeometryFromIntegerOccupancy(self):
+        # Occupied values have only some bytes non-zero, to catch reading the channel with the wrong width
+        cases = (
+            (trinity.Tr2VoxelDataType.UInt8, 1),
+            (trinity.Tr2VoxelDataType.Int8, -1),
+            (trinity.Tr2VoxelDataType.UInt16, 257),  # 256 would hit the SetVoxels UInt16 truncation bug
+            (trinity.Tr2VoxelDataType.Int16, -32768),
+            (trinity.Tr2VoxelDataType.UInt32, 65536),
+            (trinity.Tr2VoxelDataType.Int32, -2147483648),
+        )
+        boolData = _sphereData((BOOL,), lambda coord: (_sphereDistance(coord) < 0,))
+        for method in ALL_METHODS:
+            geometry = trinity.Tr2VoxelGeometry()
+            geometry.voxelData = boolData
+            geometry.shapeChannelIndex = -1
+            geometry.occupancyChannelIndex = 0
+            geometry.method = method
+            with TempRes():
+                granny, _ = _build(geometry)
+                expectedTriangles = granny.GetMeshTriangleCount(0)
+            self.assertGreater(expectedTriangles, 0)
+            for dataType, occupiedValue in cases:
+                with _case(method=method, type=dataType):
+                    channel = {"type": dataType, "elementCount": 1, "normalized": False}
+                    data = _sphereData((channel,), lambda coord: (occupiedValue if _sphereDistance(coord) < 0 else 0,))
+                    geometry = trinity.Tr2VoxelGeometry()
+                    geometry.voxelData = data
+                    geometry.shapeChannelIndex = -1
+                    geometry.occupancyChannelIndex = 0
+                    geometry.method = method
+                    with TempRes():
+                        granny, _ = _build(geometry)
+                        self.assertEqual(granny.GetMeshTriangleCount(0), expectedTriangles)
+
+    def test_unsupportedOccupancyChannelBuildsNothing(self):
+        invalidChannels = (
+            FLOAT,
+            {"type": trinity.Tr2VoxelDataType.Float16, "elementCount": 1, "normalized": False},
+            {"type": trinity.Tr2VoxelDataType.UInt8, "elementCount": 2, "normalized": False},
+        )
+        for channel in invalidChannels:
+            with _case(channel=channel):
+                data = trinity.Tr2VoxelData((SPHERE_SIZE, SPHERE_SIZE, SPHERE_SIZE), [channel])
+                geometry = trinity.Tr2VoxelGeometry()
+                geometry.voxelData = data
+                geometry.shapeChannelIndex = -1
+                geometry.occupancyChannelIndex = 0
+                with TempRes():
+                    with self.assertRaises(RuntimeError):
+                        geometry.TestBuildFile("res:/voxels.cmf")
+
+    def test_canCreateGeometryFromPopulatedSdf(self):
+        occupied = lambda coord: _sphereDistance(coord) < 0
+        data = _sphereData((BOOL, FLOAT), lambda coord: (occupied(coord), 0.0))
+        data.PopulateSdf(data, 0, 1, lambda x, y, z: _sphereDistance((x, y, z)))
+        for method in ALL_METHODS:
+            with _case(method=method):
+                geometry = trinity.Tr2VoxelGeometry()
+                geometry.voxelData = data
+                geometry.shapeChannelIndex = 1
+                geometry.method = method
+                with TempRes():
+                    granny, _ = _build(geometry)
+                    self.assertGreater(granny.GetMeshTriangleCount(0), 0)
+
     def test_vertexElementsFollowComponents(self):
         components = trinity.Tr2VoxelGeometryComponents
         cases = [
