@@ -200,6 +200,11 @@ private:
 	bool m_flareLodEnabled;
 	bool m_glowsVisible;
 
+	// Keep the boosters visible while the parent object is at medium LOD or
+	// above. For booster sets whose own bounding sphere is much smaller than the
+	// object carrying them, such as one set per thruster on a modular hull.
+	bool m_lodFromParent;
+
 	float m_warpIntensity;
 
 	// data of the booster

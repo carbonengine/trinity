@@ -100,6 +100,11 @@ const Be::ClassInfo* EveChildBoosterSet::ExposeToBlue()
 			Be::READWRITE | Be::PERSIST )
 
 		MAP_ATTRIBUTE( "flareLodEnabled", m_flareLodEnabled, ":jessica-group: Fakery", Be::READWRITE | Be::NOTIFY )
+		MAP_ATTRIBUTE(
+			"lodFromParent",
+			m_lodFromParent,
+			"Keep the boosters visible while the parent object is at medium LOD or above, for booster sets much smaller than the object carrying them",
+			Be::READWRITE )
 
 		MAP_ATTRIBUTE( "effect", m_effect, "Effect to use to render the boosters", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "effectFar", m_effectFar, "Effect to use to render the boosters at a distance", Be::READWRITE | Be::PERSIST )
