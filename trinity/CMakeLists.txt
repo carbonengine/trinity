@@ -854,6 +854,7 @@ set(_SOURCES
     Eve/EveTransform.h
     Eve/EveTransform_Blue.cpp
     Eve/EveUpdateContext.h
+    Eve/IEveAudioOccluderOwner.h
     Eve/IEveFiringEffectElement.h
     Eve/IEveShadowCaster.h
     Eve/IEveSpaceObject2.h

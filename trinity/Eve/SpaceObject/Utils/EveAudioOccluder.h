@@ -24,7 +24,7 @@ public:
 
 	// Registers the mesh once its audio geometry is loaded and registers it again when the resource reloads.
 	// Releases when there is nothing to register or the mesh is smaller than GetEveAudioOcclusionMinSize().
-	// Reads the resource, so call it from the synchronous update.
+	// Reads the resource, so call it from the main thread.
 	void Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform );
 
 	// Moves the registered instance. Does not touch the resource.
