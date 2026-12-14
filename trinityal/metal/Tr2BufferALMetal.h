@@ -23,15 +23,25 @@ public:
 		const void* initialData,
 		Tr2PrimaryRenderContextAL& renderContext );
 
+	// Output of the resource creation phase
+	struct CreatedResourceMetal
+	{
+		id<MTLBuffer> buffer = nil;
+	};
+
 	// Asynchronous creation (see Tr2AsyncCreatorMetal). CreateAsyncMetal runs on a worker thread: it creates
 	// the buffer and encodes the initial data upload into upload. FinishCreateAsyncMetal runs on the main
-	// thread once the upload has completed.
+	// thread once the upload has completed, with the same description and the created buffer.
 	ALResult CreateAsyncMetal(
 		const Tr2BufferDescriptionAL& desc,
 		const void* initialData,
 		Tr2PrimaryRenderContextAL& renderContext,
-		Tr2AsyncUploadMetal& upload );
-	ALResult FinishCreateAsyncMetal( Tr2PrimaryRenderContextAL& renderContext );
+		Tr2AsyncUploadMetal& upload,
+		CreatedResourceMetal& created );
+	ALResult FinishCreateAsyncMetal(
+		const Tr2BufferDescriptionAL& desc,
+		const CreatedResourceMetal& created,
+		Tr2PrimaryRenderContextAL& renderContext );
 
 	void Destroy();
 
@@ -64,6 +74,9 @@ public:
 	uint32_t GetUavIndexInHeap() const;
 
 private:
+	// Main thread part of creation shared by Create and FinishCreateAsyncMetal
+	void CreateViews( const Tr2BufferDescriptionAL& desc, const CreatedResourceMetal& created, Tr2PrimaryRenderContextAL& renderContext );
+
 	Tr2BufferDescriptionAL m_desc;
 	Tr2RenderContextAL* m_owner;
 	MetalContext* m_metalContext;
@@ -82,8 +95,6 @@ private:
 	std::vector<StagingBuffer> m_stagingBuffers;
 	id<MTLBuffer> m_mappedBuffer;
 	std::string m_name;
-	// Buffer created by CreateAsyncMetal, waiting for FinishCreateAsyncMetal
-	id<MTLBuffer> m_asyncBuffer;
 
 	friend class ::Tr2RenderContextAL;
 	friend class Tr2PrimaryRenderContextAL;

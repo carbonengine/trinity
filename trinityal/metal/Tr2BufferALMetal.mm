@@ -66,7 +66,7 @@ MTLResourceOptions GetResourceMode( const Tr2BufferDescriptionAL& desc )
 namespace TrinityALImpl
 {
 Tr2BufferAL::Tr2BufferAL() :
-	m_owner( nullptr ), m_metalContext( nullptr ), m_heapIndex( 0xffffffff ), m_usedInEncoder( 0 ), m_asyncBuffer( nil )
+	m_owner( nullptr ), m_metalContext( nullptr ), m_heapIndex( 0xffffffff ), m_usedInEncoder( 0 )
 {
 }
 
@@ -83,23 +83,10 @@ ALResult Tr2BufferAL::Create( const Tr2BufferDescriptionAL& desc,
 
 	FORWARD_HR( CheckCreationArguments( desc, initialData, renderContext ) );
 
-	auto stride = GetStride( desc );
-
-	m_metalContext = renderContext.GetMetalContext();
-	auto bufferSizeInBytes = desc.count * stride;
-
-	m_resourceMode = GetResourceMode( desc );
-
-	m_owner = &renderContext;
-	m_mtlBuffer = m_metalContext->CreateMetalBuffer(
-		renderContext.GetMetalWorkQueue(), bufferSizeInBytes, m_resourceMode, initialData );
-	m_desc = desc;
-	if( HasFlag( desc.gpuUsage, Tr2GpuUsage::SHADER_RESOURCE ) ||
-		HasFlag( desc.gpuUsage, Tr2GpuUsage::UNORDERED_ACCESS ) )
-	{
-		m_heapIndex = m_metalContext->AllocateHeapIndex( m_mtlBuffer );
-	}
-	m_memory.Set( Tr2MemoryCounterAL::BUFFER, bufferSizeInBytes );
+	CreatedResourceMetal created;
+	created.buffer = renderContext.GetMetalContext()->CreateMetalBuffer(
+		renderContext.GetMetalWorkQueue(), desc.count * GetStride( desc ), GetResourceMode( desc ), initialData );
+	CreateViews( desc, created, renderContext );
 
 	return m_mtlBuffer ? S_OK : E_FAIL;
 }
@@ -107,7 +94,8 @@ ALResult Tr2BufferAL::Create( const Tr2BufferDescriptionAL& desc,
 ALResult Tr2BufferAL::CreateAsyncMetal( const Tr2BufferDescriptionAL& desc,
 										const void* initialData,
 										Tr2PrimaryRenderContextAL& renderContext,
-										Tr2AsyncUploadMetal& upload )
+										Tr2AsyncUploadMetal& upload,
+										CreatedResourceMetal& created )
 {
 	FORWARD_HR( CheckCreationArguments( desc, initialData, renderContext ) );
 
@@ -139,29 +127,33 @@ ALResult Tr2BufferAL::CreateAsyncMetal( const Tr2BufferDescriptionAL& desc,
 		return E_OUTOFMEMORY;
 	}
 
-	m_asyncBuffer = buffer;
-	m_desc = desc;
-	m_resourceMode = resourceMode;
+	created.buffer = buffer;
 	return S_OK;
 }
 
-ALResult Tr2BufferAL::FinishCreateAsyncMetal( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2BufferAL::FinishCreateAsyncMetal( const Tr2BufferDescriptionAL& desc,
+											  const CreatedResourceMetal& created,
+											  Tr2PrimaryRenderContextAL& renderContext )
 {
-	if( !m_asyncBuffer )
-	{
-		return E_INVALIDCALL;
-	}
+	CreateViews( desc, created, renderContext );
+	return S_OK;
+}
+
+void Tr2BufferAL::CreateViews( const Tr2BufferDescriptionAL& desc,
+							   const CreatedResourceMetal& created,
+							   Tr2PrimaryRenderContextAL& renderContext )
+{
 	m_metalContext = renderContext.GetMetalContext();
+	m_resourceMode = GetResourceMode( desc );
 	m_owner = &renderContext;
-	m_mtlBuffer = m_asyncBuffer;
-	m_asyncBuffer = nil;
-	if( HasFlag( m_desc.gpuUsage, Tr2GpuUsage::SHADER_RESOURCE ) ||
-		HasFlag( m_desc.gpuUsage, Tr2GpuUsage::UNORDERED_ACCESS ) )
+	m_mtlBuffer = created.buffer;
+	m_desc = desc;
+	if( HasFlag( desc.gpuUsage, Tr2GpuUsage::SHADER_RESOURCE ) ||
+		HasFlag( desc.gpuUsage, Tr2GpuUsage::UNORDERED_ACCESS ) )
 	{
 		m_heapIndex = m_metalContext->AllocateHeapIndex( m_mtlBuffer );
 	}
-	m_memory.Set( Tr2MemoryCounterAL::BUFFER, m_desc.count * GetStride( m_desc ) );
-	return S_OK;
+	m_memory.Set( Tr2MemoryCounterAL::BUFFER, desc.count * GetStride( desc ) );
 }
 
 void Tr2BufferAL::Destroy()
@@ -179,7 +171,6 @@ void Tr2BufferAL::Destroy()
 	m_stagingBuffers.clear();
 	m_mtlBuffer = nil;
 	m_mappedBuffer = nil;
-	m_asyncBuffer = nil;
 	m_metalContext = nil;
 	m_desc.count = 0;
 	m_heapIndex = 0xffffffff;

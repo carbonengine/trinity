@@ -33,7 +33,7 @@ void Tr2AsyncCreatorAL::ProcessCompleted()
 }
 
 template <typename Public, typename Impl>
-Tr2FutureAL<Public> Tr2AsyncCreatorAL::Create( std::function<HRESULT( Impl& )> create, std::function<Public( std::shared_ptr<Impl> )> wrap )
+Tr2FutureAL<Public> Tr2AsyncCreatorAL::Create( std::function<HRESULT( Impl& )> create )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<Public>>( m_dispatcher );
 	bool done = m_guard.Use( [&]() {
@@ -41,7 +41,7 @@ Tr2FutureAL<Public> Tr2AsyncCreatorAL::Create( std::function<HRESULT( Impl& )> c
 		HRESULT hr = create( *object );
 		if( SUCCEEDED( hr ) )
 		{
-			state->Resolve( wrap( object ) );
+			state->Resolve( Public( std::move( object ) ) );
 		}
 		else
 		{
@@ -57,15 +57,13 @@ Tr2FutureAL<Public> Tr2AsyncCreatorAL::Create( std::function<HRESULT( Impl& )> c
 
 Tr2FutureAL<::Tr2BufferAL> Tr2AsyncCreatorAL::CreateBuffer(
 	const Tr2BufferDescriptionAL& desc,
-	const void* initialData,
-	WrapBufferFunction wrap )
+	const void* initialData )
 {
 	auto& renderContext = m_renderContext;
 	return Create<::Tr2BufferAL, Tr2BufferAL>(
 		[&]( Tr2BufferAL& buffer ) -> HRESULT {
 			return buffer.Create( desc, initialData, renderContext ).GetResult();
-		},
-		std::move( wrap ) );
+		} );
 }
 
 Tr2FutureAL<::Tr2TextureAL> Tr2AsyncCreatorAL::CreateTexture(
@@ -73,15 +71,13 @@ Tr2FutureAL<::Tr2TextureAL> Tr2AsyncCreatorAL::CreateTexture(
 	const Tr2MsaaDesc& msaa,
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
-	Tr2SubresourceData* initialData,
-	WrapTextureFunction wrap )
+	Tr2SubresourceData* initialData )
 {
 	auto& renderContext = m_renderContext;
 	return Create<::Tr2TextureAL, Tr2TextureAL>(
 		[&]( Tr2TextureAL& texture ) -> HRESULT {
 			return texture.Create( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext ).GetResult();
-		},
-		std::move( wrap ) );
+		} );
 }
 
 }

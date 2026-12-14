@@ -27,9 +27,6 @@ class Tr2TextureAL;
 class Tr2AsyncCreatorAL
 {
 public:
-	typedef std::function<::Tr2BufferAL( std::shared_ptr<Tr2BufferAL> )> WrapBufferFunction;
-	typedef std::function<::Tr2TextureAL( std::shared_ptr<Tr2TextureAL> )> WrapTextureFunction;
-
 	Tr2AsyncCreatorAL( Tr2PrimaryRenderContextAL& renderContext, std::shared_ptr<Tr2AsyncDispatcherAL> dispatcher );
 	~Tr2AsyncCreatorAL();
 
@@ -46,16 +43,14 @@ public:
 
 	Tr2FutureAL<::Tr2BufferAL> CreateBuffer(
 		const Tr2BufferDescriptionAL& desc,
-		const void* initialData,
-		WrapBufferFunction wrap );
+		const void* initialData );
 
 	Tr2FutureAL<::Tr2TextureAL> CreateTexture(
 		const Tr2BitmapDimensions& desc,
 		const Tr2MsaaDesc& msaa,
 		Tr2GpuUsage::Type gpuUsage,
 		Tr2CpuUsage::Type cpuUsage,
-		Tr2SubresourceData* initialData,
-		WrapTextureFunction wrap );
+		Tr2SubresourceData* initialData );
 
 private:
 	struct Empty

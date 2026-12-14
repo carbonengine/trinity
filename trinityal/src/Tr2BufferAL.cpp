@@ -58,6 +58,11 @@ Tr2BufferAL::Tr2BufferAL() :
 	}
 }
 
+Tr2BufferAL::Tr2BufferAL( std::shared_ptr<TrinityALImpl::Tr2BufferAL> buffer ) :
+	m_buffer( std::move( buffer ) )
+{
+}
+
 ALResult Tr2BufferAL::Create(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,

@@ -113,37 +113,21 @@ ALResult Tr2TextureAL::CreateAsyncMetal( const Tr2BitmapDimensions& desc,
 										 Tr2CpuUsage::Type cpuUsage,
 										 Tr2SubresourceData* initialData,
 										 Tr2PrimaryRenderContextAL& renderContext,
-										 Tr2AsyncUploadMetal& upload )
+										 Tr2AsyncUploadMetal& upload,
+										 CreatedResourceMetal& created )
 {
-	auto creation = std::make_unique<AsyncCreationMetal>();
-	FORWARD_HR( CreateResource( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, &upload, creation->created ) );
-	creation->desc = desc;
-	creation->msaa = msaa;
-	creation->gpuUsage = gpuUsage;
-	creation->cpuUsage = cpuUsage;
-	if( initialData )
-	{
-		creation->hasDataLayout = true;
-		creation->dataLayout = *initialData;
-	}
-	m_asyncCreation = std::move( creation );
-	return S_OK;
+	return CreateResource( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, &upload, created );
 }
 
-ALResult Tr2TextureAL::FinishCreateAsyncMetal( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::FinishCreateAsyncMetal( const Tr2BitmapDimensions& desc,
+											   const Tr2MsaaDesc& msaa,
+											   Tr2GpuUsage::Type gpuUsage,
+											   Tr2CpuUsage::Type cpuUsage,
+											   const Tr2SubresourceData* initialData,
+											   const CreatedResourceMetal& created,
+											   Tr2PrimaryRenderContextAL& renderContext )
 {
-	if( !m_asyncCreation )
-	{
-		return E_INVALIDCALL;
-	}
-	auto creation = std::move( m_asyncCreation );
-	return CreateViews( creation->desc,
-						creation->msaa,
-						creation->gpuUsage,
-						creation->cpuUsage,
-						creation->hasDataLayout ? &creation->dataLayout : nullptr,
-						creation->created,
-						renderContext );
+	return CreateViews( desc, msaa, gpuUsage, cpuUsage, initialData, created, renderContext );
 }
 
 ALResult Tr2TextureAL::CreateResource( const Tr2BitmapDimensions& desc,
@@ -462,7 +446,6 @@ ALResult
 
 void Tr2TextureAL::Destroy()
 {
-	m_asyncCreation.reset();
 	m_usedInEncoder = 0;
 	if( m_mtlTexture )
 	{

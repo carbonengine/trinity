@@ -719,35 +719,22 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 	return CreateViews( desc, msaa, gpuUsage, cpuUsage, created, renderContext );
 }
 
-ALResult Tr2TextureAL::CreateAsyncDx12( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext, Tr2AsyncUploadDx12& upload )
+ALResult Tr2TextureAL::CreateAsyncDx12( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext, Tr2AsyncUploadDx12& upload, CreatedResourceDx12& created )
 {
-	auto creation = std::make_unique<AsyncCreationDx12>();
-	FORWARD_HR( CreateResource( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, &upload, creation->created ) );
-	creation->desc = desc;
-	creation->msaa = msaa;
-	creation->gpuUsage = gpuUsage;
-	creation->cpuUsage = cpuUsage;
-	m_asyncCreation = std::move( creation );
-	return S_OK;
+	return CreateResource( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, &upload, created );
 }
 
-ALResult Tr2TextureAL::FinishCreateAsyncDx12( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::FinishCreateAsyncDx12( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, const CreatedResourceDx12& created, Tr2PrimaryRenderContextAL& renderContext )
 {
-	if( !m_asyncCreation )
-	{
-		return E_INVALIDCALL;
-	}
-	auto creation = std::move( m_asyncCreation );
-	const auto& created = creation->created;
 	if( created.needsTransitionAfterUpload )
 	{
 		renderContext.ResourceBarrierDx12( Transition( created.texture, D3D12_RESOURCE_STATE_COMMON, created.defaultState ) );
-		if( RequiresImmediateBarriers( creation->gpuUsage ) )
+		if( RequiresImmediateBarriers( gpuUsage ) )
 		{
 			renderContext.FlushBarriersDx12( created.texture );
 		}
 	}
-	return CreateViews( creation->desc, creation->msaa, creation->gpuUsage, creation->cpuUsage, created, renderContext );
+	return CreateViews( desc, msaa, gpuUsage, cpuUsage, created, renderContext );
 }
 
 ALResult Tr2TextureAL::CreateResource( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext, Tr2AsyncUploadDx12* upload, CreatedResourceDx12& created )
@@ -1212,7 +1199,6 @@ ALResult Tr2TextureAL::CreateViews( const Tr2BitmapDimensions& desc, const Tr2Ms
 void Tr2TextureAL::Destroy()
 {
 	m_mipMapGenerator.reset();
-	m_asyncCreation.reset();
 
 	for( auto it = begin( m_textures ); it != end( m_textures ); ++it )
 	{

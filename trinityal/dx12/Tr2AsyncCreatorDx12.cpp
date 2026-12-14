@@ -99,20 +99,19 @@ bool Tr2AsyncCreatorAL::UsesCopyQueue() const
 
 Tr2FutureAL<::Tr2BufferAL> Tr2AsyncCreatorAL::CreateBuffer(
 	const Tr2BufferDescriptionAL& desc,
-	const void* initialData,
-	WrapBufferFunction wrap )
+	const void* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2BufferAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Tr2AsyncUploadDx12>>(
+	typedef Tr2BufferAL::CreatedResourceDx12 Created;
+	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Tr2AsyncUploadDx12, Created>>(
 		state,
-		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Tr2AsyncUploadDx12& upload ) -> HRESULT {
-			return buffer.CreateAsyncDx12( desc, initialData, renderContext, upload ).GetResult();
+		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Tr2AsyncUploadDx12& upload, Created& created ) -> HRESULT {
+			return buffer.CreateAsyncDx12( desc, initialData, renderContext, upload, created ).GetResult();
 		},
-		[&renderContext]( Tr2BufferAL& buffer ) -> HRESULT {
-			return buffer.FinishCreateAsyncDx12( renderContext ).GetResult();
-		},
-		std::move( wrap ) ) );
+		[&renderContext]( Tr2BufferAL& buffer, const Created& created ) -> HRESULT {
+			return buffer.FinishCreateAsyncDx12( created, renderContext ).GetResult();
+		} ) );
 	return Tr2FutureAL<::Tr2BufferAL>( state );
 }
 
@@ -121,20 +120,19 @@ Tr2FutureAL<::Tr2TextureAL> Tr2AsyncCreatorAL::CreateTexture(
 	const Tr2MsaaDesc& msaa,
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
-	Tr2SubresourceData* initialData,
-	WrapTextureFunction wrap )
+	Tr2SubresourceData* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2TextureAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Tr2AsyncUploadDx12>>(
+	typedef Tr2TextureAL::CreatedResourceDx12 Created;
+	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Tr2AsyncUploadDx12, Created>>(
 		state,
-		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Tr2AsyncUploadDx12& upload ) -> HRESULT {
-			return texture.CreateAsyncDx12( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, upload ).GetResult();
+		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Tr2AsyncUploadDx12& upload, Created& created ) -> HRESULT {
+			return texture.CreateAsyncDx12( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, upload, created ).GetResult();
 		},
-		[&renderContext]( Tr2TextureAL& texture ) -> HRESULT {
-			return texture.FinishCreateAsyncDx12( renderContext ).GetResult();
-		},
-		std::move( wrap ) ) );
+		[desc, msaa, gpuUsage, cpuUsage, &renderContext]( Tr2TextureAL& texture, const Created& created ) -> HRESULT {
+			return texture.FinishCreateAsyncDx12( desc, msaa, gpuUsage, cpuUsage, created, renderContext ).GetResult();
+		} ) );
 	return Tr2FutureAL<::Tr2TextureAL>( state );
 }
 

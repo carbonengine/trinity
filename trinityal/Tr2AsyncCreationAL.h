@@ -47,27 +47,27 @@ public:
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Creates an implementation object of type Impl and wraps it into public object of type
-//   Public when finished. The execute function runs the creation part, the finish function
-//   the main thread part.
+//   Creates an implementation object of type Impl and hands it out as public object of
+//   type Public when finished. The execute function runs the creation part and fills in
+//   Created, the intermediate result; the finish function consumes it on the main thread.
+//   The job owns everything that lives between the two parts: the functions (and the
+//   creation arguments they capture) and the Created value.
 // --------------------------------------------------------------------------------------
-template <typename Public, typename Impl, typename Context>
+template <typename Public, typename Impl, typename Context, typename Created>
 class Tr2AsyncCreateJobAL : public Tr2AsyncContextJobAL<Context>
 {
 public:
-	typedef std::function<HRESULT( Impl&, Context& )> ExecuteFunction;
-	typedef std::function<HRESULT( Impl& )> FinishFunction;
-	typedef std::function<Public( std::shared_ptr<Impl> )> WrapFunction;
+	typedef std::function<HRESULT( Impl&, Context&, Created& )> ExecuteFunction;
+	typedef std::function<HRESULT( Impl&, const Created& )> FinishFunction;
 
 	Tr2AsyncCreateJobAL(
 		std::shared_ptr<Tr2FutureStateAL<Public>> state,
 		ExecuteFunction execute,
-		FinishFunction finish,
-		WrapFunction wrap ) :
+		FinishFunction finish ) :
 		m_state( std::move( state ) ),
 		m_execute( std::move( execute ) ),
 		m_finish( std::move( finish ) ),
-		m_wrap( std::move( wrap ) ),
+		m_created(),
 		m_result( E_PENDING )
 	{
 	}
@@ -75,7 +75,7 @@ public:
 	void Execute( Context& context ) override
 	{
 		m_object = std::make_shared<Impl>();
-		m_result = m_execute( *m_object, context );
+		m_result = m_execute( *m_object, context, m_created );
 	}
 
 	void SetExecuteError( HRESULT result ) override
@@ -91,11 +91,11 @@ public:
 		HRESULT result = m_result;
 		if( SUCCEEDED( result ) && m_finish )
 		{
-			result = m_finish( *m_object );
+			result = m_finish( *m_object, m_created );
 		}
 		if( SUCCEEDED( result ) )
 		{
-			m_state->Resolve( m_wrap( std::move( m_object ) ) );
+			m_state->Resolve( Public( std::move( m_object ) ) );
 		}
 		else
 		{
@@ -113,7 +113,7 @@ private:
 	std::shared_ptr<Tr2FutureStateAL<Public>> m_state;
 	ExecuteFunction m_execute;
 	FinishFunction m_finish;
-	WrapFunction m_wrap;
+	Created m_created;
 	std::shared_ptr<Impl> m_object;
 	HRESULT m_result;
 };

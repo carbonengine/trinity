@@ -13,8 +13,7 @@ namespace TrinityALImpl
 {
 Tr2BufferAL::Tr2BufferAL() :
 	m_owner( nullptr ),
-	m_defaultState( D3D12_RESOURCE_STATE_COMMON ),
-	m_needsTransitionAfterUpload( false )
+	m_defaultState( D3D12_RESOURCE_STATE_COMMON )
 {
 	memset( &m_srvDesc, 0, sizeof( m_srvDesc ) );
 	memset( &m_uavDesc, 0, sizeof( m_uavDesc ) );
@@ -33,7 +32,8 @@ ALResult Tr2BufferAL::Create(
 {
 	Destroy();
 
-	FORWARD_HR( CreateResource( desc, initialData, renderContext, nullptr ) );
+	CreatedResourceDx12 created;
+	FORWARD_HR( CreateResource( desc, initialData, renderContext, nullptr, created ) );
 	return CreateViews( renderContext );
 }
 
@@ -41,16 +41,16 @@ ALResult Tr2BufferAL::CreateAsyncDx12(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
 	Tr2PrimaryRenderContextAL& renderContext,
-	Tr2AsyncUploadDx12& upload )
+	Tr2AsyncUploadDx12& upload,
+	CreatedResourceDx12& created )
 {
-	return CreateResource( desc, initialData, renderContext, &upload );
+	return CreateResource( desc, initialData, renderContext, &upload, created );
 }
 
-ALResult Tr2BufferAL::FinishCreateAsyncDx12( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2BufferAL::FinishCreateAsyncDx12( const CreatedResourceDx12& created, Tr2PrimaryRenderContextAL& renderContext )
 {
-	if( m_needsTransitionAfterUpload )
+	if( created.needsTransitionAfterUpload )
 	{
-		m_needsTransitionAfterUpload = false;
 		auto resource = m_buffer.GetResource();
 		renderContext.ResourceBarrierDx12( Transition( resource, D3D12_RESOURCE_STATE_COMMON, m_defaultState ) );
 		if( RequiresImmediateBarriers( m_desc.gpuUsage ) )
@@ -65,7 +65,8 @@ ALResult Tr2BufferAL::CreateResource(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
 	Tr2PrimaryRenderContextAL& renderContext,
-	Tr2AsyncUploadDx12* upload )
+	Tr2AsyncUploadDx12* upload,
+	CreatedResourceDx12& created )
 {
 	if( desc.count == 0 )
 	{
@@ -160,7 +161,7 @@ ALResult Tr2BufferAL::CreateResource(
 		defaultState = D3D12_RESOURCE_STATE_GENERIC_READ;
 	}
 	FORWARD_HR( m_buffer.Create( strategy, size, resourceFlags, defaultState, RequiresImmediateBarriers( desc.gpuUsage ), initialData ? 1 : 0, initialData ? &subresourceData : nullptr, renderContext, upload ) );
-	m_needsTransitionAfterUpload = upload && upload->isCopyQueue && initialData && strategy != Tr2ResourceHelper::DYNAMIC && defaultState != D3D12_RESOURCE_STATE_COMMON;
+	created.needsTransitionAfterUpload = upload && upload->isCopyQueue && initialData && strategy != Tr2ResourceHelper::DYNAMIC && defaultState != D3D12_RESOURCE_STATE_COMMON;
 
 	if( renderContext.m_device1 )
 	{
@@ -306,7 +307,6 @@ void Tr2BufferAL::Destroy()
 	m_desc.count = 0;
 	m_owner = nullptr;
 	m_defaultState = D3D12_RESOURCE_STATE_COMMON;
-	m_needsTransitionAfterUpload = false;
 }
 
 bool Tr2BufferAL::IsValid() const

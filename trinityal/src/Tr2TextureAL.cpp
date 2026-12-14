@@ -60,6 +60,11 @@ Tr2TextureAL::Tr2TextureAL() :
 {
 }
 
+Tr2TextureAL::Tr2TextureAL( std::shared_ptr<TrinityALImpl::Tr2TextureAL> texture ) :
+	m_texture( std::move( texture ) )
+{
+}
+
 ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
 {
 	return Create( desc, Tr2MsaaDesc(), gpuUsage, Tr2CpuUsage::NONE, nullptr, renderContext );

@@ -12,6 +12,9 @@ class Tr2RenderContextAL;
 namespace TrinityALImpl
 {
 class Tr2BufferAL;
+class Tr2AsyncCreatorAL;
+template <typename Public, typename Impl, typename Context, typename Created>
+class Tr2AsyncCreateJobAL;
 }
 
 
@@ -93,10 +96,15 @@ public:
 	TrinityALImpl::Tr2BufferAL* TrinityALImpl_GetObject() const;
 
 private:
+	explicit Tr2BufferAL( std::shared_ptr<TrinityALImpl::Tr2BufferAL> buffer );
+
 	std::shared_ptr<TrinityALImpl::Tr2BufferAL> m_buffer;
 
 	friend class Tr2RenderContextAL;
 	friend class Tr2PrimaryRenderContextAL;
+	friend class TrinityALImpl::Tr2AsyncCreatorAL;
+	template <typename Public, typename Impl, typename Context, typename Created>
+	friend class TrinityALImpl::Tr2AsyncCreateJobAL;
 };
 
 

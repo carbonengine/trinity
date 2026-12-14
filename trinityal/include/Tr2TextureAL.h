@@ -11,6 +11,9 @@ namespace TrinityALImpl
 class Tr2ReadbackAL;
 class Tr2TextureAL;
 class Tr2SwapChainAL;
+class Tr2AsyncCreatorAL;
+template <typename Public, typename Impl, typename Context, typename Created>
+class Tr2AsyncCreateJobAL;
 }
 
 
@@ -95,10 +98,15 @@ public:
 	const char* GetName() const;
 
 private:
+	explicit Tr2TextureAL( std::shared_ptr<TrinityALImpl::Tr2TextureAL> texture );
+
 	std::shared_ptr<TrinityALImpl::Tr2TextureAL> m_texture;
 
 	friend class Tr2PrimaryRenderContextAL;
 	friend class Tr2RenderContextAL;
 	friend class TrinityALImpl::Tr2SwapChainAL;
 	friend class TrinityALImpl::Tr2TextureAL;
+	friend class TrinityALImpl::Tr2AsyncCreatorAL;
+	template <typename Public, typename Impl, typename Context, typename Created>
+	friend class TrinityALImpl::Tr2AsyncCreateJobAL;
 };

@@ -83,11 +83,7 @@ Tr2FutureAL<Tr2BufferAL> Tr2PrimaryRenderContextAL::CreateBufferAsync(
 	{
 		return MakeRejectedFuture<Tr2BufferAL>( m_asyncDispatcher, E_INVALIDCALL );
 	}
-	return creator->CreateBuffer( desc, initialData, []( std::shared_ptr<TrinityALImpl::Tr2BufferAL> object ) {
-		Tr2BufferAL buffer;
-		buffer.m_buffer = std::move( object );
-		return buffer;
-	} );
+	return creator->CreateBuffer( desc, initialData );
 }
 
 Tr2FutureAL<Tr2BufferAL> Tr2PrimaryRenderContextAL::CreateBufferAsync(
@@ -142,9 +138,5 @@ Tr2FutureAL<Tr2TextureAL> Tr2PrimaryRenderContextAL::CreateTextureAsync( const T
 	{
 		return MakeRejectedFuture<Tr2TextureAL>( m_asyncDispatcher, E_INVALIDCALL );
 	}
-	return creator->CreateTexture( desc, msaa, gpuUsage, cpuUsage, initialData, []( std::shared_ptr<TrinityALImpl::Tr2TextureAL> object ) {
-		Tr2TextureAL texture;
-		texture.m_texture = std::move( object );
-		return texture;
-	} );
+	return creator->CreateTexture( desc, msaa, gpuUsage, cpuUsage, initialData );
 }

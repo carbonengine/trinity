@@ -111,18 +111,16 @@ void Tr2AsyncCreatorAL::Run( std::shared_ptr<Tr2AsyncContextJobAL<Empty>> job )
 
 Tr2FutureAL<::Tr2BufferAL> Tr2AsyncCreatorAL::CreateBuffer(
 	const Tr2BufferDescriptionAL& desc,
-	const void* initialData,
-	WrapBufferFunction wrap )
+	const void* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2BufferAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Run( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Empty>>(
+	Run( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Empty, Empty>>(
 		state,
-		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Empty& ) -> HRESULT {
+		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Empty&, Empty& ) -> HRESULT {
 			return buffer.Create( desc, initialData, renderContext ).GetResult();
 		},
-		nullptr,
-		std::move( wrap ) ) );
+		nullptr ) );
 	return Tr2FutureAL<::Tr2BufferAL>( state );
 }
 
@@ -131,18 +129,16 @@ Tr2FutureAL<::Tr2TextureAL> Tr2AsyncCreatorAL::CreateTexture(
 	const Tr2MsaaDesc& msaa,
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
-	Tr2SubresourceData* initialData,
-	WrapTextureFunction wrap )
+	Tr2SubresourceData* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2TextureAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Run( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Empty>>(
+	Run( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Empty, Empty>>(
 		state,
-		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Empty& ) -> HRESULT {
+		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Empty&, Empty& ) -> HRESULT {
 			return texture.Create( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext ).GetResult();
 		},
-		nullptr,
-		std::move( wrap ) ) );
+		nullptr ) );
 	return Tr2FutureAL<::Tr2TextureAL>( state );
 }
 

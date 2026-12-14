@@ -108,20 +108,19 @@ void Tr2AsyncCreatorAL::ProcessCompleted()
 
 Tr2FutureAL<::Tr2BufferAL> Tr2AsyncCreatorAL::CreateBuffer(
 	const Tr2BufferDescriptionAL& desc,
-	const void* initialData,
-	WrapBufferFunction wrap )
+	const void* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2BufferAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Tr2AsyncUploadMetal>>(
+	typedef Tr2BufferAL::CreatedResourceMetal Created;
+	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2BufferAL, Tr2BufferAL, Tr2AsyncUploadMetal, Created>>(
 		state,
-		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Tr2AsyncUploadMetal& upload ) -> HRESULT {
-			return buffer.CreateAsyncMetal( desc, initialData, renderContext, upload ).GetResult();
+		[desc, initialData, &renderContext]( Tr2BufferAL& buffer, Tr2AsyncUploadMetal& upload, Created& created ) -> HRESULT {
+			return buffer.CreateAsyncMetal( desc, initialData, renderContext, upload, created ).GetResult();
 		},
-		[&renderContext]( Tr2BufferAL& buffer ) -> HRESULT {
-			return buffer.FinishCreateAsyncMetal( renderContext ).GetResult();
-		},
-		std::move( wrap ) ) );
+		[desc, &renderContext]( Tr2BufferAL& buffer, const Created& created ) -> HRESULT {
+			return buffer.FinishCreateAsyncMetal( desc, created, renderContext ).GetResult();
+		} ) );
 	return Tr2FutureAL<::Tr2BufferAL>( state );
 }
 
@@ -130,20 +129,20 @@ Tr2FutureAL<::Tr2TextureAL> Tr2AsyncCreatorAL::CreateTexture(
 	const Tr2MsaaDesc& msaa,
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
-	Tr2SubresourceData* initialData,
-	WrapTextureFunction wrap )
+	Tr2SubresourceData* initialData )
 {
 	auto state = std::make_shared<Tr2FutureStateAL<::Tr2TextureAL>>( m_dispatcher );
 	auto& renderContext = m_renderContext;
-	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Tr2AsyncUploadMetal>>(
+	typedef Tr2TextureAL::CreatedResourceMetal Created;
+	Submit( std::make_shared<Tr2AsyncCreateJobAL<::Tr2TextureAL, Tr2TextureAL, Tr2AsyncUploadMetal, Created>>(
 		state,
-		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Tr2AsyncUploadMetal& upload ) -> HRESULT {
-			return texture.CreateAsyncMetal( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, upload ).GetResult();
+		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, Tr2AsyncUploadMetal& upload, Created& created ) -> HRESULT {
+			return texture.CreateAsyncMetal( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext, upload, created ).GetResult();
 		},
-		[&renderContext]( Tr2TextureAL& texture ) -> HRESULT {
-			return texture.FinishCreateAsyncMetal( renderContext ).GetResult();
-		},
-		std::move( wrap ) ) );
+		// Initial data is still alive here: callers keep it until the future completes
+		[desc, msaa, gpuUsage, cpuUsage, initialData, &renderContext]( Tr2TextureAL& texture, const Created& created ) -> HRESULT {
+			return texture.FinishCreateAsyncMetal( desc, msaa, gpuUsage, cpuUsage, initialData, created, renderContext ).GetResult();
+		} ) );
 	return Tr2FutureAL<::Tr2TextureAL>( state );
 }
 
