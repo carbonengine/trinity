@@ -167,7 +167,8 @@ Meshes from voxel data
 The class ``Tr2VoxelGeometry`` is a procedural geometry provider that builds mesh representations from voxel data provided by ``Tr2VoxelData`` instances. Procedural geometry 
 can then be used with procedural meshes for rendering. The per-voxel data it uses is either a occupancy or a signed distance function (SDF) stored per-voxel, or it can use both.
 
-The occupancy data is expected to be a single channel Boolean value indicating whether a voxel is occupied or empty.
+The occupancy data is expected to be a single channel Boolean or a denormalized integer value indicating whether a voxel is occupied or empty. For integers, values equal to zero
+are considered empty, while non-zero values are considered occupied.
 
 The signed distance function (SDF) data is expected to be a single channel floating-point value or a normalized Int8 value representing the distance from the voxel center to 
 the nearest surface. Positive values indicate that the voxel is outside the surface, while negative values indicate that it is inside. The SDF function is expected to be sampled

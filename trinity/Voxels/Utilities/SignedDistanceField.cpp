@@ -3,6 +3,55 @@
 #include "StdAfx.h"
 #include "SignedDistanceField.h"
 
+namespace
+{
+
+std::vector<uint8_t> UnpackOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel )
+{
+	const auto dims = occupancyChannel.m_voxelData->GetDimensions();
+	const size_t count = dims.width * dims.height * dims.depth;
+	std::vector<uint8_t> unpackedOccupancy( ( count + 7 ) / 8, 0 );
+
+	auto unpack = [&]( auto getOccupancy ) {
+		for( size_t i = 0; i < count; ++i )
+		{
+			if( getOccupancy( i ) )
+			{
+				unpackedOccupancy[i / 8] |= 1 << ( i % 8 );
+			}
+		}
+	};
+
+	switch( occupancyChannel.m_type.type )
+	{
+	case Tr2VoxelDataType::Boolean:
+		memcpy( unpackedOccupancy.data(), occupancyChannel.m_data, unpackedOccupancy.size() );
+		break;
+	case Tr2VoxelDataType::Int8:
+	case Tr2VoxelDataType::UInt8:
+		unpack( [&]( size_t i ) {
+			return occupancyChannel.m_data[i] != 0;
+		} );
+		break;
+	case Tr2VoxelDataType::Int16:
+	case Tr2VoxelDataType::UInt16:
+		unpack( [&]( size_t i ) {
+			return reinterpret_cast<const uint16_t*>( occupancyChannel.m_data )[i] != 0;
+		} );
+		break;
+	case Tr2VoxelDataType::Int32:
+	case Tr2VoxelDataType::UInt32:
+		unpack( [&]( size_t i ) {
+			return reinterpret_cast<const uint32_t*>( occupancyChannel.m_data )[i] != 0;
+		} );
+		break;
+	default:
+		break;
+	}
+	return unpackedOccupancy;
+}
+}
+
 namespace voxelUtils
 {
 
@@ -260,7 +309,7 @@ bool SignedDistanceField::IsValidSdfChannelType( const Tr2VoxelData::PayloadType
 
 bool SignedDistanceField::IsValidOccupancyChannelType( const Tr2VoxelData::PayloadType& type )
 {
-	return type.elementCount == 1 && type.type == Tr2VoxelDataType::Boolean;
+	return type.elementCount == 1 && ( type.type != Tr2VoxelDataType::Float && type.type != Tr2VoxelDataType::Float16 );
 }
 
 
@@ -269,10 +318,10 @@ SignedDistanceField::Int3 SignedDistanceField::GetGridSize() const
 	return { Tr2VoxelData::CoordType( m_dimensions.width ), Tr2VoxelData::CoordType( m_dimensions.height ), Tr2VoxelData::CoordType( m_dimensions.depth ) };
 }
 
-std::vector<float> SignedDistanceField::ComputeSdf( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
+std::vector<float> SignedDistanceField::ComputeSdf( const std::vector<uint8_t>& packedOccupancy, const std::atomic<bool>& cancel ) const
 {
 	auto occupancy = [&]( size_t i ) {
-		return ( occupancyChannel.m_data[i / 8] & ( 1 << ( i % 8 ) ) ) != 0;
+		return ( packedOccupancy[i / 8] & ( 1 << ( i % 8 ) ) ) != 0;
 	};
 
 	const Int3 dims = GetGridSize();
@@ -440,7 +489,8 @@ std::vector<float> SignedDistanceField::ComputeSdf( const Tr2VoxelData::PayloadS
 
 std::vector<float> SignedDistanceField::CreateFieldFromOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const
 {
-	auto sdf = ComputeSdf( occupancyChannel, cancel );
+	const auto packedOccupancy = UnpackOccupancy( occupancyChannel );
+	auto sdf = ComputeSdf( packedOccupancy, cancel );
 	if( cancel )
 	{
 		return {};
@@ -449,7 +499,7 @@ std::vector<float> SignedDistanceField::CreateFieldFromOccupancy( const Tr2Voxel
 	BlurSdf( sdf, s_blurAlpha );
 
 	auto occupancy = [&]( size_t i ) {
-		return ( occupancyChannel.m_data[i / 8] & ( 1 << ( i % 8 ) ) ) != 0;
+		return ( packedOccupancy[i / 8] & ( 1 << ( i % 8 ) ) ) != 0;
 	};
 
 	for( size_t i = 0; i < sdf.size(); ++i )

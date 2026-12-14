@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "Tr2VoxelData.h"
+#include "Utilities/SignedDistanceField.h"
 #include <numeric>
 
 
@@ -630,9 +631,9 @@ BluePy Tr2VoxelData::PopulateSdf( Tr2VoxelData* occupancyData, size_t occupancyC
 		return {};
 	}
 	auto occupancy = occupancyData->GetPayloadSnapshot( occupancyChannelIndex );
-	if( occupancy.m_type.type != Tr2VoxelDataType::Boolean || occupancy.m_type.elementCount != 1 )
+	if( !voxelUtils::SignedDistanceField::IsValidOccupancyChannelType( occupancy.m_type ) )
 	{
-		PyErr_SetString( PyExc_ValueError, "Occupancy channel must be a single boolean channel" );
+		PyErr_SetString( PyExc_ValueError, "Invalid channel type for the occupancy channel" );
 		return {};
 	}
 	if( !getSdf || !PyCallable_Check( getSdf ) )
@@ -640,11 +641,9 @@ BluePy Tr2VoxelData::PopulateSdf( Tr2VoxelData* occupancyData, size_t occupancyC
 		PyErr_SetString( PyExc_TypeError, "getSdf must be a callable" );
 		return {};
 	}
-	const auto isFloatChannel = m_payload[sdfChannelIndex].type.type == Tr2VoxelDataType::Float;
-	const auto isNormalizedInt8Channel = m_payload[sdfChannelIndex].type.type == Tr2VoxelDataType::Int8 && m_payload[sdfChannelIndex].type.normalized;
-	if( ( !isFloatChannel && !isNormalizedInt8Channel ) || m_payload[sdfChannelIndex].type.elementCount != 1 )
+	if( !voxelUtils::SignedDistanceField::IsValidSdfChannelType( m_payload[sdfChannelIndex].type ) )
 	{
-		PyErr_SetString( PyExc_ValueError, "SDF channel must be a single float or normalized int8 channel" );
+		PyErr_SetString( PyExc_ValueError, "Invalid channel type for the SDF channel" );
 		return {};
 	}
 
@@ -669,7 +668,23 @@ BluePy Tr2VoxelData::PopulateSdf( Tr2VoxelData* occupancyData, size_t occupancyC
 		{
 			return false;
 		}
-		return Tr2VoxelData::GetPackedBit( occupancy.m_data, c.x + m_dimensions.width * ( c.y + m_dimensions.height * c.z ) );
+		auto index = c.x + m_dimensions.width * ( c.y + m_dimensions.height * c.z );
+		switch( occupancy.m_type.type )
+		{
+		case Tr2VoxelDataType::Boolean:
+			return Tr2VoxelData::GetPackedBit( occupancy.m_data, index );
+		case Tr2VoxelDataType::UInt8:
+		case Tr2VoxelDataType::Int8:
+			return occupancy.m_data[index] != 0;
+		case Tr2VoxelDataType::UInt16:
+		case Tr2VoxelDataType::Int16:
+			return reinterpret_cast<const uint16_t*>( occupancy.m_data )[index] != 0;
+		case Tr2VoxelDataType::UInt32:
+		case Tr2VoxelDataType::Int32:
+			return reinterpret_cast<const uint32_t*>( occupancy.m_data )[index] != 0;
+		default:
+			return false;
+		}
 	};
 
 	auto SetSdf = [&]( const Coord& coord, float value ) {
