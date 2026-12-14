@@ -657,7 +657,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 		switch( node->GetToken()->type )
 		{
 		case OP_STAR:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -680,7 +680,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_SLASH:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -703,7 +703,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_PERCENT:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -726,7 +726,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_PLUS:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -749,7 +749,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_DASH:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -772,7 +772,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_LEFT_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -789,7 +789,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_RIGHT_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -806,7 +806,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_LESS:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -830,7 +830,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_MORE:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -854,7 +854,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_LE_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -878,7 +878,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_GE_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -902,7 +902,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_EQ_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -926,7 +926,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_NE_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -950,7 +950,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_AMPERSAND:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -967,7 +967,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_CARET:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -984,7 +984,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_VERTICAL_BAR:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -1001,7 +1001,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_AND_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )
@@ -1025,7 +1025,7 @@ bool EvaluateExpression( ParserState& state, ASTNode* node, Type& type, Expressi
 				return false;
 			}
 		case OP_OR_OP:
-			switch( leftType.builtInType )
+			switch( type.builtInType )
 			{
 			case OP_INT:
 				for( size_t i = 0; i < left.size(); ++i )

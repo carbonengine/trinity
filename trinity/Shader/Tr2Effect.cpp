@@ -13,7 +13,6 @@
 #include "Shader/Parameter/Tr2Vector3Parameter.h"
 #include "Shader/Parameter/Tr2Vector4Parameter.h"
 #include "Shader/Parameter/Tr2Matrix4Parameter.h"
-#include "Shader/Parameter/TriFloatArrayParameter.h"
 #include "Shader/Parameter/TriTextureParameter.h"
 #include "Shader/Parameter/Tr2GeometryBufferParameter.h"
 #include "Shader/Parameter/TriVariableParameter.h"
@@ -120,11 +119,11 @@ BlueStructureDefinition Tr2ShaderOptionStructureDef[] = {
 //   Look at the constant and build an ITriEffectParameter out of it
 // Arguments:
 //   constant - constant being analyzed
-//   constantValues - blob with the default value for the constant
+//   input - stage input with the default value for the constant
 //   adder - callback function that's in charge of actually adding the newly created parameter
 // --------------------------------------------------------------------------------------
 void ConvertEffectConstant( const Tr2EffectConstant& constant,
-							const char* constantValues,
+							const Tr2EffectStageInput& input,
 							std::function<void( ITriEffectParameter* )> adder )
 {
 	if( constant.type != Tr2EffectConstant::FLOAT )
@@ -133,21 +132,10 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	}
 	if( constant.elements > 1 )
 	{
-		// create new paramater
-		OTriFloatArrayParameter* newFloatArray = new OTriFloatArrayParameter(); // Creates object with 1 lock
-		newFloatArray->m_name = BlueSharedString( constant.name );
-		// create an instance for each vector4
-		for( unsigned int e = 0; e < constant.elements; ++e )
-		{
-			TriVector4Ptr newVector4;
-			newVector4.CreateInstance();
-			newVector4->m_data = *reinterpret_cast<const Vector4*>( constantValues + constant.offset + e * sizeof( Vector4 ) );
-			newFloatArray->m_value.Insert( -1, newVector4 );
-		}
-		adder( newFloatArray );
-		newFloatArray->Unlock();
+		// Arrays have no parameter type: they keep the default values the shader declares.
+		return;
 	}
-	else if( constant.dimension == 16 )
+	if( constant.dimension == 16 )
 	{
 		if( strstr( constant.name.c_str(), "Reflection" ) )
 		{
@@ -162,7 +150,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 		{
 			OTr2Matrix4Parameter* p = new OTr2Matrix4Parameter();
 			p->m_name = BlueSharedString( constant.name );
-			p->m_value = *reinterpret_cast<const Matrix*>( constantValues + constant.offset );
+			input.ReadConstantValue( constant.offset, &p->m_value, sizeof( p->m_value ) );
 			adder( p );
 			p->Unlock();
 		}
@@ -171,7 +159,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector2Parameter* newVector2 = new OTr2Vector2Parameter(); // Creates object with 1 lock
 		newVector2->m_name = BlueSharedString( constant.name );
-		newVector2->m_value = *reinterpret_cast<const Vector2*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector2->m_value, sizeof( newVector2->m_value ) );
 		adder( newVector2 );
 		newVector2->Unlock();
 	}
@@ -179,7 +167,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector3Parameter* newVector3 = new OTr2Vector3Parameter(); // Creates object with 1 lock
 		newVector3->m_name = BlueSharedString( constant.name );
-		newVector3->m_value = *reinterpret_cast<const Vector3*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector3->m_value, sizeof( newVector3->m_value ) );
 		adder( newVector3 );
 		newVector3->Unlock();
 	}
@@ -187,7 +175,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2Vector4Parameter* newVector4 = new OTr2Vector4Parameter(); // Creates object with 1 lock
 		newVector4->m_name = BlueSharedString( constant.name );
-		newVector4->m_value = *reinterpret_cast<const Vector4*>( constantValues + constant.offset );
+		input.ReadConstantValue( constant.offset, &newVector4->m_value, sizeof( newVector4->m_value ) );
 		adder( newVector4 );
 		newVector4->Unlock();
 	}
@@ -195,7 +183,7 @@ void ConvertEffectConstant( const Tr2EffectConstant& constant,
 	{
 		OTr2FloatParameter* newFloat = new OTr2FloatParameter();
 		newFloat->m_name = BlueSharedString( constant.name );
-		newFloat->m_value = *reinterpret_cast<const float*>( static_cast<const void*>( constantValues + constant.offset ) );
+		input.ReadConstantValue( constant.offset, &newFloat->m_value, sizeof( newFloat->m_value ) );
 		adder( newFloat );
 		newFloat->Unlock(); // Remove the original lock created by 'new'.
 	}
@@ -1027,7 +1015,7 @@ bool Tr2Effect::PopulateParameters()
 						}
 					}
 
-					ConvertEffectConstant( *constant, input.constantValues, paramAdder );
+					ConvertEffectConstant( *constant, input, paramAdder );
 				}
 
 				for( auto sampler = input.resources.begin(); sampler != input.resources.end(); ++sampler )
@@ -1848,8 +1836,12 @@ void Tr2Effect::MapPassParameters(
 		}
 	}
 
-	unsigned int constantDefaultValueSize = stageInputDesc.m_constantValueSize;
-	const void* constantDefaultValues = stageInputDesc.constantValues;
+	// Constant buffers are made of whole 16 byte registers: D3D11 refuses any other size, and the buffer is
+	// created from the mirror below, so the mirror has to be the full size too.
+	constantSize = ( constantSize + 15 ) & ~15u;
+
+	unsigned int constantDefaultValueSize = unsigned( stageInputDesc.constantValues.size() );
+	const void* constantDefaultValues = stageInputDesc.constantValues.data();
 
 	CCP_ASSERT( constantSize >= constantDefaultValueSize );
 
@@ -1917,7 +1909,6 @@ void Tr2Effect::MapPassParameters(
 
 		PopulateBindlessSamplers( mirror.get() );
 
-		//pp.GetSharedConstantBuffer( stage, mirror.get(), constantSize );
 		stageInput.GetSharedConstantBuffer( mirror.get(), constantSize );
 	}
 	else
@@ -1928,11 +1919,11 @@ void Tr2Effect::MapPassParameters(
 		{
 			return;
 		}
-		void* mirror = stageInput.m_constantMirror.get();
-		if( !mirror )
+		if( stageInput.m_constantMirror.empty() )
 		{
 			return;
 		}
+		void* mirror = stageInput.m_constantMirror.data();
 
 		memcpy( mirror, constantDefaultValues, constantDefaultValueSize );
 
