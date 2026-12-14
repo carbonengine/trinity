@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveSpaceScene.h"
+#include "IEveAudioOccluderOwner.h"
 #include "IEveShadowCaster.h"
 #include "IEveUnboundedRenderable.h"
 #include "TriDevice.h"
@@ -622,6 +623,14 @@ void EveSpaceScene::UpdateFrame( Be::Time realTime, Be::Time simTime )
 		m_updateContext.SetTaskGroup( nullptr );
 	}
 	ExecuteMainThreadActions();
+
+	{
+		TRINITY_STATS_ZONE( "UpdateAudioGeometry" );
+
+		m_componentRegistry->ProcessComponents<IEveAudioOccluderOwner>( []( IEveAudioOccluderOwner* owner ) {
+			owner->UpdateAudioGeometry();
+		} );
+	}
 
 	// update the combined postprocess attributes
 	UpdatePostProcessAttributes();

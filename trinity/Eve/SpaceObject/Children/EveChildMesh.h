@@ -6,6 +6,7 @@
 
 #include "EveSpaceObjectChild.h"
 #include "EveChildTransform.h"
+#include "Eve/IEveAudioOccluderOwner.h"
 #include "Eve/SpaceObject/EveSpaceObject2.h"
 #include "Eve/SpaceObject/Attachments/EveDamageOverlay.h"
 #include "Eve/SpaceObject/Attachments/EveSpaceObjectDecal.h"
@@ -71,7 +72,8 @@ BLUE_CLASS( EveChildMesh ) :
 	public IEveShadowCaster,
 	public Tr2DeviceResource,
 	public ITr2MeshMorph,
-	public ITr2Pickable
+	public ITr2Pickable,
+	public IEveAudioOccluderOwner
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -101,6 +103,10 @@ public:
 	// EveEntity
 	void RegisterComponents() override;
 	void UnRegisterComponents() override;
+
+	//////////////////////////////////////////////////////////////////////////////////////
+	// IEveAudioOccluderOwner
+	void UpdateAudioGeometry() override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// IEveSpaceObjectDecalOwner
@@ -307,9 +313,12 @@ protected:
 
 	// An instanced mesh gets one occluder per affine instance transform and none without instances. Its occluders are
 	// only registered again when the instances, geometry or size limit changed, and retried until carbon-audio loads.
-	void UpdateAudioGeometry( bool allowAudioGeometry );
 	// Moves the occluders with the child. New instance transforms are registered by UpdateAudioGeometry().
 	void UpdateAudioGeometryTransforms();
+	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry and the space object parent,
+	/// if any, is an audio occluder.
+	bool m_audioGeometryRequested;
+
 	void UnregisterAudioGeometry();
 
 	void UpdateRtMesh();
