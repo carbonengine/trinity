@@ -3,13 +3,12 @@
 #pragma once
 #include "ITr2TextureProvider.h"
 #include "Tr2VoxelData.h"
+#include "../Tr2DeviceResource.h"
 
 /**
 * @brief Texture composed from voxel data. Reacts to changes in data and updates the texture accordingly.
 */
-class Tr2VoxelTexture : public ITr2TextureProvider,
-						public INotify,
-						public IInitialize
+class Tr2VoxelTexture : public ITr2TextureProvider, public INotify, public IInitialize, public Tr2DeviceResource
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -72,7 +71,7 @@ public:
 	*/
 	Tr2RenderContextEnum::TextureType GetType() const;
 
-	
+
 	/**
 	 * @brief Python constructor for Tr2VoxelTexture. Initializes the texture with the given voxel data and channel.
 	 * Both arguments are optional in Python. Fails with a ValueError if the channel does not exist on the voxel data.
@@ -108,6 +107,9 @@ private:
 	*	@param modifiedChannels The channels that were modified.
 	*/
 	void OnVoxelDataChanged( Tr2VoxelData::ModifiedChannels modifiedChannels );
+
+	void ReleaseResources( TriStorage s ) override;
+	bool OnPrepareResources() override;
 
 	// The voxel data associated with this texture.
 	Tr2VoxelDataPtr m_voxelData;

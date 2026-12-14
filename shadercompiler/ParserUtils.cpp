@@ -218,7 +218,7 @@ void MarkUsedSymbols( ASTNode* entryPoint, SymbolTable& symbols )
 	}
 }
 
-static bool HasUsedDeclarations( ASTNode* node )
+bool HasUsedMembers( ASTNode* node )
 {
 	for( unsigned i = 0; i < node->GetChildrenCount(); ++i )
 	{
@@ -228,7 +228,7 @@ static bool HasUsedDeclarations( ASTNode* node )
 			if( child->GetNodeType() == NT_VAR_DECLARATION_LIST ||
 				child->GetNodeType() == NT_STRUCT_MEMBER )
 			{
-				if( HasUsedDeclarations( child ) )
+				if( HasUsedMembers( child ) )
 				{
 					return true;
 				}
@@ -253,7 +253,7 @@ static void MarkCBuffersAndStructsUsed( ASTNode* node, SymbolTable& symbols )
 	}
 	if( node->GetNodeType() == NT_STRUCT )
 	{
-		if( HasUsedDeclarations( node ) )
+		if( HasUsedMembers( node ) )
 		{
 			MarkUsedSymbols( node, symbols );
 		}
@@ -272,7 +272,7 @@ static void MarkCBuffersAndStructsUsed( ASTNode* node, SymbolTable& symbols )
 	};
 	if( node->GetNodeType() == NT_CBUFFER && !IsGlobals() )
 	{
-		if( HasUsedDeclarations( node ) )
+		if( HasUsedMembers( node ) )
 		{
 			MarkUsedSymbols( node, symbols );
 		}
@@ -1044,10 +1044,10 @@ void CreateGlobalsCB( ParserState& state )
 	}
 }
 
-ASTNode* NewStruct( ParserState& state, const InlineString& name )
+ASTNode* NewStruct( ParserState& state, const InlineString& name, OverrideBehavior overrideBehavior )
 {
 	auto structDecl = state.NewNode( NT_STRUCT );
-	auto symbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateName() );
+	auto symbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateGlobalName(), overrideBehavior );
 	symbol->isTypeName = true;
 	symbol->definition = structDecl;
 	structDecl->SetSymbol( symbol );
@@ -1145,7 +1145,7 @@ ASTNode* NewConditionalExpression( ParserState& state, ASTNode* condition, ASTNo
 ASTNode* NewVarDeclaration( ParserState& state, const Type& type, const InlineString& name )
 {
 	auto nameDecl = state.NewNode( NT_NAME_DECLARATION );
-	auto nameSymbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateName() );
+	auto nameSymbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateGlobalName() );
 	nameDecl->SetSymbol( nameSymbol );
 
 	nameSymbol->type = type;
@@ -1217,7 +1217,7 @@ ASTNode* NewReturn( ParserState& state, ASTNode* expr )
 ASTNode* NewFunctionParameter( ParserState& state, const Type& type, const InlineString& name )
 {
 	auto param = state.NewNode( NT_FUNCTION_PARAMETER );
-	auto symbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateName() );
+	auto symbol = state.GetSymbolTable().AddSymbol( name ? name : state.AllocateGlobalName() );
 	symbol->type = type;
 	symbol->definition = param;
 	param->SetType( symbol->type );

@@ -32,8 +32,6 @@ ALResult Tr2ShaderAL::Create(
 	m_type = type;
 	m_name = shaderPath ? shaderPath : "";
 
-	renderContext.AddShaderBinaryToCrashTracker( bytecode, shaderPath );
-
 	return S_OK;
 }
 

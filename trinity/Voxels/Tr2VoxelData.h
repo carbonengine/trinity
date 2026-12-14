@@ -70,6 +70,9 @@ public:
 		uint32_t width = 0;
 		uint32_t height = 0;
 		uint32_t depth = 0;
+
+		bool operator==( const Dimensions& other ) const;
+		bool operator!=( const Dimensions& other ) const;
 	};
 
 	using CoordType = int32_t;
@@ -241,6 +244,23 @@ private:
 	BluePy SetVoxels( const std::vector<size_t>& channels, PyObject* set );
 	BluePy SetAllVoxels( const std::vector<size_t>& channels, PyObject* set );
 	BluePy PyGetPayloadData( size_t index, const Coord& coord );
+
+	/**
+	 * @brief Populates a signed distance field (SDF) channel in voxel data using occupancy data and a Python-provided SDF source.
+	 * 
+	 * This function tries to limit the number of calls to the Python SDF source by only calling it for voxels that are on the border of occupied and unoccupied space.
+	 * Internal occupied voxels that are fully surrounded by occupied voxels get their SDF set to -1.0, unoccupied voxels fully surrounded by unoccupied voxels get SDF value 1.0.
+	 * Voxels outside the volume count as unoccupied. Listeners are notified that the SDF channel changed.
+	 * If a Python exception occurs in getSdf function, this method will reraise the exception, leaving the voxel data partially updated, and
+	 * without notifying listeners of the changes.
+	 * 
+	 * @param occupancyData Pointer to the voxel data structure that contains the occupancy channel (can be the same as this voxel data).
+	 * @param occupancyChannelIndex Index of the occupancy channel used as input (must be a single boolean channel).
+	 * @param sdfChannelIndex Index of the SDF channel to populate as output in this voxel data (must be a single float or normalized int8 channel).
+	 * @param getSdf Python callable used to compute SDF values.
+	 * @return A `BluePy` result indicating the outcome of the population operation (for propagating Python exceptions).
+	 */
+	BluePy PopulateSdf( Tr2VoxelData* occupancyData, size_t occupancyChannelIndex, size_t sdfChannelIndex, PyObject* getSdf );
 	void BroadcastDataChanged( const ModifiedChannels& modifiedChannels );
 
 	bool ExtractPayload( PyObject* element, Py_ssize_t tupleOffset, const Coord& coord, const std::vector<size_t>& channels, ModifiedChannels& modifiedChannels );

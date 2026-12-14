@@ -41,6 +41,10 @@ extern std::string ToString( const InlineString& string );
 
 extern void MarkUsedSymbols( ASTNode* entryPoint, ParserState& state );
 
+// Returns true if any member of a cbuffer or struct is used: a name declared directly in the node,
+// or in one of its declaration lists or struct members.
+extern bool HasUsedMembers( ASTNode* node );
+
 extern bool ComputeMemberType( const Type& leftType, const InlineString& member, Type& type, Symbol*& symbol );
 
 extern int GetCBufferIndex( const InlineString& name );
@@ -58,7 +62,7 @@ extern void SortProgramNodes( ASTNode* root );
 extern void CreateGlobalsCB( ParserState& state );
 
 
-ASTNode* NewStruct( ParserState& state, const InlineString& name = InlineString() );
+ASTNode* NewStruct( ParserState& state, const InlineString& name = InlineString(), OverrideBehavior overrideBehavior = DISALOW_OVERRIDES );
 
 ASTNode* NewVarIdentifier( ParserState& state, Symbol* var );
 ASTNode* NewLiteralConst( ParserState& state, float value );

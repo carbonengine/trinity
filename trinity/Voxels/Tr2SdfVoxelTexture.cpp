@@ -39,6 +39,7 @@ Tr2SdfVoxelTexture::~Tr2SdfVoxelTexture()
 
 bool Tr2SdfVoxelTexture::Initialize()
 {
+	RebuildTexture();
 	return true;
 }
 

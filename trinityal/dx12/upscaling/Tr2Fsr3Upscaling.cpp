@@ -200,15 +200,35 @@ bool Tr2Fsr3UpscalingTechnique::SupportsFrameGeneration() const
 void Tr2Fsr3UpscalingTechnique::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent& frameEvent )
 {
 	Tr2UpscalingTechniqueAL::MarkFrameEvent( frameEvent );
+
+	if( frameEvent == Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED )
+	{
+		// While frame generation is enabled, the FFX swapchain generates a frame on every Present from the inputs of the
+		// context last configured in it. If no context prepared frame generation for this frame (e.g. the space scene
+		// stops rendering while the system view is open), those inputs are stale, so turn frame generation off. The next
+		// DispatchFrameGen turns it back on, and the swapchain then resets interpolation.
+		if( !m_frameGenerationPrepared )
+		{
+			for( auto& keyAndContext : m_contexts )
+			{
+				// every context of this technique is created by CreateContextInstance
+				static_cast<Tr2Fsr3UpscalingContext*>( keyAndContext.second.get() )->DisableFrameGen();
+			}
+		}
+		// Consumed by this Present: the next one needs a new prepare. Reset here rather than after Present, since
+		// the device skips the later frame events when it returns early on a lost device.
+		m_frameGenerationPrepared = false;
+	}
 }
 
 Tr2UpscalingContextAL* Tr2Fsr3UpscalingTechnique::CreateContextInstance( Tr2UpscalingAL::UpscalingContextParams params )
 {
-	return new Tr2Fsr3UpscalingContext( m_setting, m_frameGeneration, m_swapChainContext, params );
+	return new Tr2Fsr3UpscalingContext( *this, m_setting, m_frameGeneration, m_swapChainContext, params );
 }
 
-Tr2Fsr3UpscalingContext::Tr2Fsr3UpscalingContext( Tr2UpscalingAL::Setting setting, bool frameGeneration, ffx::Context swapchainContext, Tr2UpscalingAL::UpscalingContextParams params ) :
+Tr2Fsr3UpscalingContext::Tr2Fsr3UpscalingContext( Tr2Fsr3UpscalingTechnique& technique, Tr2UpscalingAL::Setting setting, bool frameGeneration, ffx::Context swapchainContext, Tr2UpscalingAL::UpscalingContextParams params ) :
 	Tr2UpscalingContextAL( setting, frameGeneration, params ),
+	m_technique( technique ),
 	m_upscalingFfxContext( nullptr ),
 	m_framegenerationFfxContext( nullptr ),
 	m_swapchainFfxContext( swapchainContext ),
@@ -255,37 +275,53 @@ Tr2Fsr3UpscalingContext::Tr2Fsr3UpscalingContext( Tr2UpscalingAL::Setting settin
 
 Tr2Fsr3UpscalingContext::~Tr2Fsr3UpscalingContext()
 {
-	if( m_setup )
+	// Tear down by which FFX contexts exist rather than by m_setup / m_frameGeneration: a frame generation context
+	// can exist while those are false (failed upscaling setup, or a failed Configure in DispatchFrameGen), and the
+	// swapchain may still have frame generation enabled with this context's callback.
+	if( m_upscalingFfxContext || m_framegenerationFfxContext )
 	{
 		m_params.renderContext.FlushAndSyncDx12();
-		if( m_frameGeneration )
-		{
-
-			// disable frame generation before destroying context
-			// also unset present callback, HUDLessColor and UiTexture to have the swapchain only present the backbuffer
-			m_frameGenerationConfig.frameGenerationEnabled = false;
-			m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
-			m_frameGenerationConfig.presentCallback = nullptr;
-			m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
-			ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
-
-			// Destroy the contexts
-			if( m_upscalingFfxContext )
-			{
-				ffx::DestroyContext( m_upscalingFfxContext );
-				m_upscalingFfxContext = nullptr;
-			}
-			ffx::DestroyContext( m_framegenerationFfxContext );
-			m_framegenerationFfxContext = nullptr;
-		}
-		else if( m_upscalingFfxContext )
-		{
-			ffx::DestroyContext( m_upscalingFfxContext );
-			m_upscalingFfxContext = nullptr;
-		}
-		m_frameGenerationCallback = nullptr;
-		m_setup = false;
 	}
+	if( m_framegenerationFfxContext )
+	{
+		// disable frame generation before destroying context
+		// also unset present callback, HUDLessColor and UiTexture to have the swapchain only present the backbuffer
+		m_frameGenerationConfig.frameGenerationEnabled = false;
+		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+		m_frameGenerationConfig.presentCallback = nullptr;
+		m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
+		ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
+
+		ffx::DestroyContext( m_framegenerationFfxContext );
+		m_framegenerationFfxContext = nullptr;
+	}
+	if( m_upscalingFfxContext )
+	{
+		ffx::DestroyContext( m_upscalingFfxContext );
+		m_upscalingFfxContext = nullptr;
+	}
+	m_frameGenerationCallback = nullptr;
+	m_setup = false;
+}
+
+void Tr2Fsr3UpscalingContext::DisableFrameGen()
+{
+	// only the contexts that enabled frame generation (in DispatchFrameGen) disable it again
+	if( !m_framegenerationFfxContext || !m_frameGenerationConfig.frameGenerationEnabled )
+	{
+		return;
+	}
+	m_frameGenerationConfig.frameGenerationEnabled = false;
+	m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+	// don't keep a HUD-less texture that may be released while frame generation is off, SetHudLessTexture sets it again
+	m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
+	auto retCode = ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
+	if( retCode != ffx::ReturnCode::Ok )
+	{
+		CCP_LOGERR( "FSR3 error while disabling frame generation %d", retCode );
+		return;
+	}
+	CCP_LOGNOTICE( "FSR3: frame generation disabled, no frame generation was prepared for this frame" );
 }
 
 void Tr2Fsr3UpscalingContext::SetupForReuse()
@@ -365,7 +401,8 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::SetupFrameGen()
 			return Tr2UpscalingAL::Result::CONTEXT_SETUP_FAILED;
 		}
 
-		m_frameGenerationConfig.frameGenerationEnabled = true;
+		// enabled by DispatchFrameGen, once there is a frame generation prepare for the swapchain to use
+		m_frameGenerationConfig.frameGenerationEnabled = false;
 		m_frameGenerationConfig.frameGenerationCallback = m_frameGenerationCallback;
 		m_frameGenerationConfig.frameGenerationCallbackUserContext = &m_framegenerationFfxContext;
 
@@ -570,6 +607,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 
 	dispatchFgPrep.header.pNext = &cameraInfo.header;
 
+	const bool wasEnabled = m_frameGenerationConfig.frameGenerationEnabled;
 	m_frameGenerationConfig.frameID = dispatchParameters.currentFrameIndex;
 	m_frameGenerationConfig.frameGenerationEnabled = true;
 	m_frameGenerationConfig.frameGenerationCallback = m_frameGenerationCallback;
@@ -584,7 +622,16 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 	}
 	else
 	{
-		if( ffx::Dispatch( m_framegenerationFfxContext, dispatchFgPrep ) != ffx::ReturnCode::Ok )
+		if( !wasEnabled )
+		{
+			CCP_LOGNOTICE( "FSR3: frame generation enabled" );
+		}
+		retCode = ffx::Dispatch( m_framegenerationFfxContext, dispatchFgPrep );
+		if( retCode == ffx::ReturnCode::Ok )
+		{
+			m_technique.m_frameGenerationPrepared = true;
+		}
+		else
 		{
 			CCP_LOGERR( "FSR3 error while dispatching frame generation preparation during dispatch %d", retCode );
 		}

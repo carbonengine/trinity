@@ -270,7 +270,6 @@ Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_statsStatus( STAT_READY ),
 	m_completedFrameIndex( 0 ),
 	m_amdExtDeviceObject( 0 ),
-	m_gpuCrashTracker( nullptr ),
 	m_presentationParameters( {} ),
 	m_adapter( 0 ),
 	m_focusWindow( 0 ),
@@ -306,10 +305,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	m_focusWindow = focusWindow;
 	m_adapter = adapter;
 
-	bool dredEnabled = false;
 	if( g_requestDred || g_requestDeviceDebugLayer )
 	{
-		dredEnabled = EnableDred();
+		EnableDred();
 	}
 
 	bool hasDebugLayer = false;
@@ -322,10 +320,6 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	CComPtr<IDXGIAdapter1> dxgiAdapter;
 	CComPtr<IDXGIOutput> output;
 
-	if( !m_gpuCrashTracker && !dredEnabled )
-	{
-		m_gpuCrashTracker = new TrinityALImpl::GpuCrashTracker();
-	}
 	CR_RETURN_HR( TrinityALImpl::GetVideoAdapter( adapter, &dxgiAdapter, &output ) );
 
 	bool dxrAvailable = false;
@@ -347,21 +341,6 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	{
 		CCP_LOGNOTICE( "Failed to create DirectX 12.1 device, now creating DirectX 12.0 device instead" );
 		CR_RETURN_HR( CreateDevice( dxgiAdapter, D3D_FEATURE_LEVEL_12_0, device ) );
-	}
-
-	if( m_gpuCrashTracker )
-	{
-		if( !m_gpuCrashTracker->IsValid() )
-		{
-			delete m_gpuCrashTracker;
-			m_gpuCrashTracker = nullptr;
-		}
-		else if( !hasDebugLayer )
-		{
-			// Aftermath device tracking is incompatible with the debug layer; the failed
-			// GFSDK_Aftermath_DX12_Initialize leaks a device reference that blocks device-lost recovery.
-			m_gpuCrashTracker->Initialize( device );
-		}
 	}
 
 	if( hasDebugLayer )
@@ -756,12 +735,6 @@ void Tr2PrimaryRenderContextAL::Destroy()
 
 	m_rootSignatureVersion = D3D_ROOT_SIGNATURE_VERSION_1_0;
 	m_pendingRelease.clear();
-
-	if( m_gpuCrashTracker )
-	{
-		delete m_gpuCrashTracker;
-		m_gpuCrashTracker = nullptr;
-	}
 
 	m_memoryWatchdog.reset();
 
@@ -1254,54 +1227,16 @@ const TrinityALImpl::GpuMarkerBuffer& Tr2PrimaryRenderContextAL::GetMarkerBuffer
 	return m_immediateBuffer;
 }
 
-TrinityALImpl::GpuCrashTracker* Tr2PrimaryRenderContextAL::GetGpuCrashTracker() const
-{
-	return m_gpuCrashTracker;
-}
-
-void Tr2PrimaryRenderContextAL::UnRegisterFromCrashTracker( ID3D12GraphicsCommandList2* commandList )
-{
-	if( m_gpuCrashTracker )
-	{
-		m_gpuCrashTracker->UnRegisterCommandList( commandList );
-	}
-}
-
-void Tr2PrimaryRenderContextAL::AddShaderBinaryToCrashTracker( const Tr2ShaderBytecodeAL& bytecode, const char* shaderPath )
-{
-	if( m_gpuCrashTracker )
-	{
-		m_gpuCrashTracker->RegisterShaderBinary( bytecode, shaderPath );
-	}
-}
-
 
 ALResult Tr2PrimaryRenderContextAL::GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker, std::string& offendingShader ) const
 {
 	if( SUCCEEDED( m_immediateBuffer.GetMarker( marker ) ) )
 	{
 		offendingShader = "";
-
-		if( m_gpuCrashTracker )
-		{
-			m_gpuCrashTracker->GetOffendingShader( offendingShader );
-		}
-
 		status = Tr2RenderContextEnum::CONTEXT_STATUS_FINISHED;
 		return S_OK;
 	}
 
-	return E_FAIL;
-}
-
-ALResult Tr2PrimaryRenderContextAL::GetGpuPageFaultResource(
-	Tr2RenderContextEnum::PixelFormat&,
-	uint64_t&,
-	uint32_t&,
-	uint32_t&,
-	uint32_t&,
-	uint32_t& ) const
-{
 	return E_FAIL;
 }
 

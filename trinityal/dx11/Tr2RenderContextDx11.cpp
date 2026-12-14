@@ -762,7 +762,7 @@ struct NullContext : ID3D11DeviceContext
 #pragma warning( default : 4100 )
 
 Tr2RenderContextAL::Tr2RenderContextAL() throw() :
-	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_lastSetVertexLayoutVSHash( 0 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr ), m_aftermathContext( nullptr )
+	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_lastSetVertexLayoutVSHash( 0 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
 {
 	m_dirtyFlag.mask = 0;
 
@@ -824,11 +824,6 @@ void Tr2RenderContextAL::Destroy() throw()
 	m_secondaryDevice11 = nullptr;
 
 	m_secondaryDefaultBackBuffer = Tr2TextureAL();
-	if( m_aftermathContext )
-	{
-		GFSDK_Aftermath_ReleaseContextHandle( reinterpret_cast<GFSDK_Aftermath_ContextHandle>( m_aftermathContext ) );
-		m_aftermathContext = nullptr;
-	}
 	m_context.Attach( &Tr2RenderContextImpl::s_nullContext );
 
 	m_boundDepthStencil = Tr2TextureAL();
@@ -2193,24 +2188,8 @@ ALResult Tr2RenderContextAL::SetTopology( Tr2RenderContextEnum::Topology topolog
 }
 
 // --------------------------------------------------------------------------------------
-void Tr2RenderContextAL::AddGpuMarker( const char* marker )
+void Tr2RenderContextAL::AddGpuMarker( const char* )
 {
-	if( !m_aftermathContext )
-	{
-		return;
-	}
-
-	size_t length = strlen( marker ) + 1;
-	if( length % 4 == 0 )
-	{
-		GFSDK_Aftermath_SetEventMarker( reinterpret_cast<GFSDK_Aftermath_ContextHandle>( m_aftermathContext ), marker, unsigned( length ) );
-		return;
-	}
-
-	size_t paddedLength = ( length / 4 + 1 ) * 4;
-	std::unique_ptr<char[]> buffer( new char[paddedLength] );
-	memcpy( buffer.get(), marker, length );
-	GFSDK_Aftermath_SetEventMarker( reinterpret_cast<GFSDK_Aftermath_ContextHandle>( m_aftermathContext ), buffer.get(), unsigned( paddedLength ) );
 }
 
 void Tr2RenderContextAL::PushGpuMarker( const char* )
@@ -2222,62 +2201,10 @@ void Tr2RenderContextAL::PopGpuMarker()
 }
 
 // --------------------------------------------------------------------------------------
-ALResult Tr2RenderContextAL::GetGpuStateMarker( RenderContextStatus& status, std::string& marker ) const
+ALResult Tr2RenderContextAL::GetGpuStateMarker( RenderContextStatus& status, std::string& ) const
 {
 	status = CONTEXT_STATUS_INVALID;
-	if( !m_aftermathContext )
-	{
-		return E_FAIL;
-	}
-	GFSDK_Aftermath_ContextData data;
-	auto amResult = GFSDK_Aftermath_GetData( 1, reinterpret_cast<const GFSDK_Aftermath_ContextHandle*>( &m_aftermathContext ), &data );
-	if( !GFSDK_Aftermath_SUCCEED( amResult ) )
-	{
-		return E_FAIL;
-	}
-	status = static_cast<RenderContextStatus>( data.status );
-	if( data.status != GFSDK_Aftermath_Context_Status_Invalid && data.markerData )
-	{
-		marker = static_cast<const char*>( data.markerData );
-	}
-	else
-	{
-		marker = "";
-	}
-	return S_OK;
-}
-
-// --------------------------------------------------------------------------------------
-ALResult Tr2RenderContextAL::GetGpuPageFaultResource(
-	Tr2RenderContextEnum::PixelFormat& format,
-	uint64_t& size,
-	uint32_t& width,
-	uint32_t& height,
-	uint32_t& depth,
-	uint32_t& mips ) const
-{
-	CCP_UNUSED( mips );
-
-	if( !m_aftermathContext )
-	{
-		return E_FAIL;
-	}
-	GFSDK_Aftermath_PageFaultInformation info;
-	auto amResult = GFSDK_Aftermath_GetPageFaultInformation( &info );
-	if( !GFSDK_Aftermath_SUCCEED( amResult ) )
-	{
-		return E_FAIL;
-	}
-	if( !info.bHasPageFaultOccured )
-	{
-		return E_FAIL;
-	}
-	format = static_cast<PixelFormat>( info.resourceDesc.format );
-	size = info.resourceDesc.size;
-	width = info.resourceDesc.width;
-	height = info.resourceDesc.height;
-	depth = info.resourceDesc.depth;
-	return S_OK;
+	return E_FAIL;
 }
 
 void Tr2RenderContextAL::RenderPassHint( const Tr2ColorAttachment&, const Tr2DepthAttachment& )

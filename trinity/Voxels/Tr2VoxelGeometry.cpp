@@ -33,57 +33,6 @@ public:
 }
 
 
-BlueStdResult Tr2VoxelGeometry::Create( Be::Optional<Tr2VoxelData*> voxelData, Be::Optional<int32_t> shapeChannelIndex, Be::Optional<int32_t> occupancyChannelIndex )
-{
-	auto shapeChannel = shapeChannelIndex.IsAssigned() ? shapeChannelIndex.GetValue() : -1;
-	auto occupancyChannel = occupancyChannelIndex.IsAssigned() ? occupancyChannelIndex.GetValue() : -1;
-	if( m_voxelData == voxelData && SameChannelIndex( m_shapeChannelIndex, shapeChannel ) && SameChannelIndex( m_occupancyChannelIndex, occupancyChannel ) )
-	{
-		return {};
-	}
-
-	if( voxelData.GetValue() )
-	{
-		if( shapeChannel >= 0 )
-		{
-			if( shapeChannel >= voxelData.GetValue()->GetPayloadChannelCount() )
-			{
-				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Invalid shape channel index" );
-			}
-			if( !voxelUtils::SignedDistanceField::IsValidSdfChannelType( voxelData.GetValue()->GetPayloadType( shapeChannel ) ) )
-			{
-				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Not supported shape channel type" );
-			}
-		}
-
-		if( occupancyChannel >= 0 )
-		{
-			if( occupancyChannel >= voxelData.GetValue()->GetPayloadChannelCount() )
-			{
-				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Invalid occupancy channel index" );
-			}
-			if( !voxelUtils::SignedDistanceField::IsValidOccupancyChannelType( voxelData.GetValue()->GetPayloadType( occupancyChannel ) ) )
-			{
-				return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Not supported occupancy channel type" );
-			}
-		}
-	}
-
-	m_shapeChannelIndex = shapeChannel;
-	m_occupancyChannelIndex = occupancyChannel;
-	if( m_voxelData )
-	{
-		m_voxelData->m_onDataChanged.UnregisterListener( this );
-	}
-	m_voxelData = voxelData;
-	if( m_voxelData )
-	{
-		m_voxelData->m_onDataChanged.RegisterListener<Tr2VoxelGeometry, &Tr2VoxelGeometry::DataModified>( this );
-	}
-	TryRebuild();
-	return {};
-}
-
 bool Tr2VoxelGeometry::Initialize()
 {
 	Rebuild();

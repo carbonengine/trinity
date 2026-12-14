@@ -34,11 +34,13 @@ cmake --preset x64-windows-internal
 
 This will generate an .slnx at `.cmake-build-<preset-name>/`. Run `cmake --list-presets` to see the presets
 (`x64-windows-*`, `arm64-osx-*`, `x64-osx-*`, each in `internal`, `release`, `debug` and `trinitydev` flavours).
+The solution contains only the preset's flavour, because vcpkg installs the dependencies for that flavour alone.
+To work on another flavour, generate it with its own preset into its own build folder.
 
 Or build from the command line:
 
 ```powershell
-cmake --build .cmake-build-x64-windows-internal --config Release
+cmake --build .cmake-build-x64-windows-internal --config Internal
 ```
 
 - Open the generated solution, not the repo folder. Opening the folder makes Visual Studio

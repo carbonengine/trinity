@@ -40,13 +40,18 @@ private:
 	bool m_supportsFrameGeneration;
 
 	ffx::Context m_swapChainContext;
+
+	// Set when a context prepared frame generation since the last Present, consumed at FRAME_EVENT_PRESENT_STARTED
+	bool m_frameGenerationPrepared = false;
+
+	friend class Tr2Fsr3UpscalingContext;
 };
 
 
 class Tr2Fsr3UpscalingContext : public Tr2UpscalingContextAL
 {
 public:
-	Tr2Fsr3UpscalingContext( Tr2UpscalingAL::Setting setting, bool frameGeneration, ffx::Context swapchainContext, Tr2UpscalingAL::UpscalingContextParams params );
+	Tr2Fsr3UpscalingContext( Tr2Fsr3UpscalingTechnique& technique, Tr2UpscalingAL::Setting setting, bool frameGeneration, ffx::Context swapchainContext, Tr2UpscalingAL::UpscalingContextParams params );
 	~Tr2Fsr3UpscalingContext();
 
 	virtual bool HasSharpening() const override;
@@ -60,10 +65,12 @@ public:
 private:
 	Tr2UpscalingAL::Result SetupFrameGen();
 	void TearDownFrameGen();
+	void DisableFrameGen();
 	Tr2UpscalingAL::Result SetupUpscaling();
 	Tr2UpscalingAL::Result DispatchUpscaling( Tr2UpscalingAL::DispatchParameters& dispatchParameters );
 	Tr2UpscalingAL::Result DispatchFrameGen( Tr2UpscalingAL::DispatchParameters& dispatchParameters );
 
+	Tr2Fsr3UpscalingTechnique& m_technique;
 	ffx::Context m_upscalingFfxContext;
 	ffx::Context m_framegenerationFfxContext;
 	ffx::Context m_swapchainFfxContext;

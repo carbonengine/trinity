@@ -12,8 +12,12 @@ CompileMessageQueue::CompileMessageQueue() :
 
 CompileMessageQueue::~CompileMessageQueue()
 {
-	m_stop = true;
-
+	{
+		// Set under the mutex: otherwise Run() can check the predicate, miss the store and the notify,
+		// then wait forever, so the join below hangs and the process never exits.
+		std::lock_guard lock( m_messagesMutex );
+		m_stop = true;
+	}
 	m_queueEvent.notify_one();
 	m_thread.join();
 }
@@ -77,7 +81,7 @@ void CompileMessageQueue::Flush()
 		{
 			break;
 		}
-		std::this_thread::sleep_for( std::chrono::milliseconds( 500 ) );
+		std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
 	}
 }
 
@@ -97,32 +101,16 @@ const char* CompileMessageQueue::GetEntryFileName() const
 // --------------------------------------------------------------------------------------
 void CompileMessageQueue::Run()
 {
-	while( true )
+	std::unique_lock lock( m_messagesMutex );
+	while( !m_stop )
 	{
-		{
-			std::unique_lock lock( m_messagesMutex );
-			m_queueEvent.wait( lock, [this] { return !m_messages.empty() || m_stop; } );
-		}
-		while( true )
-		{
-			m_messagesMutex.lock();
-			if( !m_messages.empty() )
-			{
-				std::string buffer = m_messages.front();
-				m_messages.pop();
-				m_messagesMutex.unlock();
+		m_queueEvent.wait( lock, [this] { return !m_messages.empty() || m_stop; } );
 
-				OutputMessages( buffer.c_str(), buffer.size() );
-			}
-			else
-			{
-				m_messagesMutex.unlock();
-				break;
-			}
-		}
-		if( m_stop )
+		// Print under the lock, so the queue only reads as empty once its messages have been printed.
+		// Messages still queued when a stop is requested are printed before the loop exits.
+		for( ; !m_messages.empty(); m_messages.pop() )
 		{
-			break;
+			OutputMessages( m_messages.front().c_str(), m_messages.front().size() );
 		}
 	}
 }

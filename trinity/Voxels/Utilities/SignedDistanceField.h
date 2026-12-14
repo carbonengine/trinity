@@ -142,7 +142,7 @@ private:
 
 	Int3 GetGridSize() const;
 	static float GetCornerWeight( const Vector3& t, int32_t corner ); // trilinear weight of a cube corner (bits x, y, z)
-	std::vector<float> ComputeSdf( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const;
+	std::vector<float> ComputeSdf( const std::vector<uint8_t>& packedOccupancy, const std::atomic<bool>& cancel ) const; // packedOccupancy: one bit per voxel, see UnpackOccupancy
 	std::vector<float> CreateFieldFromOccupancy( const Tr2VoxelData::PayloadSnapshot& occupancyChannel, const std::atomic<bool>& cancel ) const;
 	void BlurSdf( std::vector<float>& sdf, float alpha ) const;
 };

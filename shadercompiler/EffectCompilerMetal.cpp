@@ -200,6 +200,99 @@ void CollectFunctions( ParserState& state, std::map<Symbol*, ASTNode*>& function
 	}
 }
 
+size_t CountFunctionParameters( const ASTNode* header )
+{
+	size_t count = 0;
+	for( size_t i = 0; i < header->GetChildrenCount(); ++i )
+	{
+		const ASTNode* child = header->GetChild( i );
+		if( child && child->GetNodeType() == NT_FUNCTION_PARAMETER )
+		{
+			++count;
+		}
+	}
+	return count;
+}
+
+// Function forward declarations are separate NT_FUNCTION_HEADER nodes at the top level. The
+// passes that turn globals into function parameters only patch function definitions, so a
+// forward declaration would no longer match its patched definition and calls made after the
+// forward declaration would fail to compile. A forward declaration shares its Symbol with the
+// definition, so replace each one whose definition gained parameters with a copy of the
+// definition's (patched) header.
+//
+// The patched header can name types the forward declaration didn't, such as a cbuffer struct
+// declared later in the source, while SortProgramNodes keeps forward declarations among the
+// structs. So move the replaced forward declarations to just before the first function
+// definition, after every struct and global. A function that gained resource parameters can't
+// be called from a global's initializer, so this breaks nothing. Forward declarations whose
+// definition didn't change stay where they are.
+void SyncForwardDeclarations( ParserState& state )
+{
+	ZoneScoped;
+
+	ASTNode* root = state.GetTree();
+	if( !root )
+	{
+		return;
+	}
+
+	std::vector<ASTNode*> toBeMoved;
+	for( size_t i = 0; i < root->GetChildrenCount(); ++i )
+	{
+		ASTNode* node = root->GetChild( i );
+		if( !node || node->GetNodeType() != NT_FUNCTION_HEADER || !node->GetSymbol() )
+		{
+			continue;
+		}
+
+		ASTNode* definition = node->GetSymbol()->definition;
+		if( !definition || definition->GetNodeType() != NT_FUNCTION_DEFINITION )
+		{
+			// Declared but never defined; leave it as it is.
+			continue;
+		}
+
+		ASTNode* header = definition->GetChild( 0 );
+		assert( header && header->GetNodeType() == NT_FUNCTION_HEADER );
+		if( CountFunctionParameters( header ) == CountFunctionParameters( node ) )
+		{
+			// No parameters were added, so the forward declaration still matches.
+			continue;
+		}
+
+		ASTNode* declaration = header->Copy();
+
+		// Parameters share their Symbol with the definition, so parameters bound to a register
+		// would also print their binding attribute (e.g. [[ buffer(n) ]]) on the forward
+		// declaration, which Metal ignores with a warning. Give those parameters a copy without the
+		// register.
+		for( size_t j = 0; j < declaration->GetChildrenCount(); ++j )
+		{
+			ASTNode* param = declaration->GetChild( j );
+			if( !param || param->GetNodeType() != NT_FUNCTION_PARAMETER || !param->GetSymbol() ||
+				param->GetSymbol()->registerSpecifier.empty() || !param->GetScope() )
+			{
+				continue;
+			}
+			Symbol* unbound = new Symbol( *param->GetSymbol() );
+			unbound->registerSpecifier.clear();
+			param->GetScope()->AddSymbol( unbound, ALLOW_OVERRIDES ); // The scope owns the copy.
+			param->SetSymbol( unbound );
+		}
+
+		toBeMoved.push_back( declaration );
+		root->RemoveChild( i );
+		--i;
+	}
+
+	auto& children = root->GetChildren();
+	auto firstDefinition = std::find_if( children.begin(), children.end(), []( const ASTNode* child ) {
+		return child && child->GetNodeType() == NT_FUNCTION_DEFINITION;
+	} );
+	children.insert( firstDefinition, toBeMoved.begin(), toBeMoved.end() );
+}
+
 void AddStructDotPrefix( ASTNode* node, const std::set<Symbol*>& structMembers, Symbol* symbol )
 {
 	for( size_t i = 0, n = node->GetChildrenCount(); i < n; ++i )
@@ -789,7 +882,9 @@ void CollectGlobals(
 						if( !globalsStruct )
 						{
 							InlineString name = MakeInlineString( "GlobalsData" );
-							globalsStruct = new ASTNode( NT_STRUCT, node->GetLocation(), node->GetScope(), nullptr );
+							// The GlobalsData struct has no proper location, so give it a dummy one.
+							FileLocation location{ 1, name };
+							globalsStruct = new ASTNode( NT_STRUCT, location, node->GetScope(), nullptr );
 
 							RegisterSpecifier reg;
 							reg.shaderProfile.start = nullptr;
@@ -854,7 +949,7 @@ void CollectGlobals(
 			}
 		}
 
-		PatchGlobalsInFunctions( functions, cbuffer->GetSymbol(), state.AllocateNameWithPrefix( "cbuffer" ), members );
+		PatchGlobalsInFunctions( functions, cbuffer->GetSymbol(), state.AllocateGlobalName( "cbuffer" ), members );
 	}
 }
 
@@ -2208,7 +2303,7 @@ bool AutoAssignRegisters( ParserState& state, ASTNode* callNode )
 
 ASTNode* NewStructMember( ParserState& state, Symbol* sourceSymbol )
 {
-	auto symbol = state.GetSymbolTable().AddSymbol( state.AllocateNameWithPrefix( sourceSymbol->name ) );
+	auto symbol = state.GetSymbolTable().AddSymbol( state.AllocateLocalName( sourceSymbol->name ) );
 	auto nameDecl = state.NewNode( NT_NAME_DECLARATION );
 	symbol->definition = nameDecl;
 	symbol->type = sourceSymbol->type;
@@ -2269,7 +2364,7 @@ void GatherSystemFields( ASTNode* destStruct, std::vector<ASTNode*>& accessors, 
 				auto it = s_systemSemantics.find( name->GetSymbol()->semantic );
 				if( it != s_systemSemantics.end() )
 				{
-					auto param = NewFunctionParameter( state, name->GetType() );
+					auto param = NewFunctionParameter( state, name->GetType(), state.AllocateLocalName() );
 					param->GetSymbol()->registerSpecifier[{}] = MetalSystemSemantics( it->second );
 					destStruct->AddChild( param );
 					argumentAccessors.push_back( NewVarIdentifier( state, param->GetSymbol() ) );
@@ -2278,7 +2373,7 @@ void GatherSystemFields( ASTNode* destStruct, std::vector<ASTNode*>& accessors, 
 					// subtract base_vertex from vertex_id to match dx12 behaviour for SV_VertexID
 					if( name->GetSymbol()->semantic == "SV_VertexID" )
 					{
-						auto base_param = NewFunctionParameter( state, hlsl::uint_t );
+						auto base_param = NewFunctionParameter( state, hlsl::uint_t, state.AllocateLocalName() );
 						base_param->GetSymbol()->registerSpecifier[{}] = MetalSystemSemantics( MetalSystemSemanticsType::Enum::base_vertex );
 						destStruct->AddChild( base_param );
 
@@ -2294,7 +2389,7 @@ void GatherSystemFields( ASTNode* destStruct, std::vector<ASTNode*>& accessors, 
 					// subtract base_instance from instance_id to match dx12 behaviour for SV_InstanceID
 					if( name->GetSymbol()->semantic == "SV_InstanceID" )
 					{
-						auto base_param = NewFunctionParameter( state, hlsl::uint_t );
+						auto base_param = NewFunctionParameter( state, hlsl::uint_t, state.AllocateLocalName() );
 						base_param->GetSymbol()->registerSpecifier[{}] = MetalSystemSemantics( MetalSystemSemanticsType::Enum::base_instance );
 						destStruct->AddChild( base_param );
 
@@ -2401,7 +2496,7 @@ void GatherSystemInputs( ASTNode* destStruct, std::vector<ASTNode*>& accessors, 
 			// subtract base_vertex from vertex_id to match dx12 behaviour for SV_VertexID
 			if( symbol->semantic == "SV_VertexID" )
 			{
-				auto param = NewFunctionParameter( state, hlsl::uint_t );
+				auto param = NewFunctionParameter( state, hlsl::uint_t, state.AllocateLocalName() );
 				param->GetSymbol()->registerSpecifier[{}] = MetalSystemSemantics( MetalSystemSemanticsType::Enum::base_vertex );
 				destStruct->AddChild( param );
 
@@ -2417,7 +2512,7 @@ void GatherSystemInputs( ASTNode* destStruct, std::vector<ASTNode*>& accessors, 
 			// subtract base_instance from instance_id to match dx12 behaviour for SV_InstanceID
 			if( symbol->semantic == "SV_InstanceID" )
 			{
-				auto param = NewFunctionParameter( state, hlsl::uint_t );
+				auto param = NewFunctionParameter( state, hlsl::uint_t, state.AllocateLocalName() );
 				param->GetSymbol()->registerSpecifier[{}] = MetalSystemSemantics( MetalSystemSemanticsType::Enum::base_instance );
 				destStruct->AddChild( param );
 
@@ -2705,6 +2800,10 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 {
 	ZoneScoped;
 
+	// Reset the per-stage local name allocator so that the name allocation is consistent for later
+	// stages (e.g. pixel shader), even if the previous stages are different (e.g. vertex).
+	state.ResetLocalNames();
+
 	Symbol* entryPointSymbol = callNode->GetSymbol();
 	if( !entryPointSymbol || !entryPointSymbol->definition )
 	{
@@ -2722,8 +2821,10 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 	state.GetCurrentLocation().fileName = shaderName.stringValue;
 	state.GetCurrentLocation().lineNumber = 1;
 
-	ASTNode* inputsStruct = NewStruct( state, state.AllocateNameWithPrefix( "StageInData" ) );
-	ASTNode* outputsStruct = NewStruct( state, state.AllocateNameWithPrefix( "StageOutData" ) );
+	// Every patch numbers its names from zero, so other stages' patches have structs with the same
+	// names. Each stage's code only contains its own.
+	ASTNode* inputsStruct = NewStruct( state, state.AllocateLocalName( "StageInData" ), ALLOW_OVERRIDES );
+	ASTNode* outputsStruct = NewStruct( state, state.AllocateLocalName( "StageOutData" ), ALLOW_OVERRIDES );
 
 	auto header = state.NewNode( NT_FUNCTION_HEADER, shaderName );
 	auto shaderSymbol = state.GetSymbolTable().AddSymbol( shaderName.stringValue, ALLOW_OVERRIDES );
@@ -2802,7 +2903,7 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 	{
 		// Local variable for return value
 
-		auto declList = NewVarDeclaration( state, functionHeader->GetType(), state.AllocateNameWithPrefix( "result" ) );
+		auto declList = NewVarDeclaration( state, functionHeader->GetType(), state.AllocateLocalName( "result" ) );
 		auto nameSymbol = declList->GetChild( 0 )->GetSymbol();
 		shaderBody->AddChild( declList );
 
@@ -2830,7 +2931,7 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 		state.GetTree()->AddChild( inputsStruct );
 
 		// Add [[stage_in]] parameter.
-		auto stageIn = NewFunctionParameter( state, TypeFromSymbol( inputsStruct->GetSymbol() ), state.AllocateNameWithPrefix( "stageIn" ) );
+		auto stageIn = NewFunctionParameter( state, TypeFromSymbol( inputsStruct->GetSymbol() ), state.AllocateLocalName( "stageIn" ) );
 		header->AddChild( stageIn );
 
 		stageInSymbol = stageIn->GetSymbol();
@@ -2958,7 +3059,7 @@ ASTNode* PatchShader( PatchShaderType shaderType, ASTNode* callNode, ParserState
 			header->SetType( TypeFromSymbol( outputsStruct->GetSymbol() ) );
 
 			// Create a local variable for outputs
-			auto resultDeclList = NewVarDeclaration( state, TypeFromSymbol( outputsStruct->GetSymbol() ), state.AllocateNameWithPrefix( "stageOut" ) );
+			auto resultDeclList = NewVarDeclaration( state, TypeFromSymbol( outputsStruct->GetSymbol() ), state.AllocateLocalName( "stageOut" ) );
 			auto resultSymbol = resultDeclList->GetChild( 0 )->GetSymbol();
 			shaderBody->AddChild( resultDeclList );
 
@@ -4907,6 +5008,9 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 		}
 	}
 
+	// Must run after every pass above that adds parameters to function definitions.
+	SyncForwardDeclarations( state );
+
 	PatchMatrixRows( state, state.GetTree() );
 
 	std::vector<ASTNode*> techniqueNodes;
@@ -5014,16 +5118,6 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 
 				RemapSystemSemanticsDXtoMetal( shaderNode->GetChild( 1 ) );
 
-				std::string shaderCacheKey;
-				{
-					state.GetSymbolTable().ResetUsedFlag();
-					MarkUsedSymbols( shaderNode->GetChild( 1 ), state );
-
-					CompilerInputStream os( state, ShadingLanguage::MSL );
-					os << MSL{ state.GetTree(), &state.GetSymbolTable() };
-					shaderCacheKey = os.str();
-					state.GetSymbolTable().ResetUsedFlag();
-				}
 				PatchShaderType patchShaderType;
 				switch( stage.type )
 				{
@@ -5087,6 +5181,8 @@ bool EffectCompilerMetal::CompileEffect( const char* source, size_t sourceLength
 				os << AtomicFn{ "xor", "Xor" };
 				os << MSL{ state.GetTree(), &state.GetSymbolTable() };
 
+				// Key on the exact source code that we intend to feed to the Metal compiler.
+				std::string shaderCacheKey = os.str();
 
 				// Let only one thread compile this permutation.
 				bool needsToCompile = false;
