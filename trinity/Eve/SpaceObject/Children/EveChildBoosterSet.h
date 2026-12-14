@@ -75,15 +75,7 @@ BLUE_DECLARE( EveChildBoosterSet );
 //   EveSpriteSet
 // --------------------------------------------------------------------------------
 BLUE_CLASS_IMPL( EveChildBoosterSet )
-class EveChildBoosterSet : public EveSpaceObjectChild,
-						   public IInitialize,
-						   public INotify,
-						   public Tr2DeviceResource,
-						   public ITr2LightOwner,
-						   public EveEntity,
-						   public ITr2Renderable,
-						   public ITr2ControllerOwner,
-						   public ITr2DebugRenderable
+class EveChildBoosterSet : public EveSpaceObjectChild, public IInitialize, public INotify, public Tr2DeviceResource, public ITr2LightOwner, public EveEntity, public ITr2Renderable, public ITr2ControllerOwner, public ITr2DebugRenderable
 {
 public:
 	EXPOSE_TO_BLUE();
