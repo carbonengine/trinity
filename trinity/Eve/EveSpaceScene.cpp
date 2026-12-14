@@ -510,6 +510,27 @@ void EveSpaceScene::SetCamera( const EveSceneView::Camera& camera )
 	m_updateContext.m_raytracingEnabled = m_shadowQuality == ShadowQuality::SHADOW_RAYTRACED && m_enableShadows;
 }
 
+void EveSpaceScene::UpdateAudioWorld()
+{
+	if( !IEveReferencePointPtr( m_ballpark ) )
+	{
+		return;
+	}
+
+	const Vector3d origin = m_updateContext.GetOrigin();
+
+	if( !m_audioWorld )
+	{
+		BeClasses->CreateInstanceFromName( "AudWorld", BlueInterfaceIID<ITr2AudWorld>(), reinterpret_cast<void**>( &m_audioWorld.p ) );
+		if( !m_audioWorld )
+		{
+			return;
+		}
+	}
+
+	m_audioWorld->SetSceneOrigin( origin.x, origin.y, origin.z );
+}
+
 // --------------------------------------------------------------------------------------
 // Description:
 //   Per-frame part of the update: animates and updates all objects, using the camera set
@@ -524,6 +545,7 @@ void EveSpaceScene::UpdateFrame( Be::Time realTime, Be::Time simTime )
 
 	m_updateContext.SetTime( simTime );
 	m_updateContext.UpdateOrigin( m_ballpark );
+	UpdateAudioWorld();
 	m_updateContext.SetDataTextureManager( m_dataTextureMgr );
 
 	{
