@@ -49,7 +49,7 @@ Tr2SwapChainAL::~Tr2SwapChainAL()
 // Return value:
 //   HRESULT value
 // --------------------------------------------------------------------------------------
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext, const Tr2SwapChainDescAL& desc )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
 {
 	Destroy();
 
@@ -177,7 +177,7 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 // Return value:
 //   HRESULT value
 // --------------------------------------------------------------------------------------
-ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval )
+ALResult Tr2SwapChainAL::Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContextAL& renderContext )
 {
 	if( !IsValid() )
 	{
@@ -191,23 +191,27 @@ ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderCo
 	return S_OK;
 }
 
-ALResult Tr2SwapChainAL::SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode )
+ALResult Tr2SwapChainAL::LeaveFullscreen()
 {
 	if( !IsValid() )
 	{
 		return E_INVALIDCALL;
 	}
-
-	if( !fullscreen )
+	if( !m_fullscreenOutput )
 	{
-		if( !m_fullscreenOutput )
-		{
-			return S_OK;
-		}
-		CR_RETURN_HR( m_swapChain->SetFullscreenState( FALSE, nullptr ) );
-		m_fullscreenOutput = nullptr;
-		// Back buffers follow the window's client area again
-		return Resize( 0, 0, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
+		return S_OK;
+	}
+	CR_RETURN_HR( m_swapChain->SetFullscreenState( FALSE, nullptr ) );
+	m_fullscreenOutput = nullptr;
+	// Back buffers follow the window's client area again
+	return Resize( 0, 0, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
+}
+
+ALResult Tr2SwapChainAL::EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode )
+{
+	if( !IsValid() )
+	{
+		return E_INVALIDCALL;
 	}
 
 	CComPtr<IDXGIOutput> output;
@@ -232,7 +236,7 @@ ALResult Tr2SwapChainAL::SetFullscreen( bool fullscreen, uint32_t adapter, const
 		{
 			if( memcmp( &deviceAdapterDesc.AdapterLuid, &outputAdapterDesc.AdapterLuid, sizeof( LUID ) ) != 0 )
 			{
-				CCP_AL_LOGERR( "Tr2SwapChainAL::SetFullscreen: adapter %u is not the adapter of the device", adapter );
+				CCP_AL_LOGERR( "Tr2SwapChainAL::EnterFullscreen: adapter %u is not the adapter of the device", adapter );
 				return E_INVALIDARG;
 			}
 		}
@@ -270,7 +274,7 @@ ALResult Tr2SwapChainAL::SetFullscreen( bool fullscreen, uint32_t adapter, const
 	}
 	else
 	{
-		CCP_AL_LOGERR( "Tr2SwapChainAL::SetFullscreen: SetFullscreenState failed (0x%08x)", hr );
+		CCP_AL_LOGERR( "Tr2SwapChainAL::EnterFullscreen: SetFullscreenState failed (0x%08x)", hr );
 		m_fullscreenOutput = nullptr;
 	}
 

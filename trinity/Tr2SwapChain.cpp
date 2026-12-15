@@ -24,7 +24,7 @@ bool Tr2SwapChain::CreateForWindow( size_t windowHandle )
 	return PrepareResources();
 }
 
-bool Tr2SwapChain::Configure( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil )
+bool Tr2SwapChain::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil )
 {
 	const bool recreate = windowHandle != m_windowHandle ||
 		desc.bufferCount != m_desc.bufferCount ||
@@ -54,16 +54,30 @@ bool Tr2SwapChain::Configure( Tr2WindowHandle windowHandle, const Tr2SwapChainDe
 	return true;
 }
 
-bool Tr2SwapChain::SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode )
+bool Tr2SwapChain::EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode )
 {
-	m_fullscreen.fullscreen = fullscreen;
+	m_fullscreen.enabled = true;
 	m_fullscreen.adapter = adapter;
 	m_fullscreen.mode = mode;
 	if( !m_swapChain.IsValid() )
 	{
 		return true;
 	}
-	auto hr = m_swapChain.SetFullscreen( fullscreen, adapter, mode );
+	return OnFullscreenChanged( m_swapChain.EnterFullscreen( adapter, mode ) );
+}
+
+bool Tr2SwapChain::LeaveFullscreen()
+{
+	m_fullscreen.enabled = false;
+	if( !m_swapChain.IsValid() )
+	{
+		return true;
+	}
+	return OnFullscreenChanged( m_swapChain.LeaveFullscreen() );
+}
+
+bool Tr2SwapChain::OnFullscreenChanged( ALResult hr )
+{
 	if( HRESULT( hr ) == E_NOTIMPL )
 	{
 		return true;
@@ -97,13 +111,13 @@ bool Tr2SwapChain::OnPrepareResources()
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( FAILED( m_swapChain.Create( m_windowHandle, renderContext, m_desc ) ) )
+	if( FAILED( m_swapChain.Create( m_windowHandle, m_desc, renderContext ) ) )
 	{
 		return false;
 	}
-	if( m_fullscreen.fullscreen )
+	if( m_fullscreen.enabled )
 	{
-		auto hr = m_swapChain.SetFullscreen( true, m_fullscreen.adapter, m_fullscreen.mode );
+		auto hr = m_swapChain.EnterFullscreen( m_fullscreen.adapter, m_fullscreen.mode );
 		if( FAILED( hr ) && HRESULT( hr ) != E_NOTIMPL )
 		{
 			CCP_LOGERR( "Tr2SwapChain: failed to switch to fullscreen" );
@@ -137,12 +151,12 @@ bool Tr2SwapChain::OnSwapChainChanged()
 
 bool Tr2SwapChain::Present( Tr2RenderContext& renderContext )
 {
-	return Present( renderContext, m_presentInterval );
+	return Present( m_presentInterval, renderContext );
 }
 
-bool Tr2SwapChain::Present( Tr2RenderContext& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval )
+bool Tr2SwapChain::Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContext& renderContext )
 {
-	return SUCCEEDED( m_swapChain.Present( renderContext, presentInterval ) );
+	return SUCCEEDED( m_swapChain.Present( presentInterval, renderContext ) );
 }
 
 int Tr2SwapChain::GetWidth() const

@@ -18,7 +18,7 @@ namespace
 {
 
 // Clears the back buffer of a swap chain, presents it and ends the frame
-void RenderFrame( Tr2PrimaryRenderContextAL& renderContext, Tr2SwapChainAL& swapChain, uint32_t color )
+void RenderFrame( Tr2SwapChainAL& swapChain, uint32_t color, Tr2PrimaryRenderContextAL& renderContext )
 {
 	ASSERT_HRESULT_SUCCEEDED( renderContext.BeginScene() );
 	ASSERT_HRESULT_SUCCEEDED( renderContext.SetRenderTarget( swapChain.GetBackBuffer() ) );
@@ -122,7 +122,7 @@ TEST_F( RenderContextCreation, SwapChainBackBufferHasRequestedDimensions )
 	desc.width = 320;
 	desc.height = 200;
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), *renderContext, desc ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *renderContext ) );
 	EXPECT_TRUE( swapChain.GetBackBuffer().IsValid() );
 	EXPECT_EQ( 320u, swapChain.GetBackBuffer().GetWidth() );
 	EXPECT_EQ( 200u, swapChain.GetBackBuffer().GetHeight() );
@@ -137,8 +137,8 @@ TEST_F( RenderContextCreation, SwapChainBackBufferHasNewDimensionsAfterResize )
 	desc.width = 320;
 	desc.height = 200;
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), *renderContext, desc ) );
-	RenderFrame( *renderContext, swapChain, 0xff00ff00 );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *renderContext ) );
+	RenderFrame( swapChain, 0xff00ff00, *renderContext );
 
 	ASSERT_HRESULT_SUCCEEDED( swapChain.Resize( 370, 250 ) );
 	EXPECT_TRUE( swapChain.GetBackBuffer().IsValid() );
@@ -146,7 +146,7 @@ TEST_F( RenderContextCreation, SwapChainBackBufferHasNewDimensionsAfterResize )
 	EXPECT_EQ( 250u, swapChain.GetHeight() );
 	EXPECT_EQ( 370u, swapChain.GetBackBuffer().GetWidth() );
 	EXPECT_EQ( 250u, swapChain.GetBackBuffer().GetHeight() );
-	RenderFrame( *renderContext, swapChain, 0xff0000ff );
+	RenderFrame( swapChain, 0xff0000ff, *renderContext );
 }
 
 TEST_F( RenderContextCreation, TwoSwapChainsWithDifferentBufferCountsCanPresent )
@@ -164,12 +164,12 @@ TEST_F( RenderContextCreation, TwoSwapChainsWithDifferentBufferCountsCanPresent 
 	Tr2SwapChainDescAL desc1;
 	desc1.bufferCount = 2;
 	Tr2SwapChainAL swapChain1;
-	ASSERT_HRESULT_SUCCEEDED( swapChain1.Create( window1, *renderContext, desc1 ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain1.Create( window1, desc1, *renderContext ) );
 
 	Tr2SwapChainDescAL desc2;
 	desc2.bufferCount = 3;
 	Tr2SwapChainAL swapChain2;
-	ASSERT_HRESULT_SUCCEEDED( swapChain2.Create( window2, *renderContext, desc2 ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain2.Create( window2, desc2, *renderContext ) );
 
 	for( uint32_t i = 0; i < 7; ++i )
 	{
@@ -199,11 +199,11 @@ TEST_P( FramesInFlightAndBufferCount, CanPresentFrames )
 	Tr2SwapChainDescAL desc;
 	desc.bufferCount = std::get<1>( GetParam() );
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), *renderContext, desc ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *renderContext ) );
 
 	for( uint32_t i = 0; i < 8; ++i )
 	{
-		RenderFrame( *renderContext, swapChain, 0xff000000 | ( i * 30 ) << 16 );
+		RenderFrame( swapChain, 0xff000000 | ( i * 30 ) << 16, *renderContext );
 	}
 }
 

@@ -21,7 +21,7 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 {
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle, Tr2RenderContextAL& renderContext, const Tr2SwapChainDescAL& desc )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle, const Tr2SwapChainDescAL& desc, Tr2RenderContextAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{
@@ -75,12 +75,17 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 	return CreateBackBuffer();
 }
 
-ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL&, Tr2RenderContextEnum::PresentInterval )
+ALResult Tr2SwapChainAL::Present( Tr2RenderContextEnum::PresentInterval, Tr2RenderContextAL& )
 {
 	return S_OK;
 }
 
-ALResult Tr2SwapChainAL::SetFullscreen( bool, uint32_t, const Tr2DisplayModeInfo& )
+ALResult Tr2SwapChainAL::EnterFullscreen( uint32_t, const Tr2DisplayModeInfo& )
+{
+	return E_NOTIMPL;
+}
+
+ALResult Tr2SwapChainAL::LeaveFullscreen()
 {
 	return E_NOTIMPL;
 }

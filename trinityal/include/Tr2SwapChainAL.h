@@ -24,7 +24,7 @@ public:
 	/** Creates a swap chain for a window with default parameters (window size, B8G8R8A8_UNORM). */
 	ALResult Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext );
 	/** Creates a swap chain for a window. */
-	ALResult Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext, const Tr2SwapChainDescAL& desc );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext );
 
 	/** Resizes the back buffers. A width or height of 0 uses the window's client area size.
 		PIXEL_FORMAT_UNKNOWN keeps the current format. */
@@ -32,12 +32,15 @@ public:
 
 	/** Records a present of the back buffer. Presents are executed when the primary render context ends the frame. */
 	ALResult Present( Tr2RenderContextAL& renderContext );
-	ALResult Present( Tr2RenderContextAL& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval );
+	ALResult Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContextAL& renderContext );
 
-	/** Switches exclusive fullscreen mode. Only supported on DX11, other platforms return E_NOTIMPL.
+	/** Switches to exclusive fullscreen mode. Only supported on DX11, other platforms return E_NOTIMPL.
 		adapter identifies the monitor (the same index as used for creating the device),
-		mode is the display mode to switch to. Both are ignored when fullscreen is false. */
-	ALResult SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode );
+		mode is the display mode to switch to. */
+	ALResult EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode );
+	/** Leaves exclusive fullscreen mode; the back buffers follow the window's client area again.
+		Only supported on DX11, other platforms return E_NOTIMPL. */
+	ALResult LeaveFullscreen();
 	bool IsFullscreen() const;
 
 	bool IsValid() const;

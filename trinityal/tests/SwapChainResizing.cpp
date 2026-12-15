@@ -17,7 +17,7 @@ struct SwapChainResizing : public WithValidRenderContext
 			FORWARD_HR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
 			mode.width = window->GetClientWidth();
 			mode.height = window->GetClientHeight();
-			auto hr = swapChain.SetFullscreen( true, 0, mode );
+			auto hr = swapChain.EnterFullscreen( 0, mode );
 			if( HRESULT( hr ) != E_NOTIMPL )
 			{
 				FORWARD_HR( hr );
@@ -26,7 +26,7 @@ struct SwapChainResizing : public WithValidRenderContext
 		}
 		else if( swapChain.IsFullscreen() )
 		{
-			FORWARD_HR( swapChain.SetFullscreen( false, 0, Tr2DisplayModeInfo() ) );
+			FORWARD_HR( swapChain.LeaveFullscreen() );
 		}
 		FORWARD_HR( swapChain.Resize( window->GetClientWidth(), window->GetClientHeight() ) );
 		return BindBackBuffer();

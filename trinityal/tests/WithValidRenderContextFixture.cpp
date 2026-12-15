@@ -32,7 +32,7 @@ void WithValidRenderContext::SetUpTestCase()
 	CR( renderContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
 	if( renderContext->IsValid() )
 	{
-		CR( swapChain.Create( WithWindow::GetWindowHandle(), *renderContext, swapChainDesc ) );
+		CR( swapChain.Create( WithWindow::GetWindowHandle(), swapChainDesc, *renderContext ) );
 		CR( BindBackBuffer() );
 	}
 
@@ -343,7 +343,7 @@ ALResult WithValidRenderContext::PresentFrame()
 {
 	if( swapChain.IsValid() )
 	{
-		FORWARD_HR( swapChain.Present( *renderContext, Tr2RenderContextEnum::PRESENT_INTERVAL_ONE ) );
+		FORWARD_HR( swapChain.Present( Tr2RenderContextEnum::PRESENT_INTERVAL_ONE, *renderContext ) );
 	}
 	FORWARD_HR( renderContext->EndFrame() );
 	return swapChain.IsValid() ? BindBackBuffer() : ALResult( S_OK );

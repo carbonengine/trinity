@@ -24,14 +24,17 @@ public:
 	bool CreateForWindow( size_t windowHandle );
 	/** Sets the window and creation parameters. The AL swap chain is (re)created when resources are prepared;
 		if it already exists it is resized to the new parameters. */
-	bool Configure( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil );
-	/** Requests exclusive fullscreen (DX11 only) on the given adapter's monitor with the given mode, or windowed mode */
-	bool SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode );
+	bool Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil );
+	/** Requests exclusive fullscreen (DX11 only) on the given adapter's monitor with the given mode.
+		If the AL swap chain doesn't exist yet, it enters fullscreen when it is created. */
+	bool EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode );
+	/** Requests windowed mode */
+	bool LeaveFullscreen();
 	bool IsFullscreen() const;
 
 	/** Records a present of the back buffer, executed when the render context ends the frame */
 	bool Present( Tr2RenderContext& renderContext );
-	bool Present( Tr2RenderContext& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval );
+	bool Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContext& renderContext );
 
 	int GetWidth() const;
 	int GetHeight() const;
@@ -53,6 +56,7 @@ public:
 private:
 	bool OnPrepareResources();
 	bool OnSwapChainChanged();
+	bool OnFullscreenChanged( ALResult hr );
 
 	Tr2WindowHandle m_windowHandle;
 	Tr2SwapChainDescAL m_desc;
@@ -61,7 +65,7 @@ private:
 
 	struct FullscreenRequest
 	{
-		bool fullscreen = false;
+		bool enabled = false;
 		uint32_t adapter = 0;
 		Tr2DisplayModeInfo mode = {};
 	} m_fullscreen;

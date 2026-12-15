@@ -157,7 +157,7 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		if( activated == APP_ACTIVATED )
 		{
-			if( m_mainSwapChain && m_mainSwapChain->SetFullscreen( true, mAdapter, mPresentParam.mode ) )
+			if( m_mainSwapChain && m_mainSwapChain->EnterFullscreen( mAdapter, mPresentParam.mode ) )
 			{
 				return;
 			}
@@ -169,7 +169,7 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 #if defined( WIN32 )
 			if( g_fixFullscreenBehaviorForOldWindows && m_mainSwapChain )
 			{
-				m_mainSwapChain->SetFullscreen( false, mAdapter, mPresentParam.mode );
+				m_mainSwapChain->LeaveFullscreen();
 			}
 #endif
 			ShowWindow( mHwnd, SW_MINIMIZE );

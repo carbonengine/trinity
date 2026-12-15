@@ -1059,8 +1059,8 @@ bool TriDevice::SetPresentParameters( unsigned adapter, const TriPresentParamete
 	desc.enableFrameGeneration = true;
 
 	// The main swap chain has no depth buffer, like the device's built-in back buffer it replaces
-	if( !m_mainSwapChain->Configure( window, desc, false ) ||
-		!m_mainSwapChain->SetFullscreen( !pp.windowed, adapter, pp.mode ) )
+	if( !m_mainSwapChain->Create( window, desc, false ) ||
+		!( pp.windowed ? m_mainSwapChain->LeaveFullscreen() : m_mainSwapChain->EnterFullscreen( adapter, pp.mode ) ) )
 	{
 		LogAllLiveResources( TRISTORAGE_VIDEOMEMORY );
 		CCP_LOGERR( "Device Reset failed: could not configure the swap chain" );
@@ -1107,7 +1107,7 @@ ALResult TriDevice::EndFrame()
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( m_mainSwapChain )
 	{
-		m_mainSwapChain->Present( renderContext, mPresentParam.presentInterval );
+		m_mainSwapChain->Present( mPresentParam.presentInterval, renderContext );
 	}
 	return renderContext.EndFrame();
 }

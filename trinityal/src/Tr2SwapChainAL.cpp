@@ -20,13 +20,13 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 
 ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext )
 {
-	return Create( windowHandle, renderContext, Tr2SwapChainDescAL() );
+	return Create( windowHandle, Tr2SwapChainDescAL(), renderContext );
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext, const Tr2SwapChainDescAL& desc )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
 {
 	m_swapChain = std::make_shared<TrinityALImpl::Tr2SwapChainAL>();
-	auto hr = m_swapChain->Create( windowHandle, renderContext, desc );
+	auto hr = m_swapChain->Create( windowHandle, desc, renderContext );
 	if( FAILED( hr ) )
 	{
 		m_swapChain = NullSC();
@@ -46,21 +46,30 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 
 ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext )
 {
-	return Present( renderContext, Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE );
+	return Present( Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE, renderContext );
 }
 
-ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval )
+ALResult Tr2SwapChainAL::Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContextAL& renderContext )
 {
-	return m_swapChain->Present( renderContext, presentInterval );
+	return m_swapChain->Present( presentInterval, renderContext );
 }
 
-ALResult Tr2SwapChainAL::SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode )
+ALResult Tr2SwapChainAL::EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode )
 {
 	if( !IsValid() )
 	{
 		return E_INVALIDCALL;
 	}
-	return m_swapChain->SetFullscreen( fullscreen, adapter, mode );
+	return m_swapChain->EnterFullscreen( adapter, mode );
+}
+
+ALResult Tr2SwapChainAL::LeaveFullscreen()
+{
+	if( !IsValid() )
+	{
+		return E_INVALIDCALL;
+	}
+	return m_swapChain->LeaveFullscreen();
 }
 
 bool Tr2SwapChainAL::IsFullscreen() const
