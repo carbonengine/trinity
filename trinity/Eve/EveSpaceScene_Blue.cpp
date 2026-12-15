@@ -256,6 +256,11 @@ const Be::ClassInfo* EveSpaceScene::ExposeToBlue()
 			"This should get created in python.",
 			Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE(
+			"reflectionShadowMap",
+			m_reflectionShadowMap,
+			"Shadow map used when rendering the reflection probe faces (created when shadowsInReflections is on).",
+			Be::READ )
+		MAP_ATTRIBUTE(
 			"shadowQualitySetting",
 			m_shadowQuality,
 			"Set quality for shadows \n"

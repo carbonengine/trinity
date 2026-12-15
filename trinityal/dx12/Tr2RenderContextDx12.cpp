@@ -109,12 +109,6 @@ Tr2RenderContextAL::~Tr2RenderContextAL() throw()
 
 void Tr2RenderContextAL::Destroy() throw()
 {
-	if( m_ownerDevice )
-	{
-		// unregister from the crash tracker before doing anything else
-		m_ownerDevice->UnRegisterFromCrashTracker( m_commandList2 );
-	}
-
 	m_bindings.Discard();
 
 	ResetDx12();
@@ -1613,11 +1607,6 @@ void Tr2RenderContextAL::ResetDx12()
 void Tr2RenderContextAL::AddGpuMarker( const char* marker )
 {
 	m_ownerDevice->GetMarkerBuffer().PutMarker( m_commandList2, marker );
-	auto crashTracker = m_ownerDevice->GetGpuCrashTracker();
-	if( crashTracker )
-	{
-		crashTracker->PutMarker( m_commandList2, marker );
-	}
 	if( g_dredBreadcrumbsEnabled )
 	{
 		TrinityALImpl::SetDredMarker( m_commandList, marker );

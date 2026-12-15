@@ -665,6 +665,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 
 	shadowMap.UpdateSplitValues( Tr2Renderer::GetFrontClip(), Tr2Renderer::GetBackClip() );
 
+	const unsigned int splitCount = std::min<unsigned int>( shadowMap.GetShadowSplitCount(), SHADOW_FRUSTUM_COUNT );
 	unsigned int shadowMapSize = shadowMap.GetShadowMapSize();
 	TriFrustum cameraFrustums[SHADOW_FRUSTUM_COUNT];
 	TriShadowOrthoFrustum shadowFrustums[SHADOW_FRUSTUM_COUNT];
@@ -686,7 +687,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 	auto sunDir = m_sunData.DirWorld;
 
 	// set up frustums
-	for( unsigned int splitIndex = 0; splitIndex < SHADOW_FRUSTUM_COUNT; ++splitIndex )
+	for( unsigned int splitIndex = 0; splitIndex < splitCount; ++splitIndex )
 	{
 		ShadowMap::SplitSetup splitSetupInfo = shadowMap.SetupShadowSplit( splitIndex, Tr2Renderer::GetInverseViewTransform(), m_sunData.DirWorld, viewFrustum.m_zNear, left, right, top, bottom );
 
@@ -713,7 +714,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 	std::vector<std::vector<EveSpaceScene::ShadowInfo>> shadowCasterInfo;
 	shadowCasterInfo.resize( SHADOW_FRUSTUM_COUNT );
 
-	for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+	for( unsigned int i = 0; i < splitCount; ++i )
 	{
 		indices.push_back( i );
 	}
@@ -752,7 +753,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			TRINITY_STATS_ZONE( "Per object data" );
 
 			// This is not thread safe, hence no threading...
-			for( unsigned int frustumIndex = 0; frustumIndex < SHADOW_FRUSTUM_COUNT; ++frustumIndex )
+			for( unsigned int frustumIndex = 0; frustumIndex < splitCount; ++frustumIndex )
 			{
 				auto batches = m_shadowBatches[frustumIndex].get();
 				for( auto& info : shadowCasterInfo[frustumIndex] )
@@ -772,7 +773,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			} );
 		}
 
-		for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+		for( unsigned int i = 0; i < splitCount; ++i )
 		{
 			m_instancedMeshManager->GetShadowBatches( cameraFrustums[i], shadowFrustums[i], m_updateContext.GetInvLodFactor(), { { TRIBATCHTYPE_OPAQUE, *m_shadowBatches[i] } }, renderReason );
 			m_shadowBatches[i]->Finalize();
@@ -788,7 +789,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			renderContext.SetRenderState( Tr2RenderContextEnum::RS_DEPTH_CLIP_ENABLE, FALSE );
 			ON_BLOCK_EXIT( [&] { renderContext.SetRenderState( Tr2RenderContextEnum::RS_DEPTH_CLIP_ENABLE, TRUE ); } );
 
-			for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+			for( unsigned int i = 0; i < splitCount; ++i )
 			{
 				if( m_shadowBatches[i]->GetBatchCount() == 0 )
 				{

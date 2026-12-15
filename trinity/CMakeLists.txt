@@ -1309,9 +1309,6 @@ set(_SOURCES
     Shader/Parameter/Tr2Vector4Parameter.cpp
     Shader/Parameter/Tr2Vector4Parameter.h
     Shader/Parameter/Tr2Vector4Parameter_Blue.cpp
-    Shader/Parameter/TriFloatArrayParameter.cpp
-    Shader/Parameter/TriFloatArrayParameter.h
-    Shader/Parameter/TriFloatArrayParameter_Blue.cpp
     Shader/Parameter/TriTextureParameter.cpp
     Shader/Parameter/TriTextureParameter.h
     Shader/Parameter/TriTextureParameter_Blue.cpp
@@ -2046,7 +2043,6 @@ if(WIN32)
                 TRINITY_PLATFORM=TRINITY_DIRECTX11
                 TRINITYNAME=_trinity_dx11
         )
-        #find_package(nvidia-aftermath CONFIG REQUIRED)#Required for dx11
         target_link_libraries(${TRINITY_DX11_TARGET_NAME} PRIVATE TrinityAL_dx11)
         set_shared_trinity_properties(${TRINITY_DX11_TARGET_NAME})
     endif()

@@ -7,6 +7,8 @@
 
 #include <vector>
 
+#include <d3d11_1.h>
+
 #include "../Tr2RenderContextEnum.h"
 #include "../Tr2DrawUPHelper.h"
 #include "../include/Tr2ConstantBufferAL.h"
@@ -234,13 +236,6 @@ public:
 	void PushGpuMarker( const char* marker );
 	void PopGpuMarker();
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker ) const;
-	ALResult GetGpuPageFaultResource(
-		Tr2RenderContextEnum::PixelFormat& format,
-		uint64_t& size,
-		uint32_t& width,
-		uint32_t& height,
-		uint32_t& depth,
-		uint32_t& mips ) const;
 
 	ALResult UseResources( Tr2UseResourceDestination dest, Tr2GpuUsage::Type usage, const Tr2BindlessResourcesAL& resources );
 	ALResult UseAccelerationStructure( Tr2RtTopLevelAccelerationStructureAL tlas );
@@ -259,6 +254,10 @@ private:
 
 public:
 	CComPtr<ID3D11DeviceContext> m_context;
+
+protected:
+	// Opens and closes GPU marker regions on m_context. Null unless /gpuMarkers=1 is set and a device exists.
+	CComPtr<ID3DUserDefinedAnnotation> m_annotation;
 
 private:
 	// Current vertex layout (for creating vertex layout)
@@ -339,8 +338,6 @@ private:
 	bool m_previouslyHadHullShader;
 
 	TrinityALImpl::Tr2DrawUPHelper m_drawUP;
-
-	void* m_aftermathContext;
 
 	ALResult SetRtDsToDevice( uint32_t changedSlot ) throw();
 
