@@ -2,6 +2,7 @@
 
 #if TRINITY_PLATFORM == TRINITY_METAL
 #import <Foundation/Foundation.h>
+#include <algorithm>
 #include <float.h>
 #include "MetalWorkQueue.h"
 #include "MetalContext.h"
@@ -560,6 +561,27 @@ void MetalWorkQueue::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
 	m_frameSemaphore = dispatch_semaphore_create( std::max( maxFramesInFlight, 1u ) );
 }
 
+void MetalWorkQueue::SchedulePresent( id<MTLTexture> srcTexture, NSView* view )
+{
+	CCP_ASSERT( m_isPrimary );
+	for( auto& pending : m_pendingPresents )
+	{
+		if( pending.view == view )
+		{
+			pending.texture = srcTexture;
+			return;
+		}
+	}
+	m_pendingPresents.push_back( { srcTexture, view } );
+}
+
+void MetalWorkQueue::RemoveScheduledPresent( NSView* view )
+{
+	m_pendingPresents.erase(
+		std::remove_if( m_pendingPresents.begin(), m_pendingPresents.end(), [view]( const PendingPresent& p ) { return p.view == view; } ),
+		m_pendingPresents.end() );
+}
+
 bool MetalWorkQueue::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
 {
 	CCP_ASSERT( m_isPrimary );
@@ -657,9 +679,19 @@ void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
 
 	FlushOutstandingOperations();
 
+	// Drawables are acquired only after waiting for a frame in flight, so a blocked frame does not hold one
+	auto encodePresents = [this]() {
+		for( auto& pending : m_pendingPresents )
+		{
+			EncodePresent( pending.texture, pending.view );
+		}
+		m_pendingPresents.clear();
+	};
+
 #define METAL_SERIALISE_PRESENT 0
 
 #if METAL_SERIALISE_PRESENT
+	encodePresents();
 	[m_commandBuffer addCompletedHandler:^( id<MTLCommandBuffer> commandBuffer ) {
 		if( @available( macOS 10.15, * ) )
 		{
@@ -676,6 +708,8 @@ void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
 #else
 	// Limit the number of frames in flight
 	dispatch_semaphore_wait( m_frameSemaphore, DISPATCH_TIME_FOREVER );
+
+	encodePresents();
 
 	__block dispatch_semaphore_t frameSemaphore = m_frameSemaphore;
 	[m_commandBuffer addCompletedHandler:^( id<MTLCommandBuffer> commandBuffer ) {

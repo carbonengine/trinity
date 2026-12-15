@@ -78,6 +78,10 @@ ALResult Tr2SwapChainAL::CreateBackBuffer()
 
 void Tr2SwapChainAL::Destroy()
 {
+	if( m_owner && m_owner->GetMetalContext() && m_windowHandle )
+	{
+		m_owner->GetMetalContext()->RemoveScheduledPresent( (NSView*)m_windowHandle );
+	}
 	m_backBuffer.m_texture->Destroy();
 	m_owner = nullptr;
 	m_windowHandle = Tr2WindowHandle();
@@ -118,7 +122,7 @@ ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderCo
 
 	MetalContext* metalContext = renderContext.GetMetalContext();
 	id<MTLTexture> backBufferTexture = m_backBuffer.m_texture->GetMetalTexture();
-	metalContext->EncodePresent( backBufferTexture, view );
+	metalContext->SchedulePresent( backBufferTexture, view );
 
 	return S_OK;
 }

@@ -462,9 +462,14 @@ uint64_t MetalContext::GetRenderedFrameNumber() const
 	return m_renderedFrameNumber;
 }
 
-void MetalContext::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
+void MetalContext::SchedulePresent( id<MTLTexture> srcTexture, NSView* view )
 {
-	m_primaryWorkQueue.EncodePresent( srcTexture, view );
+	m_primaryWorkQueue.SchedulePresent( srcTexture, view );
+}
+
+void MetalContext::RemoveScheduledPresent( NSView* view )
+{
+	m_primaryWorkQueue.RemoveScheduledPresent( view );
 }
 
 void MetalContext::EndFrame()

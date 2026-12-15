@@ -84,8 +84,9 @@ public:
 	uint64_t GetRecordingFrameNumber() const;
 	uint64_t GetRenderedFrameNumber() const;
 
-	/** Encodes a blit of srcTexture to the view and a present into the current frame */
-	void EncodePresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Records a present of srcTexture to the view, executed when the frame ends */
+	void SchedulePresent( id<MTLTexture> srcTexture, NSView* view );
+	void RemoveScheduledPresent( NSView* view );
 	/** Commits the current frame and advances to the next one */
 	void EndFrame();
 

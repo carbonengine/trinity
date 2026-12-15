@@ -179,9 +179,11 @@ public:
 	void SetCommandQueue( id<MTLCommandQueue> commandQueue );
 
 	void CommitCommandBuffer( MetalCBCommitFlags flags );
-	/** Encodes a blit of srcTexture to the view's next drawable and a present of that drawable into the frame's command buffer */
-	bool EncodePresent( id<MTLTexture> srcTexture, NSView* view );
-	/** Waits for a frame in flight to become available and commits the frame's command buffer */
+	/** Records a present of srcTexture to the view, encoded when the frame is committed. A later call for the same view replaces it. */
+	void SchedulePresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Drops a recorded present of the view, e.g. when its swap chain is destroyed */
+	void RemoveScheduledPresent( NSView* view );
+	/** Waits for a frame in flight to become available, encodes the recorded presents and commits the frame's command buffer */
 	void CommitFrame( uint64_t* renderedFrameNumber );
 	/** Sets the number of frames the CPU can record ahead of the GPU. Only call while no frames are in flight. */
 	void SetMaxFramesInFlight( uint32_t maxFramesInFlight );
@@ -570,6 +572,16 @@ private:
 	std::vector<CachedVertexLayout> m_cachedVertexLayouts;
 
 	dispatch_semaphore_t m_frameSemaphore;
+
+	/** Encodes a blit of srcTexture to the view's next drawable and a present of that drawable into the frame's command buffer */
+	bool EncodePresent( id<MTLTexture> srcTexture, NSView* view );
+
+	struct PendingPresent
+	{
+		id<MTLTexture> texture;
+		NSView* view;
+	};
+	std::vector<PendingPresent> m_pendingPresents;
 };
 
 } // namespace TrinityALImpl
