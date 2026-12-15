@@ -5,7 +5,6 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "Tr2PrimaryRenderContextDx11.h"
-#include "ITr2RenderContextEvents.h"
 #include "Tr2AdapterStructures.h"
 #include "Tr2VideoAdapterInfoALDx11.h"
 #include "Tr2BufferALDx11.h"
@@ -44,13 +43,11 @@ Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_softwareAdapter( false ),
 	m_recodingFrame( 1 ),
 	m_renderedFrame( 0 ),
-	m_vsyncInterval( 0 ),
 	m_adapterVendorId( 0 ),
 	m_deviceStatisticsQueryEmpty( false ),
 	m_upscalingTechnique( nullptr )
 {
 	m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
-	m_defaultBackBuffer.m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 }
 
 Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
@@ -72,28 +69,16 @@ void Tr2PrimaryRenderContextAL::Destroy()
 
 	m_samplerStateFactory.Clear();
 
-	// People say we need to switch to windowed mode before destroying a device
-	if( m_swapChain )
-	{
-		m_swapChain->SetFullscreenState( FALSE, nullptr );
-	}
-
 	m_memory.Reset();
 
 	m_frameFences.clear();
 	m_pendingPresents.clear();
-
-	m_defaultBackBuffer.m_texture->Destroy();
 
 	m_usingEXDevice = false;
 	m_softwareAdapter = false;
 	m_deviceStatistics = nullptr;
 
 	m_d3dDevice11 = nullptr;
-	m_swapChain = nullptr;
-	m_dxgiFactory = nullptr;
-	m_dxgiOutput = nullptr;
-	//m_context			= nullptr;
 	m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 	m_annotation = nullptr;
 
@@ -105,68 +90,9 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_renderedFrame = 0;
 }
 
-namespace
-{
-DXGI_FORMAT SafeConvertD3DBackBufferFormat( PixelFormat bbFormat )
-{
-	DXGI_FORMAT out = static_cast<DXGI_FORMAT>( bbFormat );
-	if( out == DXGI_FORMAT_B8G8R8X8_UNORM )
-	{
-		return DXGI_FORMAT_B8G8R8A8_UNORM;
-	}
-	if( out == PIXEL_FORMAT_UNKNOWN )
-	{
-		return DXGI_FORMAT_B8G8R8A8_UNORM;
-	}
-	return out;
-}
-}
-
 ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc )
 {
-	Tr2PresentParametersAL pp = {};
-	pp.software = desc.software;
-	pp.windowed = true;
-	pp.presentInterval = PRESENT_INTERVAL_IMMEDIATE;
-	return CreateDevice( adapter, 0, pp );
-}
-
-ALResult Tr2PrimaryRenderContextAL::EndFrame()
-{
-	return Present();
-}
-
-ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
-												  Tr2WindowHandle hFocusWindow,
-												  const Tr2PresentParametersAL& pp )
-{
-
-	const bool isWindowless = !pp.outputWindow && !hFocusWindow;
-
-	DXGI_SWAP_CHAIN_DESC sd;
-	memset( &sd, 0, sizeof( sd ) );
-
-	sd.BufferCount = 1;
-	sd.OutputWindow = Tr2WindowHandle( pp.outputWindow );
-	if( !sd.OutputWindow )
-	{
-		sd.OutputWindow = hFocusWindow;
-	}
-	sd.Windowed = true;
-	sd.SwapEffect = DXGI_SWAP_EFFECT( pp.swapEffect );
-	sd.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH;
-
-	sd.SampleDesc.Count = std::max( pp.msaaType, 1u );
-	sd.SampleDesc.Quality = pp.msaaQuality;
-
-	sd.BufferDesc.Width = pp.mode.width;
-	sd.BufferDesc.Height = pp.mode.height;
-	sd.BufferDesc.Format = SafeConvertD3DBackBufferFormat( pp.mode.format );
-	sd.BufferDesc.RefreshRate.Numerator = sd.BufferDesc.RefreshRate.Denominator = 0;
-	sd.BufferDesc.Scaling = DXGI_MODE_SCALING( pp.mode.scaling );
-	sd.BufferDesc.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER( pp.mode.scanlineOrdering );
-
-	sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+	Destroy();
 
 	uint32_t dwFlags = 0;
 
@@ -179,12 +105,13 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	D3D_FEATURE_LEVEL levelSupported;
 	CComPtr<IDXGIAdapter1> adapterPtr;
 
-	m_softwareAdapter = pp.software;
+	m_softwareAdapter = desc.software;
 
-	if( !isWindowless || !pp.software )
+	if( !desc.software )
 	{
 
-		if( FAILED( Tr2VideoAdapterInfo::GetVideoAdapterDX11( adapter, &adapterPtr, &m_dxgiOutput ) ) )
+		CComPtr<IDXGIOutput> output;
+		if( FAILED( Tr2VideoAdapterInfo::GetVideoAdapterDX11( adapter, &adapterPtr, &output ) ) )
 		{
 			m_softwareAdapter = false;
 			return E_FAIL;
@@ -209,7 +136,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	m_annotation = nullptr;
 
 	D3D_DRIVER_TYPE driverType = D3D_DRIVER_TYPE_UNKNOWN;
-	if( pp.software )
+	if( desc.software )
 	{
 		CCP_AL_LOG( "D3D Creating WARP Device" );
 		// can't NULL the adapter
@@ -218,14 +145,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 
 	CCP_AL_LOG( "DX11: driverType: %i", driverType );
 
-	HRESULT HR = 0;
-
-	if( isWindowless )
-	{
-		CCP_AL_LOG( "DX11: Creating device without a swap chain" );
-
-		HR = D3D11CreateDevice(
-			pp.software ? NULL : adapterPtr,
+	auto createDevice = [&]() {
+		return D3D11CreateDevice(
+			desc.software ? NULL : adapterPtr,
 			driverType,
 			0,
 			dwFlags,
@@ -235,24 +157,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 			&m_d3dDevice11,
 			&levelSupported,
 			&m_context );
-	}
-	else
-	{
-		HR = D3D11CreateDeviceAndSwapChain(
-			pp.software ? NULL : adapterPtr,
-			driverType,
-			0,
-			dwFlags,
-			&levelWanted,
-			1,
-			D3D11_SDK_VERSION,
-			&sd,
-			&m_swapChain,
-			&m_d3dDevice11,
-			&levelSupported,
-			&m_context );
-	}
+	};
 
+	HRESULT HR = createDevice();
 
 	if( SUCCEEDED( HR ) )
 	{
@@ -264,7 +171,6 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	}
 	else
 	{
-		m_swapChain = nullptr;
 		m_d3dDevice11 = nullptr;
 		m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 
@@ -273,36 +179,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 			// Try once again without DEVICE_DEBUG flag for people without DirectX SDK
 			dwFlags &= ~D3D11_CREATE_DEVICE_DEBUG;
 
-			if( isWindowless )
-			{
-				HR = D3D11CreateDevice(
-					pp.software ? NULL : adapterPtr,
-					driverType,
-					0,
-					dwFlags,
-					&levelWanted,
-					1,
-					D3D11_SDK_VERSION,
-					&m_d3dDevice11,
-					&levelSupported,
-					&m_context );
-			}
-			else
-			{
-				HR = D3D11CreateDeviceAndSwapChain(
-					pp.software ? NULL : adapterPtr,
-					driverType,
-					0,
-					dwFlags,
-					&levelWanted,
-					1,
-					D3D11_SDK_VERSION,
-					&sd,
-					&m_swapChain,
-					&m_d3dDevice11,
-					&levelSupported,
-					&m_context );
-			}
+			HR = createDevice();
 
 			if( SUCCEEDED( HR ) )
 			{
@@ -323,39 +200,13 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 		}
 	}
 
-	if( !m_d3dDevice11 || !m_context || ( !isWindowless && !m_swapChain ) )
+	if( !m_d3dDevice11 || !m_context )
 	{
-		CCP_AL_LOGERR( "Failed to D3D11CreateDeviceAndSwapChain" );
-		m_swapChain = nullptr;
+		CCP_AL_LOGERR( "Failed to D3D11CreateDevice" );
 		m_d3dDevice11 = nullptr;
-		m_dxgiOutput = nullptr;
 		m_softwareAdapter = false;
 		m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 		return E_FAIL;
-	}
-
-	// Disable Windows support for alt-enter fullscreen
-	if( adapterPtr && !isWindowless )
-	{
-		adapterPtr->GetParent( __uuidof( IDXGIFactory ), (void**)&m_dxgiFactory );
-
-		if( m_dxgiFactory )
-		{
-			m_dxgiFactory->MakeWindowAssociation( Tr2WindowHandle( pp.outputWindow ), DXGI_MWA_NO_WINDOW_CHANGES );
-		}
-	}
-
-	if( !isWindowless && !pp.windowed )
-	{
-		CR( m_swapChain->ResizeTarget( &sd.BufferDesc ) );
-
-		CR( m_swapChain->ResizeBuffers( sd.BufferCount,
-										sd.BufferDesc.Width,
-										sd.BufferDesc.Height,
-										sd.BufferDesc.Format,
-										DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH ) );
-
-		CR( m_swapChain->SetFullscreenState( TRUE, m_dxgiOutput ) );
 	}
 
 	float zeroData[4] = { 0.f, 0.f, 0.f, 0.f };
@@ -372,11 +223,6 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 								   &m_zeroVertexBuffer.m_buffer->m_buffer,
 								   &zero,
 								   &zero );
-
-	if( !isWindowless )
-	{
-		CR_RETURN_HR( CreateBackBuffers( pp ) );
-	}
 
 	if( dwFlags & D3D11_CREATE_DEVICE_DEBUG )
 	{
@@ -397,140 +243,20 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 		}
 	}
 
-	m_vsyncInterval = pp.presentInterval;
-
-	Tr2RenderContextAL::m_secondarySwapChain = m_swapChain;
 	Tr2RenderContextAL::m_secondaryDevice11 = m_d3dDevice11;
 	Tr2RenderContextAL::m_context = m_context;
 	if( g_requestDebugMarkers )
 	{
 		m_annotation = CComQIPtr<ID3DUserDefinedAnnotation>( m_context );
 	}
-	Tr2RenderContextAL::m_secondaryDefaultBackBuffer = m_defaultBackBuffer;
 	Tr2RenderContextAL::m_boundDepthStencil = Tr2TextureAL();
 
 	m_frameTimer.Create( *this );
 
-	if( m_events )
-	{
-		m_events->OnContextCreated( *this );
-	}
-
 	return S_OK;
 }
 
-ALResult Tr2PrimaryRenderContextAL::SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& presentationParameters )
-{
-	if( !m_swapChain )
-	{
-		return E_FAIL;
-	}
-
-	CComPtr<IDXGIOutput> dxgiOutput;
-	CComPtr<IDXGIAdapter1> adapterPtr;
-	if( FAILED( Tr2VideoAdapterInfo::GetVideoAdapterDX11( adapter, &adapterPtr, &dxgiOutput ) ) )
-	{
-		return E_FAIL;
-	}
-
-	if( !presentationParameters.windowed && dxgiOutput != m_dxgiOutput )
-	{
-		// If we are switching between two monitors in fullscreen mode it seems we first should
-		// go windowed and then fullscreen on another monitor, otherwise DXGI behaves funny.
-		CR( m_swapChain->SetFullscreenState( FALSE, nullptr ) );
-	}
-	else if( presentationParameters.windowed )
-	{
-		CR( m_swapChain->SetFullscreenState( FALSE, nullptr ) );
-	}
-
-	m_dxgiOutput = dxgiOutput;
-
-	DXGI_FORMAT fmt = SafeConvertD3DBackBufferFormat( presentationParameters.mode.format );
-
-	DXGI_MODE_DESC modeDesc;
-	modeDesc.Width = presentationParameters.mode.width;
-	modeDesc.Height = presentationParameters.mode.height;
-	modeDesc.RefreshRate.Numerator = modeDesc.RefreshRate.Denominator = 0;
-	modeDesc.Format = fmt;
-	modeDesc.ScanlineOrdering = DXGI_MODE_SCANLINE_ORDER( presentationParameters.mode.scanlineOrdering );
-	modeDesc.Scaling = DXGI_MODE_SCALING( presentationParameters.mode.scaling );
-
-	m_defaultBackBuffer.m_texture->Destroy();
-
-	CR( m_swapChain->ResizeBuffers( presentationParameters.backBufferCount,
-									presentationParameters.mode.width,
-									presentationParameters.mode.height,
-									fmt,
-									DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH ) );
-
-	if( !presentationParameters.windowed )
-	{
-		CR( m_swapChain->ResizeTarget( &modeDesc ) );
-		CR( m_swapChain->SetFullscreenState( TRUE, dxgiOutput ) );
-	}
-	else
-	{
-		CR( m_swapChain->SetFullscreenState( FALSE, nullptr ) );
-	}
-
-	m_vsyncInterval = presentationParameters.presentInterval;
-
-	m_frameTimer.Create( *this );
-
-	return CreateBackBuffers( presentationParameters );
-}
-
-PixelFormat Tr2PrimaryRenderContextAL::GetBackBufferFormat() const
-{
-	return m_defaultBackBuffer.GetDesc().GetFormat();
-}
-
-ALResult Tr2PrimaryRenderContextAL::CreateBackBuffers( const Tr2PresentParametersAL& presentationParameters )
-{
-	m_defaultBackBuffer.m_texture->Destroy();
-
-	CComPtr<ID3D11Texture2D> pBackBuffer;
-	HRESULT HR = m_swapChain ? m_swapChain->GetBuffer( 0, __uuidof( ID3D11Texture2D ), (LPVOID*)&pBackBuffer ) : E_FAIL;
-	if( FAILED( HR ) )
-	{
-		CCP_AL_LOGERR( "Failed to GetBuffer, %d", HR );
-		return HR;
-	}
-
-	HR = m_defaultBackBuffer.m_texture->Attach( pBackBuffer, *this );
-	if( FAILED( HR ) )
-	{
-		CCP_AL_LOGERR( "Failed to attach to device back buffer, %d", HR );
-		return HR;
-	}
-	if( m_defaultBackBuffer.IsValid() )
-	{
-		m_memory.Set( Tr2MemoryCounterAL::TEXTURE, m_defaultBackBuffer.GetDesc(), m_defaultBackBuffer.GetMsaaDesc() );
-	}
-
-	D3D11_VIEWPORT viewport;
-	ZeroMemory( &viewport, sizeof( D3D11_VIEWPORT ) );
-
-	viewport.TopLeftX = 0;
-	viewport.TopLeftY = 0;
-	viewport.Width = (float)presentationParameters.mode.width;
-	viewport.Height = (float)presentationParameters.mode.height;
-	viewport.MinDepth = 0;
-	viewport.MaxDepth = 1.0f;
-
-	m_context->RSSetViewports( 1, &viewport );
-
-	Tr2RenderContextAL::m_boundDepthStencil = Tr2TextureAL();
-
-	SetRenderTarget( m_defaultBackBuffer );
-
-	m_dirtyFlag.mask = 0xffffffff;
-
-	return S_OK;
-}
-
-ALResult Tr2PrimaryRenderContextAL::Present()
+ALResult Tr2PrimaryRenderContextAL::EndFrame()
 {
 	m_frameTimer.End( *this );
 	auto frameTime = m_frameTimer.GetTime( *this );
@@ -608,11 +334,7 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 		}
 	}
 
-	if( m_swapChain )
-	{
-		m_swapChain->Present( m_vsyncInterval, 0 );
-	}
-	else if( m_pendingPresents.empty() )
+	if( m_pendingPresents.empty() )
 	{
 		m_context->Flush();
 	}
@@ -670,7 +392,7 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 	}
 
 	m_frameTimer.Begin( *this );
-	SetRenderTarget( m_defaultBackBuffer );
+	SetRenderTarget( Tr2TextureAL() );
 
 	return S_OK;
 }

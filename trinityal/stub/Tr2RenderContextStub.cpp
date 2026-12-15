@@ -5,7 +5,6 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2RenderContextStub.h"
-#include "ITr2RenderContextEvents.h"
 #include "ALLog.h"
 #include "Tr2AdapterStructures.h"
 
@@ -33,7 +32,6 @@ Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
 	m_isValid( false ),
-	m_events( nullptr ),
 	m_frameNumber( 0 )
 {
 	::GetPrimaryRenderContextPointer() = this;
@@ -101,12 +99,21 @@ ALResult Tr2RenderContextAL::CopySubBuffer( Tr2BufferAL&, uint32_t, Tr2BufferAL&
 }
 
 ALResult Tr2RenderContextAL::Clear(
-	uint32_t,
+	uint32_t clearFlags,
 	uint32_t,
 	float,
 	uint32_t,
-	uint32_t )
+	uint32_t slot )
 {
+	if( slot >= MAX_RENDER_TARGET )
+	{
+		return E_INVALIDARG;
+	}
+	if( ( clearFlags & Tr2RenderContextEnum::CLEARFLAGS_TARGET ) && !m_boundRenderTarget[slot].IsValid() )
+	{
+		// There is no default back buffer: a render target has to be bound
+		return E_INVALIDCALL;
+	}
 	return S_OK;
 }
 
@@ -227,48 +234,12 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::CreateDevice(
-	uint32_t Adapter,
-	Tr2WindowHandle,
-	const Tr2PresentParametersAL& presentationParameters )
-{
-	m_isValid = true;
-	SetPresentParameters( Adapter, presentationParameters );
-	if( m_events )
-	{
-		m_events->OnContextCreated( *this );
-	}
-
-	return S_OK;
-}
-
 ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& )
 {
 	m_isValid = true;
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::EndFrame()
-{
-	return Present();
-}
-
-PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const
-{
-	return m_defaultBackBuffer.GetFormat();
-}
-
-ALResult Tr2RenderContextAL::SetPresentParameters( unsigned, const Tr2PresentParametersAL& presentationParameters )
-{
-	CR_RETURN_HR( m_defaultBackBuffer.Create(
-		Tr2BitmapDimensions( presentationParameters.mode.width, presentationParameters.mode.height, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ),
-		Tr2GpuUsage::RENDER_TARGET,
-		*this ) );
-
-	SetRenderTarget( m_defaultBackBuffer );
-
-	return S_OK;
-}
 
 const Tr2CapsAL& Tr2RenderContextAL::GetCaps() const
 {
@@ -285,7 +256,7 @@ ALResult Tr2RenderContextAL::EndScene()
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::Present()
+ALResult Tr2RenderContextAL::EndFrame()
 {
 	++m_frameNumber;
 	return S_OK;
@@ -443,8 +414,6 @@ void Tr2RenderContextAL::ReleaseDeviceResources()
 		m_boundRenderTarget[i] = Tr2TextureAL();
 	}
 
-
-	m_defaultBackBuffer = Tr2TextureAL();
 }
 
 // --------------------------------------------------------------------------------------

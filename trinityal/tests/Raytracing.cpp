@@ -581,7 +581,7 @@ TEST_F( Raytracing, TraceRays )
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
 		MakeTestScreenShot();
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -721,7 +721,7 @@ TEST_F( Raytracing, CanUpdateBlas )
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
 		MakeTestScreenShot();
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -878,7 +878,7 @@ TEST_F( Raytracing, CanUseLocalConstants )
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
 		MakeTestScreenShot();
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -1079,7 +1079,7 @@ TEST_F( Raytracing, CanUpdateShaderTable )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DispatchRays( state, shaderTable, L"RayGen_12", WIDTH, HEIGHT, 1 ) );
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 	}
 
 	// Last frame was swapped: left cube yellow, right cube magenta
@@ -1241,7 +1241,7 @@ TEST_F( Raytracing, CanRebuildShaderTableWithinFrame )
 		trace( second );
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 	}
 
 	ExpectHitColumns( first, WIDTH, HEIGHT, MAGENTA_HIT, YELLOW_HIT, *renderContext );
@@ -1418,7 +1418,7 @@ TEST_F( Raytracing, CanUsePerObjectData )
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
 		MakeTestScreenShot();
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 

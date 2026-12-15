@@ -14,7 +14,6 @@
 #include "upscaling/Tr2UpscalingAL.h"
 
 
-struct Tr2PresentParametersAL;
 struct Tr2DeviceDescAL;
 
 
@@ -29,22 +28,13 @@ public:
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
 	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
-	ALResult CreateDevice(
-		uint32_t Adapter,
-		Tr2WindowHandle hFocusWindow,
-		const Tr2PresentParametersAL& pPresentationParameters );
-
-	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pPresentationParameters );
 
 	const Tr2CapsAL& GetCaps() const;
 
-	ALResult Present();
 	/** Executes the presents recorded by swap chains and advances to the next frame */
 	ALResult EndFrame();
 
 	bool IsValid();
-
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 
 	bool SupportsBindlessTextures() const;
 
@@ -69,20 +59,11 @@ public:
 
 	CComPtr<ID3D11Device> m_d3dDevice11;
 
-	CComPtr<IDXGISwapChain> m_swapChain;
-	CComPtr<IDXGIFactory> m_dxgiFactory;
-	CComPtr<IDXGIOutput> m_dxgiOutput;
 	bool m_softwareAdapter;
 
-	Tr2TextureAL m_defaultBackBuffer;
-
 private:
-	ALResult CreateBackBuffers( const Tr2PresentParametersAL& presentationParameters );
-
 	uint64_t m_recodingFrame;
 	uint64_t m_renderedFrame;
-
-	uint32_t m_vsyncInterval;
 
 	// Device statistics
 	//CComPtr<ID3D11Query> m_deviceStatistics;

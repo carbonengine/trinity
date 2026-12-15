@@ -22,20 +22,19 @@ void WithValidRenderContext::SetUpTestCase()
 	renderContext = new Tr2PrimaryRenderContextAL();
 	Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( renderContext );
 
-	CR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, presentParameters.mode ) );
-	presentParameters.mode.width = 640;
-	presentParameters.mode.height = 480;
-	presentParameters.backBufferCount = 1;
-	presentParameters.msaaType = 0;
-	presentParameters.msaaQuality = 0;
-	presentParameters.swapEffect = Tr2RenderContextEnum::SWAP_EFFECT_DISCARD;
-	presentParameters.outputWindow = WithWindow::GetWindowHandle();
-	presentParameters.windowed = true;
-	presentParameters.software = false;
-	presentParameters.presentInterval = Tr2RenderContextEnum::PRESENT_INTERVAL_ONE;
+	Tr2DisplayModeInfo mode;
+	CR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
+	swapChainDesc = Tr2SwapChainDescAL();
+	swapChainDesc.width = 640;
+	swapChainDesc.height = 480;
+	swapChainDesc.format = mode.format;
 
-
-	CR( renderContext->CreateDevice( 0, WithWindow::GetWindowHandle(), presentParameters ) );
+	CR( renderContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	if( renderContext->IsValid() )
+	{
+		CR( swapChain.Create( WithWindow::GetWindowHandle(), *renderContext, swapChainDesc ) );
+		CR( BindBackBuffer() );
+	}
 
 #if defined( __ANDROID__ )
 	__android_log_print( ANDROID_LOG_INFO, "TrinityALTest", "OpenGL extensions: %s", glGetString( GL_EXTENSIONS ) );
@@ -47,6 +46,7 @@ void WithValidRenderContext::SetUpTestCase()
 
 void WithValidRenderContext::TearDownTestCase()
 {
+	swapChain = Tr2SwapChainAL();
 	delete renderContext;
 	Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( nullptr );
 	renderContext = nullptr;
@@ -230,7 +230,7 @@ void SaveReadableRenderTarget( Tr2TextureAL& rt, const char* outFilePath, Tr2Ren
 
 Tr2TextureAL GetReadableBackBuffer( Tr2PrimaryRenderContextAL& renderContext )
 {
-	auto& rt = renderContext.GetDefaultBackBuffer();
+	auto rt = WithValidRenderContext::GetBackBuffer();
 	if( rt.GetMsaaDesc().samples > 1 )
 	{
 		Tr2TextureAL readable;
@@ -332,5 +332,28 @@ void WithValidRenderContext::MakeTestScreenShot()
 	}
 }
 
-Tr2PresentParametersAL WithValidRenderContext::presentParameters;
+ALResult WithValidRenderContext::BindBackBuffer()
+{
+	auto backBuffer = swapChain.GetBackBuffer();
+	FORWARD_HR( renderContext->SetRenderTarget( backBuffer ) );
+	return renderContext->SetViewport( Tr2Viewport( backBuffer.GetWidth(), backBuffer.GetHeight() ) );
+}
+
+ALResult WithValidRenderContext::PresentFrame()
+{
+	if( swapChain.IsValid() )
+	{
+		FORWARD_HR( swapChain.Present( *renderContext, Tr2RenderContextEnum::PRESENT_INTERVAL_ONE ) );
+	}
+	FORWARD_HR( renderContext->EndFrame() );
+	return swapChain.IsValid() ? BindBackBuffer() : ALResult( S_OK );
+}
+
+Tr2TextureAL WithValidRenderContext::GetBackBuffer()
+{
+	return swapChain.GetBackBuffer();
+}
+
+Tr2SwapChainDescAL WithValidRenderContext::swapChainDesc;
+Tr2SwapChainAL WithValidRenderContext::swapChain;
 Tr2PrimaryRenderContextAL* WithValidRenderContext::renderContext = nullptr;

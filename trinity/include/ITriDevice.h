@@ -5,7 +5,7 @@
 
 // forwards
 BLUE_DECLARE_INTERFACE( ITriDevice );
-struct Tr2PresentParametersAL;
+struct TriPresentParameters;
 
 // --------------------------------------------------------------------------------------
 // Description:
@@ -45,10 +45,10 @@ BLUE_INTERFACE( ITriDevice ) :
 
 	virtual bool SetPresentation(
 		int adapter,
-		const Tr2PresentParametersAL* d3dpp ) = 0;
+		const TriPresentParameters* d3dpp ) = 0;
 
 	virtual bool ChangeDevice(
-		uint32_t adapter, Tr2WindowHandle hWnd, const Tr2PresentParametersAL* pp ) = 0;
+		uint32_t adapter, Tr2WindowHandle hWnd, const TriPresentParameters* pp ) = 0;
 };
 
 #endif

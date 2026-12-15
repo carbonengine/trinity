@@ -38,7 +38,7 @@
 #endif
 
 
-struct Tr2PresentParametersAL;
+struct Tr2DeviceDescAL;
 namespace TrinityALImpl
 {
 class GenerateMipsResources;
@@ -53,20 +53,14 @@ public:
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
 	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
-	ALResult CreateDevice( uint32_t adapter, Tr2WindowHandle focusWindow, const Tr2PresentParametersAL& presentationParameters );
 
 	void Destroy();
 	bool IsValid() const;
 
-	ALResult SetPresentParameters( uint32_t adapter, const Tr2PresentParametersAL& presentationParameters );
-
 	const Tr2CapsAL& GetCaps() const;
 
-	ALResult Present();
 	/** Executes the presents recorded by swap chains and advances to the next frame */
 	ALResult EndFrame();
-
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 
 	bool SupportsBindlessTextures() const;
 
@@ -74,19 +68,10 @@ public:
 	uint64_t GetRenderedFrameNumber() const;
 
 public:
-	Tr2TextureAL m_defaultBackBuffer;
-
-	ITr2RenderContextEvents* m_events;
-
 	TrinityALImpl::GenerateMipsResources* m_genMipsResources;
 
 public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
-
-	Tr2TextureAL& GetDefaultBackBuffer()
-	{
-		return m_defaultBackBuffer;
-	}
 
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker, std::string& offendingShader ) const;
 
@@ -200,7 +185,6 @@ private:
 
 	Tr2CapsAL m_caps;
 	D3D12_FEATURE_DATA_D3D12_OPTIONS m_options = {};
-	CComPtr<IDXGIOutput> m_output;
 
 	uint32_t m_frameIndex;
 	uint32_t m_maxFramesInFlight;
@@ -224,7 +208,6 @@ private:
 	std::vector<uint64_t> m_frameFenceValues;
 
 
-	uint32_t m_syncInterval;
 
 	CComPtr<ID3D12DescriptorHeap> m_nullRtHeap;
 	struct NullRtDesc
@@ -314,9 +297,7 @@ private:
 	std::shared_ptr<ShaderResourceViewDx12> m_nullSrv[16];
 	std::shared_ptr<UnorderedAccessViewDx12> m_nullUav[16];
 
-	Tr2PresentParametersAL m_presentationParameters;
 	uint32_t m_adapter;
-	Tr2WindowHandle m_focusWindow;
 	TrinityALImpl::Tr2UpscalingTechniqueDx12* m_upscalingTechnique;
 
 	class MemoryWatchdog;
@@ -326,7 +307,6 @@ public:
 	CComPtr<ID3D12Device> m_device;
 	CComPtr<ID3D12Device1> m_device1;
 	CComPtr<ID3D12Device5> m_device5;
-	CComPtr<IDXGISwapChain4> m_swapchain;
 	CComPtr<ID3D12CommandQueue> m_commandQueue;
 
 	D3D_ROOT_SIGNATURE_VERSION m_rootSignatureVersion;

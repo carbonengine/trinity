@@ -23,8 +23,6 @@ class Tr2TextureAL;
 class Tr2BufferAL;
 class Tr2RtShaderTableAL;
 class Tr2RtPipelineStateAL;
-struct ITr2RenderContextEvents;
-struct Tr2PresentParametersAL;
 struct Tr2DeviceDescAL;
 
 
@@ -61,11 +59,6 @@ public:
 	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
 	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
 
-	ALResult CreateDevice(
-		uint32_t Adapter,
-		Tr2WindowHandle hFocusWindow,
-		const Tr2PresentParametersAL& presentationParameters );
-	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& presentationParameters );
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
 	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 	/** Executes the presents recorded by swap chains and advances to the next frame */
@@ -75,7 +68,6 @@ public:
 
 	ALResult BeginScene();
 	ALResult EndScene();
-	ALResult Present();
 
 	bool IsValid();
 
@@ -241,7 +233,6 @@ public:
 
 	long GetTotalVideoMemory();
 
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 
 	static const uint32_t SHADER_TYPE_MASK =
 		( 1 << Tr2RenderContextEnum::VERTEX_SHADER ) |
@@ -259,11 +250,6 @@ public:
 
 	Tr2CapsAL m_caps;
 
-	ITr2RenderContextEvents* m_events;
-	Tr2TextureAL& GetDefaultBackBuffer()
-	{
-		return m_defaultBackBuffer;
-	}
 
 	void AddGpuMarker( const char* marker );
 	void PushGpuMarker( const char* marker );
@@ -295,7 +281,6 @@ private:
 	};
 	Tr2TextureAL m_boundRenderTarget[MAX_RENDER_TARGET];
 	bool m_isValid;
-	Tr2TextureAL m_defaultBackBuffer;
 	Tr2Viewport m_viewport;
 	TrackableStdStack<Tr2TextureAL> m_stackRT[MAX_RENDER_TARGET];
 	uint64_t m_frameNumber;

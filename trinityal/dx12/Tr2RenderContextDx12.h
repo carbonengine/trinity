@@ -23,7 +23,6 @@
 #include "../Tr2HalHelperStructures.h"
 
 class Tr2ConstantBufferAL;
-struct ITr2RenderContextEvents;
 
 class Tr2ShaderAL;
 class Tr2RtShaderTableAL;
@@ -287,8 +286,6 @@ protected:
 public:
 	std::vector<std::shared_ptr<DescriptorStateCache>> m_descriptorCache;
 
-	// If you need this, you're probably doing something wrong :P
-	//Tr2TextureAL&			GetDefaultBackBuffer()
 	CComPtr<ID3D12GraphicsCommandList> m_commandList;
 	CComPtr<ID3D12GraphicsCommandList2> m_commandList2;
 	// extends the interface to support ray tracing and render passes

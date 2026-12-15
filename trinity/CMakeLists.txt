@@ -46,6 +46,7 @@ set(PUBLIC_HEADER_FILES
     include/ITr2ValueBinding.h
     include/ITriColor.h
     include/ITriDevice.h
+    include/TriPresentParameters.h
     include/ITriDuration.h
     include/ITriEffectParameter.h
     include/ITriMatrix.h
@@ -881,6 +882,7 @@ set(_SOURCES
     include/ITr2ValueBinding.h
     include/ITriColor.h
     include/ITriDevice.h
+    include/TriPresentParameters.h
     include/ITriDuration.h
     include/ITriEffectParameter.h
     include/ITriMatrix.h

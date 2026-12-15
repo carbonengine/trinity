@@ -5,7 +5,6 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2RenderContextMetal.h"
-#include "ITr2RenderContextEvents.h"
 #include "ALLog.h"
 #include "Tr2AdapterStructures.h"
 #include "Tr2BufferALMetal.h"
@@ -67,7 +66,6 @@ MTLClearColor MakeClearColor( uint32_t color )
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
 	m_isValid( false ),
-	m_events( nullptr ),
 	m_metalContext( nil ),
 	m_workQueue( nil ),
 	m_depthWriteEnabled( true ),
@@ -99,8 +97,6 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 	std::fill( std::begin( m_stackRT ), std::end( m_stackRT ), TrackableStdStack<BoundRT>{} );
 	m_stackDS = TrackableStdStack<Tr2TextureAL>();
 	m_boundDepthStencil = {};
-	m_defaultBackBuffer = {};
-	m_swapChain = Tr2SwapChainAL();
 
 	if( m_isPrimary )
 	{
@@ -117,11 +113,7 @@ void Tr2RenderContextAL::SetAsPrimary()
 	m_depthCompareFunction = MTLCompareFunctionAlways;
 
 	m_metalIndexBuffer = nil;
-	m_caMetalLayer = nil;
-	m_defaultBackBuffer.m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 	m_boundDepthStencil.m_texture = nullptr;
-
-	m_swapChain.m_swapChain = std::make_shared<TrinityALImpl::Tr2SwapChainAL>();
 }
 
 void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
@@ -781,23 +773,6 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::CreateDevice( uint32_t Adapter,
-										   Tr2WindowHandle hFocusWindow,
-										   const Tr2PresentParametersAL& presentationParameters )
-{
-	FORWARD_HR( CreateDevice( Adapter, Tr2DeviceDescAL() ) );
-
-	NSView* view = (NSView*)presentationParameters.outputWindow;
-	m_caMetalLayer = (CAMetalLayer*)view.layer;
-	SetPresentParameters( Adapter, presentationParameters );
-
-	if( m_events )
-	{
-		m_events->OnContextCreated( *this );
-	}
-	return S_OK;
-}
-
 ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& desc )
 {
 	m_isValid = true;
@@ -805,7 +780,7 @@ ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& desc
 	METAL_LOG( @"Creating device" );
 
 	const uint32_t defaultFramesInFlight = 2;
-	m_workQueue->SetMaxFramesInFlight( desc.maxFramesInFlight ? std::min( desc.maxFramesInFlight, 3u ) : defaultFramesInFlight );
+	m_workQueue->SetMaxFramesInFlight( desc.maxFramesInFlight ? std::min( std::max( desc.maxFramesInFlight, 1u ), 3u ) : defaultFramesInFlight );
 
 	if( @available( macOS 11.0, * ) )
 	{
@@ -822,50 +797,6 @@ ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& desc
 			CCP_LOGNOTICE( "Device does not support raytracing" );
 		}
 	}
-	return S_OK;
-}
-
-PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const
-{
-	return m_defaultBackBuffer.GetFormat();
-}
-
-ALResult Tr2RenderContextAL::SetPresentParameters( unsigned adapter,
-												   const Tr2PresentParametersAL& presentationParameters )
-{
-	TrinityALImpl::MetalContext* metalContext = GetMetalContext();
-#if 0
-	m_caMetalLayer.device               = metalContext->GetDevice();
-	m_caMetalLayer.pixelFormat          = metalContext->m_utils->GetMTLPixelFormat(PIXEL_FORMAT_B8G8R8A8_UNORM);
-	// This will assert if the value is not 2 or 3
-	m_caMetalLayer.maximumDrawableCount = presentationParameters.backBufferCount;
-	m_caMetalLayer.drawableSize         = CGSizeMake(presentationParameters.mode.width, presentationParameters.mode.height);
-	m_caMetalLayer.framebufferOnly      = false;
-	m_caMetalLayer.wantsExtendedDynamicRangeContent = false;
-	id<CAMetalDrawable> drawable = m_caMetalLayer.nextDrawable;
-	id<MTLTexture> drawableTexture = drawable.texture;
-#endif
-
-	m_presentParameters = presentationParameters;
-	if( m_presentParameters.mode.format == PIXEL_FORMAT_UNKNOWN )
-	{
-		m_presentParameters.mode.format = PIXEL_FORMAT_B8G8R8A8_UNORM;
-	}
-	Tr2SwapChainDescAL swapChainDesc;
-	swapChainDesc.width = m_presentParameters.mode.width;
-	swapChainDesc.height = m_presentParameters.mode.height;
-	swapChainDesc.format = m_presentParameters.mode.format;
-	m_swapChain.m_swapChain->Create( presentationParameters.outputWindow, *this, swapChainDesc );
-
-	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
-
-	// Set a default viewport based around this
-	m_workQueue->SetViewport( 0.0, 0.0, m_defaultBackBuffer.GetWidth(), m_defaultBackBuffer.GetHeight(), 0.0, 1.0 );
-
-	ResetRenderTargets();
-	SetRenderTarget( m_defaultBackBuffer );
-	Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0, 0 );
-
 	return S_OK;
 }
 
@@ -894,17 +825,7 @@ ALResult Tr2RenderContextAL::EndScene()
 
 ALResult Tr2RenderContextAL::EndFrame()
 {
-	return Present();
-}
-
-ALResult Tr2RenderContextAL::Present()
-{
-	if( m_swapChain.IsValid() )
-	{
-		m_swapChain.Present( *this, m_presentParameters.presentInterval );
-	}
 	m_metalContext->EndFrame();
-	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
 
 	ResetRenderTargets();
 
@@ -1322,11 +1243,8 @@ void Tr2RenderContextAL::ResetRenderTargets()
 {
 	Tr2TextureAL nullTex;
 	SetDepthStencil( nullTex );
-	//ResourceBarrierDx12( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
 
-	// Setting a default render target here means we will get unoptimal depth only ed
-	SetRenderTarget( m_defaultBackBuffer );
-	for( uint32_t i = 1; i < METAL_MAX_RENDER_TARGETS; ++i )
+	for( uint32_t i = 0; i < METAL_MAX_RENDER_TARGETS; ++i )
 	{
 		SetRenderTarget( nullTex, i );
 	}
@@ -1339,8 +1257,6 @@ void Tr2RenderContextAL::ReleaseDeviceResources()
 		m_boundRenderTargets[i] = {};
 	}
 	m_boundDepthStencil = Tr2TextureAL();
-
-	m_defaultBackBuffer = Tr2TextureAL();
 }
 
 void Tr2RenderContextAL::AddGpuMarker( const char* )

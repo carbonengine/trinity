@@ -191,6 +191,11 @@ ALResult Tr2RenderContextAL::Clear( uint32_t clearFlags, uint32_t color, float d
 		{
 			rtClear = true;
 		}
+		else
+		{
+			// There is no default back buffer: a render target has to be bound
+			return E_INVALIDCALL;
+		}
 	}
 	if( ( clearFlags & Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER ) != 0 || ( clearFlags & Tr2RenderContextEnum::CLEARFLAGS_STENCIL ) != 0 )
 	{

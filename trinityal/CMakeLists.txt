@@ -7,7 +7,6 @@ project(TrinityAL VERSION 1.0.0)
 set(PUBLIC_HEADER_FILES
     ALResult.h
     BcDecompress.h
-    ITr2RenderContextEvents.h
     Tr2AdapterStructures.h
     Tr2DeviceResourceAL.h
     Tr2DrawUPHelper.h
@@ -49,7 +48,6 @@ set(_SOURCES
     ALResult.h
     BcDecompress.cpp
     BcDecompress.h
-    ITr2RenderContextEvents.h
     StdAfx.cpp
     StdAfx.h
     Tr2AdapterStructures.h

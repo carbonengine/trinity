@@ -121,20 +121,6 @@ Tr2RenderContextBase::Tr2RenderContextBase( Tr2RenderContext& renderContext ) :
 
 using namespace Tr2RenderContextEnum;
 
-// --------------------------------------------------------------------------------------
-// Description:
-//   Called by Tr2RenderContextAL when a primary or secondary context is created.
-//   Initializes Tr2EffectStateManager instance.
-// Arguments:
-//   renderContext - AL render context created
-// --------------------------------------------------------------------------------------
-void Tr2RenderContextBase::OnContextCreated( Tr2PrimaryRenderContextAL& renderContext )
-{
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	m_backBuffer->Attach( renderContext.GetDefaultBackBuffer(), this );
-#endif
-}
-
 #if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
 // --------------------------------------------------------------------------------------
 // Description:
@@ -176,9 +162,6 @@ Tr2RenderContext::Tr2RenderContext() :
 	m_parallelContextSemaphore( "Tr2RenderContext_m_parallelContextSemaphore", 0, 1024 )
 #endif
 {
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	m_events = this;
-#endif
 }
 
 void Tr2RenderContext::PrepareParallelContext( uint32_t index, Tr2RenderContext& context )
@@ -289,14 +272,6 @@ Tr2PrimaryRenderContext::Tr2PrimaryRenderContext() :
 {
 	m_backBuffer.CreateInstance();
 	m_backBuffer->SetName( "backbuffer" );
-
-	m_events = this;
-}
-
-void Tr2PrimaryRenderContext::OnContextCreated( Tr2PrimaryRenderContextAL& renderContext )
-{
-	m_backBuffer->Attach( GetDefaultBackBuffer(), this );
-	Tr2RenderContextBase::OnContextCreated( renderContext );
 }
 
 Tr2PrimaryRenderContext::operator Tr2RenderContext&()

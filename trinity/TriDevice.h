@@ -7,6 +7,7 @@
 
 #include "include/ITriDevice.h"
 #include "TriViewport.h"
+#include "include/TriPresentParameters.h"
 
 BLUE_DECLARE( Tr2SwapChain );
 #include <upscaling/Tr2UpscalingAL.h>
@@ -80,7 +81,7 @@ public:
 	bool GetThrottling( ThrottlingReason reason ) const;
 
 	// Window handling
-	bool SetPresentation( int adapter, const Tr2PresentParametersAL* d3dpp );
+	bool SetPresentation( int adapter, const TriPresentParameters* d3dpp );
 
 	//Transform screen (viewport) coordinates into projection coordinates (clip).
 	void ScreenToProjection( int x, int y, float* fx, float* fy );
@@ -100,7 +101,7 @@ public:
 	bool ChangeDevice(
 		uint32_t adapter,
 		Tr2WindowHandle Tr2WindowHandle,
-		const Tr2PresentParametersAL* pp );
+		const TriPresentParameters* pp );
 
 	enum DeviceScreenType
 	{
@@ -227,7 +228,7 @@ private:
 
 	void DoReleaseDevice();
 
-	bool ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp );
+	bool ResetDevice( unsigned adapter, const TriPresentParameters* pp );
 
 	void HandleRenderTick( Be::Time realTime, Be::Time simTime );
 
@@ -244,7 +245,7 @@ private:
 	Vector2 GetRenderResolution( uint32_t upscalingContextId );
 	PTr2UpscalingTechniqueInfoStructureList m_supportedUpscalingTechniques;
 
-	bool SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp );
+	bool SetPresentParameters( unsigned adapter, const TriPresentParameters& pp );
 
 	/** The swap chain of the device window, NULL for a windowless device */
 	Tr2SwapChain* GetMainSwapChain() const;
@@ -265,7 +266,7 @@ private:
 	DeviceType m_deviceType;
 
 	int mAdapter;
-	Tr2PresentParametersAL mPresentParam;
+	TriPresentParameters mPresentParam;
 	Tr2SwapChainPtr m_mainSwapChain;
 
 	bool PrepareMainSwapChain();

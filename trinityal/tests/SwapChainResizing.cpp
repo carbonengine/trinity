@@ -11,10 +11,25 @@ struct SwapChainResizing : public WithValidRenderContext
 	{
 		auto window = GetWindow();
 		window->Resize( width, height );
-		presentParameters.windowed = windowed;
-		presentParameters.mode.width = window->GetClientWidth();
-		presentParameters.mode.height = window->GetClientHeight();
-		return renderContext->SetPresentParameters( 0, presentParameters );
+		if( !windowed )
+		{
+			Tr2DisplayModeInfo mode;
+			FORWARD_HR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
+			mode.width = window->GetClientWidth();
+			mode.height = window->GetClientHeight();
+			auto hr = swapChain.SetFullscreen( true, 0, mode );
+			if( HRESULT( hr ) != E_NOTIMPL )
+			{
+				FORWARD_HR( hr );
+				return BindBackBuffer();
+			}
+		}
+		else if( swapChain.IsFullscreen() )
+		{
+			FORWARD_HR( swapChain.SetFullscreen( false, 0, Tr2DisplayModeInfo() ) );
+		}
+		FORWARD_HR( swapChain.Resize( window->GetClientWidth(), window->GetClientHeight() ) );
+		return BindBackBuffer();
 	}
 };
 
@@ -105,7 +120,7 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -173,7 +188,7 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -246,7 +261,7 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 

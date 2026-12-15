@@ -29,7 +29,6 @@ class Tr2ConstantBufferAL;
 class Tr2ShaderAL;
 class Tr2RtShaderTableAL;
 class Tr2RtPipelineStateAL;
-struct ITr2RenderContextEvents;
 
 
 class Tr2BindlessResourcesAL
@@ -63,16 +62,11 @@ public:
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
 	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
-	ALResult CreateDevice( uint32_t Adapter,
-						   Tr2WindowHandle hFocusWindow,
-						   const Tr2PresentParametersAL& presentationParameters );
-	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& presentationParameters );
 
 	const Tr2CapsAL& GetCaps() const;
 
 	ALResult BeginScene();
 	ALResult EndScene();
-	ALResult Present();
 	/** Executes the presents recorded by swap chains and advances to the next frame */
 	ALResult EndFrame();
 
@@ -203,8 +197,6 @@ public:
 
 	long GetTotalVideoMemory();
 
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
-
 	static const uint32_t SHADER_TYPE_MASK = ( 1 << Tr2RenderContextEnum::VERTEX_SHADER ) |
 		( 1 << Tr2RenderContextEnum::PIXEL_SHADER ) | ( 1 << Tr2RenderContextEnum::COMPUTE_SHADER );
 
@@ -220,11 +212,6 @@ public:
 
 	Tr2CapsAL m_caps;
 
-	ITr2RenderContextEvents* m_events;
-	Tr2TextureAL& GetDefaultBackBuffer()
-	{
-		return m_defaultBackBuffer;
-	}
 
 	void AddGpuMarker( const char* marker );
 	void PushGpuMarker( const char* marker );
@@ -238,10 +225,6 @@ public:
 	TrinityALImpl::MetalWorkQueue* GetMetalWorkQueue()
 	{
 		return m_workQueue;
-	}
-	Tr2PresentParametersAL* GetPresentParamaters()
-	{
-		return &m_presentParameters;
 	}
 
 	uint32_t ComputeVertexCount( uint32_t primitiveCount );
@@ -293,7 +276,6 @@ protected:
 	{
 		MAX_RENDER_TARGET = 8
 	};
-	Tr2SwapChainAL m_swapChain;
 
 	struct BoundRT
 	{
@@ -304,13 +286,11 @@ protected:
 	Tr2TextureAL m_boundDepthStencil;
 	TrackableStdStack<BoundRT> m_stackRT[MAX_RENDER_TARGET];
 	TrackableStdStack<Tr2TextureAL> m_stackDS;
-	Tr2TextureAL m_defaultBackBuffer;
 
 	Tr2Viewport m_viewport;
 	TrinityALImpl::MetalContext* m_metalContext;
 	TrinityALImpl::MetalWorkQueue* m_workQueue;
 
-	Tr2PresentParametersAL m_presentParameters;
 
 	Tr2ShaderProgramAL m_shaderProgram;
 	Tr2VertexLayoutAL m_vertexLayout;
@@ -331,7 +311,6 @@ protected:
 
 	MetalPrimitiveInfo m_metalPrimitiveInfo;
 	MTLCompareFunction m_depthCompareFunction;
-	CAMetalLayer* m_caMetalLayer;
 
 	static const uint32_t VERTEX_STREAM_COUNT = METAL_VERTEX_STREAM_BUFFER_COUNT;
 

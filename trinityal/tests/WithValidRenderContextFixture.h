@@ -24,7 +24,14 @@ public:
 	static void MakeScreenShot( const char* outFilePath );
 	void MakeTestScreenShot();
 
-	static Tr2PresentParametersAL presentParameters;
+	/** Binds the swap chain back buffer as render target 0 with a full viewport */
+	static ALResult BindBackBuffer();
+	/** Presents the swap chain, ends the frame and binds the back buffer again */
+	static ALResult PresentFrame();
+	static Tr2TextureAL GetBackBuffer();
+
+	static Tr2SwapChainDescAL swapChainDesc;
+	static Tr2SwapChainAL swapChain;
 	static Tr2PrimaryRenderContextAL* renderContext;
 
 private:

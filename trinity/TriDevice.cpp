@@ -240,7 +240,7 @@ bool TriDevice::CreateSimpleDevice(
 	DestroyRenderContext();
 
 	// Build a windowd device:
-	Tr2PresentParametersAL pp = mPresentParam;
+	TriPresentParameters pp = mPresentParam;
 
 	//Create the device, using those creation parameters present in the device.
 	pp.mode.width = width;
@@ -342,7 +342,7 @@ bool TriDevice::InitD3DDevice()
 bool TriDevice::ChangeDevice(
 	uint32_t adapter,
 	Tr2WindowHandle hWnd,
-	const Tr2PresentParametersAL* pp )
+	const TriPresentParameters* pp )
 {
 	bool resetOnly = true;
 	bool adaptersChanged = Tr2VideoAdapterInfo::AreAdaptersDifferent( adapter, mAdapter );
@@ -667,7 +667,7 @@ float TriDevice::AspectRatio()
 // ITriDevice::SetPresentation
 // Called from the App to set some attributes
 /////////////////////////////////////////////////////////////////////////////////////////
-bool TriDevice::SetPresentation( int adapter, const Tr2PresentParametersAL* d3dpp )
+bool TriDevice::SetPresentation( int adapter, const TriPresentParameters* d3dpp )
 {
 	if( d3dpp )
 	{
@@ -870,7 +870,7 @@ bool TriDevice::ResetDevice()
 }
 
 // Reset the device.  Much required.  Note, the device should be NOTRESET here.
-bool TriDevice::ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp )
+bool TriDevice::ResetDevice( unsigned adapter, const TriPresentParameters* pp )
 {
 	CCP_LOGNOTICE( "Starting Device Reset Resource Release" );
 
@@ -1023,7 +1023,7 @@ PyObject* TriDevice::PyRegisterResource( PyObject* args )
 }
 #endif
 
-bool TriDevice::SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp )
+bool TriDevice::SetPresentParameters( unsigned adapter, const TriPresentParameters& pp )
 {
 	Tr2WindowHandle window = pp.outputWindow ? Tr2WindowHandle( pp.outputWindow ) : mHwnd;
 	if( !window )
@@ -1035,6 +1035,16 @@ bool TriDevice::SetPresentParameters( unsigned adapter, const Tr2PresentParamete
 	if( !m_mainSwapChain )
 	{
 		m_mainSwapChain.CreateInstance();
+	}
+
+	if( pp.msaaType > 1 )
+	{
+		static bool s_warned = false;
+		if( !s_warned )
+		{
+			s_warned = true;
+			CCP_LOGWARN( "TriDevice: multiSampleType/multiSampleQuality are deprecated and ignored, swap chains have no MSAA" );
+		}
 	}
 
 	Tr2SwapChainDescAL desc;

@@ -79,18 +79,4 @@ struct Tr2SwapChainDescAL
 	bool enableFrameGeneration = false;
 };
 
-struct Tr2PresentParametersAL
-{
-	Tr2DisplayModeInfo mode;
-	uint32_t backBufferCount;
-	uint32_t msaaType;
-	uint32_t msaaQuality;
-	Tr2RenderContextEnum::SwapEffect swapEffect;
-	Tr2WindowHandle outputWindow;
-	bool windowed;
-	bool software;
-	Tr2RenderContextEnum::PresentInterval presentInterval;
-	bool variableRefreshRateSupported;
-};
-
 #endif // Tr2AdapterStructures_H

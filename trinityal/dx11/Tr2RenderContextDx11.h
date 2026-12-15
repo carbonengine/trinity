@@ -23,7 +23,6 @@
 
 
 class Tr2ConstantBufferAL;
-struct ITr2RenderContextEvents;
 
 class Tr2RtPipelineStateAL;
 class Tr2RtShaderTableAL;
@@ -206,7 +205,6 @@ public:
 	ALResult PopDepthStencil() throw();
 	ALResult GetRenderTargetSize( uint32_t& width, uint32_t& height, uint32_t slot = 0 ) throw();
 
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const throw();
 
 	static const uint32_t SHADER_TYPE_MASK =
 		( 1 << Tr2RenderContextEnum::VERTEX_SHADER ) |
@@ -296,14 +294,6 @@ public:
 	uint32_t ComputeVertexCount( uint32_t primitiveCount ) const throw();
 
 	CComPtr<ID3D11Device> m_secondaryDevice11;
-	CComPtr<IDXGISwapChain> m_secondarySwapChain;
-
-	Tr2TextureAL m_secondaryDefaultBackBuffer;
-
-	bool IsBackBuffer( const Tr2TextureAL& rt ) const throw();
-
-	// If you need this, you're probably doing something wrong :P
-	Tr2TextureAL& GetDefaultBackBuffer();
 
 private:
 	// We can only set renderTarget and depthStencil together, so remember what's set in case code asks
@@ -351,7 +341,6 @@ private:
 	Tr2RenderContextAL& operator=( const Tr2RenderContextAL& ) /* = delete */;
 
 public:
-	ITr2RenderContextEvents* m_events;
 };
 
 namespace TrinityALImpl
