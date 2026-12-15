@@ -107,14 +107,15 @@ TYPEDEF_BLUECLASS( Tr2RenderContext );
 //   Tr2RenderContext, Tr2PrimaryRenderContextAL
 // --------------------------------------------------------------------------------------
 BLUE_CLASS( Tr2PrimaryRenderContext ) :
-	public Tr2RenderContextBase, public Tr2PrimaryRenderContextAL
+	public Tr2RenderContextBase,
+	public Tr2PrimaryRenderContextAL
 {
 public:
 	Tr2PrimaryRenderContext();
 
 	EXPOSE_TO_BLUE();
 
-	void OnContextCreated( Tr2PrimaryRenderContextAL & renderContext );
+	void OnContextCreated( Tr2PrimaryRenderContextAL& renderContext );
 	operator Tr2RenderContext&();
 
 	Tr2RenderTargetPtr GetBackBuffer();
