@@ -287,7 +287,7 @@ Tr2Fsr3UpscalingContext::~Tr2Fsr3UpscalingContext()
 		// disable frame generation before destroying context
 		// also unset present callback, HUDLessColor and UiTexture to have the swapchain only present the backbuffer
 		m_frameGenerationConfig.frameGenerationEnabled = false;
-		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationSwapChainDx12();
 		m_frameGenerationConfig.presentCallback = nullptr;
 		m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 		ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -312,7 +312,7 @@ void Tr2Fsr3UpscalingContext::DisableFrameGen()
 		return;
 	}
 	m_frameGenerationConfig.frameGenerationEnabled = false;
-	m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+	m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationSwapChainDx12();
 	// don't keep a HUD-less texture that may be released while frame generation is off, SetHudLessTexture sets it again
 	m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 	auto retCode = ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -332,7 +332,7 @@ void Tr2Fsr3UpscalingContext::SetupForReuse()
 		{
 			// disable frame generation just for a moment (reenabled in dispatch)
 			m_frameGenerationConfig.frameGenerationEnabled = false;
-			m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+			m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationSwapChainDx12();
 			m_frameGenerationConfig.frameGenerationCallback = nullptr;
 			m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 			ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -387,7 +387,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::SetupFrameGen()
 		createFg.maxRenderSize = { m_renderWidth, m_renderHeight };
 		createFg.flags |= FFX_FRAMEGENERATION_ENABLE_DEPTH_INVERTED | FFX_FRAMEGENERATION_ENABLE_HIGH_DYNAMIC_RANGE;
 
-		createFg.backBufferFormat = Fsr3Utils::GetFfxSurfaceFormat( m_params.renderContext.GetPrimaryRenderContext().GetBackBufferFormat() );
+		createFg.backBufferFormat = Fsr3Utils::GetFfxSurfaceFormat( m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationBackBufferFormatDx12() );
 
 		ffx::ReturnCode retCode;
 		ffx::CreateContextDescFrameGenerationHudless createFgHudless{};
@@ -409,7 +409,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::SetupFrameGen()
 		m_frameGenerationConfig.presentCallback = nullptr;
 		m_frameGenerationConfig.presentCallbackUserContext = nullptr;
 
-		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationSwapChainDx12();
 		m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} ); // we don't have a HUDless texture yet
 
 		m_frameGenerationConfig.frameID = 0;

@@ -49,6 +49,26 @@ struct Tr2AdapterInfo
 	uint8_t luid[8];
 };
 
+/** Creation parameters of a Tr2SwapChainAL */
+struct Tr2SwapChainDescAL
+{
+	/** Back buffer width; 0 uses the width of the window's client area */
+	uint32_t width = 0;
+	/** Back buffer height; 0 uses the height of the window's client area */
+	uint32_t height = 0;
+	/** Back buffer format; PIXEL_FORMAT_UNKNOWN means B8G8R8A8_UNORM */
+	Tr2RenderContextEnum::PixelFormat format = Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
+	/** Number of back buffers; 0 means the backend's default (DX11: 1, DX12: 3) */
+	uint32_t bufferCount = 0;
+	/** Swap effect, only used by DX11 */
+	Tr2RenderContextEnum::SwapEffect swapEffect = Tr2RenderContextEnum::SWAP_EFFECT_DISCARD;
+	/** Allow tearing when presenting with PRESENT_INTERVAL_IMMEDIATE, if the device supports it */
+	bool allowTearing = false;
+	/** This swap chain receives the upscaler's swap chain integration (frame generation).
+		At most one live swap chain can have this set. */
+	bool enableFrameGeneration = false;
+};
+
 struct Tr2PresentParametersAL
 {
 	Tr2DisplayModeInfo mode;

@@ -20,8 +20,13 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 
 ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext )
 {
+	return Create( windowHandle, renderContext, Tr2SwapChainDescAL() );
+}
+
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext, const Tr2SwapChainDescAL& desc )
+{
 	m_swapChain = std::make_shared<TrinityALImpl::Tr2SwapChainAL>();
-	auto hr = m_swapChain->Create( windowHandle, renderContext );
+	auto hr = m_swapChain->Create( windowHandle, renderContext, desc );
 	if( FAILED( hr ) )
 	{
 		m_swapChain = NullSC();
@@ -30,9 +35,47 @@ ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderC
 	return hr;
 }
 
+ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderContextEnum::PixelFormat format )
+{
+	if( !IsValid() )
+	{
+		return E_INVALIDCALL;
+	}
+	return m_swapChain->Resize( width, height, format );
+}
+
 ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext )
 {
-	return m_swapChain->Present( renderContext );
+	return Present( renderContext, Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE );
+}
+
+ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval )
+{
+	return m_swapChain->Present( renderContext, presentInterval );
+}
+
+ALResult Tr2SwapChainAL::SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode )
+{
+	if( !IsValid() )
+	{
+		return E_INVALIDCALL;
+	}
+	return m_swapChain->SetFullscreen( fullscreen, adapter, mode );
+}
+
+bool Tr2SwapChainAL::IsFullscreen() const
+{
+	return m_swapChain->IsFullscreen();
+}
+
+Tr2RenderContextEnum::PixelFormat Tr2SwapChainAL::GetFormat() const
+{
+	return m_swapChain->GetDesc().format;
+}
+
+const Tr2SwapChainDescAL& Tr2SwapChainAL::GetDesc() const
+{
+	return m_swapChain->GetDesc();
 }
 
 bool Tr2SwapChainAL::IsValid() const

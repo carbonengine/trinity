@@ -16,15 +16,19 @@ class Tr2SwapChainAL : public Tr2DeviceResourceAL<Tr2SwapChainAL>
 public:
 	Tr2SwapChainAL();
 
-	ALResult Create( Tr2WindowHandle windowHandle, Tr2RenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, Tr2RenderContextAL& renderContext, const Tr2SwapChainDescAL& desc );
 	void Destroy();
 
 	bool IsValid() const;
 
-	ALResult Present( Tr2RenderContextAL& renderContext );
+	ALResult Resize( uint32_t width, uint32_t height, Tr2RenderContextEnum::PixelFormat format );
+	ALResult Present( Tr2RenderContextAL& renderContext, Tr2RenderContextEnum::PresentInterval presentInterval );
+	ALResult SetFullscreen( bool fullscreen, uint32_t adapter, const Tr2DisplayModeInfo& mode );
+	bool IsFullscreen() const;
 
 	uint32_t GetWidth() const;
 	uint32_t GetHeight() const;
+	const Tr2SwapChainDescAL& GetDesc() const;
 
 	Tr2ALMemoryType GetMemoryClass() const
 	{
@@ -36,9 +40,11 @@ public:
 	::Tr2TextureAL m_backBuffer;
 
 private:
-	void GetNextBackbuffer();
+	ALResult CreateBackBuffer();
 
+	Tr2RenderContextAL* m_owner;
 	Tr2WindowHandle m_windowHandle;
+	Tr2SwapChainDescAL m_desc;
 	std::string m_name;
 };
 }

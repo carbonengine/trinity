@@ -102,7 +102,20 @@ public:
 	ALResult WaitForFenceDx12( uint64_t value );
 	const TrinityALImpl::GpuMarkerBuffer& GetMarkerBuffer() const;
 
-	void ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval );
+	/** Records a present of a swap chain, executed when the frame ends */
+	void ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval, uint32_t presentFlags );
+	void RemoveScheduledPresentDx12( IDXGISwapChain3* swapChain );
+
+	/** The swap chain that receives the upscaler's swap chain integration (frame generation), if any */
+	IDXGISwapChain4* GetFrameGenerationSwapChainDx12() const
+	{
+		return m_frameGenerationSwapChain;
+	}
+	Tr2RenderContextEnum::PixelFormat GetFrameGenerationBackBufferFormatDx12() const
+	{
+		return m_frameGenerationBackBufferFormat;
+	}
+	void SetFrameGenerationSwapChainDx12( IDXGISwapChain4* swapChain, Tr2RenderContextEnum::PixelFormat format );
 
 
 	ID3D12DescriptorHeap* GetGlobalSrvUavHeap() const;
@@ -158,10 +171,11 @@ public:
 		const DXGI_SWAP_CHAIN_DESC1* pDesc,
 		const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
 		IDXGIOutput* pRestrictToOutput,
-		CComPtr<IDXGISwapChain4>& swapchain );
+		CComPtr<IDXGISwapChain4>& swapchain,
+		bool allowUpscalerReplacement );
 	HRESULT CreateDevice( IUnknown* adapter, D3D_FEATURE_LEVEL featureLevel, CComPtr<ID3D12Device>& device ) const;
 	HRESULT CreateCommandQueue( CComPtr<ID3D12Device>& device, D3D12_COMMAND_QUEUE_DESC* desc, CComPtr<ID3D12CommandQueue>& commandQueue ) const;
-	HRESULT CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory ) const;
+	HRESULT CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory, bool allowUpscalerReplacement = true ) const;
 
 private:
 	void ResetRenderTargets();
@@ -253,8 +267,12 @@ private:
 		CComPtr<IDXGISwapChain3> swapChain;
 		Tr2TextureAL backBuffer;
 		uint32_t presentInterval;
+		uint32_t presentFlags;
 	};
 	std::vector<PendingPresent> m_pendingPresents;
+
+	IDXGISwapChain4* m_frameGenerationSwapChain = nullptr;
+	Tr2RenderContextEnum::PixelFormat m_frameGenerationBackBufferFormat = Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 
 
 	/** Descriptor heap specific content */

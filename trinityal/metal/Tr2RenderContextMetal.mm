@@ -845,14 +845,12 @@ ALResult Tr2RenderContextAL::SetPresentParameters( unsigned adapter,
 	{
 		m_presentParameters.mode.format = PIXEL_FORMAT_B8G8R8A8_UNORM;
 	}
-	m_swapChain.m_swapChain->Create( presentationParameters.outputWindow, *this );
+	Tr2SwapChainDescAL swapChainDesc;
+	swapChainDesc.width = m_presentParameters.mode.width;
+	swapChainDesc.height = m_presentParameters.mode.height;
+	swapChainDesc.format = m_presentParameters.mode.format;
+	m_swapChain.m_swapChain->Create( presentationParameters.outputWindow, *this, swapChainDesc );
 
-	NSView* view = (NSView*)presentationParameters.outputWindow;
-	if( view.layer && [view.layer isKindOfClass:CAMetalLayer.class] )
-	{
-		( (CAMetalLayer*)view.layer ).displaySyncEnabled =
-			presentationParameters.presentInterval == Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE ? NO : YES;
-	}
 	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
 
 	// Set a default viewport based around this
@@ -890,7 +888,7 @@ ALResult Tr2RenderContextAL::EndScene()
 
 ALResult Tr2RenderContextAL::Present()
 {
-	m_swapChain.Present( *this );
+	m_swapChain.Present( *this, m_presentParameters.presentInterval );
 	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
 
 	ResetRenderTargets();

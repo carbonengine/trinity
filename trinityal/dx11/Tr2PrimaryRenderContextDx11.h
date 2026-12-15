@@ -56,6 +56,9 @@ public:
 
 	void MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent );
 
+	/** Records a present of a swap chain, executed when the frame ends */
+	void ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval );
+
 public:
 	bool m_usingEXDevice;
 
@@ -100,6 +103,15 @@ private:
 
 	Tr2MemoryCounterAL m_memory;
 	TrinityALImpl::Tr2UpscalingTechniqueDx11* m_upscalingTechnique;
+
+	struct PendingPresent
+	{
+		CComPtr<IDXGISwapChain> swapChain;
+		Tr2TextureAL backBuffer;
+		uint32_t presentInterval;
+	};
+	std::vector<PendingPresent> m_pendingPresents;
+	void ExecutePendingPresents();
 
 public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;

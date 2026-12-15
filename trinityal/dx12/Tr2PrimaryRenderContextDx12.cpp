@@ -402,7 +402,21 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	if( !isWindowless )
 	{
 		backBufferCount = Tr2SwapChainUtils::BACK_BUFFER_COUNT;
-		FORWARD_HR( Tr2SwapChainUtils::CreateSwapChain( swapchain, focusWindow, presentationParameters, commandQueue, output, *this ) );
+
+		Tr2SwapChainDescAL swapChainDesc;
+		swapChainDesc.width = presentationParameters.mode.width;
+		swapChainDesc.height = presentationParameters.mode.height;
+		swapChainDesc.format = presentationParameters.mode.format;
+		swapChainDesc.bufferCount = backBufferCount;
+		swapChainDesc.allowTearing = presentationParameters.variableRefreshRateSupported;
+		swapChainDesc.enableFrameGeneration = true;
+
+		auto window = Tr2WindowHandle( presentationParameters.outputWindow );
+		if( !window )
+		{
+			window = focusWindow;
+		}
+		FORWARD_HR( Tr2SwapChainUtils::CreateSwapChain( swapchain, window, swapChainDesc, commandQueue, output, *this ) );
 	}
 
 
@@ -476,6 +490,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	m_commandQueue = commandQueue;
 	m_swapchain = swapchain;
 	m_output = output;
+	SetFrameGenerationSwapChainDx12( swapchain, Tr2RenderContextEnum::PixelFormat( Tr2SwapChainUtils::SafeConvertD3DBackBufferFormat( presentationParameters.mode.format ) ) );
 
 	m_commandAllocators = commandAllocators;
 	m_commandAllocatorIndex = 0;
@@ -673,6 +688,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	}
 
 	m_pendingPresents.clear();
+	SetFrameGenerationSwapChainDx12( nullptr, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
 
 	m_statsQuery = nullptr;
 	m_statsResult = nullptr;
@@ -937,7 +953,7 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 	FORWARD_HR( m_device->GetDeviceRemovedReason(); )
 	for( auto it = begin( m_pendingPresents ); it != end( m_pendingPresents ); ++it )
 	{
-		it->swapChain->Present( it->presentInterval, 0 );
+		it->swapChain->Present( it->presentInterval, it->presentFlags );
 		FORWARD_HR( m_device->GetDeviceRemovedReason(); )
 	}
 
@@ -1240,17 +1256,32 @@ ALResult Tr2PrimaryRenderContextAL::GetGpuStateMarker( Tr2RenderContextEnum::Ren
 	return E_FAIL;
 }
 
-void Tr2PrimaryRenderContextAL::ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval )
+void Tr2PrimaryRenderContextAL::ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval, uint32_t presentFlags )
 {
 	for( auto it = begin( m_pendingPresents ); it != end( m_pendingPresents ); ++it )
 	{
 		if( it->swapChain == swapChain )
 		{
+			it->presentInterval = presentInterval;
+			it->presentFlags = presentFlags;
 			return;
 		}
 	}
-	PendingPresent pp = { swapChain, backbuffer, presentInterval };
+	PendingPresent pp = { swapChain, backbuffer, presentInterval, presentFlags };
 	m_pendingPresents.push_back( pp );
+}
+
+void Tr2PrimaryRenderContextAL::RemoveScheduledPresentDx12( IDXGISwapChain3* swapChain )
+{
+	m_pendingPresents.erase(
+		std::remove_if( begin( m_pendingPresents ), end( m_pendingPresents ), [swapChain]( const PendingPresent& p ) -> bool { return p.swapChain == swapChain; } ),
+		end( m_pendingPresents ) );
+}
+
+void Tr2PrimaryRenderContextAL::SetFrameGenerationSwapChainDx12( IDXGISwapChain4* swapChain, Tr2RenderContextEnum::PixelFormat format )
+{
+	m_frameGenerationSwapChain = swapChain;
+	m_frameGenerationBackBufferFormat = swapChain ? format : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 }
 
 ID3D12DescriptorHeap* Tr2PrimaryRenderContextAL::GetGlobalSrvUavHeap() const
@@ -1569,7 +1600,8 @@ HRESULT Tr2PrimaryRenderContextAL::CreateSwapChainForHwnd(
 	const DXGI_SWAP_CHAIN_DESC1* pDesc,
 	const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
 	IDXGIOutput* pRestrictToOutput,
-	CComPtr<IDXGISwapChain4>& swapchain )
+	CComPtr<IDXGISwapChain4>& swapchain,
+	bool allowUpscalerReplacement )
 {
 	CComPtr<IDXGISwapChain1> swapChain1;
 	CR_RETURN_HR( factory4->CreateSwapChainForHwnd(
@@ -1582,7 +1614,7 @@ HRESULT Tr2PrimaryRenderContextAL::CreateSwapChainForHwnd(
 
 	CR_RETURN_HR( swapChain1.QueryInterface( &swapchain ) );
 
-	if( m_upscalingTechnique && m_upscalingTechnique->ReplacesSwapchain() )
+	if( allowUpscalerReplacement && m_upscalingTechnique && m_upscalingTechnique->ReplacesSwapchain() )
 	{
 		swapChain1 = nullptr;
 		m_upscalingTechnique->ReplaceSwapchain( swapchain, hWnd, commandQueue );
@@ -1611,10 +1643,10 @@ HRESULT Tr2PrimaryRenderContextAL::CreateCommandQueue( CComPtr<ID3D12Device>& de
 	return S_OK;
 }
 
-HRESULT Tr2PrimaryRenderContextAL::CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory ) const
+HRESULT Tr2PrimaryRenderContextAL::CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory, bool allowUpscalerReplacement ) const
 {
 	CR_RETURN_HR( CreateDXGIFactory2( flags, IID_PPV_ARGS( &factory ) ) );
-	if( m_upscalingTechnique && m_upscalingTechnique->ReplacesFactory() )
+	if( allowUpscalerReplacement && m_upscalingTechnique && m_upscalingTechnique->ReplacesFactory() )
 	{
 		factory = m_upscalingTechnique->ReplaceFactory( factory );
 	}

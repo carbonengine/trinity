@@ -81,6 +81,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_memory.Reset();
 
 	m_frameFences.clear();
+	m_pendingPresents.clear();
 
 	m_defaultBackBuffer.m_texture->Destroy();
 
@@ -597,10 +598,11 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 	{
 		m_swapChain->Present( m_vsyncInterval, 0 );
 	}
-	else
+	else if( m_pendingPresents.empty() )
 	{
 		m_context->Flush();
 	}
+	ExecutePendingPresents();
 
 	++m_recodingFrame;
 
@@ -657,6 +659,37 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 	SetRenderTarget( m_defaultBackBuffer );
 
 	return S_OK;
+}
+
+void Tr2PrimaryRenderContextAL::ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval )
+{
+	for( auto& pending : m_pendingPresents )
+	{
+		if( pending.swapChain == swapChain )
+		{
+			pending.presentInterval = presentInterval;
+			return;
+		}
+	}
+	m_pendingPresents.push_back( { swapChain, backBuffer, presentInterval } );
+}
+
+void Tr2PrimaryRenderContextAL::ExecutePendingPresents()
+{
+	for( auto& pending : m_pendingPresents )
+	{
+		// swap chains scheduled for presenting might have been destroyed since
+		if( !pending.backBuffer.IsValid() )
+		{
+			continue;
+		}
+		HRESULT hr = pending.swapChain->Present( pending.presentInterval, 0 );
+		if( FAILED( hr ) )
+		{
+			CCP_AL_LOGERR( "Tr2SwapChainAL::Present failed (0x%08x)", hr );
+		}
+	}
+	m_pendingPresents.clear();
 }
 
 bool Tr2PrimaryRenderContextAL::IsValid()
