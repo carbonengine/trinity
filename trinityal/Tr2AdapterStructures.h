@@ -49,6 +49,16 @@ struct Tr2AdapterInfo
 	uint8_t luid[8];
 };
 
+/** Creation parameters of the device (Tr2PrimaryRenderContextAL::CreateDevice) */
+struct Tr2DeviceDescAL
+{
+	/** Use a software rasterizer (WARP) */
+	bool software = false;
+	/** Number of frames the CPU can record ahead of the GPU, clamped to [1, 3];
+		0 means the backend's default (DX12: 3, Metal: 2) */
+	uint32_t maxFramesInFlight = 0;
+};
+
 /** Creation parameters of a Tr2SwapChainAL */
 struct Tr2SwapChainDescAL
 {

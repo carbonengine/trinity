@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "TriDevice.h"
+#include "Tr2SwapChain.h"
 #include "RenderJob/Tr2RenderJobs.h"
 
 BLUE_DEFINE( TriDevice );
@@ -230,6 +231,7 @@ const Be::ClassInfo* TriDevice::ExposeToBlue()
 
 		MAP_ATTRIBUTE( "backBufferCount", mBackBufferCount, "na", Be::READWRITE | Be::NOTIFY )
 		MAP_ATTRIBUTE( "tickInterval", mTickInterval, "na", Be::READWRITE )
+		MAP_ATTRIBUTE( "mainSwapChain", m_mainSwapChain, "Swap chain of the device window; None for a windowless device", Be::READ )
 
 		MAP_ATTRIBUTE_WITH_CHOOSER( "throttlingState", m_throttlingState, "", Be::READ, TriDeviceThrottlingReasonChooser )
 		MAP_ATTRIBUTE( "allowThrottling", m_allowThrottling, "", Be::READWRITE )

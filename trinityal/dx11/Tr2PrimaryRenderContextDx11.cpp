@@ -122,12 +122,26 @@ DXGI_FORMAT SafeConvertD3DBackBufferFormat( PixelFormat bbFormat )
 }
 }
 
+ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc )
+{
+	Tr2PresentParametersAL pp = {};
+	pp.software = desc.software;
+	pp.windowed = true;
+	pp.presentInterval = PRESENT_INTERVAL_IMMEDIATE;
+	return CreateDevice( adapter, 0, pp );
+}
+
+ALResult Tr2PrimaryRenderContextAL::EndFrame()
+{
+	return Present();
+}
+
 ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 												  Tr2WindowHandle hFocusWindow,
 												  const Tr2PresentParametersAL& pp )
 {
 
-	const bool isWindowless = ( hFocusWindow == 0 ) && pp.software;
+	const bool isWindowless = !pp.outputWindow && !hFocusWindow;
 
 	DXGI_SWAP_CHAIN_DESC sd;
 	memset( &sd, 0, sizeof( sd ) );
@@ -167,7 +181,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 
 	m_softwareAdapter = pp.software;
 
-	if( !isWindowless )
+	if( !isWindowless || !pp.software )
 	{
 
 		if( FAILED( Tr2VideoAdapterInfo::GetVideoAdapterDX11( adapter, &adapterPtr, &m_dxgiOutput ) ) )
@@ -211,7 +225,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 		CCP_AL_LOG( "DX11: Creating device without a swap chain" );
 
 		HR = D3D11CreateDevice(
-			NULL,
+			pp.software ? NULL : adapterPtr,
 			driverType,
 			0,
 			dwFlags,
@@ -262,7 +276,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 			if( isWindowless )
 			{
 				HR = D3D11CreateDevice(
-					NULL,
+					pp.software ? NULL : adapterPtr,
 					driverType,
 					0,
 					dwFlags,
@@ -321,7 +335,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	}
 
 	// Disable Windows support for alt-enter fullscreen
-	if( adapterPtr )
+	if( adapterPtr && !isWindowless )
 	{
 		adapterPtr->GetParent( __uuidof( IDXGIFactory ), (void**)&m_dxgiFactory );
 

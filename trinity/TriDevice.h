@@ -7,6 +7,8 @@
 
 #include "include/ITriDevice.h"
 #include "TriViewport.h"
+
+BLUE_DECLARE( Tr2SwapChain );
 #include <upscaling/Tr2UpscalingAL.h>
 
 BLUE_DECLARE_INTERFACE( ITr2Scene );
@@ -244,6 +246,11 @@ private:
 
 	bool SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp );
 
+	/** The swap chain of the device window, NULL for a windowless device */
+	Tr2SwapChain* GetMainSwapChain() const;
+	/** Presents the main swap chain and ends the frame on the main thread render context */
+	ALResult EndFrame();
+
 	static void LogAllLiveResources( Tr2ALMemoryTypes flags = AL_MEMORY_VIDEO | AL_MEMORY_MANAGED );
 
 	bool ShouldSkipFrame() const;
@@ -259,6 +266,9 @@ private:
 
 	int mAdapter;
 	Tr2PresentParametersAL mPresentParam;
+	Tr2SwapChainPtr m_mainSwapChain;
+
+	bool PrepareMainSwapChain();
 
 	// We must use a container class that can survive insertions during iteration without invalidating
 	// the iterator.  std::set is such a container and offers fast insertion/removal.

@@ -15,6 +15,7 @@
 
 
 struct Tr2PresentParametersAL;
+struct Tr2DeviceDescAL;
 
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
@@ -26,6 +27,8 @@ public:
 	~Tr2PrimaryRenderContextAL();
 	void Destroy();
 
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 	ALResult CreateDevice(
 		uint32_t Adapter,
 		Tr2WindowHandle hFocusWindow,
@@ -36,6 +39,8 @@ public:
 	const Tr2CapsAL& GetCaps() const;
 
 	ALResult Present();
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	bool IsValid();
 

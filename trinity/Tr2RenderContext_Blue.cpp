@@ -329,13 +329,13 @@ const Be::ClassInfo* Tr2PrimaryRenderContext::ExposeToBlue()
 
 		MAP_METHOD_AND_WRAP(
 			"GetDefaultBackBuffer",
-			GetBackBuffer,
-			"Returns a Tr2RenderTarget representing the default back buffer" )
+			GetDefaultBackBufferDeprecated,
+			"Deprecated, use trinity.device.mainSwapChain. Returns a Tr2RenderTarget representing the back buffer of the device window, or None for a windowless device" )
 
 		MAP_METHOD_AND_WRAP(
 			"GetBackBufferFormat",
-			GetBackBufferFormat,
-			"Returns the PixelFormat of the default back buffer" )
+			GetBackBufferFormatDeprecated,
+			"Deprecated, use trinity.device.mainSwapChain. Returns the PixelFormat of the device window's back buffer" )
 
 	EXPOSURE_END()
 }

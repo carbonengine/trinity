@@ -25,6 +25,7 @@ class Tr2RtShaderTableAL;
 class Tr2RtPipelineStateAL;
 struct ITr2RenderContextEvents;
 struct Tr2PresentParametersAL;
+struct Tr2DeviceDescAL;
 
 
 
@@ -65,6 +66,10 @@ public:
 		Tr2WindowHandle hFocusWindow,
 		const Tr2PresentParametersAL& presentationParameters );
 	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& presentationParameters );
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	const Tr2CapsAL& GetCaps() const;
 

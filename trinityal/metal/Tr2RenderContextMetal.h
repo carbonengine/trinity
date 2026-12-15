@@ -61,6 +61,8 @@ public:
 	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
 	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
 
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 	ALResult CreateDevice( uint32_t Adapter,
 						   Tr2WindowHandle hFocusWindow,
 						   const Tr2PresentParametersAL& presentationParameters );
@@ -71,6 +73,8 @@ public:
 	ALResult BeginScene();
 	ALResult EndScene();
 	ALResult Present();
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	bool IsValid();
 

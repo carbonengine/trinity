@@ -5,6 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "TriDevice.h"
+#include "Tr2SwapChain.h"
 #include "RenderJob/Tr2RenderJobs.h"
 
 
@@ -118,7 +119,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	// and do all the other stuff between we get a degree of paralization
 	{
 		TRINITY_STATS_SCOPED_TIME( presentTime );
-		CR_RETURN( Tr2RenderContext_GetMainThreadRenderContext().Present() );
+		CR_RETURN( EndFrame() );
 	}
 
 	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
@@ -156,12 +157,9 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		if( activated == APP_ACTIVATED )
 		{
-			if( renderContext.m_swapChain )
+			if( m_mainSwapChain && m_mainSwapChain->SetFullscreen( true, mAdapter, mPresentParam.mode ) )
 			{
-				if( SUCCEEDED( renderContext.m_swapChain->SetFullscreenState( TRUE, nullptr ) ) )
-				{
-					return;
-				}
+				return;
 			}
 			CCP_LOGWARN( "TriDevice: SetFullscreenState failed when activating app. Trying to reset device." );
 			ChangeDevice( mAdapter, mHwnd, nullptr );
@@ -169,9 +167,9 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		else
 		{
 #if defined( WIN32 )
-			if( g_fixFullscreenBehaviorForOldWindows && renderContext.m_swapChain )
+			if( g_fixFullscreenBehaviorForOldWindows && m_mainSwapChain )
 			{
-				CR( renderContext.m_swapChain->SetFullscreenState( FALSE, nullptr ) );
+				m_mainSwapChain->SetFullscreen( false, mAdapter, mPresentParam.mode );
 			}
 #endif
 			ShowWindow( mHwnd, SW_MINIMIZE );

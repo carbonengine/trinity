@@ -785,21 +785,27 @@ ALResult Tr2RenderContextAL::CreateDevice( uint32_t Adapter,
 										   Tr2WindowHandle hFocusWindow,
 										   const Tr2PresentParametersAL& presentationParameters )
 {
-	m_isValid = true;
-	m_workQueue = m_metalContext->GetPrimaryWorkQueue();
-#if 0
-	NSView *view = (NSView *)hFocusWindow;
-#else
+	FORWARD_HR( CreateDevice( Adapter, Tr2DeviceDescAL() ) );
+
 	NSView* view = (NSView*)presentationParameters.outputWindow;
-#endif
 	m_caMetalLayer = (CAMetalLayer*)view.layer;
-	METAL_LOG( @"Creating device" );
 	SetPresentParameters( Adapter, presentationParameters );
 
 	if( m_events )
 	{
 		m_events->OnContextCreated( *this );
 	}
+	return S_OK;
+}
+
+ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& desc )
+{
+	m_isValid = true;
+	m_workQueue = m_metalContext->GetPrimaryWorkQueue();
+	METAL_LOG( @"Creating device" );
+
+	const uint32_t defaultFramesInFlight = 2;
+	m_workQueue->SetMaxFramesInFlight( desc.maxFramesInFlight ? std::min( desc.maxFramesInFlight, 3u ) : defaultFramesInFlight );
 
 	if( @available( macOS 11.0, * ) )
 	{
@@ -884,6 +890,11 @@ ALResult Tr2RenderContextAL::EndScene()
 	m_bindings.Discard();
 
 	return S_OK;
+}
+
+ALResult Tr2RenderContextAL::EndFrame()
+{
+	return Present();
 }
 
 ALResult Tr2RenderContextAL::Present()

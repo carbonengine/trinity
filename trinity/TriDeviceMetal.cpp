@@ -53,7 +53,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	{
 		Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED );
 		TRINITY_STATS_SCOPED_TIME( presentTime );
-		CR_RETURN( renderContext.Present() );
+		CR_RETURN( EndFrame() );
 		Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
 	}
 

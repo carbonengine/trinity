@@ -147,6 +147,22 @@ Tr2RenderTargetPtr Tr2RenderContextBase::GetBackBuffer()
 {
 	return m_backBuffer;
 }
+
+Tr2RenderTargetPtr Tr2RenderContextBase::GetDefaultBackBufferDeprecated()
+{
+	auto backBuffer = GetBackBuffer();
+	if( backBuffer && backBuffer->IsAttached() && backBuffer->GetRenderTarget().IsValid() )
+	{
+		return backBuffer;
+	}
+	return Tr2RenderTargetPtr();
+}
+
+Tr2RenderContextEnum::PixelFormat Tr2RenderContextBase::GetBackBufferFormatDeprecated()
+{
+	auto backBuffer = GetDefaultBackBufferDeprecated();
+	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
+}
 #endif
 
 
@@ -291,6 +307,22 @@ Tr2PrimaryRenderContext::operator Tr2RenderContext&()
 Tr2RenderTargetPtr Tr2PrimaryRenderContext::GetBackBuffer()
 {
 	return m_backBuffer;
+}
+
+Tr2RenderTargetPtr Tr2PrimaryRenderContext::GetDefaultBackBufferDeprecated()
+{
+	auto backBuffer = GetBackBuffer();
+	if( backBuffer && backBuffer->IsAttached() && backBuffer->GetRenderTarget().IsValid() )
+	{
+		return backBuffer;
+	}
+	return Tr2RenderTargetPtr();
+}
+
+Tr2RenderContextEnum::PixelFormat Tr2PrimaryRenderContext::GetBackBufferFormatDeprecated()
+{
+	auto backBuffer = GetDefaultBackBufferDeprecated();
+	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 }
 
 #endif

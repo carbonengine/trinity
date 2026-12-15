@@ -51,6 +51,8 @@ public:
 	Tr2PrimaryRenderContextAL();
 	~Tr2PrimaryRenderContextAL();
 
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 	ALResult CreateDevice( uint32_t adapter, Tr2WindowHandle focusWindow, const Tr2PresentParametersAL& presentationParameters );
 
 	void Destroy();
@@ -61,6 +63,8 @@ public:
 	const Tr2CapsAL& GetCaps() const;
 
 	ALResult Present();
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 

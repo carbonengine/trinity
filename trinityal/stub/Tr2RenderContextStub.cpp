@@ -242,6 +242,17 @@ ALResult Tr2RenderContextAL::CreateDevice(
 	return S_OK;
 }
 
+ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& )
+{
+	m_isValid = true;
+	return S_OK;
+}
+
+ALResult Tr2RenderContextAL::EndFrame()
+{
+	return Present();
+}
+
 PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const
 {
 	return m_defaultBackBuffer.GetFormat();

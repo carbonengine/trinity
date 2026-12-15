@@ -3,6 +3,8 @@
 #include "StdAfx.h"
 
 #include "TriDevice.h"
+#include "Tr2SwapChain.h"
+#include "Tr2RenderTarget.h"
 #include "Tr2Renderer.h"
 #include "Resources/TriGeometryRes.h"
 
@@ -54,10 +56,7 @@ extern int g_windowResized;
 namespace
 {
 
-HRESULT CreateDeviceInt(
-	uint32_t Adapter,
-	Tr2WindowHandle hFocusWindow,
-	const Tr2PresentParametersAL& pPresentationParameters )
+HRESULT CreateDeviceInt( uint32_t Adapter, bool software )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
@@ -66,7 +65,9 @@ HRESULT CreateDeviceInt(
 	const uint32_t countBefore = ::GetProcessHeaps( 256, heapsBefore );
 #endif
 
-	const HRESULT hr = renderContext.CreateDevice( Adapter, hFocusWindow, pPresentationParameters );
+	Tr2DeviceDescAL desc;
+	desc.software = software;
+	const HRESULT hr = renderContext.CreateDevice( Adapter, desc );
 
 #if defined( __ANDROID__ )
 	while( !g_windowResized )
@@ -272,7 +273,7 @@ bool TriDevice::CreateSimpleDevice(
 	uint32_t adapterToUse = adapter;
 
 	CreateUpscalingTechnique( adapter );
-	CreateDeviceInt( adapterToUse, hwnd, pp );
+	CreateDeviceInt( adapterToUse, pp.software );
 
 	if( !DeviceExists() )
 	{
@@ -373,7 +374,7 @@ bool TriDevice::ChangeDevice(
 
 	CreateUpscalingTechnique( adapter );
 
-	if( FAILED( CreateDeviceInt( adapter, hWnd, *pp ) ) )
+	if( FAILED( CreateDeviceInt( adapter, pp->software ) ) )
 	{
 		return false;
 	}
@@ -926,6 +927,12 @@ bool TriDevice::ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp 
 
 	Tr2Renderer::SetResourceCreationAllowed( true );
 
+	if( !PrepareMainSwapChain() )
+	{
+		CCP_LOGERR( "Device Reset: Failed to recreate the swap chain" );
+		return false;
+	}
+
 	CCP_LOGNOTICE( "Device Reset: Re-Preparing Resources" );
 	PrepareDeviceResources();
 
@@ -1018,25 +1025,88 @@ PyObject* TriDevice::PyRegisterResource( PyObject* args )
 
 bool TriDevice::SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp )
 {
-	if( mHwnd == 0 && pp.software )
+	Tr2WindowHandle window = pp.outputWindow ? Tr2WindowHandle( pp.outputWindow ) : mHwnd;
+	if( !window )
 	{
+		m_mainSwapChain = nullptr;
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	if( !m_mainSwapChain )
+	{
+		m_mainSwapChain.CreateInstance();
+	}
 
-	auto hr = renderContext.SetPresentParameters( adapter, pp );
-	if( FAILED( hr ) )
+	Tr2SwapChainDescAL desc;
+	desc.width = pp.mode.width;
+	desc.height = pp.mode.height;
+	desc.format = pp.mode.format;
+	// Flip model swap chains need at least two buffers, leave the count to the platform unless asked for more
+	desc.bufferCount = pp.backBufferCount > 1 ? pp.backBufferCount : 0;
+	desc.swapEffect = pp.swapEffect;
+	desc.allowTearing = pp.variableRefreshRateSupported;
+	// The device window's swap chain receives the upscaler's frame generation
+	desc.enableFrameGeneration = true;
+
+	// The main swap chain has no depth buffer, like the device's built-in back buffer it replaces
+	if( !m_mainSwapChain->Configure( window, desc, false ) ||
+		!m_mainSwapChain->SetFullscreen( !pp.windowed, adapter, pp.mode ) )
 	{
 		LogAllLiveResources( TRISTORAGE_VIDEOMEMORY );
-		CCP_LOGERR( "Device Reset failed: 0x%X", unsigned( hr.GetResult() ) );
+		CCP_LOGERR( "Device Reset failed: could not configure the swap chain" );
+		return false;
+	}
+	if( Tr2Renderer::IsResourceCreationAllowed() && !PrepareMainSwapChain() )
+	{
+		CCP_LOGERR( "Failed to create the swap chain" );
 		return false;
 	}
 	return true;
 }
 
+Tr2SwapChain* TriDevice::GetMainSwapChain() const
+{
+	return m_mainSwapChain;
+}
+
+bool TriDevice::PrepareMainSwapChain()
+{
+	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto backBuffer = renderContext.GetBackBuffer();
+	if( !m_mainSwapChain )
+	{
+		if( backBuffer )
+		{
+			backBuffer->Detach();
+		}
+		return true;
+	}
+	if( !m_mainSwapChain->PrepareResources() || !m_mainSwapChain->GetSwapChainAL().IsValid() )
+	{
+		return false;
+	}
+	if( backBuffer )
+	{
+		backBuffer->Attach( m_mainSwapChain->GetSwapChainAL().GetBackBuffer(), m_mainSwapChain );
+	}
+	return true;
+}
+
+ALResult TriDevice::EndFrame()
+{
+	USE_MAIN_THREAD_RENDER_CONTEXT();
+	if( m_mainSwapChain )
+	{
+		m_mainSwapChain->Present( renderContext, mPresentParam.presentInterval );
+	}
+	return renderContext.EndFrame();
+}
+
 void TriDevice::PrepareDeviceResources()
 {
+	// The main swap chain first, so that the render context's back buffer is valid for the other resources
+	PrepareMainSwapChain();
+
 	// Rebuild C++ device resources
 	const ResourceSet& rs = GetResourcesRegistered();
 	for( auto i = rs.cbegin(); i != rs.cend(); ++i )
@@ -1161,6 +1231,12 @@ bool TriDevice::Render()
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2SyncToGpu::GetInstance().Tick();
+
+	// Render into the device window's back buffer unless the render jobs say otherwise
+	if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
+	{
+		renderContext.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
+	}
 
 	Tr2Viewport vp;
 	mViewport.ConvertToTr2Viewport( vp );

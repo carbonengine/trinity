@@ -30,6 +30,9 @@ struct Tr2RenderContextBase : public IRoot, public ITr2RenderContextEvents
 
 #if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
 	Tr2RenderTargetPtr GetBackBuffer();
+	/** Deprecated script shims: the back buffer of TriDevice.mainSwapChain, None/UNKNOWN when there is none */
+	Tr2RenderTargetPtr GetDefaultBackBufferDeprecated();
+	Tr2RenderContextEnum::PixelFormat GetBackBufferFormatDeprecated();
 #endif
 
 	Tr2EffectStateManager m_esm;
@@ -135,6 +138,9 @@ public:
 	operator Tr2RenderContext&();
 
 	Tr2RenderTargetPtr GetBackBuffer();
+	/** Deprecated script shims: the back buffer of TriDevice.mainSwapChain, None/UNKNOWN when there is none */
+	Tr2RenderTargetPtr GetDefaultBackBufferDeprecated();
+	Tr2RenderContextEnum::PixelFormat GetBackBufferFormatDeprecated();
 
 private:
 	Tr2RenderTargetPtr m_backBuffer;

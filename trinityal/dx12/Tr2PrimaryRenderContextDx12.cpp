@@ -294,6 +294,22 @@ Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
 }
 
 
+ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc )
+{
+	m_maxFramesInFlight = desc.maxFramesInFlight ? std::min( desc.maxFramesInFlight, uint32_t( MAX_FRAMES_IN_FLIGHT ) ) : uint32_t( DEFAULT_FRAMES_IN_FLIGHT );
+
+	Tr2PresentParametersAL pp = {};
+	pp.software = desc.software;
+	pp.windowed = true;
+	pp.presentInterval = Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE;
+	return CreateDevice( adapter, 0, pp );
+}
+
+ALResult Tr2PrimaryRenderContextAL::EndFrame()
+{
+	return Present();
+}
+
 ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	uint32_t adapter,
 	Tr2WindowHandle focusWindow,
@@ -396,7 +412,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	CR_RETURN_HR( CreateCommandQueue( device, &desc, commandQueue ) );
 	TrinityALImpl::SetDebugName( commandQueue, "PrimaryDirectQueue" );
 
-	const bool isWindowless = ( focusWindow == 0 ) && presentationParameters.software;
+	const bool isWindowless = !presentationParameters.outputWindow && !focusWindow;
 
 	CComPtr<IDXGISwapChain4> swapchain;
 	if( !isWindowless )
