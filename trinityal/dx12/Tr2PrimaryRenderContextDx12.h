@@ -30,7 +30,7 @@
 #define RELEASE_LATER( ownerDevice, comObject )                                                                                              \
 	{                                                                                                                                        \
 		char __dbo[256];                                                                                                                     \
-		sprintf_s( __dbo, __FILE__ ":" RT_STRINGIFY( __LINE__ ) " " #comObject " Frame(%i)", ( ownerDevice )->GetCurrentBackBufferIndex() ); \
+		sprintf_s( __dbo, __FILE__ ":" RT_STRINGIFY( __LINE__ ) " " #comObject " Frame(%i)", ( ownerDevice )->GetCurrentFrameIndex() ); \
 		( ownerDevice )->ReleaseLater( comObject, __dbo );                                                                                   \
 	}
 #else
@@ -139,15 +139,20 @@ public:
 	/** Create a DepthStencilView */
 	HRESULT CreateDepthStencilView( ID3D12Resource* resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc, std::shared_ptr<DepthStencilViewDx12>& dsvView );
 
-	/** Get the current buffer index */
-	uint32_t GetCurrentBackBufferIndex() const
+	/** Index of the frame in flight being recorded, in [0, GetFramesInFlight()).
+		Indexes per-frame resources; unrelated to swap chain back buffer indices. */
+	uint32_t GetCurrentFrameIndex() const
 	{
-		return m_currentBackBufferIndex;
+		return m_frameIndex;
 	}
-	uint32_t GetBackBufferCount() const
+	/** Number of frames the CPU can record ahead of the GPU */
+	uint32_t GetFramesInFlight() const
 	{
-		return uint32_t( m_frameFenceValues.size() );
+		return m_maxFramesInFlight;
 	}
+
+	static const uint32_t DEFAULT_FRAMES_IN_FLIGHT = 3;
+	static const uint32_t MAX_FRAMES_IN_FLIGHT = 3;
 
 	bool FormatIsUAVCompatibleDx12( DXGI_FORMAT format ) const;
 	std::shared_ptr<ShaderResourceViewDx12> GetNullSrvDx12( Tr2ShaderRegisterAL::RegisterType type ) const;
@@ -193,7 +198,8 @@ private:
 	D3D12_FEATURE_DATA_D3D12_OPTIONS m_options = {};
 	CComPtr<IDXGIOutput> m_output;
 
-	uint32_t m_currentBackBufferIndex;
+	uint32_t m_frameIndex;
+	uint32_t m_maxFramesInFlight;
 
 	CComPtr<ID3D12Fence> m_presentFence;
 	HANDLE m_presentFenceEvent;

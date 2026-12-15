@@ -84,7 +84,10 @@ public:
 	uint64_t GetRecordingFrameNumber() const;
 	uint64_t GetRenderedFrameNumber() const;
 
-	void BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Encodes a blit of srcTexture to the view and a present into the current frame */
+	void EncodePresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Commits the current frame and advances to the next one */
+	void EndFrame();
 
 	double GetGpuTimerRate() const;
 

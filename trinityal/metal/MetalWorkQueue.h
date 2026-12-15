@@ -179,7 +179,12 @@ public:
 	void SetCommandQueue( id<MTLCommandQueue> commandQueue );
 
 	void CommitCommandBuffer( MetalCBCommitFlags flags );
-	bool BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView* view, uint64_t* renderedFrameNumber );
+	/** Encodes a blit of srcTexture to the view's next drawable and a present of that drawable into the frame's command buffer */
+	bool EncodePresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Waits for a frame in flight to become available and commits the frame's command buffer */
+	void CommitFrame( uint64_t* renderedFrameNumber );
+	/** Sets the number of frames the CPU can record ahead of the GPU. Only call while no frames are in flight. */
+	void SetMaxFramesInFlight( uint32_t maxFramesInFlight );
 	void BeginFrame();
 	void EndFrame();
 	void EndCurrentRenderPass();

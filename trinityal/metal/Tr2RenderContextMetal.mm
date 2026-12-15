@@ -888,7 +888,11 @@ ALResult Tr2RenderContextAL::EndScene()
 
 ALResult Tr2RenderContextAL::Present()
 {
-	m_swapChain.Present( *this, m_presentParameters.presentInterval );
+	if( m_swapChain.IsValid() )
+	{
+		m_swapChain.Present( *this, m_presentParameters.presentInterval );
+	}
+	m_metalContext->EndFrame();
 	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
 
 	ResetRenderTargets();

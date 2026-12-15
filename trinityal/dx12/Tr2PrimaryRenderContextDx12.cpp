@@ -259,7 +259,8 @@ private:
 
 Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_events( nullptr ),
-	m_currentBackBufferIndex( 0 ),
+	m_frameIndex( 0 ),
+	m_maxFramesInFlight( DEFAULT_FRAMES_IN_FLIGHT ),
 	m_presentFenceEvent( nullptr ),
 	m_syncInterval( 0 ),
 	m_fenceValue( 0 ),
@@ -398,10 +399,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	const bool isWindowless = ( focusWindow == 0 ) && presentationParameters.software;
 
 	CComPtr<IDXGISwapChain4> swapchain;
-	uint32_t backBufferCount = 1;
 	if( !isWindowless )
 	{
-		backBufferCount = Tr2SwapChainUtils::BACK_BUFFER_COUNT;
+		const uint32_t backBufferCount = Tr2SwapChainUtils::BACK_BUFFER_COUNT;
 
 		Tr2SwapChainDescAL swapChainDesc;
 		swapChainDesc.width = presentationParameters.mode.width;
@@ -426,29 +426,21 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	{
 		// JB: Not pretty, but createRenderTargetView requires a valid device!
 		m_device = device;
-		HRESULT hr = TrinityALImpl::Tr2SwapChainAL::GetBackBuffers( this, backBuffers, rtvs, swapchain );
+		HRESULT hr = swapchain ? HRESULT( TrinityALImpl::Tr2SwapChainAL::GetBackBuffers( this, backBuffers, rtvs, swapchain ) ) : S_OK;
 		m_device = nullptr;
 
 		FORWARD_HR( hr );
 	}
 
 	std::vector<CComPtr<ID3D12CommandAllocator>> commandAllocators;
-	for( uint32_t i = 0; i < backBufferCount; ++i )
+	const uint32_t framesInFlight = m_maxFramesInFlight;
+	for( uint32_t i = 0; i < framesInFlight; ++i )
 	{
 		CComPtr<ID3D12CommandAllocator> commandAllocator;
 		CR_RETURN_HR( device->CreateCommandAllocator( D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS( &commandAllocator ) ) );
 		commandAllocators.push_back( commandAllocator );
 	}
 
-	uint32_t currentBackBufferIndex;
-	if( swapchain )
-	{
-		currentBackBufferIndex = swapchain->GetCurrentBackBufferIndex();
-	}
-	else
-	{
-		currentBackBufferIndex = 0;
-	}
 
 	CComPtr<ID3D12Fence> fence;
 	CR_RETURN_HR( device->CreateFence( 0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS( &fence ) ) );
@@ -494,7 +486,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 
 	m_commandAllocators = commandAllocators;
 	m_commandAllocatorIndex = 0;
-	m_currentBackBufferIndex = currentBackBufferIndex;
+	m_frameIndex = 0;
 
 	m_immediateBuffer.Create( m_device );
 
@@ -505,12 +497,12 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 	m_fenceValue = 1;
 	m_srvUavAllocator->SetFrameIndices( GetRecordingFrameNumber(), GetRenderedFrameNumber() );
 	m_frameFenceValues.clear();
-	m_frameFenceValues.resize( backBufferCount, 0 );
-	m_pendingRelease.resize( backBufferCount );
+	m_frameFenceValues.resize( framesInFlight, 0 );
+	m_pendingRelease.resize( framesInFlight );
 
 	m_caps.m_supportsDxr = dxrAvailable;
 
-	CreateDx12( commandAllocators[currentBackBufferIndex], *this );
+	CreateDx12( commandAllocators[0], *this );
 
 	m_syncInterval = presentationParameters.presentInterval;
 
@@ -563,7 +555,10 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 		m_events->OnContextCreated( *this );
 	}
 
-	m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( m_currentBackBufferIndex );
+	if( swapchain )
+	{
+		m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( swapchain->GetCurrentBackBufferIndex() );
+	}
 
 	auto commandAllocator = m_commandAllocators[m_commandAllocatorIndex++ % m_commandAllocators.size()];
 	commandAllocator->Reset();
@@ -748,6 +743,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_completedFrameIndex = 0;
 	m_fenceValue = 0;
 	m_frameFenceValues.clear();
+	m_frameIndex = 0;
 
 	m_rootSignatureVersion = D3D_ROOT_SIGNATURE_VERSION_1_0;
 	m_pendingRelease.clear();
@@ -818,9 +814,9 @@ ALResult Tr2PrimaryRenderContextAL::SetPresentParameters( uint32_t adapter, cons
 	}
 	m_srvUavAllocator->SetFrameIndices( GetRecordingFrameNumber(), GetRenderedFrameNumber() );
 
-	auto value = m_frameFenceValues[m_currentBackBufferIndex];
+	auto value = m_frameFenceValues[m_frameIndex];
 	m_frameFenceValues.clear();
-	m_frameFenceValues.resize( Tr2SwapChainUtils::BACK_BUFFER_COUNT, value + 1 );
+	m_frameFenceValues.resize( m_maxFramesInFlight, value + 1 );
 
 	UINT resizeFlags = 0;
 
@@ -850,9 +846,11 @@ ALResult Tr2PrimaryRenderContextAL::SetPresentParameters( uint32_t adapter, cons
 		return hr;
 	}
 
-	m_currentBackBufferIndex = m_swapchain->GetCurrentBackBufferIndex();
 	m_defaultBackBuffer.m_texture->AssignFromSwapChainDx12( backBuffers, rtvs, *this );
-	m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( m_currentBackBufferIndex );
+	if( m_swapchain )
+	{
+		m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( m_swapchain->GetCurrentBackBufferIndex() );
+	}
 
 	auto commandAllocator = m_commandAllocators[m_commandAllocatorIndex++ % m_commandAllocators.size()];
 	commandAllocator->Reset();
@@ -883,7 +881,10 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 	{
 		std::vector<D3D12_RESOURCE_BARRIER> barriers;
 		barriers.reserve( 1 + m_pendingPresents.size() );
-		barriers.push_back( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT ) );
+		if( m_swapchain )
+		{
+			barriers.push_back( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT ) );
+		}
 		for( auto it = begin( m_pendingPresents ); it != end( m_pendingPresents ); ++it )
 		{
 			barriers.push_back( TrinityALImpl::Transition( it->backBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT ) );
@@ -945,28 +946,35 @@ ALResult Tr2PrimaryRenderContextAL::Present()
 
 	ID3D12CommandList* const commandLists[] = { m_commandList };
 	m_commandQueue->ExecuteCommandLists( _countof( commandLists ), commandLists );
-	m_frameFenceValues[m_currentBackBufferIndex] = SignalDx12();
+	m_frameFenceValues[m_frameIndex] = SignalDx12();
 
 	auto presentFlag = ( m_syncInterval == Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE && m_supportsVariableRefreshRate ) ? DXGI_PRESENT_ALLOW_TEARING : 0;
 
-	CR( m_swapchain->Present( m_syncInterval, presentFlag ) );
-	FORWARD_HR( m_device->GetDeviceRemovedReason(); )
+	if( m_swapchain )
+	{
+		CR( m_swapchain->Present( m_syncInterval, presentFlag ) );
+		FORWARD_HR( m_device->GetDeviceRemovedReason(); )
+	}
 	for( auto it = begin( m_pendingPresents ); it != end( m_pendingPresents ); ++it )
 	{
 		it->swapChain->Present( it->presentInterval, it->presentFlags );
 		FORWARD_HR( m_device->GetDeviceRemovedReason(); )
 	}
 
-	m_currentBackBufferIndex = m_swapchain->GetCurrentBackBufferIndex();
-	FORWARD_HR( WaitForFenceDx12( m_frameFenceValues[m_currentBackBufferIndex] ) );
+	// Advance to the next frame in flight and wait until the GPU is done with the frame that last used it
+	m_frameIndex = ( m_frameIndex + 1 ) % uint32_t( m_frameFenceValues.size() );
+	FORWARD_HR( WaitForFenceDx12( m_frameFenceValues[m_frameIndex] ) );
 
-	PopPendingRelease( m_currentBackBufferIndex );
+	PopPendingRelease( m_frameIndex );
 	m_srvUavAllocator->SetFrameIndices( GetRecordingFrameNumber(), GetRenderedFrameNumber() );
 
 	// JB: As with creation, if additional render contexts are added, this will need to be in that contexts reset function
-	m_descriptorCache[m_currentBackBufferIndex]->Reset();
+	m_descriptorCache[m_frameIndex]->Reset();
 
-	m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( m_currentBackBufferIndex );
+	if( m_swapchain )
+	{
+		m_defaultBackBuffer.m_texture->SetSwapChainBufferIndexDx12( m_swapchain->GetCurrentBackBufferIndex() );
+	}
 
 	auto commandAllocator = m_commandAllocators[m_commandAllocatorIndex++ % m_commandAllocators.size()];
 	commandAllocator->Reset();
@@ -1109,13 +1117,23 @@ ALResult Tr2PrimaryRenderContextAL::WaitForFenceDx12( uint64_t value )
 #if ENABLE_RELEASE_LATER_TAG
 void Tr2PrimaryRenderContextAL::ReleaseLater( IUnknown* resource, const std::string& name )
 {
+	if( m_pendingRelease.empty() )
+	{
+		// The device is gone, nothing can be using the resource anymore
+		return;
+	}
 	ReleasePair pair = { resource, name };
-	m_pendingRelease[m_currentBackBufferIndex].push_back( pair );
+	m_pendingRelease[m_frameIndex].push_back( pair );
 }
 #else
 void Tr2PrimaryRenderContextAL::ReleaseLater( IUnknown* resource )
 {
-	m_pendingRelease[m_currentBackBufferIndex].push_back( resource );
+	if( m_pendingRelease.empty() )
+	{
+		// The device is gone, nothing can be using the resource anymore
+		return;
+	}
+	m_pendingRelease[m_frameIndex].push_back( resource );
 }
 #endif
 
@@ -1383,7 +1401,10 @@ void Tr2PrimaryRenderContextAL::ResetRenderTargets()
 {
 	Tr2TextureAL nullTex;
 	SetDepthStencil( nullTex );
-	ResourceBarrierDx12( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
+	if( m_defaultBackBuffer.IsValid() )
+	{
+		ResourceBarrierDx12( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
+	}
 	SetRenderTarget( m_defaultBackBuffer );
 	for( uint32_t i = 1; i < RENDER_TARGET_COUNT; ++i )
 	{

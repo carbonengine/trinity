@@ -462,9 +462,14 @@ uint64_t MetalContext::GetRenderedFrameNumber() const
 	return m_renderedFrameNumber;
 }
 
-void MetalContext::BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView* view )
+void MetalContext::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
 {
-	if( m_primaryWorkQueue.BlitToDrawableAndPresent( srcTexture, view, &m_renderedFrameNumber ) )
+	m_primaryWorkQueue.EncodePresent( srcTexture, view );
+}
+
+void MetalContext::EndFrame()
+{
+	m_primaryWorkQueue.CommitFrame( &m_renderedFrameNumber );
 	{
 		CCP_STATS_SET( constantDataSize, GetConstantBufferAllocator().GetTotalUploadedSize() );
 		++m_recordingFrameNumber;

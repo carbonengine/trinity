@@ -115,6 +115,9 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	m_descriptorCache.clear();
 
+	// Pending barriers reference resources of the destroyed device. Resources of a recreated
+	// device can get the same addresses, which would then be merged with these stale barriers.
+	m_barriers.clear();
 
 	m_ownerDevice = nullptr;
 	m_drawUPHelper.Destroy();
@@ -146,7 +149,7 @@ ALResult Tr2RenderContextAL::CreateDx12( ID3D12CommandAllocator* commandAllocato
 		m_commandList.QueryInterface( &m_commandList4 );
 	}
 
-	for( uint32_t bufferIdx = 0; bufferIdx < renderContext.GetBackBufferCount(); ++bufferIdx )
+	for( uint32_t bufferIdx = 0; bufferIdx < renderContext.GetFramesInFlight(); ++bufferIdx )
 	{
 		m_descriptorCache.push_back( std::make_shared<DescriptorStateCache>(
 			renderContext.m_device,
@@ -536,20 +539,20 @@ ALResult Tr2RenderContextAL::ResetResourceBindings() throw()
 
 ALResult Tr2RenderContextAL::SetConstants( const Tr2ConstantBufferAL& buffer, Tr2RenderContextEnum::ShaderType constantType, uint32_t registerIndex, uint32_t ) throw()
 {
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->SetConstantBuffers( constantType, registerIndex, *buffer.m_buffer );
 	return S_OK;
 }
 
 uint64_t Tr2RenderContextAL::UploadConstants( const void* data, size_t size )
 {
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	return m_descriptorCache[bufferIndex]->UploadConstants( data, uint32_t( size ) );
 }
 
 uint64_t Tr2RenderContextAL::UploadConstants( const Tr2ConstantBufferAL& buffer )
 {
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	return m_descriptorCache[bufferIndex]->UploadConstants( *buffer.m_buffer );
 }
 
@@ -757,7 +760,7 @@ ALResult Tr2RenderContextAL::DispatchRays( Tr2RtPipelineStateAL& pipeline, Tr2Rt
 	desc.Depth = depth;
 
 	m_commandList->SetComputeRootSignature( p->GetGlobalRootSignature().m_rootSignature );
-	uint32_t bufferIndex = m_ownerDevice->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = m_ownerDevice->GetCurrentFrameIndex();
 	m_bindings.Commit( *this );
 	m_descriptorCache[bufferIndex]->Commit( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap(), &pipeline.TrinityALImpl_GetObject()->GetGlobalRootSignature() );
 	FlushComputeBarriersDx12();
@@ -911,7 +914,7 @@ ALResult Tr2RenderContextAL::SetAllState()
 
 	if( m_psoDescription.m_shaderProgram.IsValid() )
 	{
-		uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+		uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 		m_descriptorCache[bufferIndex]->Commit( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap(), &m_psoDescription.m_shaderProgram.m_program->m_rootSignature );
 	}
 
@@ -1291,7 +1294,7 @@ ALResult Tr2RenderContextAL::ClearUav( const Tr2BufferAL& buffer, const float va
 	}
 	FlushBarriersDx12( obj->GetGpuResource() );
 
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->SetHeaps( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap() );
 
 	m_commandList->ClearUnorderedAccessViewFloat(
@@ -1329,7 +1332,7 @@ ALResult Tr2RenderContextAL::ClearUav( const Tr2BufferAL& buffer, const uint32_t
 	}
 	FlushBarriersDx12( obj->GetGpuResource() );
 
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->SetHeaps( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap() );
 
 	m_commandList->ClearUnorderedAccessViewUint(
@@ -1360,7 +1363,7 @@ ALResult Tr2RenderContextAL::ClearUav( const Tr2TextureAL& texture, uint32_t mip
 	{
 		return E_INVALIDARG;
 	}
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->SetHeaps( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap() );
 
 	auto resource = obj->GetResourceDx12();
@@ -1399,7 +1402,7 @@ ALResult Tr2RenderContextAL::ClearUav( const Tr2TextureAL& texture, uint32_t mip
 	{
 		return E_INVALIDARG;
 	}
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->SetHeaps( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap() );
 	auto resource = obj->GetResourceDx12();
 
@@ -1650,7 +1653,7 @@ void Tr2RenderContextAL::ResetDescriptorCaches()
 /** Force the current descriptor cache to dirty if something has modified active heaps */
 void Tr2RenderContextAL::DirtyDescriptorCache()
 {
-	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentFrameIndex();
 	m_descriptorCache[bufferIndex]->Dirty();
 }
 

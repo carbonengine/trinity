@@ -66,7 +66,7 @@ ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc, 
 	}
 	Destroy();
 	m_owner = &renderContext;
-	m_buffers.resize( renderContext.GetBackBufferCount() );
+	m_buffers.resize( renderContext.GetFramesInFlight() );
 	return Write( desc, pipeline, renderContext );
 }
 
@@ -101,13 +101,13 @@ ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, c
 		samplerDescriptorCount = std::max( samplerDescriptorCount, signature->m_samplerParameterCount );
 	}
 
-	auto& descriptorCache = *renderContext.m_descriptorCache[renderContext.GetCurrentBackBufferIndex()];
+	auto& descriptorCache = *renderContext.m_descriptorCache[renderContext.GetCurrentFrameIndex()];
 
 	const size_t entrySize = Align( D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES + signatureSize, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT );
 	const size_t size = ( desc.m_rayGenNames.size() + desc.m_missNames.size() + desc.m_hitGroupNames.size() ) * entrySize;
 	const size_t alignedSize = Align( size, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT );
 
-	auto& buffer = m_buffers[renderContext.GetCurrentBackBufferIndex()];
+	auto& buffer = m_buffers[renderContext.GetCurrentFrameIndex()];
 	const uint64_t frame = renderContext.GetRecordingFrameNumber();
 	if( buffer.frame != frame )
 	{

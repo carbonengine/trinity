@@ -290,7 +290,7 @@ ALResult ResourceBindings::Commit( Tr2RenderContextAL& context ) throw()
 		m_usedResources.push_back( res );
 	};
 
-	uint32_t bufferIndex = renderContext.GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = renderContext.GetCurrentFrameIndex();
 	auto& descriptorCache = context.m_descriptorCache[bufferIndex];
 
 	for( const auto& reg : rootSignature.m_srvRegisters )

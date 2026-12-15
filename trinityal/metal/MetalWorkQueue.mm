@@ -548,13 +548,23 @@ void MetalWorkQueue::SetupPresentBlitResources()
 	m_numCommands = 0;
 }
 
-bool MetalWorkQueue::BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView* view, uint64_t* renderedFrameNumber )
+void MetalWorkQueue::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
+{
+	CCP_ASSERT( m_isPrimary );
+#if !__has_feature( objc_arc )
+	if( m_frameSemaphore )
+	{
+		dispatch_release( m_frameSemaphore );
+	}
+#endif
+	m_frameSemaphore = dispatch_semaphore_create( std::max( maxFramesInFlight, 1u ) );
+}
+
+bool MetalWorkQueue::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
 {
 	CCP_ASSERT( m_isPrimary );
 
-	METAL_LOG( @"Log:BlitToDrawableAndPresent" );
-
-	dispatch_semaphore_wait( m_frameSemaphore, DISPATCH_TIME_FOREVER );
+	METAL_LOG( @"Log:EncodePresent" );
 
 	// JM - this should not be done every blit but rather setup only when something changes.
 	// Probably from the SwapChain or PresentParameters code.
@@ -633,6 +643,20 @@ bool MetalWorkQueue::BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView
 
 	ReleaseEncoder( true );
 
+	[m_commandBuffer presentDrawable:drawable];
+
+	m_currentRenderPassDescriptor = m_drawRenderPassDescriptor;
+	return true;
+}
+
+void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
+{
+	CCP_ASSERT( m_isPrimary );
+
+	METAL_LOG( @"Log:CommitFrame" );
+
+	FlushOutstandingOperations();
+
 #define METAL_SERIALISE_PRESENT 0
 
 #if METAL_SERIALISE_PRESENT
@@ -647,10 +671,12 @@ bool MetalWorkQueue::BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView
 			s_gpuFrameTime = 0;
 		}
 	}];
-	[m_commandBuffer presentDrawable:drawable];
 	CommitCommandBuffer( MTLCBCOMMIT_WAITUNTILCOMPLETE );
 	++*renderedFrameNumber;
 #else
+	// Limit the number of frames in flight
+	dispatch_semaphore_wait( m_frameSemaphore, DISPATCH_TIME_FOREVER );
+
 	__block dispatch_semaphore_t frameSemaphore = m_frameSemaphore;
 	[m_commandBuffer addCompletedHandler:^( id<MTLCommandBuffer> commandBuffer ) {
 		if( @available( macOS 10.15, * ) )
@@ -665,12 +691,8 @@ bool MetalWorkQueue::BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView
 		++*renderedFrameNumber;
 		dispatch_semaphore_signal( frameSemaphore );
 	}];
-	[m_commandBuffer presentDrawable:drawable];
 	CommitCommandBuffer( MTLCBCOMMIT_NOFLAGS );
 #endif
-
-	m_currentRenderPassDescriptor = m_drawRenderPassDescriptor;
-	return true;
 }
 
 void MetalWorkQueue::EndEncoder()

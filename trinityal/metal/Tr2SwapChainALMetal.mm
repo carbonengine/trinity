@@ -118,7 +118,7 @@ ALResult Tr2SwapChainAL::Present( Tr2RenderContextAL& renderContext, Tr2RenderCo
 
 	MetalContext* metalContext = renderContext.GetMetalContext();
 	id<MTLTexture> backBufferTexture = m_backBuffer.m_texture->GetMetalTexture();
-	metalContext->BlitToDrawableAndPresent( backBufferTexture, view );
+	metalContext->EncodePresent( backBufferTexture, view );
 
 	return S_OK;
 }
