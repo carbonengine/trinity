@@ -29,6 +29,8 @@ public:
 
 	ALResult SetName( const char* name );
 
+	TrinityALImpl::Tr2VertexLayoutAL* TrinityALImpl_GetObject() const;
+
 private:
 	std::shared_ptr<TrinityALImpl::Tr2VertexLayoutAL> m_layout;
 

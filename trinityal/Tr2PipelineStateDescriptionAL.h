@@ -8,8 +8,11 @@
 #include "include/Tr2VertexLayoutAL.h"
 #include "Tr2RenderContextEnum.h"
 
+#include <functional>
+#include <type_traits>
+
 // The state a pipeline state is made from, in Trinity's values, independent of the graphics API.
-// Enumerations hold Tr2RenderContextEnum values; floats hold their bits.
+// Enumerations hold Tr2RenderContextEnum values; floats hold their bits, with -0.0 stored as 0.0.
 struct Tr2PipelineStateDescriptionAL
 {
 	// Parts of the description that a pipeline state either depends on or ignores as a whole. Every pipeline
@@ -89,6 +92,14 @@ struct Tr2PipelineStateDescriptionAL
 		uint32_t stride[VERTEX_STREAM_COUNT] = {};
 	};
 
+	// Keys compare and hash these as bytes: every field is 32 bits, so they have no padding.
+	static_assert( std::has_unique_object_representations_v<Blend> &&
+					   std::has_unique_object_representations_v<Rasterizer> &&
+					   std::has_unique_object_representations_v<DepthStencil> &&
+					   std::has_unique_object_representations_v<Attachments> &&
+					   std::has_unique_object_representations_v<VertexStrides>,
+				   "Pipeline state description parts must have no padding" );
+
 	// The parts of a description that a pipeline state depends on, for finding pipeline states that are already
 	// created. Parts not in the dependencies keep their defaults, so they never make two keys differ.
 	struct Key
@@ -101,6 +112,9 @@ struct Tr2PipelineStateDescriptionAL
 		TopologyType topology = TOPOLOGY_TYPE_UNDEFINED;
 		Attachments attachments;
 		VertexStrides vertexStrides;
+
+		bool operator==( const Key& other ) const;
+		size_t Hash() const;
 
 	private:
 		Key( const Tr2PipelineStateDescriptionAL& source, uint32_t dependencies );
@@ -120,5 +134,17 @@ struct Tr2PipelineStateDescriptionAL
 	Attachments attachments;
 	VertexStrides vertexStrides;
 };
+
+namespace std
+{
+template <>
+struct hash<Tr2PipelineStateDescriptionAL::Key>
+{
+	size_t operator()( const Tr2PipelineStateDescriptionAL::Key& key ) const
+	{
+		return key.Hash();
+	}
+};
+}
 
 #endif

@@ -44,6 +44,11 @@ Tr2ALMemoryType Tr2VertexLayoutAL::GetMemoryClass() const
 	return m_layout->GetMemoryClass();
 }
 
+TrinityALImpl::Tr2VertexLayoutAL* Tr2VertexLayoutAL::TrinityALImpl_GetObject() const
+{
+	return m_layout.get();
+}
+
 ALResult Tr2VertexLayoutAL::SetName( const char* name )
 {
 	if( !IsValid() )
