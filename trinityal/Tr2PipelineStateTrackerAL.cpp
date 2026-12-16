@@ -18,28 +18,24 @@ const Description::TopologyType s_topologyTypes[] = {
 };
 static_assert( std::size( s_topologyTypes ) == Tr2RenderContextEnum::TOP_MAX_TOPOLOGY, "One topology type per topology" );
 
-// The alpha factor for each colour factor, used without separate alpha blending. 18 and 19 are D3D's SRC1_ALPHA and
-// INV_SRC1_ALPHA, which have no BlendMode name.
-const uint32_t s_alphaBlendRemap[] = {
-	Tr2RenderContextEnum::BM_ZERO,
-	Tr2RenderContextEnum::BM_ZERO,
-	Tr2RenderContextEnum::BM_ONE,
-	Tr2RenderContextEnum::BM_SRCALPHA,
-	Tr2RenderContextEnum::BM_INVSRCALPHA,
-	Tr2RenderContextEnum::BM_SRCALPHA,
-	Tr2RenderContextEnum::BM_INVSRCALPHA,
-	Tr2RenderContextEnum::BM_DESTALPHA,
-	Tr2RenderContextEnum::BM_INVDESTALPHA,
-	Tr2RenderContextEnum::BM_DESTALPHA,
-	Tr2RenderContextEnum::BM_INVDESTALPHA,
-	Tr2RenderContextEnum::BM_SRCALPHASAT,
-	Tr2RenderContextEnum::BM_BLENDFACTOR,
-	Tr2RenderContextEnum::BM_INVBLENDFACTOR,
-	18,
-	19,
-	18,
-	19
-};
+// The alpha factor for a colour factor, used without separate alpha blending. Colour factors become their alpha
+// counterparts; the other factors are valid for alpha as they are.
+uint32_t AlphaBlendFor( uint32_t colorBlend )
+{
+	switch( colorBlend )
+	{
+	case Tr2RenderContextEnum::BM_SRCCOLOR:
+		return Tr2RenderContextEnum::BM_SRCALPHA;
+	case Tr2RenderContextEnum::BM_INVSRCCOLOR:
+		return Tr2RenderContextEnum::BM_INVSRCALPHA;
+	case Tr2RenderContextEnum::BM_DESTCOLOR:
+		return Tr2RenderContextEnum::BM_DESTALPHA;
+	case Tr2RenderContextEnum::BM_INVDESTCOLOR:
+		return Tr2RenderContextEnum::BM_INVDESTALPHA;
+	default:
+		return colorBlend;
+	}
+}
 
 // Floats arrive as their bits. -0.0 is stored as 0.0, so that it doesn't make another pipeline state.
 uint32_t FloatBits( uint32_t bits )
@@ -166,8 +162,8 @@ uint32_t Tr2PipelineStateTrackerAL::TakeChanges()
 		else
 		{
 			// Without separate alpha blending, alpha blends like colour.
-			Set( blend.srcAlpha, s_alphaBlendRemap[blend.srcColor], Description::BLEND );
-			Set( blend.destAlpha, s_alphaBlendRemap[blend.destColor], Description::BLEND );
+			Set( blend.srcAlpha, AlphaBlendFor( blend.srcColor ), Description::BLEND );
+			Set( blend.destAlpha, AlphaBlendFor( blend.destColor ), Description::BLEND );
 			Set( blend.alphaOp, blend.colorOp, Description::BLEND );
 		}
 		m_alphaBlendOutdated = false;
