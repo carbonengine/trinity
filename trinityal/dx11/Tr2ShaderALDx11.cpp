@@ -13,8 +13,7 @@ using namespace Tr2RenderContextEnum;
 namespace TrinityALImpl
 {
 Tr2ShaderAL::Tr2ShaderAL() :
-	m_type( INVALID_SHADER ),
-	m_pipelineInputHash( 0 )
+	m_type( INVALID_SHADER )
 {
 	m_shader.vertexShader = nullptr;
 }
@@ -103,15 +102,6 @@ ALResult Tr2ShaderAL::Create(
 		CCP_AL_LOGERR( "Tr2ShaderAL: invalid shader type" );
 		m_type = INVALID_SHADER;
 		return E_INVALIDARG;
-	}
-
-	if( signature.pipelineInputs.empty() )
-	{
-		m_pipelineInputHash = 0;
-	}
-	else
-	{
-		m_pipelineInputHash = uint32_t( CcpHashFNV1( &signature.pipelineInputs[0], sizeof( Tr2ShaderPipelineInputAL ) * signature.pipelineInputs.size() ) );
 	}
 
 	return S_OK;

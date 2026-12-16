@@ -762,7 +762,7 @@ struct NullContext : ID3D11DeviceContext
 #pragma warning( default : 4100 )
 
 Tr2RenderContextAL::Tr2RenderContextAL() throw() :
-	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_lastSetVertexLayoutVSHash( 0 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
+	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
 {
 	m_dirtyFlag.mask = 0;
 
@@ -854,7 +854,7 @@ void Tr2RenderContextAL::Destroy() throw()
 	//raw pointers only//m_vertexShader.Destroy();
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_lastSetVertexLayout = Tr2VertexLayoutAL();
-	m_lastSetVertexLayoutVSHash = 0;
+	m_lastSetVertexShader = Tr2ShaderAL();
 
 	m_drawUP.Destroy();
 
@@ -1850,19 +1850,20 @@ bool Tr2RenderContextAL::ApplyShadowRenderStates() throw()
 		{
 			return false;
 		}
-		if( !( m_vertexLayout == m_lastSetVertexLayout ) ||
-			m_shaderProgram.m_program->m_vertexShader.m_shader->m_pipelineInputHash != m_lastSetVertexLayoutVSHash )
+		const Tr2ShaderAL& vertexShader = m_shaderProgram.m_program->m_vertexShader;
+		if( !( m_vertexLayout == m_lastSetVertexLayout ) || vertexShader != m_lastSetVertexShader )
 		{
-			CR_RETURN_VAL( m_vertexLayout.m_layout->SetLayout( m_shaderProgram.m_program->m_vertexShader.m_shader.get(), *this ), false );
-
+			CComPtr<ID3D11InputLayout> inputLayout;
+			CR_RETURN_VAL( m_vertexLayout.m_layout->GetInputLayout( *vertexShader.m_shader, *m_secondaryDevice11, inputLayout ), false );
+			m_context->IASetInputLayout( inputLayout );
 			m_lastSetVertexLayout = m_vertexLayout;
-			m_lastSetVertexLayoutVSHash = m_shaderProgram.m_program->m_vertexShader.m_shader->m_pipelineInputHash;
+			m_lastSetVertexShader = vertexShader;
 		}
 	}
 	else
 	{
 		m_lastSetVertexLayout = Tr2VertexLayoutAL();
-		m_lastSetVertexLayoutVSHash = (uint32_t)-1;
+		m_lastSetVertexShader = Tr2ShaderAL();
 		m_context->IASetInputLayout( nullptr );
 	}
 

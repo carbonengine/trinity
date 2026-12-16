@@ -137,8 +137,21 @@ ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2Pr
 
 void Tr2VertexLayoutAL::Destroy()
 {
-	m_layout.clear();
+	{
+		std::lock_guard<std::mutex> lock( m_inputLayoutsMutex );
+		m_inputLayouts.clear();
+	}
 	m_definition.clear();
+}
+
+// Whether two sets of vertex shader inputs make the same input layout. Compares every field: operator== leaves out the
+// type, which picks the format of inputs the vertex layout doesn't have.
+static bool SameInputs( const std::vector<Tr2ShaderPipelineInputAL>& a, const std::vector<Tr2ShaderPipelineInputAL>& b )
+{
+	return std::equal( a.begin(), a.end(), b.begin(), b.end(), []( const Tr2ShaderPipelineInputAL& x, const Tr2ShaderPipelineInputAL& y ) {
+		return x.usage == y.usage && x.usageIndex == y.usageIndex && x.registerIndex == y.registerIndex &&
+			   x.usedMask == y.usedMask && x.type == y.type && x.dimension == y.dimension;
+	} );
 }
 
 static bool FindInputElement( const TrackableStdVector<D3D11_INPUT_ELEMENT_DESC>& elements,
@@ -154,23 +167,28 @@ static bool FindInputElement( const TrackableStdVector<D3D11_INPUT_ELEMENT_DESC>
 	return false;
 }
 
-ALResult Tr2VertexLayoutAL::SetLayout( const TrinityALImpl::Tr2ShaderAL* vertexShader, Tr2RenderContextAL& renderContext ) const
+ALResult Tr2VertexLayoutAL::GetInputLayout( const TrinityALImpl::Tr2ShaderAL& vertexShader, ID3D11Device& device, CComPtr<ID3D11InputLayout>& inputLayout ) const
 {
-	if( !renderContext.m_secondaryDevice11 || !vertexShader || m_definition.empty() )
+	if( m_definition.empty() )
 	{
 		return E_FAIL;
 	}
-	auto found = m_layout.find( vertexShader->m_pipelineInputHash );
-	if( found != m_layout.end() )
+
+	const auto& definition = vertexShader.m_signature;
+
+	std::lock_guard<std::mutex> lock( m_inputLayoutsMutex );
+	for( const InputLayout& existing : m_inputLayouts )
 	{
-		renderContext.m_context->IASetInputLayout( found->second );
-		return S_OK;
+		if( SameInputs( existing.vertexShaderInputs, definition.pipelineInputs ) )
+		{
+			inputLayout = existing.inputLayout;
+			return S_OK;
+		}
 	}
 
 	Tr2ShaderBytecodeAL bytecode;
-	CR_RETURN_HR( vertexShader->GetBytecode( bytecode ) );
+	CR_RETURN_HR( vertexShader.GetBytecode( bytecode ) );
 
-	const auto& definition = vertexShader->m_signature;
 	auto patchedDefinition = m_definition;
 	for( auto it = definition.pipelineInputs.begin(); it != definition.pipelineInputs.end(); ++it )
 	{
@@ -205,24 +223,21 @@ ALResult Tr2VertexLayoutAL::SetLayout( const TrinityALImpl::Tr2ShaderAL* vertexS
 		}
 	}
 
-	CComPtr<ID3D11InputLayout> layout;
-	long result = renderContext.m_secondaryDevice11->CreateInputLayout(
+	CComPtr<ID3D11InputLayout> created;
+	CR_RETURN_HR( device.CreateInputLayout(
 		patchedDefinition.data(),
 		(uint32_t)patchedDefinition.size(),
 		bytecode.bytecode,
 		bytecode.size,
-		&layout );
+		&created ) );
 
-	if( result == S_OK )
+	if( !m_name.empty() )
 	{
-		if( !m_name.empty() )
-		{
-			layout->SetPrivateData( WKPDID_D3DDebugObjectName, UINT( m_name.size() ), m_name.c_str() );
-		}
-		m_layout[vertexShader->m_pipelineInputHash] = layout;
-		renderContext.m_context->IASetInputLayout( layout );
+		created->SetPrivateData( WKPDID_D3DDebugObjectName, UINT( m_name.size() ), m_name.c_str() );
 	}
-	return result;
+	m_inputLayouts.push_back( { definition.pipelineInputs, created } );
+	inputLayout = created;
+	return S_OK;
 }
 
 void Tr2VertexLayoutAL::Describe( Tr2DeviceResourceDescriptionAL& description ) const
@@ -233,9 +248,10 @@ void Tr2VertexLayoutAL::Describe( Tr2DeviceResourceDescriptionAL& description ) 
 ALResult Tr2VertexLayoutAL::SetName( const char* name )
 {
 	m_name = name;
-	for( auto& vl : m_layout )
+	std::lock_guard<std::mutex> lock( m_inputLayoutsMutex );
+	for( auto& existing : m_inputLayouts )
 	{
-		SetDebugName( vl.second, name );
+		SetDebugName( existing.inputLayout, name );
 	}
 	return S_OK;
 }

@@ -5,7 +5,11 @@
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
+#include "../include/Tr2ShaderAL.h"
 #include "../include/Tr2VertexLayoutAL.h"
+
+#include <mutex>
+#include <vector>
 
 // -------------------------------------------------------------
 // Description
@@ -36,7 +40,8 @@ public:
 	}
 	void Destroy();
 
-	ALResult SetLayout( const TrinityALImpl::Tr2ShaderAL* vertexShader, Tr2RenderContextAL& renderContext ) const;
+	// The input layout of this vertex layout for the vertex shader's inputs, created on first use. Any thread.
+	ALResult GetInputLayout( const TrinityALImpl::Tr2ShaderAL& vertexShader, ID3D11Device& device, CComPtr<ID3D11InputLayout>& inputLayout ) const;
 
 	Tr2ALMemoryType GetMemoryClass() const
 	{
@@ -51,7 +56,15 @@ private:
 	Tr2VertexLayoutAL& operator=( const Tr2VertexLayoutAL& ) /* = delete */;
 
 	TrackableStdVector<D3D11_INPUT_ELEMENT_DESC> m_definition;
-	mutable std::map<unsigned, CComPtr<ID3D11InputLayout>> m_layout;
+
+	struct InputLayout
+	{
+		std::vector<Tr2ShaderPipelineInputAL> vertexShaderInputs;
+		CComPtr<ID3D11InputLayout> inputLayout;
+	};
+	// One input layout for each set of vertex shader inputs this vertex layout has been used with.
+	mutable std::mutex m_inputLayoutsMutex;
+	mutable std::vector<InputLayout> m_inputLayouts;
 	std::string m_name;
 };
 }

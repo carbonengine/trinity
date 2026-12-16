@@ -58,7 +58,6 @@ private:
 	Tr2RenderContextEnum::ShaderType m_type;
 	CcpMallocBuffer m_bytecode;
 	Tr2ShaderSignatureAL m_signature;
-	uint32_t m_pipelineInputHash;
 	union Shader
 	{
 		ID3D11VertexShader* vertexShader;

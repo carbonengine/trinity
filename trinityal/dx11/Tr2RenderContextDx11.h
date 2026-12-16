@@ -262,8 +262,9 @@ protected:
 private:
 	// Current vertex layout (for creating vertex layout)
 	Tr2VertexLayoutAL m_vertexLayout;
+	// The vertex layout and vertex shader of the bound input layout.
 	Tr2VertexLayoutAL m_lastSetVertexLayout;
-	uint32_t m_lastSetVertexLayoutVSHash;
+	Tr2ShaderAL m_lastSetVertexShader;
 
 	// Current shaders
 	Tr2ShaderProgramAL m_shaderProgram;
