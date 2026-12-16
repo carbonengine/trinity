@@ -23,7 +23,7 @@ bool AudioGameObject::Initialize()
 
 	if( SUCCEEDED( BeClasses->CreateInstanceFromName( "AudEmitter", BlueInterfaceIID<ITr2AudEmitter>(), reinterpret_cast<void**>( &m_audioEmitter.p ) ) ) )
 	{
-		UpdateWorldTransform( Be::Time( 0.0 ) );
+		UpdateWorldTransform( BeOS->GetCurrentFrameTime() );
 
 		Vector3 position = GetWorldPosition();
 		std::string emitterName;
@@ -35,13 +35,13 @@ bool AudioGameObject::Initialize()
 		{
 			emitterName = m_name;
 		}
-		Quaternion rotation = GetWorldRotation();
-		Matrix rotationMatrix = RotationMatrix( rotation );
-		Vector3 front = TransformNormal( Vector3( 0, 1, 0 ), rotationMatrix );
-		Vector3 top = TransformNormal( Vector3( 0, 0, 1 ), rotationMatrix );
 
 		m_audioEmitter->Initialize( emitterName, L"", position );
-		m_audioEmitter->SetPosition( front, top, position );
+
+		if( m_ballPosition || m_translation != Vector3( 0.0f, 0.0f, 0.0f ) )
+		{
+			SendPlacementToEmitter();
+		}
 
 		return true;
 	}
@@ -57,7 +57,11 @@ void AudioGameObject::py__init__()
 void AudioGameObject::UpdateSyncronous( const EveUpdateContext& updateContext )
 {
 	UpdateWorldTransform( updateContext.GetTime() );
+	SendPlacementToEmitter();
+}
 
+void AudioGameObject::SendPlacementToEmitter()
+{
 	if( m_audioEmitter && !m_mute )
 	{
 		Vector3 position = GetWorldPosition();
@@ -221,6 +225,11 @@ bool AudioGameObject::OnModified( Be::Var* val )
 		{
 			SetEmitterName( m_name );
 		}
+	}
+	else if( IsMatch( val, m_translation ) || IsMatch( val, m_rotation ) || IsMatch( val, m_ballPosition ) || IsMatch( val, m_ballRotation ) )
+	{
+		UpdateWorldTransform( BeOS->GetCurrentFrameTime() );
+		SendPlacementToEmitter();
 	}
 	return true;
 }
