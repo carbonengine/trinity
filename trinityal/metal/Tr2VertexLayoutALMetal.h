@@ -31,7 +31,6 @@ public:
 	ALResult SetName( const char* name );
 
 	void SetVertexLayout( const std::shared_ptr<TrinityALImpl::Tr2ShaderProgramAL>& shaderProgram, Tr2RenderContextAL& renderContext );
-	void AddVertexDescriptor( size_t inputHash, MTLVertexDescriptor* descriptor, uint8_t streamMask, bool needsDummyStream );
 
 private:
 	Tr2VertexLayoutAL( const Tr2VertexLayoutAL& ) = delete;

@@ -1309,9 +1309,6 @@ set(_SOURCES
     Shader/Parameter/Tr2Vector4Parameter.cpp
     Shader/Parameter/Tr2Vector4Parameter.h
     Shader/Parameter/Tr2Vector4Parameter_Blue.cpp
-    Shader/Parameter/TriFloatArrayParameter.cpp
-    Shader/Parameter/TriFloatArrayParameter.h
-    Shader/Parameter/TriFloatArrayParameter_Blue.cpp
     Shader/Parameter/TriTextureParameter.cpp
     Shader/Parameter/TriTextureParameter.h
     Shader/Parameter/TriTextureParameter_Blue.cpp
@@ -2159,7 +2156,15 @@ if(BUILD_TESTING)
         set(EXEFILE_TOOL_NAME exefile)
         set(SCHEDULER_NAME _scheduler)
     endif()
-    find_program(exefile_tool ${EXEFILE_TOOL_NAME} NO_CACHE)
+    # Tests must run the exefile installed in vcpkg_installed: on macOS its rpath (@loader_path/../../lib)
+    # finds CcpCore and the other runtime libraries relative to that folder.
+    find_program(exefile_tool ${EXEFILE_TOOL_NAME}
+        PATHS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/carbon-exefile"
+        NO_DEFAULT_PATH
+        NO_CACHE
+        REQUIRED)
+    file(REAL_PATH "${exefile_tool}" exefile_tool_real_path)
+    message(STATUS "Tests run exefile: ${exefile_tool} (resolves to ${exefile_tool_real_path})")
 
     # Get a list of Python test sources. These are only used to trigger a rebuild of the test target when they change
     # and have nothing to do with test discovery or execution.

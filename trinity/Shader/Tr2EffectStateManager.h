@@ -151,8 +151,6 @@ public:
 	void PopDepthStencilBuffer();
 	bool SetDepthStencilBuffer( const Tr2TextureAL& ds );
 
-	void SetupContextResources();
-	void AssignFrom( const Tr2EffectStateManager& other );
 
 	void UpdateRenderTargetViewport( unsigned width, unsigned height );
 

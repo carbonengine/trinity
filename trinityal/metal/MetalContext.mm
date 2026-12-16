@@ -5,7 +5,6 @@
 #include "MetalContext.h"
 #include "ALLog.h"
 
-bool g_useParallelEncoding = false;
 extern bool g_brokenMacOSNvidiaDrivers;
 
 CCP_STATS_DECLARE( constantDataSize,
@@ -20,7 +19,6 @@ namespace TrinityALImpl
 MetalContext::MetalContext() :
 	m_recordingFrameNumber( 1 ),
 	m_renderedFrameNumber( 0 ),
-	m_parallelEncodersCount( 0 ),
 	m_gpuTimerRate( 1 ),
 	m_beginCpuTime( 0 ),
 	m_beginGpuTime( 0 ),
@@ -31,21 +29,7 @@ MetalContext::MetalContext() :
 	m_commandQueue = [m_device newCommandQueueWithMaxCommandBufferCount:1024];
 
 	bool isNvidia = [m_device.name rangeOfString:@"NVidia" options:NSCaseInsensitiveSearch].location != NSNotFound;
-	bool isIntel = [m_device.name rangeOfString:@"Intel" options:NSCaseInsensitiveSearch].location != NSNotFound;
 
-	if( isNvidia || isIntel )
-	{
-		CCP_LOGWARN( "Disabling parallel rendering on nVidia/Intel GPU" );
-		g_useParallelEncoding = false;
-	}
-	if( g_useParallelEncoding )
-	{
-		m_secondaryWorkQueues.resize( std::thread::hardware_concurrency() );
-		for( auto& queue : m_secondaryWorkQueues )
-		{
-			queue.SetMetalContext( this );
-		}
-	}
 	m_primaryWorkQueue.SetCommandQueue( m_commandQueue );
 	m_primaryWorkQueue.SetMetalContext( this );
 
@@ -521,32 +505,13 @@ id<MTLRenderPipelineState> MetalContext::GetCachedRenderPipelineState( size_t re
 	{
 		pipelineState = pipelineStateIt->second;
 	}
-	else if( IsInParallelEncoding() )
-	{
-		m_pipelineCacheMutex.lock();
-		pipelineStateIt = m_newRenderPipelineStateMap.find( renderPipelineDescriptorHash );
-		if( pipelineStateIt != m_newRenderPipelineStateMap.end() )
-		{
-			pipelineState = pipelineStateIt->second;
-		}
-		m_pipelineCacheMutex.unlock();
-	}
 	return pipelineState;
 }
 
 void MetalContext::AddRenderPipelineStateToCache( size_t renderPipelineDescriptorHash,
 												  id<MTLRenderPipelineState> pipelineState )
 {
-	if( IsInParallelEncoding() )
-	{
-		m_pipelineCacheMutex.lock();
-		m_newRenderPipelineStateMap.emplace( renderPipelineDescriptorHash, pipelineState );
-		m_pipelineCacheMutex.unlock();
-	}
-	else
-	{
-		m_renderPipelineStateMap.emplace( renderPipelineDescriptorHash, pipelineState );
-	}
+	m_renderPipelineStateMap.emplace( renderPipelineDescriptorHash, pipelineState );
 }
 
 id<MTLComputePipelineState> MetalContext::GetCachedComputePipelineState( size_t computePipelineDescriptorHash )
@@ -565,52 +530,6 @@ void MetalContext::AddComputePipelineStateToCache( size_t computePipelineDescrip
 												   id<MTLComputePipelineState> pipelineState )
 {
 	m_computePipelineStateMap.emplace( computePipelineDescriptorHash, pipelineState );
-}
-
-uint32_t MetalContext::BeginParallelEncoding( uint32_t requestedEncodersCount )
-{
-	if( m_secondaryWorkQueues.empty() )
-	{
-		return 0;
-	}
-	m_primaryWorkQueue.ReleaseEncoder( true );
-
-	m_parallelEncodersCount = std::min( uint32_t( m_secondaryWorkQueues.size() ), requestedEncodersCount );
-	for( uint32_t i = 0; i < m_parallelEncodersCount; ++i )
-	{
-		m_secondaryWorkQueues[i].BeginParallelEncoding( &m_primaryWorkQueue );
-	}
-
-	return m_parallelEncodersCount;
-}
-
-void MetalContext::EndParallelEncoding()
-{
-	for( uint32_t i = 0; i < m_parallelEncodersCount; ++i )
-	{
-		m_secondaryWorkQueues[i].EndParallelEncoding();
-	}
-
-	m_primaryWorkQueue.EndParallelEncoding();
-
-	m_renderPipelineStateMap.merge( m_newRenderPipelineStateMap );
-	m_newRenderPipelineStateMap.clear();
-
-	m_parallelEncodersCount = 0;
-}
-
-bool MetalContext::IsInParallelEncoding() const
-{
-	return m_parallelEncodersCount > 0;
-}
-
-MetalWorkQueue* MetalContext::GetSecondaryWorkQueue( uint32_t index )
-{
-	if( index >= m_secondaryWorkQueues.size() )
-	{
-		return nullptr;
-	}
-	return &m_secondaryWorkQueues[index];
 }
 
 MetalWorkQueue* MetalContext::GetPrimaryWorkQueue()

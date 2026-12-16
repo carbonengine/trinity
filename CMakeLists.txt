@@ -51,6 +51,12 @@ endif()
 
 project(carbon-trinity VERSION 1.0.0)
 
+if(APPLE)
+    # Trinity and TrinityAL compile as Objective-C++ on Apple. Enable it before the build
+    # configurations are created, so that Internal and TrinityDev get its flags too.
+    enable_language(OBJCXX)
+endif()
+
 if(PROJECT_IS_TOP_LEVEL)
     option(BUILD_TESTING "Build tests. Enabled by default." ON)
 endif()
