@@ -1235,22 +1235,9 @@ bool TriDevice::Render()
 	// We need to throttle the client right after Present call, so that GPU can have a break
 	Throttle();
 
-
-
-
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2SyncToGpu::GetInstance().Tick();
-
-	// Render into the device window's back buffer unless the render jobs say otherwise
-	if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
-	{
-		renderContext.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
-	}
-
-	Tr2Viewport vp;
-	mViewport.ConvertToTr2Viewport( vp );
-	renderContext.SetViewport( vp );
 
 	Tr2GpuProfiler::GetProfiler().BeginFrame( Tr2Renderer::GetCurrentFrameCounter() );
 
@@ -1258,6 +1245,17 @@ bool TriDevice::Render()
 	Tr2Renderer::BeginFrame();
 
 	Tr2Renderer::BeginRenderContext();
+
+    // Render into the device window's back buffer unless the render jobs say otherwise
+    if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
+    {
+        renderContext.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
+        renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
+    }
+    
+    Tr2Viewport vp;
+    mViewport.ConvertToTr2Viewport( vp );
+    renderContext.SetViewport( vp );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( 0 );
 

@@ -9,6 +9,35 @@
 #include "Tr2RenderContextMetal.h"
 #include "ALLog.h"
 
+namespace
+{
+// A new back buffer holds whatever was in memory, so clear it in case it gets presented before anything renders
+// into it. This uses its own command buffer, committed right away: command buffers execute in commit order, so
+// the clear runs before the work queue's current command buffer, which holds everything that uses the new texture.
+void ClearBackBuffer( TrinityALImpl::MetalContext* metalContext, id<MTLTexture> texture )
+{
+    id<MTLCommandQueue> commandQueue = metalContext ? metalContext->GetCommandQueue() : nil;
+    if( !commandQueue || !texture )
+    {
+        return;
+    }
+
+    id<MTLCommandBuffer> commandBuffer = [commandQueue commandBuffer];
+    commandBuffer.label = @"Clear swap chain back buffer";
+
+    MTLRenderPassDescriptor* renderPass = [MTLRenderPassDescriptor renderPassDescriptor];
+    renderPass.colorAttachments[0].texture = texture;
+    renderPass.colorAttachments[0].loadAction = MTLLoadActionClear;
+    renderPass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    renderPass.colorAttachments[0].clearColor = MTLClearColorMake( 0.0, 0.0, 0.0, 0.0 );
+
+    id<MTLRenderCommandEncoder> encoder = [commandBuffer renderCommandEncoderWithDescriptor:renderPass];
+    encoder.label = @"Clear swap chain back buffer";
+    [encoder endEncoding];
+    [commandBuffer commit];
+}
+}
+
 namespace TrinityALImpl
 {
 
@@ -73,6 +102,7 @@ ALResult Tr2SwapChainAL::CreateBackBuffer()
 	{
 		m_backBuffer.SetName( m_name.c_str() );
 	}
+    ClearBackBuffer( m_owner->GetMetalContext(), m_backBuffer.m_texture->GetMetalTexture() );
 	return S_OK;
 }
 
