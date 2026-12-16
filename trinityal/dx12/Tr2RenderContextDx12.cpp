@@ -798,9 +798,12 @@ ALResult Tr2RenderContextAL::SetRtPipelineState( Tr2RtPipelineStateAL& pipeline,
 
 ID3D12PipelineState* Tr2RenderContextAL::GetPipelineState()
 {
+	// Without separate alpha blending, alpha blends like colour. That goes into a copy, so the alpha blend states keep
+	// the values they were set to for when separate alpha blending is turned on.
+	TrinityALImpl::PSODescription description = m_psoDescription;
 	if( !m_separateAlphaBlendEnabled )
 	{
-		auto& desc = m_psoDescription.m_blendDesc.RenderTarget[0];
+		auto& desc = description.m_blendDesc.RenderTarget[0];
 		static D3D12_BLEND alphaBlendRemap[] = {
 			D3D12_BLEND_ZERO,
 			D3D12_BLEND_ZERO,
@@ -827,18 +830,18 @@ ID3D12PipelineState* Tr2RenderContextAL::GetPipelineState()
 		desc.DestBlendAlpha = alphaBlendRemap[desc.DestBlend];
 	}
 
-	m_psoDescription.UpdateHash();
+	description.UpdateHash();
 
-	auto found = m_ownerDevice->m_pipelineStates.find( m_psoDescription );
+	auto found = m_ownerDevice->m_pipelineStates.find( description );
 	if( found != m_ownerDevice->m_pipelineStates.end() )
 	{
 		return found->second;
 	}
 
 	CComPtr<ID3D12PipelineState> pipelineState;
-	CR( m_psoDescription.CreatePipelineState( m_ownerDevice->m_device, pipelineState ) );
+	CR( description.CreatePipelineState( m_ownerDevice->m_device, pipelineState ) );
 
-	m_ownerDevice->m_pipelineStates[m_psoDescription] = pipelineState;
+	m_ownerDevice->m_pipelineStates[description] = pipelineState;
 
 	return pipelineState;
 }
