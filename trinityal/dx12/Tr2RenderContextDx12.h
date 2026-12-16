@@ -18,7 +18,7 @@
 #include "../include/Tr2RtTopLevelAccelerationStructureAL.h"
 
 #include "./util/DescriptorStateCacheDx12.h"
-#include "./util/PsoDescription.h"
+#include "../Tr2PipelineStateTrackerAL.h"
 #include "./util/ResourceBindingsDx12.h"
 #include "../Tr2HalHelperStructures.h"
 
@@ -270,11 +270,9 @@ protected:
 	Tr2BufferAL m_indexBuffer;
 	bool m_dynamicIB;
 
-	TrinityALImpl::PSODescription m_psoDescription;
-
-
-	bool m_separateAlphaBlendEnabled;
-	bool m_srgbWriteEnable;
+	Tr2PipelineStateTrackerAL m_pipelineState;
+	// The vertex streams the vertex layout reads.
+	uint32_t m_vertexStreamMask = 0;
 
 	std::pair<uint32_t, uint32_t> m_primitiveToVertexCount;
 
@@ -295,6 +293,7 @@ public:
 	CComPtr<ID3D12GraphicsCommandList4> m_commandList4;
 
 	Tr2PrimaryRenderContextAL* m_ownerDevice;
+	// The command list's pipeline state must be set again, even if the pipeline state didn't change.
 	bool m_dirtyPso;
 
 protected:
@@ -310,9 +309,6 @@ protected:
 
 	Tr2TextureAL m_boundDepthStencil;
 	std::vector<Tr2TextureAL> m_dsStack;
-	bool m_readOnlyDepth;
-	// The depth write RS_ZWRITEENABLE asks for. Depth is written only when the depth buffer isn't read-only.
-	bool m_depthWriteEnable;
 
 	Tr2Viewport m_viewport;
 

@@ -7,6 +7,7 @@
 #include "../include/Tr2VertexLayoutAL.h"
 
 struct Tr2ShaderPipelineInputAL;
+class Tr2PipelineStateCacheDx12;
 
 namespace TrinityALImpl
 {
@@ -36,7 +37,7 @@ private:
 	std::string m_name;
 
 	friend class Tr2RenderContextAL;
-	friend class PSODescription;
+	friend class ::Tr2PipelineStateCacheDx12;
 };
 }
 

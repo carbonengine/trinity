@@ -691,7 +691,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_drawIndexedInstancedIndirect = nullptr;
 	m_dispatchIndirect = nullptr;
 
-	m_pipelineStates.clear();
+	m_pipelineStates.Clear();
 	m_defaultBackBuffer.m_texture->Destroy();
 
 	m_presentFence = nullptr;
@@ -1123,34 +1123,16 @@ uint64_t Tr2PrimaryRenderContextAL::GetRenderedFrameNumber() const
 
 void Tr2PrimaryRenderContextAL::OnShaderProgramDestroyedDx12( TrinityALImpl::Tr2ShaderProgramAL* sp )
 {
-	for( auto it = begin( m_pipelineStates ); it != end( m_pipelineStates ); )
-	{
-		if( it->first.m_shaderProgram.m_program.get() == sp )
-		{
-			RELEASE_LATER( this, it->second );
-			it = m_pipelineStates.erase( it );
-		}
-		else
-		{
-			++it;
-		}
-	}
+	m_pipelineStates.EraseIf(
+		[sp]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.program.TrinityALImpl_GetObject() == sp; },
+		[this]( CComPtr<ID3D12PipelineState>& pipelineState ) { RELEASE_LATER( this, pipelineState ); } );
 }
 
 void Tr2PrimaryRenderContextAL::OnVertexLayoutDestroyedDx12( TrinityALImpl::Tr2VertexLayoutAL* vl )
 {
-	for( auto it = begin( m_pipelineStates ); it != end( m_pipelineStates ); )
-	{
-		if( it->first.m_vertexLayout.m_layout.get() == vl )
-		{
-			RELEASE_LATER( this, it->second );
-			it = m_pipelineStates.erase( it );
-		}
-		else
-		{
-			++it;
-		}
-	}
+	m_pipelineStates.EraseIf(
+		[vl]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.vertexLayout.TrinityALImpl_GetObject() == vl; },
+		[this]( CComPtr<ID3D12PipelineState>& pipelineState ) { RELEASE_LATER( this, pipelineState ); } );
 }
 
 ALResult Tr2PrimaryRenderContextAL::FlushAndSyncDx12( Tr2RenderContextAL& renderContext )

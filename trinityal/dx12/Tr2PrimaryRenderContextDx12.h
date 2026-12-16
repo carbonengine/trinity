@@ -16,6 +16,7 @@
 #include "./util/GlobalDescriptorHeapAllocatorDx12.h"
 #include "./util/DescriptorHeapViewDx12.h"
 #include "./util/GpuMarkerBuffer.h"
+#include "Tr2PipelineStateCacheDx12.h"
 #include "upscaling/Tr2UpscalingALDx12.h"
 
 #define USE_BORDERLESS_WINDOW 1
@@ -303,8 +304,7 @@ public:
 
 	D3D_ROOT_SIGNATURE_VERSION m_rootSignatureVersion;
 
-	typedef std::unordered_map<TrinityALImpl::PSODescription, CComPtr<ID3D12PipelineState>> PipelineStateMap;
-	PipelineStateMap m_pipelineStates;
+	Tr2PipelineStateCacheDx12 m_pipelineStates{ *this };
 
 	CComPtr<ID3D12CommandSignature> m_drawInstancedIndirect;
 	CComPtr<ID3D12CommandSignature> m_drawIndexedInstancedIndirect;

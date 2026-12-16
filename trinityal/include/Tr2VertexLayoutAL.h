@@ -13,7 +13,6 @@ class Tr2VertexDefinition;
 namespace TrinityALImpl
 {
 class Tr2VertexLayoutAL;
-class PSODescription;
 }
 
 class Tr2VertexLayoutAL
@@ -36,5 +35,4 @@ private:
 
 	friend class Tr2RenderContextAL;
 	friend class Tr2PrimaryRenderContextAL;
-	friend class TrinityALImpl::PSODescription;
 };

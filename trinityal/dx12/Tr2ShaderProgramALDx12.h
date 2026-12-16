@@ -11,6 +11,7 @@
 class DescriptorStateCache;
 struct Tr2ShaderSignatureAL;
 struct Tr2ShaderPipelineInputAL;
+class Tr2PipelineStateCacheDx12;
 
 namespace TrinityALImpl
 {
@@ -112,7 +113,7 @@ private:
 
 	friend class ::Tr2RenderContextAL;
 	friend class ::DescriptorStateCache;
-	friend class PSODescription;
+	friend class ::Tr2PipelineStateCacheDx12;
 };
 }
 

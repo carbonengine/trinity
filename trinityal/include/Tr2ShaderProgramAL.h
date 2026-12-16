@@ -12,7 +12,6 @@ struct Tr2RegisterMapAL;
 namespace TrinityALImpl
 {
 class Tr2ShaderProgramAL;
-class PSODescription;
 }
 
 struct Tr2ConstantBufferRegisterAL
@@ -53,5 +52,4 @@ private:
 
 	friend class Tr2RenderContextAL;
 	friend class Tr2PrimaryRenderContextAL;
-	friend class TrinityALImpl::PSODescription;
 };

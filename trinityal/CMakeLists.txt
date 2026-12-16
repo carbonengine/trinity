@@ -127,6 +127,8 @@ set(_SOURCES
     dx12/Tr2GpuTimerALDx12.h
     dx12/Tr2OcclusionQueryALDx12.cpp
     dx12/Tr2OcclusionQueryALDx12.h
+    dx12/Tr2PipelineStateCacheDx12.cpp
+    dx12/Tr2PipelineStateCacheDx12.h
     dx12/Tr2PipelineStatsQueryALDx12.cpp
     dx12/Tr2PipelineStatsQueryALDx12.h
     dx12/Tr2PrimaryRenderContextDx12.cpp
@@ -181,8 +183,6 @@ set(_SOURCES
     dx12/util/GlobalDescriptorHeapAllocatorDx12.h
     dx12/util/GpuMarkerBuffer.cpp
     dx12/util/GpuMarkerBuffer.h
-    dx12/util/PsoDescription.cpp
-    dx12/util/PsoDescription.h
     dx12/util/ResourceBindingsDx12.cpp
     dx12/util/ResourceBindingsDx12.h
     include/Tr2BufferAL.h

@@ -49,16 +49,6 @@ D3D12_PRIMITIVE_TOPOLOGY s_topologies[] = {
 	D3D_PRIMITIVE_TOPOLOGY_POINTLIST,
 };
 
-D3D12_PRIMITIVE_TOPOLOGY_TYPE s_topologyTypes[] = {
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_UNDEFINED,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE,
-	D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT
-};
-
 std::pair<uint32_t, uint32_t> s_primitiveToVertexCount[] = {
 	std::make_pair( 0, 0 ),
 	std::make_pair( 3, 0 ),
@@ -90,13 +80,9 @@ Tr2RenderContextAL::Tr2RenderContextAL() throw() :
 	m_primitiveToVertexCount( 0, 0 ),
 	m_ownerDevice( nullptr ),
 	m_dirtyPso( true ),
-	m_readOnlyDepth( false ),
-	m_depthWriteEnable( true ),
 	m_viewport(),
 	m_dynamicVBs( 0 ),
 	m_dynamicIB( false ),
-	m_separateAlphaBlendEnabled( false ),
-	m_srgbWriteEnable( false ),
 	m_topology( Tr2RenderContextEnum::TOP_TRIANGLES ),
 	m_uavBarriersDisabledCounter( 0 )
 {
@@ -261,6 +247,7 @@ ALResult Tr2RenderContextAL::SetStreamSource(
 	m_vertexBuffers[index].buffer = buffer;
 	m_vertexBuffers[index].offset = offset;
 	m_vertexBuffers[index].stride = stride;
+	m_pipelineState.SetVertexStride( index, stride );
 
 	if( !buffer.IsValid() || !HasFlag( buffer.GetDesc().cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )
 	{
@@ -312,21 +299,16 @@ ALResult Tr2RenderContextAL::SetIndices( const Tr2BufferAL& buffer, int stride )
 
 ALResult Tr2RenderContextAL::SetVertexLayout( const Tr2VertexLayoutAL& layout ) throw()
 {
-	if( !( m_psoDescription.m_vertexLayout == layout ) )
-	{
-		m_psoDescription.m_vertexLayout = layout;
-		m_psoDescription.m_vertexStreamMask = layout.m_layout->m_vertexStreamMask;
-		m_dirtyPso = true;
-	}
+	m_pipelineState.SetVertexLayout( layout );
+	m_vertexStreamMask = layout.m_layout->m_vertexStreamMask;
 	return S_OK;
 }
 
 ALResult Tr2RenderContextAL::SetShaderProgram( const Tr2ShaderProgramAL& shader ) throw()
 {
-	if( !( m_psoDescription.m_shaderProgram == shader ) )
+	if( !( m_pipelineState.GetShaderProgram() == shader ) )
 	{
-		m_psoDescription.m_shaderProgram = shader;
-		m_dirtyPso = true;
+		m_pipelineState.SetShaderProgram( shader );
 		m_bindings.SetRootSignature( GetProgramRootSignatureDx12() );
 	}
 	return S_OK;
@@ -337,115 +319,31 @@ ALResult Tr2RenderContextAL::SetTopology( Tr2RenderContextEnum::Topology topolog
 	auto dxTopology = s_topologies[topology];
 	m_commandList->IASetPrimitiveTopology( dxTopology );
 	m_primitiveToVertexCount = s_primitiveToVertexCount[topology];
-	auto topologyType = s_topologyTypes[topology];
-	if( topologyType != m_psoDescription.m_topologyType )
-	{
-		m_psoDescription.m_topologyType = s_topologyTypes[topology];
-		m_dirtyPso = true;
-	}
+	m_pipelineState.SetTopology( topology );
 	m_topology = topology;
 	return S_OK;
 }
 
 ALResult Tr2RenderContextAL::SetRenderState( Tr2RenderContextEnum::RenderState state, uint32_t value ) throw()
 {
-#define HANDLE_STATE( rs, dest )                             \
-	case rs:                                                 \
-		if( dest != static_cast<decltype( dest )>( value ) ) \
-		{                                                    \
-			dest = static_cast<decltype( dest )>( value );   \
-			m_dirtyPso = true;                               \
-		}                                                    \
-		break;
-
-#define HANDLE_STATE_FLT( rs, dest )                                                       \
-	case rs:                                                                               \
-		if( dest != static_cast<decltype( dest )>( *reinterpret_cast<float*>( &value ) ) ) \
-		{                                                                                  \
-			dest = static_cast<decltype( dest )>( *reinterpret_cast<float*>( &value ) );   \
-			m_dirtyPso = true;                                                             \
-		}                                                                                  \
-		break;
-
-#define HANDLE_STATE_DBL( rs, dest1, dest2 )                    \
-	case rs:                                                    \
-		if( dest1 != static_cast<decltype( dest1 )>( value ) || \
-			dest2 != static_cast<decltype( dest2 )>( value ) )  \
-		{                                                       \
-			dest1 = static_cast<decltype( dest1 )>( value );    \
-			dest2 = static_cast<decltype( dest2 )>( value );    \
-			m_dirtyPso = true;                                  \
-		}                                                       \
-		break;
-
 	switch( state )
 	{
-		HANDLE_STATE( Tr2RenderContextEnum::RS_ALPHABLENDENABLE, m_psoDescription.m_blendDesc.RenderTarget[0].BlendEnable );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_SRCBLEND, m_psoDescription.m_blendDesc.RenderTarget[0].SrcBlend );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_DESTBLEND, m_psoDescription.m_blendDesc.RenderTarget[0].DestBlend );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_BLENDOP, m_psoDescription.m_blendDesc.RenderTarget[0].BlendOp );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_SRCBLENDALPHA, m_psoDescription.m_blendDesc.RenderTarget[0].SrcBlendAlpha );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_DESTBLENDALPHA, m_psoDescription.m_blendDesc.RenderTarget[0].DestBlendAlpha );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_BLENDOPALPHA, m_psoDescription.m_blendDesc.RenderTarget[0].BlendOpAlpha );
-	case Tr2RenderContextEnum::RS_COLORWRITEENABLE:
-		if( m_psoDescription.m_blendDesc.RenderTarget[0].RenderTargetWriteMask != ( value & 0xf ) )
-		{
-			m_psoDescription.m_blendDesc.RenderTarget[0].RenderTargetWriteMask = value & 0xf;
-			m_dirtyPso = true;
-		}
-		break;
-
-		HANDLE_STATE( Tr2RenderContextEnum::RS_CULLMODE, m_psoDescription.m_rasterizerDesc.CullMode );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_FILLMODE, m_psoDescription.m_rasterizerDesc.FillMode );
 	case Tr2RenderContextEnum::RS_DEPTHBIAS:
 	case Tr2RenderContextEnum::RS_ZBIAS: {
-		// The value holds the bits of a float.
-		float depthBiasValue;
-		memcpy( &depthBiasValue, &value, sizeof( depthBiasValue ) );
-		const INT depthBias = static_cast<INT>( std::lround( depthBiasValue ) );
-		if( m_psoDescription.m_rasterizerDesc.DepthBias != depthBias )
-		{
-			m_psoDescription.m_rasterizerDesc.DepthBias = depthBias;
-			m_dirtyPso = true;
-		}
-		break;
-	}
-		HANDLE_STATE_FLT( Tr2RenderContextEnum::RS_SLOPESCALEDEPTHBIAS, m_psoDescription.m_rasterizerDesc.SlopeScaledDepthBias ); // cppcheck-suppress invalidPointerCast
-
-		HANDLE_STATE( Tr2RenderContextEnum::RS_ZENABLE, m_psoDescription.m_depthStencilDesc.DepthEnable );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_ZFUNC, m_psoDescription.m_depthStencilDesc.DepthFunc );
-		HANDLE_STATE( Tr2RenderContextEnum::RS_STENCILENABLE, m_psoDescription.m_depthStencilDesc.StencilEnable );
-		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILMASK, m_psoDescription.m_depthStencilDesc.StencilReadMask, m_psoDescription.m_depthStencilDesc.StencilWriteMask );
-		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILFAIL, m_psoDescription.m_depthStencilDesc.FrontFace.StencilFailOp, m_psoDescription.m_depthStencilDesc.BackFace.StencilFailOp );
-		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILZFAIL, m_psoDescription.m_depthStencilDesc.FrontFace.StencilDepthFailOp, m_psoDescription.m_depthStencilDesc.BackFace.StencilDepthFailOp );
-		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILPASS, m_psoDescription.m_depthStencilDesc.FrontFace.StencilPassOp, m_psoDescription.m_depthStencilDesc.BackFace.StencilPassOp );
-		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILFUNC, m_psoDescription.m_depthStencilDesc.FrontFace.StencilFunc, m_psoDescription.m_depthStencilDesc.BackFace.StencilFunc );
-
-	case Tr2RenderContextEnum::RS_ZWRITEENABLE: {
-		m_depthWriteEnable = value != 0;
-		const auto mask = ( m_depthWriteEnable && !m_readOnlyDepth ) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
-		if( m_psoDescription.m_depthStencilDesc.DepthWriteMask != mask )
-		{
-			m_psoDescription.m_depthStencilDesc.DepthWriteMask = mask;
-			m_dirtyPso = true;
-		}
+		// D3D12's depth bias is an integer, so biases that round to the same one make the same pipeline state.
+		float depthBias;
+		memcpy( &depthBias, &value, sizeof( depthBias ) );
+		depthBias = std::round( depthBias );
+		memcpy( &value, &depthBias, sizeof( value ) );
 		break;
 	}
 	case Tr2RenderContextEnum::RS_STENCILREF:
 		m_commandList->OMSetStencilRef( value );
-		break;
-
-	case Tr2RenderContextEnum::RS_SEPARATEALPHABLENDENABLE:
-		if( m_separateAlphaBlendEnabled != ( value != 0 ) )
-		{
-			m_separateAlphaBlendEnabled = value != 0;
-			m_dirtyPso = true;
-		}
-		break;
+		return S_OK;
 	case Tr2RenderContextEnum::RS_SRGBWRITEENABLE:
-		if( m_srgbWriteEnable != ( value != 0 ) )
+		if( m_pipelineState.GetSrgbWriteEnable() != ( value != 0 ) )
 		{
-			m_srgbWriteEnable = value != 0;
+			m_pipelineState.SetRenderState( state, value );
 
 			D3D12_CPU_DESCRIPTOR_HANDLE handles[RENDER_TARGET_COUNT];
 			uint32_t count = 0;
@@ -457,38 +355,17 @@ ALResult Tr2RenderContextAL::SetRenderState( Tr2RenderContextEnum::RenderState s
 					dsHandle = m_boundDepthStencil.m_texture->m_dsv->GetHandleCPU();
 				}
 				m_commandList->OMSetRenderTargets( count, handles, FALSE, m_boundDepthStencil.IsValid() ? &dsHandle : nullptr );
-				for( uint32_t i = 0; i < RENDER_TARGET_COUNT; ++i )
-				{
-					if( m_boundRenderTargets[i].texture.IsValid() )
-					{
-						m_psoDescription.m_renderTargetFormats[i] = m_srgbWriteEnable ? Tr2RenderContextEnum::MakeSrgb( m_boundRenderTargets[i].texture.GetFormat() ) : m_boundRenderTargets[i].texture.GetFormat();
-					}
-				}
-				m_dirtyPso = true;
 			}
 		}
-		break;
-	case Tr2RenderContextEnum::RS_ALPHATESTENABLE:
-		if( value == 0 )
-		{
-			break;
-		}
-		return S_OK; // TODO: this is not ok
+		return S_OK;
+	case Tr2RenderContextEnum::RS_ALPHATESTENABLE: // TODO: enabling alpha testing is ignored, which is not ok
 	case Tr2RenderContextEnum::RS_ALPHAFUNC:
 	case Tr2RenderContextEnum::RS_ALPHAREF:
 		return S_OK;
-	case Tr2RenderContextEnum::RS_DEPTH_CLIP_ENABLE:
-		if( m_psoDescription.m_rasterizerDesc.DepthClipEnable != ( value ? TRUE : FALSE ) )
-		{
-			m_psoDescription.m_rasterizerDesc.DepthClipEnable = value ? TRUE : FALSE;
-			m_dirtyPso = true;
-		}
-		return S_OK;
 	default:
-		return E_NOTIMPL;
+		break;
 	}
-	return S_OK;
-#undef SET_STATE
+	return m_pipelineState.SetRenderState( state, value ) ? S_OK : E_NOTIMPL;
 }
 
 ALResult Tr2RenderContextAL::SetRenderStates( const uint32_t* stateValuePairs, uint32_t count ) throw()
@@ -798,57 +675,24 @@ ALResult Tr2RenderContextAL::SetRtPipelineState( Tr2RtPipelineStateAL& pipeline,
 
 ID3D12PipelineState* Tr2RenderContextAL::GetPipelineState()
 {
-	// Without separate alpha blending, alpha blends like colour. That goes into a copy, so the alpha blend states keep
-	// the values they were set to for when separate alpha blending is turned on.
-	TrinityALImpl::PSODescription description = m_psoDescription;
-	if( !m_separateAlphaBlendEnabled )
-	{
-		auto& desc = description.m_blendDesc.RenderTarget[0];
-		static D3D12_BLEND alphaBlendRemap[] = {
-			D3D12_BLEND_ZERO,
-			D3D12_BLEND_ZERO,
-			D3D12_BLEND_ONE,
-			D3D12_BLEND_SRC_ALPHA,
-			D3D12_BLEND_INV_SRC_ALPHA,
-			D3D12_BLEND_SRC_ALPHA,
-			D3D12_BLEND_INV_SRC_ALPHA,
-			D3D12_BLEND_DEST_ALPHA,
-			D3D12_BLEND_INV_DEST_ALPHA,
-			D3D12_BLEND_DEST_ALPHA,
-			D3D12_BLEND_INV_DEST_ALPHA,
-			D3D12_BLEND_SRC_ALPHA_SAT,
-			D3D12_BLEND_BLEND_FACTOR,
-			D3D12_BLEND_INV_BLEND_FACTOR,
-
-			D3D12_BLEND_SRC1_ALPHA,
-			D3D12_BLEND_INV_SRC1_ALPHA,
-			D3D12_BLEND_SRC1_ALPHA,
-			D3D12_BLEND_INV_SRC1_ALPHA
-		};
-		desc.BlendOpAlpha = desc.BlendOp;
-		desc.SrcBlendAlpha = alphaBlendRemap[desc.SrcBlend];
-		desc.DestBlendAlpha = alphaBlendRemap[desc.DestBlend];
-	}
-
-	description.UpdateHash();
-
-	auto found = m_ownerDevice->m_pipelineStates.find( description );
-	if( found != m_ownerDevice->m_pipelineStates.end() )
-	{
-		return found->second;
-	}
-
+	const auto& description = m_pipelineState.GetDescription();
+	auto& cache = m_ownerDevice->m_pipelineStates;
 	CComPtr<ID3D12PipelineState> pipelineState;
-	CR( description.CreatePipelineState( m_ownerDevice->m_device, pipelineState ) );
-
-	m_ownerDevice->m_pipelineStates[description] = pipelineState;
-
+	const bool found = description.program.m_program->IsComputeProgramDx12() ?
+		cache.GetOrCreateCompute( description, pipelineState ) :
+		cache.GetOrCreateGraphics( description, pipelineState );
+	if( !found )
+	{
+		return nullptr;
+	}
+	// The cache keeps a reference.
 	return pipelineState;
 }
 
 const TrinityALImpl::Tr2RootSignatureAL* Tr2RenderContextAL::GetProgramRootSignatureDx12() const
 {
-	return m_psoDescription.m_shaderProgram.IsValid() ? &m_psoDescription.m_shaderProgram.m_program->m_rootSignature : nullptr;
+	const auto& program = m_pipelineState.GetShaderProgram();
+	return program.IsValid() ? &program.m_program->m_rootSignature : nullptr;
 }
 
 ALResult Tr2RenderContextAL::UseResourceBindings() throw()
@@ -864,7 +708,7 @@ ALResult Tr2RenderContextAL::SetAllState()
 {
 	UseResourceBindings();
 
-	if( ( m_dynamicVBs & m_psoDescription.m_vertexStreamMask ) != 0 )
+	if( ( m_dynamicVBs & m_vertexStreamMask ) != 0 )
 	{
 		D3D12_VERTEX_BUFFER_VIEW vb[4];
 		for( uint32_t i = 0; i < 4; ++i )
@@ -897,6 +741,14 @@ ALResult Tr2RenderContextAL::SetAllState()
 		m_commandList->IASetIndexBuffer( &ib );
 	}
 
+	const auto& program = m_pipelineState.GetShaderProgram();
+	const uint32_t dependencies = program.m_program->IsComputeProgramDx12() ?
+		Tr2PipelineStateDescriptionAL::PROGRAM :
+		m_ownerDevice->m_pipelineStates.GetGraphicsDependencies();
+	if( m_pipelineState.TakeChanges() & dependencies )
+	{
+		m_dirtyPso = true;
+	}
 	if( m_dirtyPso )
 	{
 		auto pso = GetPipelineState();
@@ -906,15 +758,15 @@ ALResult Tr2RenderContextAL::SetAllState()
 		}
 
 		m_commandList->SetPipelineState( pso );
-		if( m_psoDescription.m_shaderProgram.IsValid() )
+		if( program.IsValid() )
 		{
-			if( m_psoDescription.m_shaderProgram.m_program->IsComputeProgramDx12() )
+			if( program.m_program->IsComputeProgramDx12() )
 			{
-				m_commandList->SetComputeRootSignature( m_psoDescription.m_shaderProgram.m_program->m_rootSignature.m_rootSignature );
+				m_commandList->SetComputeRootSignature( program.m_program->m_rootSignature.m_rootSignature );
 			}
 			else
 			{
-				m_commandList->SetGraphicsRootSignature( m_psoDescription.m_shaderProgram.m_program->m_rootSignature.m_rootSignature );
+				m_commandList->SetGraphicsRootSignature( program.m_program->m_rootSignature.m_rootSignature );
 			}
 		}
 		else
@@ -925,10 +777,10 @@ ALResult Tr2RenderContextAL::SetAllState()
 		m_dirtyPso = false;
 	}
 
-	if( m_psoDescription.m_shaderProgram.IsValid() )
+	if( program.IsValid() )
 	{
 		uint32_t bufferIndex = GetPrimaryRenderContextPointer()->GetCurrentBackBufferIndex();
-		m_descriptorCache[bufferIndex]->Commit( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap(), &m_psoDescription.m_shaderProgram.m_program->m_rootSignature );
+		m_descriptorCache[bufferIndex]->Commit( m_commandList, GetPrimaryRenderContextPointer()->GetGlobalSrvUavHeap(), GetPrimaryRenderContextPointer()->GetGlobalSamplerHeap(), &program.m_program->m_rootSignature );
 	}
 
 	return S_OK;
@@ -1032,7 +884,7 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	{
 		return S_OK;
 	}
-	if( renderTarget.IsValid() && renderTarget.m_texture->GetRtvDescriptorHandleDx12( m_srgbWriteEnable ? Tr2RenderContextEnum::COLOR_SPACE_SRGB : Tr2RenderContextEnum::COLOR_SPACE_LINEAR ) == nullptr )
+	if( renderTarget.IsValid() && renderTarget.m_texture->GetRtvDescriptorHandleDx12( m_pipelineState.GetSrgbWriteEnable() ? Tr2RenderContextEnum::COLOR_SPACE_SRGB : Tr2RenderContextEnum::COLOR_SPACE_LINEAR ) == nullptr )
 	{
 		return E_INVALIDARG;
 	}
@@ -1110,16 +962,14 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 				m_commandList->RSSetScissorRects( 1, &rect );
 			}
 		}
-		m_psoDescription.m_renderTargetCount = count;
+		m_pipelineState.SetRenderTargetCount( count );
 	}
 
-	m_psoDescription.m_renderTargetFormats[slot] = m_srgbWriteEnable ? Tr2RenderContextEnum::MakeSrgb( renderTarget.GetFormat() ) : renderTarget.GetFormat();
+	m_pipelineState.SetRenderTargetFormat( slot, renderTarget.GetFormat() );
 	if( slot == 0 )
 	{
-		m_psoDescription.m_sampleDesc = renderTarget.GetMsaaDesc();
+		m_pipelineState.SetSampleDesc( renderTarget.GetMsaaDesc() );
 	}
-
-	m_dirtyPso = true;
 
 	return S_OK;
 }
@@ -1157,7 +1007,7 @@ ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
 
 	if( m_boundDepthStencil.IsValid() )
 	{
-		auto from = GetDepthBufferState( m_boundDepthStencil, m_readOnlyDepth );
+		auto from = GetDepthBufferState( m_boundDepthStencil, m_pipelineState.GetReadOnlyDepth() );
 		if( m_boundDepthStencil.m_texture->m_defaultState != from )
 		{
 			barriers[barrierCount++] = TrinityALImpl::Transition( m_boundDepthStencil.m_texture->GetResourceDx12(), from, m_boundDepthStencil.m_texture->m_defaultState );
@@ -1165,7 +1015,7 @@ ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
 	}
 	if( depthStencil.IsValid() )
 	{
-		auto to = GetDepthBufferState( depthStencil, m_readOnlyDepth );
+		auto to = GetDepthBufferState( depthStencil, m_pipelineState.GetReadOnlyDepth() );
 		if( depthStencil.m_texture->m_defaultState != to )
 		{
 			barriers[barrierCount++] = TrinityALImpl::Transition( depthStencil.m_texture->GetResourceDx12(), depthStencil.m_texture->m_defaultState, to );
@@ -1204,46 +1054,32 @@ ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
 				m_commandList->RSSetScissorRects( 1, &rect );
 			}
 		}
-		if( m_psoDescription.m_renderTargetCount != count )
-		{
-			m_psoDescription.m_renderTargetCount = count;
-			m_dirtyPso = true;
-		}
+		m_pipelineState.SetRenderTargetCount( count );
 	}
-	if( m_psoDescription.m_depthStencilFormat != depthStencil.GetFormat() )
-	{
-		m_psoDescription.m_depthStencilFormat = depthStencil.GetFormat();
-		m_dirtyPso = true;
-	}
+	m_pipelineState.SetDepthStencilFormat( depthStencil.GetFormat() );
 
 	return S_OK;
 }
 
 void Tr2RenderContextAL::SetReadOnlyDepth( bool enable ) throw()
 {
-	if( m_readOnlyDepth == enable )
+	if( m_pipelineState.GetReadOnlyDepth() == enable )
 	{
 		return;
 	}
-	m_readOnlyDepth = enable;
-	const auto mask = ( m_depthWriteEnable && !m_readOnlyDepth ) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
-	if( m_psoDescription.m_depthStencilDesc.DepthWriteMask != mask )
-	{
-		m_psoDescription.m_depthStencilDesc.DepthWriteMask = mask;
-		m_dirtyPso = true;
-	}
+	m_pipelineState.SetReadOnlyDepth( enable );
 	if( !m_boundDepthStencil.IsValid() )
 	{
 		return;
 	}
-	D3D12_RESOURCE_STATES fromState = GetDepthBufferState( m_boundDepthStencil, !m_readOnlyDepth );
-	D3D12_RESOURCE_STATES toState = GetDepthBufferState( m_boundDepthStencil, m_readOnlyDepth );
+	D3D12_RESOURCE_STATES fromState = GetDepthBufferState( m_boundDepthStencil, !enable );
+	D3D12_RESOURCE_STATES toState = GetDepthBufferState( m_boundDepthStencil, enable );
 	ResourceBarrierDx12( TrinityALImpl::Transition( m_boundDepthStencil.m_texture->GetResourceDx12(), fromState, toState ) );
 }
 
 bool Tr2RenderContextAL::GetReadOnlyDepth() const
 {
-	return m_readOnlyDepth;
+	return m_pipelineState.GetReadOnlyDepth();
 }
 
 ALResult Tr2RenderContextAL::GetRenderTargetSize( uint32_t& width, uint32_t& height, uint32_t slot ) throw()
@@ -1552,7 +1388,7 @@ bool Tr2RenderContextAL::GetRenderTargetHandles( D3D12_CPU_DESCRIPTOR_HANDLE* ha
 		if( m_boundRenderTargets[i].texture.IsValid() )
 		{
 			const std::shared_ptr<RenderTargetViewDx12>& rtv = m_boundRenderTargets[i].texture.m_texture->GetRtvDescriptorHandleDx12(
-				m_srgbWriteEnable ? Tr2RenderContextEnum::COLOR_SPACE_SRGB : Tr2RenderContextEnum::COLOR_SPACE_LINEAR,
+				m_pipelineState.GetSrgbWriteEnable() ? Tr2RenderContextEnum::COLOR_SPACE_SRGB : Tr2RenderContextEnum::COLOR_SPACE_LINEAR,
 				m_boundRenderTargets[i].slice );
 			CCP_ASSERT( rtv != nullptr );
 			handles[i] = rtv->GetHandleCPU();
@@ -1591,7 +1427,7 @@ bool Tr2RenderContextAL::IsBoundDx12( const TrinityALImpl::Tr2TextureAL& texture
 	}
 	if( *m_boundDepthStencil.m_texture == texture )
 	{
-		boundState = GetDepthBufferState( m_boundDepthStencil, m_readOnlyDepth );
+		boundState = GetDepthBufferState( m_boundDepthStencil, m_pipelineState.GetReadOnlyDepth() );
 		return true;
 	}
 	return false;
@@ -1609,7 +1445,8 @@ void Tr2RenderContextAL::ResetDx12()
 	m_indexBuffer = Tr2BufferAL();
 	m_dynamicIB = false;
 
-	m_psoDescription = TrinityALImpl::PSODescription();
+	m_pipelineState.Reset();
+	m_vertexStreamMask = 0;
 	m_bindings.SetRootSignature( nullptr );
 	m_topology = Tr2RenderContextEnum::TOP_INVALID;
 	m_primitiveToVertexCount = std::make_pair( 0, 0 );
@@ -1623,11 +1460,7 @@ void Tr2RenderContextAL::ResetDx12()
 	m_boundDepthStencil = Tr2TextureAL();
 	m_dsStack.clear();
 
-	m_readOnlyDepth = false;
-	m_depthWriteEnable = true;
 	m_viewport = Tr2Viewport();
-	m_separateAlphaBlendEnabled = false;
-	m_srgbWriteEnable = false;
 }
 
 void Tr2RenderContextAL::AddGpuMarker( const char* marker )
