@@ -32,7 +32,8 @@ struct Tr2Viewport;
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
-#include "Tr2RenderStateEmulationDx11.h"
+#include "../Tr2PipelineStateTrackerAL.h"
+#include "Tr2PipelineStateCacheDx11.h"
 #include "Tr2ResourceBindingsDx11.h"
 #include "Tr2ShaderProgramALDx11.h"
 
@@ -226,8 +227,6 @@ public:
 		return m_stackDS.size();
 	}
 
-	void ResetCapturePlayback();
-
 	// Set of variables that are the first thing we need in ApplyShadowState, keep them
 	// close for the cache -- don't put renderstates, renderStateEmulation or m_esm
 	// in between.
@@ -240,18 +239,6 @@ public:
 	ALResult UseResources( Tr2UseResourceDestination dest, Tr2GpuUsage::Type usage, const Tr2BindlessResourcesAL& resources );
 	ALResult UseAccelerationStructure( Tr2RtTopLevelAccelerationStructureAL tlas );
 
-private:
-	union
-	{
-		struct
-		{
-			bool blend : 1;
-			bool depthStencil : 1;
-			bool rasterizer : 1;
-		} flags;
-		uint32_t mask;
-	} m_dirtyFlag;
-
 public:
 	CComPtr<ID3D11DeviceContext> m_context;
 
@@ -260,14 +247,14 @@ protected:
 	CComPtr<ID3DUserDefinedAnnotation> m_annotation;
 
 private:
-	// Current vertex layout (for creating vertex layout)
-	Tr2VertexLayoutAL m_vertexLayout;
-	// The vertex layout and vertex shader of the bound input layout.
-	Tr2VertexLayoutAL m_lastSetVertexLayout;
-	Tr2ShaderAL m_lastSetVertexShader;
-
-	// Current shaders
-	Tr2ShaderProgramAL m_shaderProgram;
+	// The state pipeline states are made from.
+	Tr2PipelineStateTrackerAL m_pipelineState;
+	// The pipeline state bound to m_context.
+	Tr2PipelineStateDx11 m_boundPipelineState;
+	// The pipeline state must be looked up and bound again, even if the description didn't change.
+	bool m_pipelineStateOutdated = true;
+	// Passed with the depth-stencil state, but not part of it.
+	uint32_t m_stencilRef = 0;
 
 	Tr2ResourceBindings m_bindings;
 
@@ -275,10 +262,9 @@ private:
 
 	Tr2RenderContextEnum::Topology m_topology;
 	Tr2RenderContextEnum::Topology m_lastSetTopology;
-	// If readonly depth buffer was requested
-	bool m_useReadOnlyDepthView;
-	// If readonly depth buffer needs to be set (i.e. if m_useReadOnlyDepthView and we are not writing to depth)
+	// Whether the bound depth-stencil view is the read-only one.
 	bool m_isDepthReadOnly;
+	// Whether the bound render target views are the sRGB ones.
 	bool m_isSrgbRenderTarget;
 
 	ALResult SetRenderStatesImpl( const uint32_t* stateValuePairs, uint32_t count ) throw();
@@ -323,17 +309,10 @@ private:
 
 	Tr2TextureAL m_boundDepthStencil;
 
-	Tr2RenderStateEmulation m_renderStateEmulation;
-
 	bool ApplyShadowRenderStates() throw();
-	bool ApplyBlendState() throw();
-	bool ApplyDepthStencilState() throw();
-	bool ApplyRasterizerState() throw();
 	void ApplyReadOnlyDepth() throw();
 
 	Tr2ConstantBufferAL m_fragmentOpBuffer;
-
-	uint32_t m_allRenderStates[Tr2RenderContextEnum::RS_MAX_STATE];
 
 	// Has active hull shader (requires changing topology)
 	bool m_previouslyHadHullShader;

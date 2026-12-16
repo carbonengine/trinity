@@ -88,14 +88,14 @@ set(_SOURCES
     dx11/Tr2GpuTimerALDx11.h
     dx11/Tr2OcclusionQueryALDx11.cpp
     dx11/Tr2OcclusionQueryALDx11.h
+    dx11/Tr2PipelineStateCacheDx11.cpp
+    dx11/Tr2PipelineStateCacheDx11.h
     dx11/Tr2PipelineStatsQueryALDx11.cpp
     dx11/Tr2PipelineStatsQueryALDx11.h
     dx11/Tr2PrimaryRenderContextDx11.cpp
     dx11/Tr2PrimaryRenderContextDx11.h
     dx11/Tr2RenderContextDx11.cpp
     dx11/Tr2RenderContextDx11.h
-    dx11/Tr2RenderStateEmulationDx11.cpp
-    dx11/Tr2RenderStateEmulationDx11.h
     dx11/Tr2ResourceBindingsDx11.cpp
     dx11/Tr2ResourceBindingsDx11.h
     dx11/Tr2SamplerStateALDx11.cpp

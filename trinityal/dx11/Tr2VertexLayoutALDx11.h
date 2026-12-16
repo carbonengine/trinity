@@ -66,6 +66,8 @@ private:
 	mutable std::mutex m_inputLayoutsMutex;
 	mutable std::vector<InputLayout> m_inputLayouts;
 	std::string m_name;
+	// Whose pipeline states are made with this vertex layout.
+	Tr2PrimaryRenderContextAL* m_owner = nullptr;
 };
 }
 

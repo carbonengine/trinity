@@ -132,6 +132,7 @@ ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2Pr
 		dst.InstanceDataStepRate = src.m_instanceStepRate;
 	};
 
+	m_owner = &renderContext;
 	return S_OK;
 }
 
@@ -142,6 +143,12 @@ void Tr2VertexLayoutAL::Destroy()
 		m_inputLayouts.clear();
 	}
 	m_definition.clear();
+
+	// Last: erasing its pipeline states may destroy this vertex layout.
+	if( Tr2PrimaryRenderContextAL* owner = std::exchange( m_owner, nullptr ) )
+	{
+		owner->m_pipelineStates.EraseVertexLayout( this );
+	}
 }
 
 // Whether two sets of vertex shader inputs make the same input layout. Compares every field: operator== leaves out the

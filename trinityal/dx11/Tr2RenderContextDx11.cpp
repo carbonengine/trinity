@@ -37,48 +37,6 @@ Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
 	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
 	return primaryRenderContext;
 }
-
-const D3D11_RENDER_TARGET_BLEND_DESC defaultBlend = {
-	FALSE,
-	D3D11_BLEND_ONE,
-	D3D11_BLEND_ZERO,
-	D3D11_BLEND_OP_ADD,
-	D3D11_BLEND_ONE,
-	D3D11_BLEND_ZERO,
-	D3D11_BLEND_OP_ADD,
-	D3D11_COLOR_WRITE_ENABLE_ALL
-};
-
-const D3D11_DEPTH_STENCILOP_DESC defaultStencilOp = {
-	D3D11_STENCIL_OP_KEEP,
-	D3D11_STENCIL_OP_KEEP,
-	D3D11_STENCIL_OP_KEEP,
-	D3D11_COMPARISON_ALWAYS
-};
-
-const D3D11_DEPTH_STENCIL_DESC defaultDepthStencil = {
-	true,
-	D3D11_DEPTH_WRITE_MASK_ALL,
-	D3D11_COMPARISON_LESS,
-	false,
-	D3D11_DEFAULT_STENCIL_READ_MASK,
-	D3D11_DEFAULT_STENCIL_WRITE_MASK,
-	defaultStencilOp,
-	defaultStencilOp
-};
-
-const D3D11_RASTERIZER_DESC defaultRasterizer = {
-	D3D11_FILL_SOLID,
-	D3D11_CULL_BACK,
-	false,
-	0,
-	0,
-	0,
-	true,
-	false,
-	false,
-	false
-};
 }
 
 namespace Tr2RenderContextImpl
@@ -762,10 +720,8 @@ struct NullContext : ID3D11DeviceContext
 #pragma warning( default : 4100 )
 
 Tr2RenderContextAL::Tr2RenderContextAL() throw() :
-	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
+	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
 {
-	m_dirtyFlag.mask = 0;
-
 	m_context.Attach( &Tr2RenderContextImpl::s_nullContext );
 
 	static_assert( D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT >= MAX_RENDER_TARGET,
@@ -780,17 +736,6 @@ Tr2RenderContextAL::Tr2RenderContextAL() throw() :
 	{
 		m_sharedConstantBuffers[i].size = 0;
 	}
-
-	memset( &m_renderStateEmulation.m_currentBlend, 0, sizeof( m_renderStateEmulation.m_currentBlend ) );
-	m_renderStateEmulation.m_currentBlend.RenderTarget[0] = defaultBlend;
-
-	m_renderStateEmulation.m_currentDepthStencil = defaultDepthStencil;
-	m_renderStateEmulation.m_currentStencilRef = 0;
-	m_renderStateEmulation.m_separateAlphaBlendEnabled = false;
-
-	m_renderStateEmulation.m_currentRasterizer = defaultRasterizer;
-
-	m_allRenderStates[RS_SRGBWRITEENABLE] = 0;
 }
 
 Tr2RenderContextAL::~Tr2RenderContextAL()
@@ -834,27 +779,12 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	std::fill_n( m_boundRenderTarget, MAX_RENDER_TARGET, BoundRT{} );
 
-	memset( &m_renderStateEmulation.m_currentBlend, 0, sizeof( m_renderStateEmulation.m_currentBlend ) );
-	m_renderStateEmulation.m_currentBlend.RenderTarget[0] = defaultBlend;
-
-	m_renderStateEmulation.m_currentDepthStencil = defaultDepthStencil;
-	m_renderStateEmulation.m_currentStencilRef = 0;
-
-	m_renderStateEmulation.m_currentRasterizer = defaultRasterizer;
-
-	//TODO don't do this if this is a secondary context
-	m_renderStateEmulation.s_blendStateCache.clear();
-	m_renderStateEmulation.s_depthStencilStateCache.clear();
-	m_renderStateEmulation.s_rasterizerCache.clear();
-
-	m_dirtyFlag.mask = 0;
+	m_pipelineState.Reset();
+	m_boundPipelineState = Tr2PipelineStateDx11();
+	m_pipelineStateOutdated = true;
+	m_stencilRef = 0;
 
 	m_fragmentOpBuffer = Tr2ConstantBufferAL();
-
-	//raw pointers only//m_vertexShader.Destroy();
-	m_vertexLayout = Tr2VertexLayoutAL();
-	m_lastSetVertexLayout = Tr2VertexLayoutAL();
-	m_lastSetVertexShader = Tr2ShaderAL();
 
 	m_drawUP.Destroy();
 
@@ -870,12 +800,7 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	m_previouslyHadHullShader = false;
 
-	m_shaderProgram = Tr2ShaderProgramAL();
-
 	m_bindings.Discard();
-
-	memset( m_allRenderStates, 0xff, sizeof( m_allRenderStates ) );
-	m_allRenderStates[RS_SRGBWRITEENABLE] = 0;
 }
 
 PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const throw()
@@ -886,7 +811,7 @@ PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const throw()
 
 ALResult Tr2RenderContextAL::BeginScene() throw()
 {
-	m_shaderProgram = Tr2ShaderProgramAL();
+	m_pipelineState.SetShaderProgram( Tr2ShaderProgramAL() );
 
 	m_bindings.SetProgram( nullptr );
 	m_bindings.UnbindShaderResources( m_context, true );
@@ -929,11 +854,10 @@ __forceinline uint32_t Tr2RenderContextAL::ComputeVertexCount( uint32_t primitiv
 
 void Tr2RenderContextAL::ApplyReadOnlyDepth() throw()
 {
-	bool isSrgbRenderTarget = m_allRenderStates[RS_SRGBWRITEENABLE] != 0;
-	if( m_useReadOnlyDepthView != m_isDepthReadOnly || isSrgbRenderTarget != m_isSrgbRenderTarget )
+	if( m_pipelineState.GetReadOnlyDepth() != m_isDepthReadOnly || m_pipelineState.GetSrgbWriteEnable() != m_isSrgbRenderTarget )
 	{
-		m_isDepthReadOnly = m_useReadOnlyDepthView;
-		m_isSrgbRenderTarget = isSrgbRenderTarget;
+		m_isDepthReadOnly = m_pipelineState.GetReadOnlyDepth();
+		m_isSrgbRenderTarget = m_pipelineState.GetSrgbWriteEnable();
 		SetRtDsToDevice( MAX_RENDER_TARGET );
 	}
 };
@@ -1387,19 +1311,19 @@ ALResult Tr2RenderContextAL::SetRtDsToDevice( uint32_t changedSlot ) throw()
 
 void Tr2RenderContextAL::SetReadOnlyDepth( bool enable ) throw()
 {
-	if( m_useReadOnlyDepthView == enable )
+	if( m_pipelineState.GetReadOnlyDepth() == enable )
 	{
 		return;
 	}
 
-	m_useReadOnlyDepthView = enable;
+	m_pipelineState.SetReadOnlyDepth( enable );
 	m_isDepthReadOnly = enable;
 	SetRtDsToDevice( MAX_RENDER_TARGET );
 }
 
 bool Tr2RenderContextAL::GetReadOnlyDepth() const
 {
-	return m_useReadOnlyDepthView;
+	return m_pipelineState.GetReadOnlyDepth();
 }
 
 ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil ) throw()
@@ -1524,19 +1448,19 @@ ALResult Tr2RenderContextAL::CopySubBuffer(
 
 ALResult Tr2RenderContextAL::SetVertexLayout( const Tr2VertexLayoutAL& layout ) throw()
 {
-	m_vertexLayout = layout;
+	m_pipelineState.SetVertexLayout( layout );
 
 	return S_OK;
 }
 
 ALResult Tr2RenderContextAL::SetShaderProgram( const Tr2ShaderProgramAL& p ) throw()
 {
-	if( m_shaderProgram == p )
+	if( m_pipelineState.GetShaderProgram() == p )
 	{
 		return S_OK;
 	}
 	auto& program = *p.m_program;
-	const auto& old = *m_shaderProgram.m_program;
+	const auto& old = *m_pipelineState.GetShaderProgram().m_program;
 
 	if( old.m_shaders.vertexShader != program.m_shaders.vertexShader )
 	{
@@ -1563,7 +1487,7 @@ ALResult Tr2RenderContextAL::SetShaderProgram( const Tr2ShaderProgramAL& p ) thr
 		m_context->DSSetShader( program.m_shaders.domainShader, nullptr, 0 );
 	}
 
-	m_shaderProgram = p;
+	m_pipelineState.SetShaderProgram( p );
 	m_bindings.SetProgram( p.IsValid() ? p.TrinityALImpl_GetObject() : nullptr );
 
 	return S_OK;
@@ -1587,28 +1511,6 @@ ALResult Tr2RenderContextAL::SetRenderStates( const uint32_t* stateValuePairs, u
 
 ALResult Tr2RenderContextAL::SetRenderStatesImpl( const uint32_t* stateValuePairs, uint32_t count ) throw()
 {
-	auto& rt0 = m_renderStateEmulation.m_currentBlend.RenderTarget[0];
-	auto& ds = m_renderStateEmulation.m_currentDepthStencil;
-	auto& rs = m_renderStateEmulation.m_currentRasterizer;
-
-#define checkBlend( blends, value )                       \
-	{                                                     \
-		if( blends != static_cast<D3D11_BLEND>( value ) ) \
-		{                                                 \
-			blends = static_cast<D3D11_BLEND>( value );   \
-			m_dirtyFlag.flags.blend = true;               \
-		}                                                 \
-	}
-
-#define checkBlendOp( op, value )                        \
-	{                                                    \
-		if( op != static_cast<D3D11_BLEND_OP>( value ) ) \
-		{                                                \
-			op = static_cast<D3D11_BLEND_OP>( value );   \
-			m_dirtyFlag.flags.blend = true;              \
-		}                                                \
-	}
-
 	for( uint32_t i = 0;
 		 ( count == 0 && *stateValuePairs ) || ( count != 0 && i != count );
 		 ++i )
@@ -1616,221 +1518,41 @@ ALResult Tr2RenderContextAL::SetRenderStatesImpl( const uint32_t* stateValuePair
 		static_assert( sizeof( RenderState ) == sizeof( uint32_t ),
 					   "RenderState and value differ in size" );
 		const RenderState state = static_cast<RenderState>( *stateValuePairs++ );
-		const uint32_t value = *stateValuePairs++;
-
-		if( (uint32_t)state >= RS_MAX_STATE || m_allRenderStates[state] == value )
-		{
-			continue;
-		}
-
-#if 1
-		if( state < RS_MAX_STATE )
-		{
-			m_allRenderStates[state] = value;
-		}
-#endif
+		uint32_t value = *stateValuePairs++;
 
 		switch( state )
 		{
-			// ------------------------------ Alpha blending
-		case RS_ALPHABLENDENABLE:
-			if( ( rt0.BlendEnable == 0 ) != ( value == 0 ) )
-			{
-				rt0.BlendEnable = value ? 1 : 0;
-				m_dirtyFlag.flags.blend = true;
-			}
-			continue; //return S_OK;
-
-		case RS_SRCBLEND: /*return*/
-			checkBlend( rt0.SrcBlend, value );
-			continue;
-		case RS_DESTBLEND: /*return*/
-			checkBlend( rt0.DestBlend, value );
-			continue;
-		case RS_SRCBLENDALPHA: /*return*/
-			checkBlend( rt0.SrcBlendAlpha, value );
-			continue;
-		case RS_DESTBLENDALPHA: /*return*/
-			checkBlend( rt0.DestBlendAlpha, value );
-			continue;
-
-		case RS_BLENDOP: /*return*/
-			checkBlendOp( rt0.BlendOp, value );
-			continue;
-		case RS_BLENDOPALPHA: /*return*/
-			checkBlendOp( rt0.BlendOpAlpha, value );
-			continue;
-
-		case RS_COLORWRITEENABLE:
-			if( rt0.RenderTargetWriteMask != value )
-			{
-				rt0.RenderTargetWriteMask = static_cast<UINT8>( value ) & 0xf;
-				m_dirtyFlag.flags.blend = true;
-			}
-			//m_queryableRenderState.m_colorWriteEnable = value;
-			continue; //return S_OK;
-
-		case RS_SEPARATEALPHABLENDENABLE:
-			if( m_renderStateEmulation.m_separateAlphaBlendEnabled != ( value != 0 ) )
-			{
-				m_renderStateEmulation.m_separateAlphaBlendEnabled = value != 0;
-				m_dirtyFlag.flags.blend = true;
-			}
-			continue; //return S_OK;
-
-			// ------------------------------ Depth Stencil state
-		case RS_ZENABLE:
-			if( ( ds.DepthEnable != 0 ) != ( value != 0 ) )
-			{
-				ds.DepthEnable = value ? 1 : 0;
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			//m_queryableRenderState.m_zEnable = value;
-			continue; //return S_OK;
-
-		case RS_ZWRITEENABLE:
-			if( ds.DepthWriteMask != ( value ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO ) )
-			{
-				ds.DepthWriteMask = value ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			//m_queryableRenderState.m_zWriteEnable = value;
-			continue; //return S_OK;
-
-		case RS_ZFUNC:
-			if( ds.DepthFunc != static_cast<D3D11_COMPARISON_FUNC>( value ) )
-			{
-				ds.DepthFunc = static_cast<D3D11_COMPARISON_FUNC>( value ); // same -- TODO Halify the enum values
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILENABLE:
-			if( ( ds.StencilEnable == 0 ) != ( value == 0 ) )
-			{
-				ds.StencilEnable = value ? 1 : 0;
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILMASK:
-			if( ds.StencilReadMask != value || ds.StencilWriteMask != value )
-			{
-				ds.StencilReadMask = ds.StencilWriteMask = static_cast<UINT8>( value );
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILREF:
-			if( m_renderStateEmulation.m_currentStencilRef != value )
-			{
-				m_renderStateEmulation.m_currentStencilRef = value;
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILFAIL:
-			if( ds.FrontFace.StencilFailOp != static_cast<D3D11_STENCIL_OP>( value ) ||
-				ds.BackFace.StencilFailOp != static_cast<D3D11_STENCIL_OP>( value ) )
-			{
-				ds.FrontFace.StencilFailOp =
-					ds.BackFace.StencilFailOp = static_cast<D3D11_STENCIL_OP>( value ); // same -- TODO halify
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILZFAIL:
-			if( ds.FrontFace.StencilDepthFailOp != static_cast<D3D11_STENCIL_OP>( value ) ||
-				ds.BackFace.StencilDepthFailOp != static_cast<D3D11_STENCIL_OP>( value ) )
-			{
-				ds.FrontFace.StencilDepthFailOp =
-					ds.BackFace.StencilDepthFailOp = static_cast<D3D11_STENCIL_OP>( value ); // same -- TODO halify
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILPASS:
-			if( ds.FrontFace.StencilPassOp != static_cast<D3D11_STENCIL_OP>( value ) ||
-				ds.BackFace.StencilPassOp != static_cast<D3D11_STENCIL_OP>( value ) )
-			{
-				ds.FrontFace.StencilPassOp =
-					ds.BackFace.StencilPassOp = static_cast<D3D11_STENCIL_OP>( value ); // same -- TODO halify
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-		case RS_STENCILFUNC:
-			if( ds.FrontFace.StencilFunc != static_cast<D3D11_COMPARISON_FUNC>( value ) ||
-				ds.BackFace.StencilFunc != static_cast<D3D11_COMPARISON_FUNC>( value ) )
-			{
-				ds.FrontFace.StencilFunc =
-					ds.BackFace.StencilFunc = static_cast<D3D11_COMPARISON_FUNC>( value ); // same -- TODO halify
-				m_dirtyFlag.flags.depthStencil = true;
-			}
-			continue; //return S_OK;
-
-
-			// ------------------------------ Rasterizer state
-		case RS_FILLMODE:
-			if( rs.FillMode != static_cast<D3D11_FILL_MODE>( value ) )
-			{
-				rs.FillMode = static_cast<D3D11_FILL_MODE>( value ); // same -- Halify
-				m_dirtyFlag.flags.rasterizer = true;
-			}
-			continue; //return S_OK;
-
-		case RS_CULLMODE: {
-			auto newValue = value == 1 /* D3DCULL_NONE */ ? D3D11_CULL_NONE : ( value == 3 /* D3DCULL_CCW */ ? D3D11_CULL_BACK : D3D11_CULL_FRONT );
-			if( rs.CullMode != newValue )
-			{
-				rs.CullMode = newValue;
-				rs.FrontCounterClockwise = FALSE;
-				m_dirtyFlag.flags.rasterizer = true;
-			}
-			//m_queryableRenderState.m_cullMode = value;
-		}
-			continue; //return S_OK;
-
-
 		case RS_DEPTHBIAS:
-		case RS_ZBIAS: // same thing from Dx8?
-		{
-			// The value holds the bits of a float.
-			float depthBiasValue;
-			memcpy( &depthBiasValue, &value, sizeof( depthBiasValue ) );
-			const INT depthBias = static_cast<INT>( std::lround( depthBiasValue ) );
-			if( rs.DepthBias != depthBias )
-			{
-				rs.DepthBias = depthBias;
-				m_dirtyFlag.flags.rasterizer = true;
-			}
+		case RS_ZBIAS: {
+			// D3D11's depth bias is an integer, so biases that round to the same one make the same pipeline state.
+			float depthBias;
+			memcpy( &depthBias, &value, sizeof( depthBias ) );
+			depthBias = std::round( depthBias );
+			memcpy( &value, &depthBias, sizeof( value ) );
+			break;
 		}
-			continue; //return S_OK;
-
-		case RS_SLOPESCALEDEPTHBIAS:
-			if( rs.SlopeScaledDepthBias != *( (float*)&value ) ) // cppcheck-suppress invalidPointerCast
+		case RS_STENCILREF:
+			if( m_stencilRef != value )
 			{
-				rs.SlopeScaledDepthBias = *( (float*)&value ); // cppcheck-suppress invalidPointerCast
-				m_dirtyFlag.flags.rasterizer = true;
+				m_stencilRef = value;
+				if( m_boundPipelineState.depthStencilState )
+				{
+					m_context->OMSetDepthStencilState( m_boundPipelineState.depthStencilState, m_stencilRef );
+				}
 			}
-			continue; //return S_OK;
+			continue;
 		case RS_SRGBWRITEENABLE:
-			if( ( value != 0 ) != m_isSrgbRenderTarget )
+			m_pipelineState.SetRenderState( state, value );
+			if( m_pipelineState.GetSrgbWriteEnable() != m_isSrgbRenderTarget )
 			{
-				m_isSrgbRenderTarget = ( value != 0 );
+				m_isSrgbRenderTarget = m_pipelineState.GetSrgbWriteEnable();
 				SetRtDsToDevice( MAX_RENDER_TARGET );
 			}
 			continue;
-		case RS_DEPTH_CLIP_ENABLE:
-			if( rs.DepthClipEnable != ( value ? TRUE : FALSE ) )
-			{
-				rs.DepthClipEnable = value ? TRUE : FALSE;
-				m_dirtyFlag.flags.rasterizer = true;
-			}
-			continue;
 		default:
-			continue;
+			break;
 		}
+		m_pipelineState.SetRenderState( state, value );
 	}
 	return S_OK;
 }
@@ -1842,38 +1564,29 @@ bool Tr2RenderContextAL::ApplyShadowRenderStates() throw()
 		return false;
 	}
 
-	bool OK = true;
-
-	if( m_vertexLayout.IsValid() )
+	auto& pipelineStates = GetPrimaryRenderContext().m_pipelineStates;
+	if( m_pipelineState.TakeChanges() & pipelineStates.GetGraphicsDependencies() )
 	{
-		if( !m_shaderProgram.m_program->m_shaders.vertexShader )
+		m_pipelineStateOutdated = true;
+	}
+	if( m_pipelineStateOutdated )
+	{
+		Tr2PipelineStateDx11 pipelineState;
+		if( !pipelineStates.GetOrCreateGraphics( m_pipelineState.GetDescription(), pipelineState ) )
 		{
 			return false;
 		}
-		const Tr2ShaderAL& vertexShader = m_shaderProgram.m_program->m_vertexShader;
-		if( !( m_vertexLayout == m_lastSetVertexLayout ) || vertexShader != m_lastSetVertexShader )
-		{
-			CComPtr<ID3D11InputLayout> inputLayout;
-			CR_RETURN_VAL( m_vertexLayout.m_layout->GetInputLayout( *vertexShader.m_shader, *m_secondaryDevice11, inputLayout ), false );
-			m_context->IASetInputLayout( inputLayout );
-			m_lastSetVertexLayout = m_vertexLayout;
-			m_lastSetVertexShader = vertexShader;
-		}
-	}
-	else
-	{
-		m_lastSetVertexLayout = Tr2VertexLayoutAL();
-		m_lastSetVertexShader = Tr2ShaderAL();
-		m_context->IASetInputLayout( nullptr );
+		m_context->IASetInputLayout( pipelineState.inputLayout );
+		// Trinity sets no blend factor.
+		static const float blendFactor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		m_context->OMSetBlendState( pipelineState.blendState, blendFactor, 0xFFffFFff );
+		m_context->OMSetDepthStencilState( pipelineState.depthStencilState, m_stencilRef );
+		m_context->RSSetState( pipelineState.rasterizerState );
+		m_boundPipelineState = pipelineState;
+		m_pipelineStateOutdated = false;
 	}
 
-	if( m_dirtyFlag.mask )
-	{
-		OK = ApplyBlendState() && ApplyDepthStencilState() && ApplyRasterizerState();
-		m_dirtyFlag.mask = 0;
-	}
-
-	auto hasHullShader = m_shaderProgram.m_program->m_shaders.hullShader != nullptr;
+	auto hasHullShader = m_pipelineState.GetShaderProgram().m_program->m_shaders.hullShader != nullptr;
 
 	if( m_topology == TOP_TRIANGLES && ( m_topology != m_lastSetTopology || m_previouslyHadHullShader != hasHullShader ) )
 	{
@@ -1889,58 +1602,6 @@ bool Tr2RenderContextAL::ApplyShadowRenderStates() throw()
 		m_lastSetTopology = m_topology;
 	}
 
-	return OK;
-}
-
-bool Tr2RenderContextAL::ApplyBlendState() throw()
-{
-	if( !m_dirtyFlag.flags.blend )
-	{
-		return true;
-	}
-
-	CComPtr<ID3D11BlendState> blendState;
-	CR_RETURN_VAL( m_renderStateEmulation.GetBlendState( blendState, m_secondaryDevice11 ), false );
-
-	static const float blendFactor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-	m_context->OMSetBlendState( blendState, blendFactor, 0xFFffFFff );
-	return true;
-}
-
-bool Tr2RenderContextAL::ApplyDepthStencilState() throw()
-{
-	if( !m_dirtyFlag.flags.depthStencil )
-	{
-		return true;
-	}
-
-	CComPtr<ID3D11DepthStencilState> depthStencilState;
-	CR_RETURN_VAL(
-		m_renderStateEmulation.GetDepthStencilState( depthStencilState,
-													 m_secondaryDevice11 ),
-		false );
-
-	m_context->OMSetDepthStencilState( depthStencilState, m_renderStateEmulation.m_currentStencilRef );
-	return true;
-}
-
-bool Tr2RenderContextAL::ApplyRasterizerState() throw()
-{
-	if( !m_dirtyFlag.flags.rasterizer )
-	{
-		return true;
-	}
-
-	m_renderStateEmulation.m_currentRasterizer.MultisampleEnable = true; // has nothing to do with MSAAness of current RT, but has something to do with lines.
-	// "Recommended to always True" -- http://msdn.microsoft.com/en-us/library/windows/desktop/ff476198%28v=vs.85%29.aspx
-
-	CComPtr<ID3D11RasterizerState> rasterizerState;
-	CR_RETURN_VAL(
-		m_renderStateEmulation.GetRasterizerState( rasterizerState,
-												   m_secondaryDevice11 ),
-		false );
-
-	m_context->RSSetState( rasterizerState );
 	return true;
 }
 
@@ -2134,24 +1795,6 @@ Tr2TextureAL& Tr2RenderContextAL::GetDefaultBackBuffer()
 
 void Tr2RenderContextAL::ReleaseDeviceResources() throw()
 {
-}
-
-void Tr2RenderContextAL::ResetCapturePlayback()
-{
-	Tr2RenderStateEmulation::s_blendStateCache.clear();
-	Tr2RenderStateEmulation::s_depthStencilStateCache.clear();
-	Tr2RenderStateEmulation::s_rasterizerCache.clear();
-
-	memset( m_allRenderStates, 0xff, sizeof( m_allRenderStates ) );
-
-	memset( &m_renderStateEmulation.m_currentBlend, 0, sizeof( m_renderStateEmulation.m_currentBlend ) );
-	m_renderStateEmulation.m_currentBlend.RenderTarget[0] = defaultBlend;
-
-	m_renderStateEmulation.m_currentDepthStencil = defaultDepthStencil;
-	m_renderStateEmulation.m_currentStencilRef = 0;
-	m_renderStateEmulation.m_separateAlphaBlendEnabled = false;
-
-	m_renderStateEmulation.m_currentRasterizer = defaultRasterizer;
 }
 
 ALResult Tr2RenderContextAL::SetTopology( Tr2RenderContextEnum::Topology topology ) throw()

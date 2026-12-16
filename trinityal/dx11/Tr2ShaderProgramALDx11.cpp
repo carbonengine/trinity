@@ -90,6 +90,7 @@ ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2Pr
 	m_registerMap = Tr2RegisterMapAL( shaders, count );
 
 	m_isValid = true;
+	m_owner = &renderContext;
 	return S_OK;
 }
 
@@ -104,6 +105,12 @@ void Tr2ShaderProgramAL::Destroy()
 	m_isValid = false;
 	m_vertexShader = ::Tr2ShaderAL();
 	m_registerMap = Tr2RegisterMapAL();
+
+	// Last: erasing its pipeline states may destroy this program.
+	if( Tr2PrimaryRenderContextAL* owner = std::exchange( m_owner, nullptr ) )
+	{
+		owner->m_pipelineStates.EraseProgram( this );
+	}
 }
 
 bool Tr2ShaderProgramAL::IsValid() const

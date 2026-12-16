@@ -8,6 +8,8 @@
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
+class Tr2PipelineStateCacheDx11;
+
 namespace TrinityALImpl
 {
 class Tr2ShaderProgramAL : public Tr2DeviceResourceAL<Tr2ShaderProgramAL>
@@ -44,8 +46,11 @@ private:
 	std::string m_name;
 
 	bool m_isValid;
+	// Whose pipeline states are made with this program.
+	Tr2PrimaryRenderContextAL* m_owner = nullptr;
 
 	friend class ::Tr2RenderContextAL;
+	friend class ::Tr2PipelineStateCacheDx11;
 };
 }
 

@@ -71,6 +71,11 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	}
 
 	m_samplerStateFactory.Clear();
+	// The tracker's program and vertex layout erase their pipeline states when the last reference goes, so it lets go
+	// of them while the cache still exists.
+	m_pipelineState.Reset();
+	m_boundPipelineState = Tr2PipelineStateDx11();
+	m_pipelineStates.Clear();
 
 	// People say we need to switch to windowed mode before destroying a device
 	if( m_swapChain )
@@ -510,7 +515,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateBackBuffers( const Tr2PresentParameter
 
 	SetRenderTarget( m_defaultBackBuffer );
 
-	m_dirtyFlag.mask = 0xffffffff;
+	m_pipelineStateOutdated = true;
 
 	return S_OK;
 }

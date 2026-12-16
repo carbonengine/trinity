@@ -12,6 +12,7 @@
 #include "../include/Tr2TextureAL.h"
 #include "../include/Tr2GpuTimerAL.h"
 #include "upscaling/Tr2UpscalingAL.h"
+#include "Tr2PipelineStateCacheDx11.h"
 
 
 struct Tr2PresentParametersAL;
@@ -103,6 +104,8 @@ private:
 
 public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
+	// Shared with every render context.
+	Tr2PipelineStateCacheDx11 m_pipelineStates{ *this };
 
 private:
 	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
