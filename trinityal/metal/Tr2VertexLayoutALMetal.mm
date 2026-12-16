@@ -209,25 +209,11 @@ void Tr2VertexLayoutAL::SetVertexLayout( const std::shared_ptr<TrinityALImpl::Tr
 {
 	MetalVertexDescriptor descriptor;
 
-	bool isInParallelEncoding = renderContext.GetMetalContext()->IsInParallelEncoding();
-
 	auto inputHash = shaderProgram->GetInputsHash();
 	auto found = m_metalVertexDescriptors.find( inputHash );
 	if( found != end( m_metalVertexDescriptors ) )
 	{
 		descriptor = found->second;
-	}
-	else if( isInParallelEncoding )
-	{
-		auto queue = renderContext.GetMetalWorkQueue();
-		descriptor.descriptor =
-			queue->GetCachedVertexDescriptor( this, inputHash, descriptor.streamMask, descriptor.needsDummyStream );
-		if( !descriptor.descriptor )
-		{
-			descriptor = GenerateVertexDescriptor( shaderProgram->GetInputs() );
-			queue->CacheVertexDescriptor(
-				this, inputHash, descriptor.descriptor, descriptor.streamMask, descriptor.needsDummyStream );
-		}
 	}
 	else
 	{
@@ -242,15 +228,6 @@ void Tr2VertexLayoutAL::SetVertexLayout( const std::shared_ptr<TrinityALImpl::Tr
 	}
 	renderContext.GetMetalWorkQueue()->SetCurrentVertexDescriptor(
 		descriptor.descriptor, descriptor.streamMask, descriptor.baseHash );
-}
-
-void Tr2VertexLayoutAL::AddVertexDescriptor( size_t inputHash,
-											 MTLVertexDescriptor* descriptor,
-											 uint8_t streamMask,
-											 bool needsDummyStream )
-{
-	auto& desc = m_metalVertexDescriptors[inputHash] = { descriptor, inputHash, streamMask, needsDummyStream };
-	CalculateHash( desc );
 }
 }
 
