@@ -153,116 +153,8 @@ Tr2RenderContextEnum::PixelFormat Tr2RenderContextBase::GetBackBufferFormatDepre
 
 
 Tr2RenderContext::Tr2RenderContext() :
-	Tr2RenderContextBase( *this ),
-	m_parallelContextMutex( "Tr2RenderContext", "m_parallelContextMutex" ),
-
-#ifdef PYTHON2_SUPPORT
-	m_parallelContextSemaphore( 0, 1024 )
-#else
-	m_parallelContextSemaphore( "Tr2RenderContext_m_parallelContextSemaphore", 0, 1024 )
-#endif
+	Tr2RenderContextBase( *this )
 {
-}
-
-void Tr2RenderContext::PrepareParallelContext( uint32_t index, Tr2RenderContext& context )
-{
-#if TRINITY_PLATFORM_SUPPORTS_PARALLEL_CONTEXTS
-	ForkContext( &context, index );
-	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
-	{
-		Tr2ConstantBufferAL* buffer = GetConstantBuffer( i );
-		if( buffer && buffer->IsValid() )
-		{
-			void* data = nullptr;
-			buffer->Lock( &data, *this );
-			context.GetConstantBuffer( i )->Create( buffer->GetSize(), Tr2ConstantUsageAL::REUSABLE, data, *this );
-			buffer->Unlock( *this );
-		}
-	}
-	context.m_esm.AssignFrom( m_esm );
-#endif
-}
-
-uint32_t Tr2RenderContext::BeginParallelEncoding( uint32_t count )
-{
-#if TRINITY_PLATFORM_SUPPORTS_PARALLEL_CONTEXTS
-	TRINITY_STATS_ZONE( __FUNCTION__ );
-
-	CCP_ASSERT( m_parallelContextsPool.empty() );
-
-	uint32_t available = 0;
-	{
-		TRINITY_STATS_ZONE( "Tr2RenderContextAL::BeginParallelEncoding" );
-		available = std::min( count, Tr2RenderContextAL::BeginParallelEncoding( count ) );
-	}
-	if( available )
-	{
-		m_esm.SetupContextResources();
-
-		for( size_t i = m_parallelContexts.size(); i < available; ++i )
-		{
-			Tr2RenderContextPtr context;
-			context.CreateInstance();
-			m_parallelContexts.push_back( context );
-		}
-
-		for( uint32_t i = 0; i < available; ++i )
-		{
-			PrepareParallelContext( i, *m_parallelContexts[i] );
-			m_parallelContextsPool.push_back( m_parallelContexts[i] );
-			m_parallelContextSemaphore.Signal();
-		}
-	}
-	return available;
-#else
-	return 0;
-#endif
-}
-
-Tr2RenderContext* Tr2RenderContext::Fork()
-{
-	while( true )
-	{
-		m_parallelContextSemaphore.Wait();
-
-		CcpAutoMutex lock( m_parallelContextMutex );
-
-		if( m_parallelContextsPool.empty() )
-		{
-			continue;
-		}
-
-		auto ctx = m_parallelContextsPool.back();
-		m_parallelContextsPool.pop_back();
-		return ctx.Detach();
-	}
-}
-
-void Tr2RenderContext::Join( Tr2RenderContext* context )
-{
-	CcpAutoMutex lock( m_parallelContextMutex );
-	Tr2RenderContextPtr ctx;
-	ctx.Attach( context );
-	m_parallelContextsPool.push_back( ctx );
-	m_parallelContextSemaphore.Signal();
-}
-
-void Tr2RenderContext::EndParallelEncoding()
-{
-#if TRINITY_PLATFORM_SUPPORTS_PARALLEL_CONTEXTS
-	TRINITY_STATS_ZONE( __FUNCTION__ );
-	{
-		TRINITY_STATS_ZONE( "Tr2RenderContextAL::EndParallelEncoding" );
-		Tr2RenderContextAL::EndParallelEncoding();
-	}
-
-	// Reset semaphore to 0
-	for( size_t i = 0; i < m_parallelContextsPool.size(); ++i )
-	{
-		m_parallelContextSemaphore.Wait();
-	}
-	m_parallelContextsPool.clear();
-#endif
 }
 
 
@@ -543,9 +435,7 @@ void Tr2RenderContextBase::RenderBatchGroup( std::vector<Tr2RenderBatch>::const_
 
 void Tr2RenderContextBase::RenderSortedBatches( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName, Tr2RenderContext& renderContext )
 {
-	size_t batchCount = batches.size();
-
-	if( batchCount == 0 )
+	if( batches.empty() )
 	{
 		return;
 	}
@@ -554,46 +444,6 @@ void Tr2RenderContextBase::RenderSortedBatches( const std::vector<Tr2RenderBatch
 #if TRINITY_PLATFORM != TRINITY_METAL
 	GPU_REGION( renderContext, "Direct drawing" );
 #endif
-
-#if TRINITY_PLATFORM_SUPPORTS_PARALLEL_CONTEXTS
-	extern bool g_useParallelEncoding;
-	if( g_useParallelEncoding && batchCount > 256 && !Tr2GpuProfiler::GetProfiler().IsCapturing() )
-	{
-		std::vector<std::vector<Tr2RenderBatch>::const_iterator> encodingTasks;
-		for( auto batch = batches.begin(); batch != batches.end(); )
-		{
-			encodingTasks.push_back( batch );
-			batch += batch->m_groupCount;
-		}
-
-		const uint32_t coresCount = std::thread::hardware_concurrency();
-		if( renderContext.BeginParallelEncoding( std::min( coresCount, uint32_t( encodingTasks.size() ) ) ) )
-		{
-			Tr2ParallelDo( encodingTasks.begin(), encodingTasks.end(), [&]( auto& task ) {
-#if __APPLE__
-				@autoreleasepool
-#endif
-				{
-					TRINITY_STATS_ZONE( "Parallel Encoding Task" );
-
-					Tr2RenderContext* ctx = renderContext.Fork();
-
-					Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
-					for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
-					{
-						perObjectConstantBuffers[i] = ctx->GetConstantBuffer( i );
-					}
-					ctx->RenderBatchGroup( task, techniqueName, perObjectConstantBuffers, *ctx );
-
-					renderContext.Join( ctx );
-				}
-			} );
-			renderContext.EndParallelEncoding();
-			return;
-		}
-	}
-#endif
-
 
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )

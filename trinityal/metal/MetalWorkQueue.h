@@ -195,7 +195,6 @@ public:
 	id<MTLBlitCommandEncoder> GetBlitEncoder( NSString* encoderLabel = nil );
 	id<MTLComputeCommandEncoder> GetComputeEncoder( NSString* encoderLabel = nil );
 	id<MTLRenderCommandEncoder> GetRenderEncoder( NSString* encoderLabel = nil );
-	id<MTLParallelRenderCommandEncoder> GetParallelEncoder( NSString* encoderLabel = nil );
 	API_AVAILABLE( macos( 11.0 ) )
 	id<MTLAccelerationStructureCommandEncoder> GetAccelerationStructureEncoder( NSString* encoderLabel = nil );
 
@@ -374,24 +373,8 @@ public:
 	void PushDebugGroup( const char* name );
 	void PopDebugGroup();
 
-	void BeginParallelEncoding( MetalWorkQueue* primaryQueue );
-	void EndParallelEncoding();
-
-	bool CanBeginParallelEncoding() const;
-
 	void PipelineQueryStarted( Tr2PipelineStatsQueryAL* query );
 	void PipelineQueryEnded( Tr2PipelineStatsQueryAL* query );
-
-	MTLVertexDescriptor* GetCachedVertexDescriptor( Tr2VertexLayoutAL* layout,
-													size_t inputHash,
-													uint8_t& streamMask,
-													bool& needsDummyStream ) const;
-	void CacheVertexDescriptor( Tr2VertexLayoutAL* layout,
-								size_t inputHash,
-								MTLVertexDescriptor* descriptor,
-								uint8_t streamMask,
-								bool needsDummyStream );
-	void FlushCachedVertexDescriptors();
 
 	id<MTLCommandBuffer> GetCommandBuffer()
 	{
@@ -435,7 +418,6 @@ private:
 	void SetRenderStatesDirty();
 
 	MetalContext* m_context;
-	bool m_isPrimary;
 
 	id<MTLCommandQueue> m_commandQueue;
 	id<MTLDevice> m_device;
@@ -444,7 +426,6 @@ private:
 	MetalEncoderType m_currentEncoderType;
 	id<MTLBlitCommandEncoder> m_currentBlitEncoder;
 	id<MTLRenderCommandEncoder> m_currentRenderEncoder;
-	id<MTLParallelRenderCommandEncoder> m_currentParallelEncoder;
 	id<MTLComputeCommandEncoder> m_currentComputeEncoder;
 	API_AVAILABLE( macos( 11.0 ) )
 	id<MTLAccelerationStructureCommandEncoder> m_currentAccelerationStructureEncoder;
@@ -560,16 +541,6 @@ private:
 	uint64_t m_visibilityQueriesInThisEncoder;
 
 	std::vector<Tr2PipelineStatsQueryAL*> m_pipelineQueriesInProgress;
-
-	struct CachedVertexLayout
-	{
-		Tr2VertexLayoutAL* layout;
-		size_t inputHash;
-		MTLVertexDescriptor* descriptor;
-		uint8_t streamMask;
-		bool needsDummyStream;
-	};
-	std::vector<CachedVertexLayout> m_cachedVertexLayouts;
 
 	dispatch_semaphore_t m_frameSemaphore;
 

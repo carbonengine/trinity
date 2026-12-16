@@ -32,7 +32,6 @@ namespace TrinityALImpl
 
 MetalWorkQueue::MetalWorkQueue() :
 	m_numRenderAttachments( 0 ),
-	m_isPrimary( true ),
 	m_dirtyRenderEncoderState( METAL_RENDERENCODERDIRTYSTATE_ALL ),
 	m_numCommands( 0 ),
 	m_encoderIndex( 1 ),
@@ -208,8 +207,6 @@ void MetalWorkQueue::SetMetalContext( MetalContext* metalContext )
 
 void MetalWorkQueue::InitRenderPassDescriptor()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	METAL_LOG( @"Log:InitRenderPassDescriptor" );
 	for( int i = 0; i < METAL_MAX_RENDER_TARGETS; i++ )
 	{
@@ -240,7 +237,6 @@ void MetalWorkQueue::InitRenderPassDescriptor()
 
 void MetalWorkQueue::CreateClearFunctions()
 {
-	CCP_ASSERT( m_isPrimary );
 	NSError* error;
 	NSString* sClearShaderSourceString = [[NSString alloc] initWithUTF8String:sClearShaderSource];
 	id<MTLLibrary> shaderLib = [m_device newLibraryWithSource:sClearShaderSourceString options:nil error:&error];
@@ -288,8 +284,6 @@ void MetalWorkQueue::CreateClearFunctions()
 
 void MetalWorkQueue::SetCommandQueue( id<MTLCommandQueue> commandQueue )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	m_commandQueue = commandQueue;
 	m_device = commandQueue.device;
 
@@ -340,8 +334,6 @@ void MetalWorkQueue::ResetWorkQueue()
 
 void MetalWorkQueue::ResetFrame()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	m_pipelineQueriesInProgress.clear();
 
 	for( int i = 0; i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
@@ -362,8 +354,6 @@ void MetalWorkQueue::ResetFrame()
 
 void MetalWorkQueue::CreateCommandBuffer()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	if( m_commandBuffer == nil )
 	{
 		m_commandBuffer = [m_commandQueue commandBuffer];
@@ -380,8 +370,6 @@ void MetalWorkQueue::CreateCommandBuffer()
 
 void MetalWorkQueue::FlushOutstandingOperations()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	// The tests just do a present with no render
 	if( !m_commandBuffer )
 	{
@@ -412,8 +400,6 @@ void MetalWorkQueue::EndCurrentRenderPass()
 
 void MetalWorkQueue::RenderTargetBarrier()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	if( !m_currentRenderEncoder )
 	{
 		return;
@@ -432,8 +418,6 @@ void MetalWorkQueue::RenderTargetBarrier()
 
 void MetalWorkQueue::CommitCommandBuffer( MetalCBCommitFlags flags )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	// Check if there was any work to submit on this queue
 	if( m_commandBuffer == nil )
 	{
@@ -488,15 +472,11 @@ void MetalWorkQueue::CommitCommandBuffer( MetalCBCommitFlags flags )
 
 void MetalWorkQueue::BeginFrame()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	METAL_LOG( @"Log:------- BeginFrame() --------" );
 }
 
 void MetalWorkQueue::EndFrame()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	FlushOutstandingOperations();
 
 	// Reset state at end of frame, not beginning of frame as some setup occurs prior to BeginScene being called
@@ -510,8 +490,6 @@ void MetalWorkQueue::EndFrame()
 
 void MetalWorkQueue::SetupPresentBlitResources()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	NSError* error;
 	NSString* sBlitShaderSourceString = [[NSString alloc] initWithUTF8String:sBlitShaderSource];
 	id<MTLLibrary> shaderLib = [m_device newLibraryWithSource:sBlitShaderSourceString options:nil error:&error];
@@ -755,7 +733,7 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 	static const int32_t IntelCommandCountPerEncoder = 32;
 
 	m_numCommands++;
-	if( m_isIntelGpu && m_isPrimary )
+	if( m_isIntelGpu )
 	{
 		if( m_numCommands == IntelCommandCountPerEncoder )
 		{
@@ -785,8 +763,6 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 			break;
 		}
 		case MTLENCODERTYPE_COMPUTE: {
-			CCP_ASSERT( m_isPrimary );
-
 			METAL_LOG( @"Log:Releasing and ending compute encoder %@", m_currentComputeEncoder.label );
 			[m_currentComputeEncoder endEncoding];
 			m_currentComputePipelineState = nil;
@@ -795,8 +771,6 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 			break;
 		}
 		case MTLENCODERTYPE_BLIT: {
-			CCP_ASSERT( m_isPrimary );
-
 			METAL_LOG( @"Log:Releasing and ending blit encoder %@", m_currentBlitEncoder.label );
 			[m_currentBlitEncoder endEncoding];
 			m_currentBlitEncoder = nil;
@@ -805,8 +779,6 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 		case MTLENCODERTYPE_ACCELERATION_STRUCTURE: {
 			if( @available( macOS 11.0, * ) )
 			{
-				CCP_ASSERT( m_isPrimary );
-
 				METAL_LOG( @"Log:Releasing and ending acceleration structure encoder %@",
 						   m_currentAccelerationStructureEncoder.label );
 				[m_currentAccelerationStructureEncoder endEncoding];
@@ -816,7 +788,6 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 		}
 		case MTLENCODERTYPE_NONE:
 		default:
-			CCP_ASSERT( m_isPrimary );
 			// CCP_AL_LOGERR( "Unsupported encoder type to flush." );
 			break;
 		}
@@ -828,8 +799,6 @@ void MetalWorkQueue::ReleaseEncoder( bool endEncoding )
 
 void MetalWorkQueue::ApplyRenderPassHint()
 {
-	CCP_ASSERT( m_isPrimary );
-
 	// Check we have a valid render pass descriptor
 	if( !m_currentRenderPassDescriptor )
 	{
@@ -937,17 +906,11 @@ void MetalWorkQueue::SetCurrentEncoder( MetalEncoderType encoderType, NSString* 
 		}
 	}
 
-	CCP_ASSERT( m_isPrimary );
 	// Create a new encoder
 	switch( encoderType )
 	{
 	case MTLENCODERTYPE_RENDER: {
 		ApplyRenderPassHint();
-
-		if( !m_isPrimary )
-		{
-			CCP_AL_LOGERR( "We can't create encoder in this cotext" );
-		}
 
 		m_currentRenderEncoder = [m_commandBuffer renderCommandEncoderWithDescriptor:m_currentRenderPassDescriptor];
 		m_currentRenderEncoder.label = encoderLabel ? encoderLabel : @"Standard render encoder";
@@ -1029,16 +992,12 @@ void MetalWorkQueue::SetCurrentEncoder( MetalEncoderType encoderType, NSString* 
 
 id<MTLBlitCommandEncoder> MetalWorkQueue::GetBlitEncoder( NSString* encoderLabel )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	SetCurrentEncoder( MTLENCODERTYPE_BLIT );
 	return m_currentBlitEncoder;
 }
 
 id<MTLComputeCommandEncoder> MetalWorkQueue::GetComputeEncoder( NSString* encoderLabel )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	SetCurrentEncoder( MTLENCODERTYPE_COMPUTE );
 	return m_currentComputeEncoder;
 }
@@ -1054,25 +1013,6 @@ id<MTLAccelerationStructureCommandEncoder> MetalWorkQueue::GetAccelerationStruct
 {
 	SetCurrentEncoder( MTLENCODERTYPE_ACCELERATION_STRUCTURE, encoderLabel );
 	return m_currentAccelerationStructureEncoder;
-}
-
-id<MTLParallelRenderCommandEncoder> MetalWorkQueue::GetParallelEncoder( NSString* encoderLabel )
-{
-	if( m_currentParallelEncoder )
-	{
-		return m_currentParallelEncoder;
-	}
-
-	ApplyRenderPassHint();
-
-	m_currentParallelEncoder =
-		[m_commandBuffer parallelRenderCommandEncoderWithDescriptor:m_currentRenderPassDescriptor];
-	m_currentParallelEncoder.label = encoderLabel ? encoderLabel : @"Standard parallel encoder";
-	METAL_LOG( @"Log:CreateParallelEncoder(Render) %@", m_currentParallelEncoder.label );
-
-	ResetClearState();
-
-	return m_currentParallelEncoder;
 }
 
 void MetalWorkQueue::CopyDataToBuffer( id<MTLBuffer> buffer, const void* data, size_t offset, size_t sizeInBytes )
@@ -1097,7 +1037,6 @@ void MetalWorkQueue::CopyBufferToBuffer( id<MTLBuffer> dest,
 										 size_t srcOffset,
 										 size_t size )
 {
-	CCP_ASSERT( m_isPrimary );
 	id<MTLBlitCommandEncoder> blitEncoder = GetBlitEncoder();
 	[blitEncoder copyFromBuffer:src sourceOffset:srcOffset toBuffer:dest destinationOffset:destOffset size:size];
 	ReleaseEncoder( false );
@@ -1105,7 +1044,6 @@ void MetalWorkQueue::CopyBufferToBuffer( id<MTLBuffer> dest,
 
 void MetalWorkQueue::ReadBackBufferToCPU( id<MTLBuffer> buffer, bool waitForData )
 {
-	CCP_ASSERT( m_isPrimary );
 	FlushOutstandingOperations();
 
 	id<MTLBlitCommandEncoder> blitEncoder = GetBlitEncoder();
@@ -1139,7 +1077,6 @@ void MetalWorkQueue::UploadTexture( id<MTLTexture> texture,
 									uint32_t srcOffset,
 									bool syncOnBuffer )
 {
-	CCP_ASSERT( m_isPrimary );
 	// Do we need to wait for some operations on the buffer to complete?
 	if( syncOnBuffer )
 	{
@@ -1176,7 +1113,6 @@ void MetalWorkQueue::UploadTexture( id<MTLTexture> texture,
 									uint32_t srcOffset,
 									bool syncOnBuffer )
 {
-	CCP_ASSERT( m_isPrimary );
 	// Do we need to wait for some operations on the buffer to complete?
 	if( syncOnBuffer )
 	{
@@ -1207,7 +1143,6 @@ void MetalWorkQueue::UploadTexture( id<MTLTexture> texture,
 									uint32_t srcOffset,
 									bool syncOnBuffer )
 {
-	CCP_ASSERT( m_isPrimary );
 	size_t bytesPerTexture = MAX( texture.depth >> mip, 1 ) * bytesPerSlice;
 
 	id<MTLBuffer> srcBuffer = [m_device newBufferWithBytes:srcData
@@ -1223,7 +1158,6 @@ void MetalWorkQueue::UploadTexture( id<MTLTexture> texture,
 
 void MetalWorkQueue::GenerateMipMaps( id<MTLTexture> texture )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( texture.mipmapLevelCount > 1 )
 	{
 		id<MTLBlitCommandEncoder> blitEncoder = GetBlitEncoder();
@@ -1235,7 +1169,6 @@ void MetalWorkQueue::GenerateMipMaps( id<MTLTexture> texture )
 
 void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const float values[4] )
 {
-	CCP_ASSERT( m_isPrimary );
 	// Proper thread group size is a multiple of threadExecutionWidth and less than maxTotalThreadsPerThreadgroup
 	// (both are preperties of MTLComputePipelineState).
 	MTLSize threadGroupSize = MTLSizeMake( 32, 1, 1 );
@@ -1267,8 +1200,6 @@ void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const float values[4] )
 
 void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const uint32_t values[4] )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	// Fast path.
 	if( values[0] == 0 && values[1] == 0 && values[2] == 0 && values[3] == 0 )
 	{
@@ -1311,7 +1242,6 @@ void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const uint32_t values[4]
 
 void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const float values[4] )
 {
-	CCP_ASSERT( m_isPrimary );
 	// Only 2D textures are supported right now.
 	CCP_ASSERT( texture.textureType == MTLTextureType2D );
 	// Only writing to mip level 0 supported on macOS.
@@ -1350,7 +1280,6 @@ void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, co
 
 void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const uint32_t values[4] )
 {
-	CCP_ASSERT( m_isPrimary );
 	// Only 2D textures are supported right now.
 	CCP_ASSERT( texture.textureType == MTLTextureType2D );
 	// Only writing to mip level 0 supported on macOS.
@@ -1396,7 +1325,6 @@ void MetalWorkQueue::CopyTextureToMTLBuffer( id<MTLTexture> texture,
 											 uint32_t mipLevel,
 											 bool waitForData )
 {
-	CCP_ASSERT( m_isPrimary );
 	FlushOutstandingOperations();
 
 	id<MTLBlitCommandEncoder> blitEncoder = GetBlitEncoder();
@@ -1444,7 +1372,6 @@ void MetalWorkQueue::CopyTextureToTexture( id<MTLTexture> srcTexture,
 										   uint32_t dstMip,
 										   MTLOrigin dstOrigin )
 {
-	CCP_ASSERT( m_isPrimary );
 	id<MTLBlitCommandEncoder> blitEncoder = GetBlitEncoder();
 
 	[blitEncoder copyFromTexture:srcTexture
@@ -1462,7 +1389,6 @@ void MetalWorkQueue::CopyTextureToTexture( id<MTLTexture> srcTexture,
 
 void MetalWorkQueue::ResolveMsaa( id<MTLTexture> source, id<MTLTexture> destination )
 {
-	CCP_ASSERT( m_isPrimary );
 	auto bkHasPendingRenderPassHint = m_hasPendingRenderPassHint;
 	m_hasPendingRenderPassHint = false;
 
@@ -1943,7 +1869,6 @@ bool MetalWorkQueue::EmitRenderEncoderState()
 
 bool MetalWorkQueue::EmitComputePipelineState()
 {
-	CCP_ASSERT( m_isPrimary );
 	if( m_currentEncoderType != MTLENCODERTYPE_COMPUTE || !m_encoderInUse || !m_currentComputeEncoder )
 	{
 		CCP_AL_LOGERR( "Not valid to call EmitComputePipelineState() without an active compute encoder." );
@@ -1999,7 +1924,6 @@ bool MetalWorkQueue::EmitComputePipelineState()
 
 bool MetalWorkQueue::EmitComputeEncoderState()
 {
-	CCP_ASSERT( m_isPrimary );
 	if( m_currentEncoderType != MTLENCODERTYPE_COMPUTE || !m_encoderInUse || !m_currentComputeEncoder )
 	{
 		if( m_currentEncoderType != MTLENCODERTYPE_COMPUTE )
@@ -2034,7 +1958,6 @@ bool MetalWorkQueue::EmitComputeEncoderState()
 
 void MetalWorkQueue::ResetClearState()
 {
-	CCP_ASSERT( m_isPrimary );
 	for( uint32_t i = 0; i < m_numRenderAttachments; ++i )
 	{
 		if( m_currentRenderPassDescriptor.colorAttachments[i].loadAction == MTLLoadActionClear )
@@ -2055,7 +1978,6 @@ void MetalWorkQueue::ResetClearState()
 
 void MetalWorkQueue::SetRenderAttachments( id<MTLTexture> texture, uint32_t index, uint32_t slice )
 {
-	CCP_ASSERT( m_isPrimary );
 	CCP_ASSERT( index < METAL_MAX_RENDER_TARGETS );
 
 	// Check if there's soemthing to actually do.
@@ -2107,7 +2029,6 @@ void MetalWorkQueue::SetRenderAttachments( id<MTLTexture> texture, uint32_t inde
 
 void MetalWorkQueue::SetDepthStencilAttachment( id<MTLTexture> texture )
 {
-	CCP_ASSERT( m_isPrimary );
 	id<MTLTexture> depthTexture = nil;
 	id<MTLTexture> stencilTexture = nil;
 
@@ -2824,7 +2745,6 @@ void MetalWorkQueue::SetFragmentBufferBindings()
 
 void MetalWorkQueue::SetComputeBufferBindings()
 {
-	CCP_ASSERT( m_isPrimary );
 	CCP_ASSERT( m_shaderResourceMasks != nullptr );
 
 	// Bind buffers (excluding constant buffers).
@@ -2905,7 +2825,6 @@ void MetalWorkQueue::ClearAttachment( MTLClearColor* clearColor,
 									  uint32_t* clearStencil,
 									  uint32_t attachmentIndex )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( m_hasPendingRenderPassHint )
 	{
 		return;
@@ -3022,7 +2941,6 @@ void MetalWorkQueue::DrawIndexedPrimitives( MTLPrimitiveType primitiveType,
 
 void MetalWorkQueue::CreateVisibilityQueryBuffer( uint64_t maxNumQueries )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( m_visibilityBuffer == nil )
 	{
 		// We'll create a circular buffer to store all queries that is 3 (likely max number of back buffers) times the same of the max query number.
@@ -3036,7 +2954,6 @@ void MetalWorkQueue::CreateVisibilityQueryBuffer( uint64_t maxNumQueries )
 
 uint64_t MetalWorkQueue::StartVisibilityQuery()
 {
-	CCP_ASSERT( m_isPrimary );
 	// METAL_LOG( @"Begin query %llu", m_currentVisibilityQueryIndex );
 
 	// Wrap buffer index.
@@ -3062,7 +2979,6 @@ uint64_t MetalWorkQueue::StartVisibilityQuery()
 
 void MetalWorkQueue::EndVisibilityQuery( uint64_t queryNumber )
 {
-	CCP_ASSERT( m_isPrimary );
 	// METAL_LOG( @"End query %llu", queryNumber );
 
 	uint64_t bufferIndex = queryNumber % m_maxVisibilityQueries;
@@ -3081,7 +2997,6 @@ bool MetalWorkQueue::GetVisibilityQueryPixelCount( uint64_t queryNumber,
 												   uint64_t* pixelCount,
 												   bool finishOutstandingWork )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( finishOutstandingWork )
 	{
 		FlushOutstandingOperations();
@@ -3121,7 +3036,6 @@ bool MetalWorkQueue::GetVisibilityQueryPixelCount( uint64_t queryNumber,
 
 void MetalWorkQueue::Dispatch( uint32_t groupDimX, uint32_t groupDimY, uint32_t groupDimZ )
 {
-	CCP_ASSERT( m_isPrimary );
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
 	if( EmitComputeEncoderState() )
 	{
@@ -3133,7 +3047,6 @@ void MetalWorkQueue::Dispatch( uint32_t groupDimX, uint32_t groupDimY, uint32_t 
 
 void MetalWorkQueue::Dispatch( id<MTLBuffer> indirectBuffer, uint32_t indirectBufferOffset )
 {
-	CCP_ASSERT( m_isPrimary );
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
 	if( EmitComputeEncoderState() )
 	{
@@ -3212,7 +3125,6 @@ void MetalWorkQueue::DispatchRays( Tr2RtPipelineStateAL* pipeline,
 								   uint32_t height,
 								   uint32_t depth )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( @available( macOS 13.0, * ) )
 	{
 		id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
@@ -3279,7 +3191,6 @@ void MetalWorkQueue::DispatchRays( Tr2RtPipelineStateAL* pipeline,
 
 bool MetalWorkQueue::SampleCounter( id buffer, NSUInteger index, CounterType counter )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( @available( macOS 10.15, * ) )
 	{
 		switch( m_currentEncoderType )
@@ -3317,7 +3228,6 @@ bool MetalWorkQueue::SampleCounter( id buffer, NSUInteger index, CounterType cou
 
 void MetalWorkQueue::PushDebugGroup( const char* name )
 {
-	CCP_ASSERT( m_isPrimary );
 	if( !m_commandBuffer )
 	{
 		CreateCommandBuffer();
@@ -3331,7 +3241,6 @@ void MetalWorkQueue::PushDebugGroup( const char* name )
 
 void MetalWorkQueue::PopDebugGroup()
 {
-	CCP_ASSERT( m_isPrimary );
 	ReleaseEncoder( true );
 	[m_commandBuffer popDebugGroup];
 }
@@ -3356,140 +3265,6 @@ void MetalWorkQueue::EndRenderPassHint()
 	}
 }
 
-void MetalWorkQueue::BeginParallelEncoding( MetalWorkQueue* primaryQueue )
-{
-	m_isPrimary = false;
-
-	id<MTLParallelRenderCommandEncoder> masterEncoder = primaryQueue->GetParallelEncoder();
-	m_currentRenderEncoder = [masterEncoder renderCommandEncoder];
-
-	m_device = primaryQueue->m_device;
-	m_commandBuffer = primaryQueue->m_commandBuffer;
-	m_currentRenderPassDescriptor = primaryQueue->m_currentRenderPassDescriptor;
-	m_numRenderAttachments = primaryQueue->m_numRenderAttachments;
-	m_currentAttachmentsHash = primaryQueue->m_currentAttachmentsHash;
-
-	m_vertexFunction = primaryQueue->m_vertexFunction;
-	m_fragmentFunction = primaryQueue->m_fragmentFunction;
-
-	for( int i = 0; i < Tr2RenderContextEnum::SHADER_TYPE_COUNT; ++i )
-	{
-		m_activeConstBuffersMask[i] = primaryQueue->m_activeConstBuffersMask[i];
-		m_activeBuffersMask[i] = primaryQueue->m_activeBuffersMask[i];
-
-		for( int b = 0; b < METAL_MAX_BOUND_BUFFERS; ++b )
-		{
-			m_constBuffers[i][b] = primaryQueue->m_constBuffers[i][b];
-			m_buffers[i][b] = primaryQueue->m_buffers[i][b];
-		}
-
-		for( int t = 0; t < METAL_MAX_BOUND_TEXTURES; ++t )
-		{
-			m_textures[i][t] = primaryQueue->m_textures[i][t];
-		}
-
-		for( int s = 0; s < METAL_MAX_BOUND_SAMPLERS; ++s )
-		{
-			m_samplers[i][s] = primaryQueue->m_samplers[i][s];
-		}
-	}
-
-	m_cullMode = primaryQueue->m_cullMode;
-	m_validViewport = primaryQueue->m_validViewport;
-	m_viewport = primaryQueue->m_viewport;
-	m_scissorRect = primaryQueue->m_scissorRect;
-
-	for( uint32_t i = 0; i < METAL_MAX_RENDER_TARGETS; ++i )
-	{
-		m_blendState[i] = primaryQueue->m_blendState[i];
-	}
-
-	m_depthStencilDescriptor = [primaryQueue->m_depthStencilDescriptor copy];
-	m_frontFaceStencilDescriptor = [primaryQueue->m_frontFaceStencilDescriptor copy];
-	m_backFaceStencilDescriptor = [primaryQueue->m_backFaceStencilDescriptor copy];
-
-	m_depthBias = primaryQueue->m_depthBias;
-
-	m_currentVertexDescriptor = [primaryQueue->m_currentVertexDescriptor copy];
-	m_currentVertexDescriptorHash = primaryQueue->m_currentVertexDescriptorHash;
-	m_currentVertexDescriptorBaseHash = primaryQueue->m_currentVertexDescriptorBaseHash;
-	m_currentVertexStreamMask = primaryQueue->m_currentVertexStreamMask;
-
-	for( int i = 0; i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-	{
-		m_boundVertexStreams[i] = primaryQueue->m_boundVertexStreams[i];
-	}
-
-	// Since the encoder is new we'll need to emit all the state again
-	SetRenderStatesDirty();
-
-	// Mark that this curent encoder is in use
-	m_currentEncoderType = MTLENCODERTYPE_RENDER;
-	m_encoderInUse = false;
-	m_encoderEnded = false;
-	m_encoderHasWork = false;
-
-	m_numCommands = 0;
-}
-
-void MetalWorkQueue::EndParallelEncoding()
-{
-	FlushCachedVertexDescriptors();
-
-	if( m_isPrimary )
-	{
-		if( m_currentParallelEncoder )
-		{
-			[m_currentParallelEncoder endEncoding];
-			m_currentParallelEncoder = nil;
-		}
-	}
-	else
-	{
-		[m_currentRenderEncoder endEncoding];
-		m_currentRenderEncoder = nil;
-
-		ResetWorkQueue();
-
-		m_device = nil;
-		m_commandBuffer = nil;
-
-		m_currentRenderPassDescriptor = nil;
-		m_vertexFunction = nil;
-		m_fragmentFunction = nil;
-		m_depthStencilDescriptor = nil;
-		m_frontFaceStencilDescriptor = nil;
-		m_backFaceStencilDescriptor = nil;
-		m_currentVertexDescriptor = nil;
-
-		const ShaderType shaderTypes[] = { VERTEX_SHADER, PIXEL_SHADER, COMPUTE_SHADER };
-		for( auto shaderType : shaderTypes )
-		{
-			ResetBuffers( shaderType );
-			ResetTextures( shaderType );
-			ResetSamplers( shaderType );
-		}
-
-		SetRenderStatesDirty();
-
-		m_vertexFunction = nil;
-		m_fragmentFunction = nil;
-		m_computeFunction = nil;
-		m_threadGroupSize = MTLSizeMake( 1, 1, 1 );
-		m_shaderResourceMasks = nullptr;
-
-		m_currentVertexDescriptor = nil;
-
-		m_currentRenderPipelineState = nullptr;
-		m_pipelineQueriesInProgress.clear();
-	}
-}
-
-bool MetalWorkQueue::CanBeginParallelEncoding() const
-{
-	return !m_visibilityQueryInProgress;
-}
-
 void MetalWorkQueue::PipelineQueryStarted( Tr2PipelineStatsQueryAL* query )
 {
 	m_pipelineQueriesInProgress.push_back( query );
@@ -3502,41 +3277,6 @@ void MetalWorkQueue::PipelineQueryEnded( Tr2PipelineStatsQueryAL* query )
 	{
 		m_pipelineQueriesInProgress.erase( found );
 	}
-}
-
-MTLVertexDescriptor* MetalWorkQueue::GetCachedVertexDescriptor( Tr2VertexLayoutAL* layout,
-																size_t inputHash,
-																uint8_t& streamMask,
-																bool& needsDummyStream ) const
-{
-	for( auto& desc : m_cachedVertexLayouts )
-	{
-		if( desc.layout == layout && desc.inputHash == inputHash )
-		{
-			streamMask = desc.streamMask;
-			needsDummyStream = desc.needsDummyStream;
-			return desc.descriptor;
-		}
-	}
-	return nullptr;
-}
-
-void MetalWorkQueue::CacheVertexDescriptor( Tr2VertexLayoutAL* layout,
-											size_t inputHash,
-											MTLVertexDescriptor* descriptor,
-											uint8_t streamMask,
-											bool needsDummyStream )
-{
-	m_cachedVertexLayouts.push_back( { layout, inputHash, descriptor, streamMask, needsDummyStream } );
-}
-
-void MetalWorkQueue::FlushCachedVertexDescriptors()
-{
-	for( auto& desc : m_cachedVertexLayouts )
-	{
-		desc.layout->AddVertexDescriptor( desc.inputHash, desc.descriptor, desc.streamMask, desc.needsDummyStream );
-	}
-	m_cachedVertexLayouts.clear();
 }
 
 uint64_t MetalWorkQueue::GetCurrentEncoderIndex() const

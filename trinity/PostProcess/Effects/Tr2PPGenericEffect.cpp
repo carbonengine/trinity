@@ -178,7 +178,7 @@ void Tr2PPGenericEffect::UpdateEffectParameters()
 					{
 						continue;
 					}
-					AddBlendableParameter( constant, reinterpret_cast<const uint8_t*>( stage.constantValues ) );
+					AddBlendableParameter( constant, stage );
 				}
 				if( !m_requiresSourceTexture )
 				{
@@ -216,14 +216,14 @@ bool Tr2PPGenericEffect::RequiresSourceTexture() const
 	return m_requiresSourceTexture;
 }
 
-void Tr2PPGenericEffect::AddBlendableParameter( const Tr2EffectConstant& constant, const uint8_t* defaultValues )
+void Tr2PPGenericEffect::AddBlendableParameter( const Tr2EffectConstant& constant, const Tr2EffectStageInput& stage )
 {
 	auto AddParameter = [&]( auto& blendableParameters ) {
 		using Element = typename std::decay_t<decltype( blendableParameters )>::value_type;
 		using ParamType = typename Element::ParameterType;
 		using ValueType = typename Element::ValueType;
 		ValueType defaultValue;
-		memcpy( &defaultValue, defaultValues + constant.offset, sizeof( ValueType ) );
+		stage.ReadConstantValue( constant.offset, &defaultValue, sizeof( defaultValue ) );
 		BluePtr<ParamType> param = BlueCastPtr( m_effect->GetParameterByName( constant.name.c_str() ) );
 		if( !param )
 		{

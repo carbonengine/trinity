@@ -231,11 +231,6 @@ public:
 
 	void BufferRewritten( id<MTLBuffer> from, id<MTLBuffer> to );
 
-	uint32_t BeginParallelEncoding( uint32_t requestedEncodersCount );
-	void EndParallelEncoding();
-
-	ALResult ForkContext( Tr2RenderContextAL* context, uint32_t index ) const;
-
 	ALResult UseResources( Tr2UseResourceDestination dest,
 						   Tr2GpuUsage::Type usage,
 						   const Tr2BindlessResourcesAL& resources );

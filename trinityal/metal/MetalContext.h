@@ -98,11 +98,6 @@ public:
 	void AddComputePipelineStateToCache( size_t computePipelineDescriptorHash,
 										 id<MTLComputePipelineState> pipelineState );
 
-	uint32_t BeginParallelEncoding( uint32_t requestedEncodersCount );
-	void EndParallelEncoding();
-	bool IsInParallelEncoding() const;
-
-	MetalWorkQueue* GetSecondaryWorkQueue( uint32_t index );
 	MetalWorkQueue* GetPrimaryWorkQueue();
 
 	ConstantBufferAllocator& GetConstantBufferAllocator();
@@ -114,9 +109,7 @@ private:
 	id<MTLDevice> m_device;
 	id<MTLCommandQueue> m_commandQueue;
 	TrinityALImpl::MetalWorkQueue m_primaryWorkQueue;
-	std::vector<TrinityALImpl::MetalWorkQueue> m_secondaryWorkQueues;
 	ConstantBufferAllocator m_cbAllocator[3];
-	uint32_t m_parallelEncodersCount;
 	uint64_t m_recordingFrameNumber;
 	uint64_t m_renderedFrameNumber;
 	double m_gpuTimerRate;
@@ -137,9 +130,7 @@ private:
 
 
 	std::unordered_map<size_t, id<MTLRenderPipelineState>> m_renderPipelineStateMap;
-	std::unordered_map<size_t, id<MTLRenderPipelineState>> m_newRenderPipelineStateMap;
 	std::unordered_map<size_t, id<MTLComputePipelineState>> m_computePipelineStateMap;
-	std::mutex m_pipelineCacheMutex;
 
 	std::vector<void*> m_destroyedConstantBuffers;
 
