@@ -4,6 +4,8 @@
 #ifndef Tr2PipelineStateCacheAL_h_
 #define Tr2PipelineStateCacheAL_h_
 
+#include "Tr2PipelineStateDescriptionAL.h"
+
 #include <condition_variable>
 #include <mutex>
 #include <unordered_map>
@@ -13,46 +15,39 @@ CCP_STATS_DECLARED_ELSEWHERE( pipelineStateCreateCount );
 CCP_STATS_DECLARED_ELSEWHERE( pipelineStateCreateTime );
 
 // Pipeline states created on first use, shared by every thread that records draws.
-// Each API derives from this with its own key (full equality, not just the hash)
-// and value, and implements CreatePipelineState. A key is created once; other threads asking
-// for it meanwhile wait. Creations are counted in Trinity/AL/PipelineStateCreate{Count,Time}.
-template <typename Key, typename Value, typename KeyHash = std::hash<Key>>
+// Each API derives from this with its own pipeline state type as the value, and implements
+// CreatePipelineState. A key is created once; other threads asking for it meanwhile wait.
+// Creations are counted in Trinity/AL/PipelineStateCreate{Count,Time}.
+template <typename Value>
 class Tr2PipelineStateCacheAL
 {
 public:
-	Tr2PipelineStateCacheAL() = default;
+	// `graphicsDependencies` is a mask of Tr2PipelineStateDescriptionAL::PipelineStateDependency:
+	// the parts of the description that the API's graphics pipeline states depend on.
+	explicit Tr2PipelineStateCacheAL( uint32_t graphicsDependencies ) :
+		m_graphicsDependencies( graphicsDependencies )
+	{
+	}
 	Tr2PipelineStateCacheAL( const Tr2PipelineStateCacheAL& ) = delete;
 	Tr2PipelineStateCacheAL& operator=( const Tr2PipelineStateCacheAL& ) = delete;
 	virtual ~Tr2PipelineStateCacheAL() = default;
 
+	uint32_t GetGraphicsDependencies() const
+	{
+		return m_graphicsDependencies;
+	}
+
 	// Creates the pipeline state on the calling thread if no thread has yet.
 	// Returns false if creation failed; failures aren't cached, so the next call retries.
-	bool GetOrCreate( const Key& key, Value& value )
+	bool GetOrCreateGraphics( const Tr2PipelineStateDescriptionAL& description, Value& value )
 	{
-		const Key* storedKey;
-		{
-			std::unique_lock<std::mutex> lock( m_mutex );
-			for( ;; )
-			{
-				auto found = m_entries.find( key );
-				if( found == m_entries.end() )
-				{
-					break;
-				}
-				if( found->second.m_ready )
-				{
-					value = found->second.m_value;
-					return true;
-				}
-				// Another thread is creating it. It may fail and remove the
-				// entry, so look the key up again after every wake-up.
-				m_created.wait( lock );
-			}
-			// The entry's key stays in place until the creation finishes:
-			// entries in creation are never erased, and rehashing doesn't move them.
-			storedKey = &m_entries.emplace( key, Entry() ).first->first;
-		}
-		return Create( *storedKey, value );
+		return GetOrCreate( description.MakeKey( m_graphicsDependencies ), value );
+	}
+
+	// Compute pipeline states depend only on the program.
+	bool GetOrCreateCompute( const Tr2PipelineStateDescriptionAL& description, Value& value )
+	{
+		return GetOrCreate( description.MakeKey( Tr2PipelineStateDescriptionAL::PROGRAM ), value );
 	}
 
 	// Not while a pipeline state is being created.
@@ -91,12 +86,40 @@ public:
 protected:
 	// Called without the lock, possibly on several threads at once for different keys.
 	// key is the cache's own copy and stays valid until CreatePipelineState returns.
-	virtual bool CreatePipelineState( const Key& key, Value& value ) = 0;
+	virtual bool CreatePipelineState( const Tr2PipelineStateDescriptionAL::Key& key, Value& value ) = 0;
 
 private:
+	bool GetOrCreate( const Tr2PipelineStateDescriptionAL::Key& key, Value& value )
+	{
+		const Tr2PipelineStateDescriptionAL::Key* storedKey;
+		{
+			std::unique_lock<std::mutex> lock( m_mutex );
+			for( ;; )
+			{
+				auto found = m_entries.find( key );
+				if( found == m_entries.end() )
+				{
+					break;
+				}
+				if( found->second.m_ready )
+				{
+					value = found->second.m_value;
+					return true;
+				}
+				// Another thread is creating it. It may fail and remove the
+				// entry, so look the key up again after every wake-up.
+				m_created.wait( lock );
+			}
+			// The entry's key stays in place until the creation finishes:
+			// entries in creation are never erased, and rehashing doesn't move them.
+			storedKey = &m_entries.emplace( key, Entry() ).first->first;
+		}
+		return Create( *storedKey, value );
+	}
+
 	// Creates the pipeline state for an entry in creation, then stores it, or removes
 	// the entry if creation failed, and wakes the threads waiting for it.
-	bool Create( const Key& storedKey, Value& value )
+	bool Create( const Tr2PipelineStateDescriptionAL::Key& storedKey, Value& value )
 	{
 		Value created;
 		bool succeeded;
@@ -136,10 +159,11 @@ private:
 		Value m_value{};
 	};
 
+	const uint32_t m_graphicsDependencies;
 	std::mutex m_mutex;
 	// Notified whenever a creation finishes, successfully or not.
 	std::condition_variable m_created;
-	std::unordered_map<Key, Entry, KeyHash> m_entries;
+	std::unordered_map<Tr2PipelineStateDescriptionAL::Key, Entry> m_entries;
 };
 
 #endif

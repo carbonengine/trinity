@@ -15,18 +15,19 @@
 // Enumerations hold Tr2RenderContextEnum values; floats hold their bits, with -0.0 stored as 0.0.
 struct Tr2PipelineStateDescriptionAL
 {
-	// Parts of the description that a pipeline state either depends on or ignores as a whole. Every pipeline
-	// state depends on the program, so it has no bit. Compute pipeline states depend on nothing else.
+	// Parts of the description that a pipeline state either depends on or ignores as a whole. Compute pipeline
+	// states depend only on the program.
 	enum PipelineStateDependency : uint32_t
 	{
-		VERTEX_LAYOUT = 1 << 0,
-		BLEND = 1 << 1,
-		RASTERIZER = 1 << 2,
-		DEPTH_STENCIL = 1 << 3,
-		TOPOLOGY = 1 << 4,
-		ATTACHMENTS = 1 << 5,
-		VERTEX_STRIDES = 1 << 6,
-		ALL_DEPENDENCIES = ( 1 << 7 ) - 1
+		PROGRAM = 1 << 0,
+		VERTEX_LAYOUT = 1 << 1,
+		BLEND = 1 << 2,
+		RASTERIZER = 1 << 3,
+		DEPTH_STENCIL = 1 << 4,
+		TOPOLOGY = 1 << 5,
+		ATTACHMENTS = 1 << 6,
+		VERTEX_STRIDES = 1 << 7,
+		ALL_DEPENDENCIES = ( 1 << 8 ) - 1
 	};
 
 	enum TopologyType : uint32_t

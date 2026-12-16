@@ -70,6 +70,8 @@ set(_SOURCES
     Tr2PipelineStateCacheAL.h
     Tr2PipelineStateDescriptionAL.cpp
     Tr2PipelineStateDescriptionAL.h
+    Tr2PipelineStateTrackerAL.cpp
+    Tr2PipelineStateTrackerAL.h
     Tr2RenderContextEnum.cpp
     Tr2RenderContextEnum.h
     Tr2VertexDefinition.cpp

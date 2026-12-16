@@ -5,9 +5,12 @@
 
 #include <cstring>
 
-Tr2PipelineStateDescriptionAL::Key::Key( const Tr2PipelineStateDescriptionAL& source, uint32_t dependencies ) :
-	program( source.program )
+Tr2PipelineStateDescriptionAL::Key::Key( const Tr2PipelineStateDescriptionAL& source, uint32_t dependencies )
 {
+	if( dependencies & PROGRAM )
+	{
+		program = source.program;
+	}
 	if( dependencies & VERTEX_LAYOUT )
 	{
 		vertexLayout = source.vertexLayout;
