@@ -18,6 +18,8 @@ public:
 
 protected:
 	bool CreatePipelineState( const Tr2PipelineStateDescriptionAL::Key& key, CComPtr<ID3D12PipelineState>& pipelineState ) override;
+	// The GPU may still be using it, so it is released once the frames in flight are done.
+	void ReleasePipelineState( CComPtr<ID3D12PipelineState>& pipelineState ) override;
 
 private:
 	Tr2PrimaryRenderContextAL& m_primaryRenderContext;

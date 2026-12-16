@@ -1123,16 +1123,12 @@ uint64_t Tr2PrimaryRenderContextAL::GetRenderedFrameNumber() const
 
 void Tr2PrimaryRenderContextAL::OnShaderProgramDestroyedDx12( TrinityALImpl::Tr2ShaderProgramAL* sp )
 {
-	m_pipelineStates.EraseIf(
-		[sp]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.program.TrinityALImpl_GetObject() == sp; },
-		[this]( CComPtr<ID3D12PipelineState>& pipelineState ) { RELEASE_LATER( this, pipelineState ); } );
+	m_pipelineStates.EraseProgram( sp );
 }
 
 void Tr2PrimaryRenderContextAL::OnVertexLayoutDestroyedDx12( TrinityALImpl::Tr2VertexLayoutAL* vl )
 {
-	m_pipelineStates.EraseIf(
-		[vl]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.vertexLayout.TrinityALImpl_GetObject() == vl; },
-		[this]( CComPtr<ID3D12PipelineState>& pipelineState ) { RELEASE_LATER( this, pipelineState ); } );
+	m_pipelineStates.EraseVertexLayout( vl );
 }
 
 ALResult Tr2PrimaryRenderContextAL::FlushAndSyncDx12( Tr2RenderContextAL& renderContext )

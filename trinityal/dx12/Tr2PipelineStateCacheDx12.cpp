@@ -123,4 +123,9 @@ bool Tr2PipelineStateCacheDx12::CreatePipelineState( const Tr2PipelineStateDescr
 	return SUCCEEDED( hr );
 }
 
+void Tr2PipelineStateCacheDx12::ReleasePipelineState( CComPtr<ID3D12PipelineState>& pipelineState )
+{
+	RELEASE_LATER( &m_primaryRenderContext, pipelineState );
+}
+
 #endif

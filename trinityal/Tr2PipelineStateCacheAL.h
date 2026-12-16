@@ -50,24 +50,18 @@ public:
 		return GetOrCreate( description.MakeKey( Tr2PipelineStateDescriptionAL::PROGRAM ), value );
 	}
 
+	// Erases the pipeline states made with the program, for when it is destroyed.
 	// Not while a pipeline state is being created.
-	template <typename Predicate, typename OnErase>
-	void EraseIf( Predicate&& shouldErase, OnErase&& onErase )
+	void EraseProgram( const TrinityALImpl::Tr2ShaderProgramAL* program )
 	{
-		std::lock_guard<std::mutex> lock( m_mutex );
-		for( auto it = m_entries.begin(); it != m_entries.end(); )
-		{
-			CCP_ASSERT_M( it->second.m_ready, "Pipeline states erased while one is being created" );
-			if( shouldErase( it->first ) )
-			{
-				onErase( it->second.m_value );
-				it = m_entries.erase( it );
-			}
-			else
-			{
-				++it;
-			}
-		}
+		EraseIf( [program]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.program.TrinityALImpl_GetObject() == program; } );
+	}
+
+	// Erases the pipeline states made with the vertex layout, for when it is destroyed.
+	// Not while a pipeline state is being created.
+	void EraseVertexLayout( const TrinityALImpl::Tr2VertexLayoutAL* vertexLayout )
+	{
+		EraseIf( [vertexLayout]( const Tr2PipelineStateDescriptionAL::Key& key ) { return key.vertexLayout.TrinityALImpl_GetObject() == vertexLayout; } );
 	}
 
 	// Not while a pipeline state is being created.
@@ -88,7 +82,32 @@ protected:
 	// key is the cache's own copy and stays valid until CreatePipelineState returns.
 	virtual bool CreatePipelineState( const Tr2PipelineStateDescriptionAL::Key& key, Value& value ) = 0;
 
+	// Called with the lock held for each pipeline state EraseProgram and EraseVertexLayout erase, before the cache
+	// drops it. For APIs whose pipeline states may still be in use on the GPU.
+	virtual void ReleasePipelineState( Value& )
+	{
+	}
+
 private:
+	template <typename Predicate>
+	void EraseIf( Predicate&& shouldErase )
+	{
+		std::lock_guard<std::mutex> lock( m_mutex );
+		for( auto it = m_entries.begin(); it != m_entries.end(); )
+		{
+			CCP_ASSERT_M( it->second.m_ready, "Pipeline states erased while one is being created" );
+			if( shouldErase( it->first ) )
+			{
+				ReleasePipelineState( it->second.m_value );
+				it = m_entries.erase( it );
+			}
+			else
+			{
+				++it;
+			}
+		}
+	}
+
 	bool GetOrCreate( const Tr2PipelineStateDescriptionAL::Key& key, Value& value )
 	{
 		const Tr2PipelineStateDescriptionAL::Key* storedKey;
