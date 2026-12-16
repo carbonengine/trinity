@@ -91,6 +91,7 @@ Tr2RenderContextAL::Tr2RenderContextAL() throw() :
 	m_ownerDevice( nullptr ),
 	m_dirtyPso( true ),
 	m_readOnlyDepth( false ),
+	m_depthWriteEnable( true ),
 	m_viewport(),
 	m_dynamicVBs( 0 ),
 	m_dynamicIB( false ),
@@ -421,7 +422,8 @@ ALResult Tr2RenderContextAL::SetRenderState( Tr2RenderContextEnum::RenderState s
 		HANDLE_STATE_DBL( Tr2RenderContextEnum::RS_STENCILFUNC, m_psoDescription.m_depthStencilDesc.FrontFace.StencilFunc, m_psoDescription.m_depthStencilDesc.BackFace.StencilFunc );
 
 	case Tr2RenderContextEnum::RS_ZWRITEENABLE: {
-		auto mask = ( value != 0 && !m_readOnlyDepth ) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+		m_depthWriteEnable = value != 0;
+		const auto mask = ( m_depthWriteEnable && !m_readOnlyDepth ) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
 		if( m_psoDescription.m_depthStencilDesc.DepthWriteMask != mask )
 		{
 			m_psoDescription.m_depthStencilDesc.DepthWriteMask = mask;
@@ -1221,6 +1223,12 @@ void Tr2RenderContextAL::SetReadOnlyDepth( bool enable ) throw()
 		return;
 	}
 	m_readOnlyDepth = enable;
+	const auto mask = ( m_depthWriteEnable && !m_readOnlyDepth ) ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+	if( m_psoDescription.m_depthStencilDesc.DepthWriteMask != mask )
+	{
+		m_psoDescription.m_depthStencilDesc.DepthWriteMask = mask;
+		m_dirtyPso = true;
+	}
 	if( !m_boundDepthStencil.IsValid() )
 	{
 		return;
@@ -1228,11 +1236,6 @@ void Tr2RenderContextAL::SetReadOnlyDepth( bool enable ) throw()
 	D3D12_RESOURCE_STATES fromState = GetDepthBufferState( m_boundDepthStencil, !m_readOnlyDepth );
 	D3D12_RESOURCE_STATES toState = GetDepthBufferState( m_boundDepthStencil, m_readOnlyDepth );
 	ResourceBarrierDx12( TrinityALImpl::Transition( m_boundDepthStencil.m_texture->GetResourceDx12(), fromState, toState ) );
-
-	if( m_readOnlyDepth )
-	{
-		SetRenderState( Tr2RenderContextEnum::RS_ZWRITEENABLE, 0 );
-	}
 }
 
 bool Tr2RenderContextAL::GetReadOnlyDepth() const
@@ -1618,6 +1621,7 @@ void Tr2RenderContextAL::ResetDx12()
 	m_dsStack.clear();
 
 	m_readOnlyDepth = false;
+	m_depthWriteEnable = true;
 	m_viewport = Tr2Viewport();
 	m_separateAlphaBlendEnabled = false;
 	m_srgbWriteEnable = false;

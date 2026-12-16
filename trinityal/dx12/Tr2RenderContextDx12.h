@@ -311,6 +311,8 @@ protected:
 	Tr2TextureAL m_boundDepthStencil;
 	std::vector<Tr2TextureAL> m_dsStack;
 	bool m_readOnlyDepth;
+	// The depth write RS_ZWRITEENABLE asks for. Depth is written only when the depth buffer isn't read-only.
+	bool m_depthWriteEnable;
 
 	Tr2Viewport m_viewport;
 
