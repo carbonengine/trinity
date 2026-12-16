@@ -5,7 +5,8 @@ impacts, works out the bricks a stroke reaches and gives them nodes and slots. T
 doesn't run on the stub, and impacts are only drawn by shaders, so these tests count strokes, impacts, bricks, nodes and
 slots instead of sampling paint.
 
-A painter paints segments in its owner's object space. Most tests paint points of the bounds' bottom face, which paints
+A painter takes segments in the object space of its owner's root object; without an owner, as in most tests, that is
+the space of its bounds. Most tests paint points of the bounds' bottom face, which paints
 the bottom layer of bricks. Tests that paint more than one painter place them APART."""
 
 import unittest
@@ -14,11 +15,13 @@ import blue
 import trinity
 
 DEFAULT_CAPACITIES = (61440, 1 << 18, 1 << 17)
-CAPACITY_STATS = ("unitsCapacity", "tableWordsCapacity", "impactWordsCapacity")
+# The blue statistics the tests read, under Trinity/Painter/
+STATISTICS = ("Painters", "StainBricks", "Nodes", "TableWords", "Strokes", "StrokesWaiting", "StrokesWaitingForRoom",
+              "Segments", "DroppedPainterBricks", "PaletteMerges", "PaletteEvictions")
 DEFAULT_STAIN_TIMES = (600.0, 30.0)
 DEFAULT_TEXEL_PIXELS = 1.0
 HEADER_WORDS = 10
-# A mesh's entry: a painter with a table holds at least its owner's
+# The entry the owner samples through: a painter with a table holds one
 MESH_ENTRY_WORDS = 13
 # make_painter's bounds hold 10 bricks per axis, so 3^3 top-level entries (pages of 4^3 bricks) after the header, and
 # the owner's entry
@@ -78,6 +81,20 @@ def brick_centre(i, j=1):
     return (3.5 + 7.0 * i, 3.5 + 7.0 * j)
 
 
+def read_statistic(name):
+    """What a statistic holds now. Its value is what blue's pump last captured, which also resets the per-frame ones; the
+    pump doesn't run during a test, so they count from before it. The peak follows at once, so after a reset and an Add
+    of nothing it is what the statistic holds."""
+    statistic = blue.statistics.Find("Trinity/Painter/" + name)
+    statistic.ResetPeak()
+    statistic.Add(0.0)
+    return statistic.peak
+
+
+def read_statistics():
+    return {name: read_statistic(name) for name in STATISTICS}
+
+
 class PainterTestCase(unittest.TestCase):
     def setUp(self):
         self.pool = trinity.GetPainterPool()
@@ -85,12 +102,9 @@ class PainterTestCase(unittest.TestCase):
         self.pool.Update(AFTER_ALL_PAINT)
         self.pool.Update(NOW)
         self.brush = make_brush()
-        self.before = self.pool.GetStats()
+        self.before = read_statistics()
 
     def tearDown(self):
-        stats = self.pool.GetStats()
-        if tuple(stats[name] for name in CAPACITY_STATS) != DEFAULT_CAPACITIES:
-            self.pool.SetCapacities(*DEFAULT_CAPACITIES)
         if (self.pool.maxStainTime, self.pool.stainFadeTime) != DEFAULT_STAIN_TIMES:
             self.pool.SetStainTimes(*DEFAULT_STAIN_TIMES)
         if self.pool.texelPixels != DEFAULT_TEXEL_PIXELS:
@@ -98,11 +112,13 @@ class PainterTestCase(unittest.TestCase):
 
     def setCapacities(self, *capacities):
         self.assertTrue(self.pool.SetCapacities(*capacities))
-        self.before = self.pool.GetStats()
+        self.addCleanup(self.pool.SetCapacities, *DEFAULT_CAPACITIES)
+        self.pool.Update(NOW)
+        self.before = read_statistics()
 
     def used(self, name):
-        """How much a pool stat has grown since setUp."""
-        return self.pool.GetStats()[name] - self.before[name]
+        """How much a statistic has grown since setUp. Those of what the pool holds are set by its updates."""
+        return read_statistic(name) - self.before[name]
 
     def paint(self, painter, p0, p1, brush=None, age=0.0, now=NOW):
         """Paints the segment from p0 to p1, points of the painter's bottom face, and updates the pool, which puts the
@@ -140,49 +156,54 @@ class TestPainter(PainterTestCase):
                     painter.PaintSegment(point, point, make_brush(**{name: value}))
         self.assertEqual((painter.strokeCount, painter.impactCount), (0, 0))
 
-    def test_spaceObjectsAndEffectRootsTakeAPainter(self):
-        for owner in (trinity.EveShip2(), trinity.EveEffectRoot2()):
-            painter = make_painter()
-            owner.painter = painter
-            self.assertEqual(owner.painter, painter)
-            owner.painter = None
+    def test_meshHasAPainterWhilePaintable(self):
+        for owner in (trinity.EveShip2(), trinity.EveChildMesh()):
+            self.assertFalse(owner.paintable)
             self.assertIsNone(owner.painter)
+            owner.paintable = True
+            self.assertIsNotNone(owner.painter)
+            owner.paintable = False
+            self.assertIsNone(owner.painter)
+
+    def test_painterOfAMeshCantBeAssigned(self):
+        for owner in (trinity.EveShip2(), trinity.EveChildMesh()):
+            with self.assertRaises(AttributeError):
+                owner.painter = make_painter()
+
+    def test_effectRootHasNoPainter(self):
+        self.assertFalse(hasattr(trinity.EveEffectRoot2(), "painter"))
 
     def test_strokesGoIntoTheBricksAtTheNextUpdate(self):
         painter = make_painter()
         point = on_bottom(painter, brick_centre(2))
         self.assertTrue(painter.PaintSegment(point, point, self.brush))
         self.assertEqual((painter.strokeCount, painter.impactCount, painter.brickCount), (1, 1, 0))
-        self.assertEqual(self.used("strokesWaiting"), 1)
+        self.assertEqual(self.used("Segments"), 0)
         self.pool.Update(NOW)
         self.assertEqual(painter.brickCount, 1)
-        self.assertEqual(self.used("strokesWaiting"), 0)
+        self.assertEqual((self.used("Segments"), self.used("StrokesWaiting")), (1, 0))
 
     def test_updateSetsTheBlueStatistics(self):
         painter = make_painter()
         self.impact(painter, brick_centre(2))
-        stats = self.pool.GetStats()
-        for name, key in (("Painters", "painters"), ("StainBricks", "stainBricksUsed"), ("Nodes", "nodesUsed"),
-                          ("TableWords", "tableWordsUsed"), ("Strokes", "strokes"),
-                          ("StrokesWaiting", "strokesWaiting")):
-            statistic = blue.statistics.Find("Trinity/Painter/" + name)
-            self.assertIsNotNone(statistic, name)
-            self.assertEqual(statistic.value, stats[key], name)
+        for name, value in (("Painters", 1), ("StainBricks", 1), ("Nodes", 1), ("TableWords", TABLE_WORDS),
+                            ("Strokes", 1), ("StrokesWaiting", 0)):
+            self.assertEqual(self.used(name), value, name)
 
     def test_impactAtABrickCentrePaintsThatBrick(self):
         painter = make_painter()
         self.impact(painter, brick_centre(2))
         self.assertEqual(painter.brickCount, 1)
-        for name in ("stainBricksUsed", "nodesUsed", "segmentsTotal", "painters", "strokes"):
+        for name in ("StainBricks", "Nodes", "Segments", "Painters", "Strokes"):
             self.assertEqual(self.used(name), 1, name)
-        self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), TABLE_WORDS)
 
     def test_impactAtABrickCornerPaintsTheFourBricksAroundIt(self):
         painter = make_painter()
         # 1 unit from (21, 21), where bricks 2 and 3 meet along x and y
         self.impact(painter, (20.0, 20.0))
         self.assertEqual(painter.brickCount, 4)
-        self.assertEqual(self.used("nodesUsed"), 1)
+        self.assertEqual(self.used("Nodes"), 1)
 
     def test_segmentPaintsTheBricksAlongIt(self):
         painter = make_painter()
@@ -200,15 +221,15 @@ class TestPainter(PainterTestCase):
         self.impact(painter, (20.0, 20.0))
         self.impact(painter, (20.0, 20.0))
         self.assertEqual(painter.brickCount, 4)
-        self.assertEqual(self.used("stainBricksUsed"), 4)
-        self.assertEqual(self.used("segmentsTotal"), 2)
+        self.assertEqual(self.used("StainBricks"), 4)
+        self.assertEqual(self.used("Segments"), 2)
 
     def test_segmentThatMissesTheBoundsLeavesNothing(self):
         painter = make_painter()
         self.assertFalse(self.impact(painter, (200.0, 200.0)))
         self.assertEqual((painter.strokeCount, painter.impactCount, painter.brickCount), (0, 0, 0))
         # Nor does the painter take a table
-        self.assertEqual((self.used("segmentsQueued"), self.used("tableWordsUsed")), (0, 0))
+        self.assertEqual((self.used("Segments"), self.used("TableWords")), (0, 0))
 
     def test_brushWithoutStainKeepsNoStroke(self):
         painter = make_painter()
@@ -261,7 +282,7 @@ class TestPainter(PainterTestCase):
         self.assertEqual((painter.strokeCount, painter.brickCount), (1, 1))
         self.pool.Update(NOW + 61.0)
         self.assertEqual((painter.strokeCount, painter.brickCount), (0, 0))
-        for name in ("stainBricksUsed", "nodesUsed"):
+        for name in ("StainBricks", "Nodes"):
             self.assertEqual(self.used(name), 0, name)
 
     def test_brickLastsAsLongAsItsLatestStain(self):
@@ -294,19 +315,20 @@ class TestPainter(PainterTestCase):
         painter = make_painter()
         self.impact(painter, brick_centre(1))
         self.impact(painter, brick_centre(3))
-        self.assertEqual(self.used("nodesUsed"), 1)
+        self.assertEqual(self.used("Nodes"), 1)
         # A page holds bricks 0 to 3 on each axis
         self.impact(painter, brick_centre(4))
-        self.assertEqual(self.used("nodesUsed"), 2)
+        self.assertEqual(self.used("Nodes"), 2)
 
     def test_clearFreesEverything(self):
         painter = make_painter()
         # Bricks 1 to 8 along x, in the pages of bricks 0-3, 4-7 and 8-11
         self.paint(painter, brick_centre(1), brick_centre(8))
-        self.assertEqual(self.used("nodesUsed"), 3)
+        self.assertEqual(self.used("Nodes"), 3)
         painter.Clear()
         self.assertEqual((painter.brickCount, painter.strokeCount, painter.impactCount, painter.bufferIndex), (0, 0, 0, 0))
-        for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed"):
+        self.pool.Update(NOW)
+        for name in ("StainBricks", "Nodes", "TableWords"):
             self.assertEqual(self.used(name), 0, name)
         # It paints as before
         self.impact(painter, brick_centre(2))
@@ -316,37 +338,41 @@ class TestPainter(PainterTestCase):
         painter = make_painter()
         self.paint(painter, brick_centre(1), brick_centre(8))
         del painter
-        for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed", "painters", "strokes"):
+        self.pool.Update(NOW)
+        for name in ("StainBricks", "Nodes", "TableWords", "Painters", "Strokes"):
             self.assertEqual(self.used(name), 0, name)
 
     def test_changingTheLayoutKeepsThePaint(self):
         painter = make_painter()
         self.impact(painter, (20.0, 20.0))
         painter.texelSize = 0.5
-        # The bricks are dropped, and the table taken again for 19 bricks per axis, so 5^3 top-level entries
+        # The bricks are dropped
         self.assertEqual((painter.brickCount, painter.strokeCount, painter.impactCount), (0, 1, 1))
-        self.assertEqual(self.used("tableWordsUsed"), HEADER_WORDS + 5 ** 3 + MESH_ENTRY_WORDS)
         # The pool paints the stroke into the new bricks
         self.pool.Update(NOW)
+        # The table was taken again for 19 bricks per axis, so 5^3 top-level entries
+        self.assertEqual(self.used("TableWords"), HEADER_WORDS + 5 ** 3 + MESH_ENTRY_WORDS)
         self.assertGreater(painter.brickCount, 0)
-        self.assertEqual(self.used("strokesWaiting"), 0)
+        self.assertEqual(self.used("StrokesWaiting"), 0)
 
     def test_droppingTheLayoutClearsThePaint(self):
         painter = make_painter()
         self.impact(painter, (20.0, 20.0))
         painter.metresPerUnit = 0.0
         self.assertEqual((painter.brickCount, painter.strokeCount, painter.impactCount), (0, 0, 0))
-        self.assertEqual(self.used("tableWordsUsed"), 0)
+        self.pool.Update(NOW)
+        self.assertEqual(self.used("TableWords"), 0)
 
     def test_eachPainterTakesItsOwnTableOnItsFirstPaint(self):
         first = make_painter()
         second = make_painter((APART, 0.0, 0.0))
-        self.assertEqual(self.used("tableWordsUsed"), 0)
+        self.pool.Update(NOW)
+        self.assertEqual(self.used("TableWords"), 0)
         self.impact(first, (20.0, 20.0))
         self.impact(first, (40.0, 40.0))
-        self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), TABLE_WORDS)
         self.impact(second, (20.0, 20.0))
-        self.assertEqual(self.used("tableWordsUsed"), 2 * TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), 2 * TABLE_WORDS)
 
 
 class TestPainterSegments(PainterTestCase):
@@ -382,85 +408,12 @@ class TestPainterSegments(PainterTestCase):
         self.assertEqual(painter.strokeCount, 0)
 
 
-class TestPainterOwnerLayout(PainterTestCase):
-    """The bounds follow the owner: the painter notes the owner's box as the owner updates, and at the pool's next
-    update takes it while the bounds have no volume, and grows the bounds to hold it, with a margin, while they do. A
-    metresPerUnit of 0, the default, is the owner's scale, taken once."""
-
-    def update_owner(self, painter, radius=10.0, scale=2.0):
-        """Puts `painter` on an EveEffectRoot2 whose box is the cube around a sphere of `radius` at its origin, scaled by
-        `scale`, and updates the scene, then the pool.
-        :return: The scene, which holds the owner."""
-        root = trinity.EveEffectRoot2()
-        root.boundingSphereRadius = radius
-        root.scaling = (scale, scale, scale)
-        root.painter = painter
-        scene = trinity.EveSpaceScene()
-        scene.objects.append(root)
-        scene.UpdateScene(1)
-        self.pool.Update(NOW)
-        return scene
-
+class TestPainterDefaults(PainterTestCase):
     def test_defaultsAreLeftToTheOwner(self):
         painter = trinity.Tr2Painter()
         self.assertEqual((tuple(painter.boundsMin), tuple(painter.boundsMax), painter.metresPerUnit),
                          ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 0.0))
         self.assertEqual(painter.texelSize, 1.0)
-
-    def test_painterTakesItsOwnersBoxAndScale(self):
-        painter = trinity.Tr2Painter()
-        _scene = self.update_owner(painter)
-        self.assertEqual(tuple(painter.boundsMin), (-10.0, -10.0, -10.0))
-        self.assertEqual(tuple(painter.boundsMax), (10.0, 10.0, 10.0))
-        self.assertAlmostEqual(painter.metresPerUnit, 2.0, places=5)
-        self.assertGreater(painter.depth, 0)
-        # A point of the box's bottom face
-        self.assertTrue(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
-
-    def test_painterWaitsForItsOwnersBox(self):
-        painter = trinity.Tr2Painter()
-        _scene = self.update_owner(painter, radius=0.0)
-        self.assertEqual((tuple(painter.boundsMin), tuple(painter.boundsMax)), ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
-        self.assertAlmostEqual(painter.metresPerUnit, 2.0, places=5)
-        self.assertEqual(painter.depth, 0)
-        self.assertFalse(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
-        self.assertEqual(painter.strokeCount, 0)
-
-    def test_segmentWaitsForTheOwnersBox(self):
-        painter = trinity.Tr2Painter()
-        # A point of the box's bottom face, once the painter has the box
-        painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush)
-        self.assertEqual(painter.strokeCount, 0)
-        _scene = self.update_owner(painter)
-        self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
-
-    def test_setBoundsGrowToHoldTheOwnersBox(self):
-        painter = make_painter()
-        _scene = self.update_owner(painter)
-        # Down to the owner's -10, with a margin of an eighth of the grown axis, -10 to 64
-        self.assertEqual(tuple(painter.boundsMin), (-19.25, -19.25, -19.25))
-        self.assertEqual(tuple(painter.boundsMax), (64.0, 64.0, 64.0))
-        self.assertEqual(painter.metresPerUnit, 1.0)
-
-    def test_boundsGrowWithTheOwnerAndNeverShrink(self):
-        painter = trinity.Tr2Painter()
-        scene = self.update_owner(painter)
-        root = scene.objects[0]
-        self.assertTrue(painter.PaintSegment((5.0, 0.0, -10.0), (5.0, 0.0, -10.0), self.brush))
-        root.boundingSphereRadius = 20.0
-        scene.UpdateScene(2)
-        self.pool.Update(NOW)
-        # -20 to 20, with a margin of an eighth of that on each side; growing keeps the paint, and paints the stroke into
-        # the new bricks
-        self.assertEqual(tuple(painter.boundsMin), (-25.0, -25.0, -25.0))
-        self.assertEqual(tuple(painter.boundsMax), (25.0, 25.0, 25.0))
-        self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1))
-        self.assertGreater(painter.brickCount, 0)
-        root.boundingSphereRadius = 5.0
-        scene.UpdateScene(3)
-        self.pool.Update(NOW)
-        self.assertEqual(tuple(painter.boundsMin), (-25.0, -25.0, -25.0))
-        self.assertEqual(tuple(painter.boundsMax), (25.0, 25.0, 25.0))
 
 
 class TestPainterVisibility(PainterTestCase):
@@ -473,11 +426,11 @@ class TestPainterVisibility(PainterTestCase):
         painter.ReportVisibility(False)
         self.impact(painter, brick_centre(2))
         self.assertEqual((painter.strokeCount, painter.brickCount), (1, 0))
-        self.assertEqual(self.used("strokesWaiting"), 1)
+        self.assertEqual(self.used("StrokesWaiting"), 1)
         painter.ReportVisibility(True)
         self.pool.Update(NOW)
         self.assertEqual(painter.brickCount, 1)
-        self.assertEqual(self.used("strokesWaiting"), 0)
+        self.assertEqual(self.used("StrokesWaiting"), 0)
 
     def test_waitingStrokeThatExpiresIsNeverPainted(self):
         painter = make_painter()
@@ -486,7 +439,7 @@ class TestPainterVisibility(PainterTestCase):
         self.pool.Update(NOW + 61.0)
         painter.ReportVisibility(True)
         self.pool.Update(NOW + 62.0)
-        self.assertEqual((painter.strokeCount, painter.brickCount, self.used("segmentsTotal")), (0, 0, 0))
+        self.assertEqual((painter.strokeCount, painter.brickCount, self.used("Segments")), (0, 0, 0))
 
     def test_hiddenPainterFreesItsTableAndBricks(self):
         painter = make_painter()
@@ -495,10 +448,10 @@ class TestPainterVisibility(PainterTestCase):
         painter.ReportVisibility(False)
         self.pool.Update(NOW)
         self.assertEqual((painter.brickCount, painter.bufferIndex), (0, 0))
-        for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed"):
+        for name in ("StainBricks", "Nodes", "TableWords"):
             self.assertEqual(self.used(name), 0, name)
         # Its stroke is kept, waiting to go into the bricks again
-        self.assertEqual((painter.strokeCount, self.used("strokesWaiting")), (1, 1))
+        self.assertEqual((painter.strokeCount, self.used("StrokesWaiting")), (1, 1))
 
     def test_hiddenPainterPaintsItsStrokesAgainOnceShown(self):
         painter = make_painter()
@@ -516,26 +469,26 @@ class TestPainterVisibility(PainterTestCase):
         # Its stain lasts 60 s and its impact 10 s: after both, nothing is left to hold room for
         self.pool.Update(NOW + 61.0)
         self.assertEqual((painter.strokeCount, painter.impactCount, painter.bufferIndex), (0, 0, 0))
-        for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed"):
+        for name in ("StainBricks", "Nodes", "TableWords"):
             self.assertEqual(self.used(name), 0, name)
 
     def test_fullPoolTakesTheBricksOfTheSmallestShownPainter(self):
-        # Two bricks, each with its page
-        self.setCapacities(4, 4096, 16)
+        # Two bricks, each with its page, and four units more
+        self.setCapacities(8, 4096, 16)
         # Under a metre a pixel: all at level 0
         near, far, further = (make_painter((i * APART, 0.0, 0.0)) for i in range(3))
         for painter, metresPerPixel, pixels in ((near, 0.25, 400.0), (far, 0.5, 200.0), (further, 0.75, 100.0)):
             painter.ReportVisibility(True, metresPerPixel, pixels)
         self.impact(further, brick_centre(1))
         self.impact(far, brick_centre(1))
-        self.impact(near, brick_centre(1))
-        self.assertEqual((near.brickCount, far.brickCount, further.brickCount), (1, 1, 0))
-        self.assertEqual((self.used("droppedPainters"), self.used("droppedPainterBricks"), self.used("nodesUsed")),
-                         (1, 1, 2))
+        # Four bricks and their two pages: two units more than are free
+        self.paint(near, brick_centre(1), brick_centre(4))
+        self.assertEqual((near.brickCount, far.brickCount, further.brickCount), (4, 1, 0))
+        self.assertEqual((self.used("DroppedPainterBricks"), self.used("Nodes")), (1, 3))
         # It keeps its stroke, which waits for room at the next update: the painters holding bricks are bigger on screen
-        self.assertEqual((further.strokeCount, self.used("strokesWaiting")), (1, 1))
+        self.assertEqual((further.strokeCount, self.used("StrokesWaiting")), (1, 1))
         self.pool.Update(NOW)
-        self.assertEqual((further.brickCount, self.used("strokesWaitingForRoom")), (0, 1))
+        self.assertEqual((further.brickCount, self.used("StrokesWaitingForRoom")), (0, 1))
 
     def test_waitingPainterTakesBricksOnceClearlyBigger(self):
         # A brick and its page
@@ -547,21 +500,23 @@ class TestPainterVisibility(PainterTestCase):
         self.impact(first, brick_centre(1))
         self.impact(second, brick_centre(1))
         self.assertEqual((first.brickCount, second.brickCount, second.strokeCount), (1, 0, 1))
-        # Twice as big on screen as the first: it takes the first's bricks, and the first's stroke waits in turn
+        # Twice as big on screen as the first: it gets the room, and the first's stroke waits in turn
         second.ReportVisibility(True, 0.25, 400.0)
         self.pool.Update(NOW + 0.5)
         self.assertEqual((first.brickCount, second.brickCount, first.strokeCount), (0, 1, 1))
 
     def test_painterDoesntTakeBricksFromOneAboutAsBig(self):
-        self.setCapacities(2, 4096, 16)
+        self.setCapacities(6, 4096, 16)
         far = make_painter()
         near = make_painter((APART, 0.0, 0.0))
         far.ReportVisibility(True, 0.6, 100.0)
         near.ReportVisibility(True, 0.5, 120.0)
         self.impact(far, brick_centre(1))
-        # Under 1.5 times as big on screen: the bigger one waits
-        self.impact(near, brick_centre(1))
-        self.assertEqual((far.brickCount, near.brickCount, self.used("droppedPainters")), (1, 0, 0))
+        # Under 1.5 times as big on screen: the bigger one waits with its fourth brick, as that needs a page too and the
+        # four free units went to three bricks and their page
+        self.paint(near, brick_centre(1), brick_centre(4))
+        self.assertEqual((far.brickCount, near.brickCount, self.used("DroppedPainterBricks")), (1, 3, 0))
+        self.assertEqual(self.used("StrokesWaitingForRoom"), 1)
 
     def test_smallerPainterWaitsRatherThanTakingABiggerOnesBricks(self):
         self.setCapacities(2, 4096, 16)
@@ -572,7 +527,7 @@ class TestPainterVisibility(PainterTestCase):
         self.impact(near, brick_centre(1))
         self.impact(far, brick_centre(1))
         self.assertEqual((near.brickCount, far.brickCount, far.strokeCount), (1, 0, 1))
-        self.assertEqual((self.used("droppedPainters"), self.used("strokesWaitingForRoom")), (0, 1))
+        self.assertEqual((self.used("DroppedPainterBricks"), self.used("StrokesWaitingForRoom")), (0, 1))
 
 
 class TestPainterPoolCapacities(PainterTestCase):
@@ -581,21 +536,27 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.impact(painter, (20.0, 20.0))
         self.assertFalse(self.pool.SetCapacities(16, 4096, 16))
         painter.Clear()
-        self.assertTrue(self.pool.SetCapacities(80, 4096, 32))
-        stats = self.pool.GetStats()
-        self.assertEqual(tuple(stats[name] for name in CAPACITY_STATS), (80, 4096, 32))
+        # Two bricks and their page, and one table
+        self.setCapacities(3, TABLE_WORDS, 32)
+        for i in (1, 2, 3):
+            self.impact(painter, brick_centre(i))
+        self.assertEqual(painter.brickCount, 2)
+        second = make_painter((APART, 0.0, 0.0))
+        self.impact(second, brick_centre(1))
+        self.assertEqual((self.used("TableWords"), second.brickCount), (TABLE_WORDS, 0))
 
     def test_invalidCapacities(self):
         # No units; more than 2^27 words of buffer, in units (66 words each) or in the table
         for capacities in ((0, 4096, 16), (1 << 21, 4096, 16), (16, 1 << 27, 16)):
             self.assertFalse(self.pool.SetCapacities(*capacities), msg=str(capacities))
 
-    def test_settingCapacitiesDropsQueuedSegments(self):
+    def test_settingCapacitiesLeavesNothingToPaint(self):
         painter = make_painter()
         self.impact(painter, (20.0, 20.0))
         painter.Clear()
-        self.pool.SetCapacities(16, 4096, 16)
-        self.assertEqual(self.pool.GetStats()["segmentsQueued"], 0)
+        self.setCapacities(16, 4096, 16)
+        self.pool.Update(NOW)
+        self.assertEqual((self.used("Segments"), self.used("StainBricks")), (0, 0))
 
     def test_painterOutOfSlotsKeepsItsBricksAndWaits(self):
         # Two bricks and their page
@@ -604,9 +565,9 @@ class TestPainterPoolCapacities(PainterTestCase):
         for i in (1, 2, 3):
             self.impact(painter, brick_centre(i))
         # The third stroke waits rather than taking another brick of the painter's, and keeps waiting
-        self.assertEqual((painter.brickCount, self.used("strokesWaitingForRoom")), (2, 1))
+        self.assertEqual((painter.brickCount, self.used("StrokesWaitingForRoom")), (2, 1))
         self.pool.Update(NOW)
-        self.assertEqual((painter.brickCount, self.used("strokesWaiting")), (2, 1))
+        self.assertEqual((painter.brickCount, self.used("StrokesWaiting")), (2, 1))
 
     def test_strokeWithoutANodeWaits(self):
         # A brick and its page, and one unit more
@@ -615,7 +576,7 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.impact(painter, brick_centre(1))
         # In the next page along x: a page and a brick, with one unit left for them
         self.impact(painter, brick_centre(4))
-        self.assertEqual((painter.brickCount, self.used("strokesWaitingForRoom")), (1, 1))
+        self.assertEqual((painter.brickCount, self.used("StrokesWaitingForRoom")), (1, 1))
 
     def test_painterWhoseTableDoesntFitKeepsItsPaintUntilThereIsRoom(self):
         self.setCapacities(1024, TABLE_WORDS + 4, 16)
@@ -625,7 +586,7 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.impact(second, brick_centre(2))
         self.assertEqual((first.brickCount, second.brickCount), (1, 0))
         self.assertEqual((second.strokeCount, second.impactCount), (1, 1))
-        self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), TABLE_WORDS)
         # Once there is room it takes a table and paints its stroke. A freed table is free again two updates later, as
         # objects may still draw with its offset until then.
         del first
@@ -633,7 +594,7 @@ class TestPainterPoolCapacities(PainterTestCase):
         self.assertEqual(second.brickCount, 0)
         self.pool.Update(NOW)
         self.assertEqual(second.brickCount, 1)
-        self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), TABLE_WORDS)
 
     def test_stainTimes(self):
         for times in ((0.0, 10.0), (60.0, -1.0), (float("inf"), 10.0)):
@@ -657,9 +618,9 @@ class TestPainterPoolCapacities(PainterTestCase):
         for i in range(4100):
             painter.PaintSegment(point, point, brushes[i % 2])
         self.pool.Update(NOW)
-        self.assertEqual(self.used("strokesWaiting"), 4)
+        self.assertEqual(self.used("StrokesWaiting"), 4)
         self.pool.Update(NOW)
-        self.assertEqual(self.used("strokesWaiting"), 0)
+        self.assertEqual(self.used("StrokesWaiting"), 0)
 
     def test_frameBudgetGoesToThePainterBiggestOnScreenFirst(self):
         # Made first, but smaller on screen
@@ -675,9 +636,9 @@ class TestPainterPoolCapacities(PainterTestCase):
         for i in range(4096):
             big.PaintSegment(point, point, brushes[i % 2])
         self.pool.Update(NOW)
-        self.assertEqual((big.brickCount, small.brickCount, self.used("strokesWaiting")), (1, 0, 1))
+        self.assertEqual((big.brickCount, small.brickCount, self.used("StrokesWaiting")), (1, 0, 1))
         self.pool.Update(NOW)
-        self.assertEqual((small.brickCount, self.used("strokesWaiting")), (1, 0))
+        self.assertEqual((small.brickCount, self.used("StrokesWaiting")), (1, 0))
 
 
 class TestPainterTree(PainterTestCase):
@@ -707,18 +668,18 @@ class TestPainterTree(PainterTestCase):
         painter = make_large_painter()
         self.impact(painter, brick_centre(2))
         self.assertEqual(painter.brickCount, 1)
-        self.assertEqual(self.used("nodesUsed"), 4)
-        self.assertEqual(self.used("tableWordsUsed"), HEADER_WORDS + 3 ** 3 + MESH_ENTRY_WORDS)
+        self.assertEqual(self.used("Nodes"), 4)
+        self.assertEqual(self.used("TableWords"), HEADER_WORDS + 3 ** 3 + MESH_ENTRY_WORDS)
 
     def test_bricksShareTheNodesAboveThem(self):
         painter = make_large_painter()
         self.impact(painter, brick_centre(2))
         # Another page (bricks 8-11) under the same nodes
         self.impact(painter, brick_centre(10))
-        self.assertEqual(self.used("nodesUsed"), 5)
+        self.assertEqual(self.used("Nodes"), 5)
         # Under another top-level entry: a node on each level of its own
         self.impact(painter, brick_centre(260))
-        self.assertEqual(self.used("nodesUsed"), 9)
+        self.assertEqual(self.used("Nodes"), 9)
 
     def test_smallStainOnAHugePainterTakesOneBrick(self):
         painter = make_painter()
@@ -728,7 +689,7 @@ class TestPainterTree(PainterTestCase):
         centre = 0.875 + 1.75 * 3000
         self.impact(painter, (centre, centre), make_brush(stainRadius=0.5))
         self.assertEqual(painter.brickCount, 1)
-        self.assertEqual(self.used("nodesUsed"), 6)
+        self.assertEqual(self.used("Nodes"), 6)
 
     def test_expiryFreesTheNodesItEmpties(self):
         painter = make_large_painter()
@@ -736,17 +697,19 @@ class TestPainterTree(PainterTestCase):
         self.impact(painter, brick_centre(10))
         self.pool.Update(NOW + 31.0)
         # Brick 2's page went; the nodes above still hold brick 10's
-        self.assertEqual((painter.brickCount, self.used("nodesUsed")), (1, 4))
+        self.assertEqual((painter.brickCount, self.used("Nodes")), (1, 4))
         self.pool.Update(NOW + 61.0)
-        self.assertEqual((painter.brickCount, self.used("nodesUsed")), (0, 0))
+        self.assertEqual((painter.brickCount, self.used("Nodes")), (0, 0))
 
     def test_clearFreesEveryNode(self):
         painter = make_large_painter()
         self.impact(painter, brick_centre(2))
         self.impact(painter, brick_centre(260))
-        self.assertEqual(self.used("nodesUsed"), 8)
+        self.assertEqual(self.used("Nodes"), 8)
         painter.Clear()
-        for name in ("stainBricksUsed", "nodesUsed", "tableWordsUsed"):
+        self.assertEqual(painter.brickCount, 0)
+        self.pool.Update(NOW)
+        for name in ("StainBricks", "Nodes", "TableWords"):
             self.assertEqual(self.used(name), 0, name)
 
     def test_strokeWithoutNodesForItsWayWaitsWhole(self):
@@ -756,8 +719,8 @@ class TestPainterTree(PainterTestCase):
         self.impact(painter, brick_centre(2))
         # Needs three nodes and a brick, and three units are free: none is taken, and the stroke waits
         self.impact(painter, brick_centre(70))
-        self.assertEqual((painter.brickCount, self.used("nodesUsed"), self.used("stainBricksUsed")), (1, 4, 1))
-        self.assertEqual(self.used("strokesWaitingForRoom"), 1)
+        self.assertEqual((painter.brickCount, self.used("Nodes"), self.used("StainBricks")), (1, 4, 1))
+        self.assertEqual(self.used("StrokesWaitingForRoom"), 1)
 
 
 class TestPainterLod(PainterTestCase):
@@ -813,14 +776,14 @@ class TestPainterLod(PainterTestCase):
         self.report(painter, 5.0, NOW)
         self.assertEqual((painter.level, painter.brickCount, painter.strokeCount), (2, 2, 1))
         # The table is taken again for level 2's: 3 bricks per axis, under one top-level entry
-        expected = {"stainBricksUsed": 2, "nodesUsed": 1, "strokesWaiting": 0,
-                    "tableWordsUsed": HEADER_WORDS + 1 + MESH_ENTRY_WORDS}
+        expected = {"StainBricks": 2, "Nodes": 1, "StrokesWaiting": 0,
+                    "TableWords": HEADER_WORDS + 1 + MESH_ENTRY_WORDS}
         for name, used in expected.items():
             self.assertEqual(self.used(name), used, name)
         painter.ReportVisibility(True)
         self.pool.Update(NOW + 2.0)
         self.assertEqual((painter.level, painter.brickCount, painter.strokeCount), (0, 5, 1))
-        self.assertEqual(self.used("tableWordsUsed"), TABLE_WORDS)
+        self.assertEqual(self.used("TableWords"), TABLE_WORDS)
 
     def test_layoutChangeKeepsTheLevel(self):
         painter = make_painter()
@@ -869,8 +832,9 @@ class TestPainterLod(PainterTestCase):
 
 
 class TestPainterFadeOut(PainterTestCase):
-    """The pool's fadeOutPixels: the size on screen, as the owners report it, at or below which they fade their paint out,
-    so the painters bigger on screen want at most 3/4 of the units."""
+    """The painters share 3/4 of the units, biggest on screen first: each takes the finest level that fits in what is left.
+    The pool's fadeOutPixels is the size on screen, as the owners report it, at or below which they fade their paint out:
+    that of the first painter that doesn't fit at any level."""
 
     def test_noFadeOutWhileThePaintFits(self):
         painter = make_painter()
@@ -899,13 +863,66 @@ class TestPainterFadeOut(PainterTestCase):
         self.assertEqual(painter.brickCount, 5)
         painter.ReportVisibility(False, 0.5, 100.0)
         self.pool.Update(NOW + 0.1)
-        self.assertEqual(self.pool.fadeOutPixels, 100.0)
-        # Two levels coarser, a sixteenth of the units: under a brick and its page, which it wants at least
+        self.assertEqual((painter.level, self.pool.fadeOutPixels), (1, 0.0))
         painter.ReportVisibility(False, 5.0, 100.0)
         self.pool.Update(NOW + 0.2)
         self.pool.Update(NOW + 0.3)
         self.assertEqual(painter.level, 2)
         self.assertEqual(self.pool.fadeOutPixels, 0.0)
+
+    def test_painterTooBigForItsLevelTakesACoarserOne(self):
+        # As above, shown: at level 1 the stroke, from 7.5 to 41.5 along x, reaches three bricks of 14 units in a page
+        self.setCapacities(8, 4096, 16)
+        painter = make_painter()
+        painter.ReportVisibility(True, 0.5, 100.0)
+        self.paint(painter, brick_centre(1), brick_centre(5))
+        for _ in range(4):
+            self.pool.Update(NOW)
+            self.assertEqual((painter.level, painter.brickCount, self.pool.fadeOutPixels), (1, 3, 0.0))
+        # Painted once at each level
+        self.assertEqual(self.used("Segments"), 2)
+
+    def test_levelIsStableWhenTheFinerOneTakesOverFourTimesTheUnits(self):
+        # The stain takes 299 units at level 0 and 57 at level 1. 3/4 of the pool is 255: under 299, but over 4 x 57.
+        self.setCapacities(340, 4096, 16)
+        painter = make_painter()
+        painter.ReportVisibility(True, 0.5, 100.0)
+        self.impact(painter, (32.0, 32.0), make_brush(stainRadius=31.0))
+        self.assertEqual(painter.level, 0)
+        for _ in range(4):
+            self.pool.Update(NOW)
+            self.assertEqual((painter.level, self.pool.fadeOutPixels), (1, 0.0))
+            self.assertEqual(self.used("StainBricks") + self.used("Nodes"), 57)
+        self.assertEqual(self.used("Segments"), 2)
+
+    def test_paintersOfTheSameHugeSizeBothStayShown(self):
+        # Seven units each at level 0, and 3/4 of the pool is 12: the second takes level 1, with three bricks and a page
+        self.setCapacities(16, 4096, 16)
+        painters = [make_painter((i * APART, 0.0, 0.0)) for i in range(2)]
+        for painter in painters:
+            # As from inside the owner's bounding sphere
+            painter.ReportVisibility(True, 0.5, 3.4e38)
+            self.paint(painter, brick_centre(1), brick_centre(5))
+        for _ in range(4):
+            self.pool.Update(NOW)
+            self.assertEqual(self.pool.fadeOutPixels, 0.0)
+            self.assertEqual(sorted((painter.level, painter.brickCount) for painter in painters), [(0, 5), (1, 3)])
+
+    def test_jumpToAFineLevelKeepsASmallStain(self):
+        painter = make_painter()
+        painter.ReportVisibility(True, 1000.0, 10.0)
+        self.impact(painter, brick_centre(2))
+        self.assertEqual((painter.level, painter.brickCount), (8, 1))
+        # Hidden, what it wants at level 0 is only an estimate, far too high: it takes a coarser level, and doesn't fade out
+        painter.ReportVisibility(False, 0.5, 3.4e38)
+        for _ in range(3):
+            self.pool.Update(NOW)
+            self.assertEqual((painter.level, self.pool.fadeOutPixels), (4, 0.0))
+        # Once shown and painted, it wants the two units it holds, and goes on to level 0
+        painter.ReportVisibility(True, 0.5, 3.4e38)
+        for level in (4, 0, 0):
+            self.pool.Update(NOW)
+            self.assertEqual((painter.level, painter.brickCount, self.pool.fadeOutPixels), (level, 1, 0.0))
 
 
 class TestPainterPalette(PainterTestCase):
@@ -921,9 +938,9 @@ class TestPainterPalette(PainterTestCase):
         painter = make_painter()
         for stainType in range(1, 4):
             self.paintStain(painter, stainType=stainType)
-        self.assertEqual((self.used("paletteEvictions"), self.used("paletteMerges")), (0, 0))
+        self.assertEqual((self.used("PaletteEvictions"), self.used("PaletteMerges")), (0, 0))
         self.paintStain(painter, stainType=4)
-        self.assertEqual((self.used("paletteEvictions"), self.used("paletteMerges")), (1, 0))
+        self.assertEqual((self.used("PaletteEvictions"), self.used("PaletteMerges")), (1, 0))
         self.assertEqual(painter.brickCount, 1)
 
     def test_sameTypeAtManyStepsSharesAnEntry(self):
@@ -931,7 +948,7 @@ class TestPainterPalette(PainterTestCase):
         # Expiring 10 s apart, so at 4 steps of their own
         for i in range(1, 5):
             self.paintStain(painter, stainTime=10.0 * i)
-        self.assertEqual((self.used("paletteMerges"), self.used("paletteEvictions")), (1, 0))
+        self.assertEqual((self.used("PaletteMerges"), self.used("PaletteEvictions")), (1, 0))
         self.assertEqual(painter.brickCount, 1)
 
     def test_expiredEntriesAreReusedWithoutEvicting(self):
@@ -945,10 +962,10 @@ class TestPainterPalette(PainterTestCase):
         # 2 new types take the 2 expired entries
         for stainType in range(4, 6):
             self.paintStain(painter, now=NOW + 20.0, stainType=stainType)
-        self.assertEqual((self.used("paletteEvictions"), self.used("paletteMerges")), (0, 0))
+        self.assertEqual((self.used("PaletteEvictions"), self.used("PaletteMerges")), (0, 0))
         # The palette is full again
         self.paintStain(painter, now=NOW + 20.0, stainType=6)
-        self.assertEqual(self.used("paletteEvictions"), 1)
+        self.assertEqual(self.used("PaletteEvictions"), 1)
 
 
 if __name__ == "__main__":

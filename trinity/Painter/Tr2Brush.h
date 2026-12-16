@@ -9,7 +9,7 @@ BLUE_CLASS_IMPL( Tr2Brush );
  * @brief What a segment painted on a Tr2Painter leaves behind: an impact, drawn until it ends, and a stain, which
  * stays until its time runs out. Lengths are in metres and times in seconds. Any number of painters can share a brush.
  *
- * An impact is either a colour, color over its life, or a damage type (brushType 1-255) that the material shades by
+ * An impact is either a color, color over its life, or a damage type (brushType 1-255) that the material shades by
  * the impact's age. A stain is a type (stainType 1-255) that the material shades.
  */
 class Tr2Brush : public IRoot
@@ -26,7 +26,7 @@ public:
 	 */
 	bool HasValidTypes() const;
 	/**
-	 * @brief The colour of a colour impact at a point in its life.
+	 * @brief The color of a color impact at a point in its life.
 	 * @param t 0 when painted, 1 when it ends.
 	 * @return color at t; without a curve, white fading linearly to black.
 	 */
@@ -40,7 +40,7 @@ public:
 	float m_time = 4.5f;
 	// 1-255: impacts are that damage type, which the material shades by their age; 0: impacts are color
 	int32_t m_brushType = 0;
-	// A colour impact's colour over its life, 0 to 1
+	// A color impact's color over its life, 0 to 1
 	Tr2CurveColorPtr m_color;
 	// Metres from the segment a stain reaches
 	float m_stainRadius = 2.8f;

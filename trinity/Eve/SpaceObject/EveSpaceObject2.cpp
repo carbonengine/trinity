@@ -258,6 +258,8 @@ EveSpaceObject2::~EveSpaceObject2()
 
 bool EveSpaceObject2::Initialize()
 {
+	Tr2Painter::SetPaintable( m_painter, m_paintable );
+
 	m_allowLodSelection = true;
 	if( m_mesh )
 	{
@@ -679,7 +681,7 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 		m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();
 	}
 
-	UpdatePainter();
+	m_psData.painterIndex = m_painter ? m_painter->GetSampleIndex() : 0;
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -1417,23 +1419,18 @@ void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateCon
 	}
 	Vector4 sphere;
 	GetBoundingSphere( sphere );
-	m_psData.painterFade = m_painter->UpdateView( updateContext, sphere, m_estimatedPixelDiameterWithChildren );
+	m_psData.painterFade = m_painter->UpdateView( updateContext, sphere, m_estimatedPixelDiameter );
 }
 
 void EveSpaceObject2::UpdatePainter()
 {
-	if( !m_painter )
+	if( !m_painter || !m_update )
 	{
-		m_psData.painterIndex = 0;
 		return;
 	}
-	m_painter->UpdateOwner( *this, m_effectChildren, false );
-	m_psData.painterIndex = m_painter->GetSampleIndex( nullptr );
-}
-
-uint32_t EveSpaceObject2::GetPainterIndex( const EveSpaceObjectChild* mesh ) const
-{
-	return m_painter ? m_painter->GetSampleIndex( mesh ) : 0;
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	bool hasBox = GetLocalBoundingBox( boxMin, boxMax );
+	m_painter->UpdateOwner( m_worldTransform, IdentityMatrix(), hasBox, boxMin, boxMax );
 }
 
 void EveSpaceObject2::ClearShLighting()
@@ -4141,6 +4138,11 @@ void EveSpaceObject2::RegisterComponents()
 			registry->RegisterComponent<IEveShadowCaster>( this );
 		}
 
+		if( m_paintable )
+		{
+			registry->RegisterComponent<ITr2Paintable>( this );
+		}
+
 		for( auto it = begin( m_effectChildren ); it != end( m_effectChildren ); ++it )
 		{
 			if( EveEntityPtr entity = BlueCastPtr( *it ) )
@@ -4617,4 +4619,23 @@ void EveSpaceObject2::UpdateAudioGeometry()
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
 	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform );
+}
+
+void EveSpaceObject2::SetPaintable( bool paintable )
+{
+	if( m_paintable != paintable )
+	{
+		m_paintable = paintable;
+		Tr2Painter::SetPaintable( m_painter, m_paintable );
+		auto registry = this->GetComponentRegistry();
+		if( registry )
+		{
+			ReRegister();
+		}
+	}
+}
+
+bool EveSpaceObject2::GetPaintable() const
+{
+	return m_paintable;
 }

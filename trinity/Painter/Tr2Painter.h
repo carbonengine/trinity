@@ -2,26 +2,26 @@
 
 #pragma once
 
-#include "Eve/SpaceObject/Children/EveSpaceObjectChild.h"
 #include "Painter/Tr2PainterImpacts.h"
 
 #include <deque>
 
-BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
 class EveUpdateContext;
 
 /**
- * @brief Paint that brush strokes leave on its owner, written by the GPU. Set it as an EveSpaceObject2's or an
- * EveEffectRoot2's painter. The owner calls UpdateOwner every frame and puts its index in PerObjectPS.PainterIndex, and
- * its shaders sample the paint with PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade )
- * from Carbon/SpaceScene/Painter.fxh.
+ * @brief Paint that brush strokes leave on its owner, written by the GPU. The owner is a mesh (ITr2Paintable): an
+ * EveSpaceObject2 for its own, or an EveChildMesh, which makes its painter while it is paintable. The owner calls
+ * UpdateOwner every frame and puts its index in PerObjectPS.PainterIndex, and its shaders sample the paint with
+ * PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ) from
+ * Carbon/SpaceScene/Painter.fxh.
  *
- * The bounds follow the owner: they grow to hold the owner's local bounding box and its paintable meshes' boxes, from
- * the box set (or, while that has no volume, exactly the box needed), and never shrink. Growing keeps the paint. While
+ * The bounds follow the owner: they grow to hold the owner's local bounding box, from the box set (or, while that
+ * has no volume, exactly the box needed), and never shrink. Growing keeps the paint. While
  * metresPerUnit is 0 the painter takes the owner's scale, once, and keeps it. A painter without an owner needs both
  * set.
  *
- * PaintSegment paints a segment in the owner's object space with a Tr2Brush. The caller finds where paint lands (a
+ * PaintSegment paints a segment in the object space of the owner's root object with a Tr2Brush, and converts it to the
+ * owner's, where the bounds, strokes and impacts are. The caller finds where paint lands (a
  * pick, a ray cast, a hit from the simulation); the painter only keeps what the segment leaves, an impact and a stain,
  * and holds room in the pool (a table, and bricks) only while it is shown and has some:
  * - The impact is kept until it ends, and shaders draw it exactly from the frame's list of impacts.
@@ -37,8 +37,9 @@ class EveUpdateContext;
  * Strokes go into the bricks at the pool's next update, while the painter is shown.
  *
  * The texel follows the camera: it is texelSize * 2^level, at the coarsest level whose texel spans at most the pool's
- * texelPixels pixels where the owner's views see it nearest, taken at every update, hidden or not. A new level drops the
- * bricks and paints the strokes into bricks of the new texel.
+ * texelPixels pixels where the owner's views see it nearest, or a coarser one while the pool has no room for that one's
+ * bricks, taken at every update, hidden or not. A new level drops the bricks and paints the strokes into bricks of the
+ * new texel.
  */
 BLUE_CLASS( Tr2Painter ) :
 	public IInitialize,
@@ -56,19 +57,21 @@ public:
 	bool OnModified( Be::Var* value ) override;
 
 	/**
-	 * @brief Called by the owner every frame from its update, before its children's.
-	 * @param owner Its world transform's scale is the metresPerUnit left to the owner, and the bounds grow to hold its
-	 * local bounding box.
-	 * @param children The owner's children: the paintable EveChildMesh among them, in containers too, get an entry, and
-	 * the bounds grow to hold their boxes.
-	 * @param alwaysShown False when the owner calls UpdateView for the views it is visible in, as an EveSpaceObject2 does,
-	 * and an EveEffectRoot2 with a bounding sphere: the painter then takes its visibility from them at each pool update,
-	 * hidden while none shows the paint. True when the owner can't measure its views: its paint stays shown.
+	 * @brief Makes an owner's painter when it is paintable and has none, and drops it and its paint when it isn't. An
+	 * owner's painter is hidden unless the owner calls UpdateView. Main thread only, as the pool's list of painters has no
+	 * lock.
 	 */
-	void UpdateOwner( IEveSpaceObject2& owner, const PEveSpaceObjectChildVector& children, bool alwaysShown );
+	static void SetPaintable( Tr2PainterPtr& painter, bool paintable );
+	/**
+	 * @brief Called by the owner every frame, before the pool's update (ITr2Paintable::UpdatePainter).
+	 * @param localToWorld Its scale is the metresPerUnit left to the owner.
+	 * @param rootToOwner From the root object's object space, which PaintSegment takes, to the owner's.
+	 * @param hasBox, boxMin, boxMax The owner's local bounding box, if it has one, which the bounds grow to hold.
+	 */
+	void UpdateOwner( const Matrix& localToWorld, const Matrix& rootToOwner, bool hasBox, const Vector3& boxMin, const Vector3& boxMax );
 
 	/**
-	 * @brief Paints a segment in the owner's object space, stamped with the pool's paint time minus its age: keeps its
+	 * @brief Paints a segment in the root object's object space, stamped with the pool's paint time minus its age: keeps its
 	 * impact and its stain's stroke where they reach the bounds. Until the bounds are known, the segment waits (at most
 	 * 1024 wait, the oldest dropped first), and is painted at the first pool update that has them.
 	 * @param p0, p1 The segment's ends; the same point for a single impact.
@@ -81,7 +84,7 @@ public:
 	 */
 	void Clear();
 	/**
-	 * @brief Reports whether the paint is shown, as the pool does from the views of an owner that reports them. While the last report says
+	 * @brief Reports whether the paint is shown, as the pool does from its owner's views. While the last report says
 	 * hidden, the painter frees its table and bricks at the next pool update, strokes wait to go into the bricks, and
 	 * impacts aren't drawn. A painter nothing reports on counts as shown.
 	 * @param metresPerPixel The metres a pixel spans at the nearest point of the owner, in the views it is visible in,
@@ -96,8 +99,8 @@ public:
 	 * @brief Called by the owner for each view it is visible in, in parallel with other objects' views: notes the view
 	 * for the pool's next update, and returns the paint's fade there (PerObjectPS.PainterFade). The fade is 0 up to the
 	 * low detail threshold, or up to the pool's fade-out size where that is larger, then rises to 1 over a quarter of the
-	 * way from the low detail threshold to the medium one, as the owner fades its SH lighting in.
-	 * @param sphere The owner's bounding sphere with children, in world space.
+	 * way from the low detail threshold to the medium one, as EveSpaceObject2 fades its SH lighting in.
+	 * @param sphere The owner's bounding sphere, without children, in world space.
 	 * @param pixelDiameter The sphere's diameter on screen in this view, in pixels.
 	 */
 	float UpdateView( const EveUpdateContext& updateContext, const Vector4& sphere, float pixelDiameter );
@@ -107,12 +110,10 @@ public:
 	 */
 	uint32_t GetBufferIndex() const;
 	/**
-	 * @brief The index a mesh's shaders sample with, PerObjectPS.PainterIndex: where its entry (PainterMeshEntry) is.
-	 * @param mesh A paintable child mesh of the owner; null for the owner's own mesh.
-	 * @return 0 while there is nothing to sample, or the mesh has no entry: the owner's update gives a paintable mesh
-	 * one, then the pool's update a place in the buffer.
+	 * @brief The index the owner's shaders sample with, PerObjectPS.PainterIndex: where its entry (PainterMeshEntry) is.
+	 * @return 0 while there is nothing to sample, or the entry isn't uploaded.
 	 */
-	uint32_t GetSampleIndex( const EveSpaceObjectChild* mesh ) const;
+	uint32_t GetSampleIndex() const;
 	uint32_t GetBrickCount() const;
 	uint32_t GetStrokeCount() const;
 	uint32_t GetImpactCount() const;
@@ -170,7 +171,7 @@ private:
 	};
 	static_assert( sizeof( Stroke ) == 32, "A stroke takes 32 B" );
 
-	// A segment PaintSegment painted before the bounds were known
+	// A segment PaintSegment painted before the bounds were known, still in the root object's space
 	struct PendingSegment
 	{
 		Vector3 p0;
@@ -183,22 +184,23 @@ private:
 
 	/**
 	 * @brief Reports what the owner's views noted since the last pool update (ReportVisibility), and starts noting
-	 * them again; nothing for an owner that doesn't report its views.
+	 * them again; nothing for a painter without an owner.
 	 */
 	void TakeViews();
 	/**
-	 * @brief Takes the owner's bounds and scale where they are left to it, gives the paintable child meshes their
-	 * entries, paints the segments waiting for the bounds once they are known, and forgets expired strokes and ended
-	 * impacts. Frees the table and the bricks while hidden or without paint, moves to the level the last report asks for, hidden
+	 * @brief Takes the owner's bounds and scale where they are left to it,
+	 * paints the segments waiting for the bounds once they are known, and forgets expired strokes and ended
+	 * impacts. Frees the table and the bricks while hidden or without paint, moves to the level ChooseLevel chose, hidden
 	 * or not, and while shown takes a table for paint without one.
 	 */
 	void BeginFrame( double now );
 	bool IsShown() const;
 	/**
-	 * @brief The units the painter is expected to hold in bricks: what it holds, or held the last time it dropped them
-	 * scaled to its level, and at least a brick and the nodes down to it.
+	 * @brief The units the painter is expected to hold in bricks at a level: what it holds with all its strokes painted,
+	 * else what it last held then if that is more, and at least a brick and the nodes down to it. At another level than
+	 * its own, the most it can hold at a finer one, or the least at a coarser one.
 	 */
-	uint32_t GetUnitsWanted() const;
+	uint64_t GetUnitsWanted( uint32_t level ) const;
 	bool HoldsBricks() const
 	{
 		return m_topUsed != 0;
@@ -245,7 +247,7 @@ private:
 	// Implementation
 
 	/**
-	 * @brief Keeps an object-space segment's impact and its stain's stroke where they reach the bounds; the stroke goes
+	 * @brief Keeps a segment's impact, in the owner's object space, and its stain's stroke where they reach the bounds; the stroke goes
 	 * into the bricks at the pool's next update. The grid must be valid.
 	 * @param now The pool's paint time.
 	 * @param birth When the segment was painted.
@@ -266,15 +268,12 @@ private:
 	 */
 	bool HasBounds() const;
 	/**
-	 * @brief Grows the bounds to hold the owner's box, as UpdateOwner last noted it, and the paintable meshes' boxes, and
+	 * @brief Grows the bounds to hold the owner's box, as UpdateOwner last noted it, and
 	 * takes the owner's scale for a metresPerUnit left to the owner. Makes the grid again when either changed.
-	 * @param needMin, needMax The paintable meshes' boxes where their entries sample the grid, as SyncMeshEntries found
-	 * them.
 	 */
-	void FitOwnerLayout( Vector3 needMin, Vector3 needMax );
+	void FitOwnerLayout();
 	/**
 	 * @brief Grows the bounds to hold a box: exactly while they have no volume, else with a margin.
-	 * @param needMin, needMax Inside out (as BoundingBoxInitialize leaves them) for nothing to hold.
 	 * @return Whether the bounds changed.
 	 */
 	bool GrowBounds( const Vector3& needMin, const Vector3& needMax );
@@ -294,9 +293,11 @@ private:
 	 */
 	Grid MakeGrid( uint32_t level, uint64_t maxTopEntries ) const;
 	/**
-	 * @brief Moves to the level the last report asks for.
+	 * @brief Chooses the level BeginFrame moves to: the one the last report asks for, or the finest coarser one that wants
+	 * at most `room` units; the coarsest when none does.
+	 * @return The units it wants at that level.
 	 */
-	void UpdateLevel();
+	uint64_t ChooseLevel( uint64_t room );
 	/**
 	 * @brief Drops the bricks and makes the grid at a level, and takes the table again if its size changes. The strokes
 	 * are kept, and go into the new bricks.
@@ -335,18 +336,12 @@ private:
 	 * @brief Whether there is paint to keep: strokes or impacts.
 	 */
 	bool HasPaint() const;
-	/**
-	 * @brief Gives the paintable child meshes in m_paintableMeshes an entry, with their transform to the owner as it is
-	 * now, drops those of meshes no longer there, and places the entries in the table region while there is a table.
-	 * @param meshesMin, meshesMax Grown to hold each paintable mesh's box where its entry samples the grid.
-	 */
-	void SyncMeshEntries( Vector3& meshesMin, Vector3& meshesMax );
 	void PlaceMeshEntries();
-	// The two parts of UploadTable: the header with the top-level table, and the mesh entries, which point at the header
+	// The two parts of UploadTable: the header with the top-level table, and the mesh entry, which points at the header
 	void UploadHeader();
 	void UploadMeshEntries( bool all );
 
-	// Grow to hold the owner's box and its paintable meshes' boxes. While they have no volume, the next box is taken
+	// Grow to hold the owner's box. While they have no volume, the next box is taken
 	// exactly.
 	Vector3 m_boundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_boundsMax = Vector3( 0.0f, 0.0f, 0.0f );
@@ -354,40 +349,37 @@ private:
 	float m_metresPerUnit = 0.0f;
 	float m_texelSize = 1.0f;
 	// The owner's scale (0 for none), for a metresPerUnit left to it, and its local bounding box (if it has a finite
-	// one, flat or not), for the bounds, as of its last update. UpdateOwner notes them, on an update thread; BeginFrame takes them.
+	// one, flat or not), for the bounds, as of its last update. UpdateOwner notes them; BeginFrame takes them.
 	float m_ownerMetresPerUnit = 0.0f;
 	bool m_ownerHasBox = false;
 	Vector3 m_ownerBoundsMin = Vector3( 0.0f, 0.0f, 0.0f );
 	Vector3 m_ownerBoundsMax = Vector3( 0.0f, 0.0f, 0.0f );
+	// From the root object's space, which PaintSegment takes, to the owner's
+	Matrix m_rootToOwner = IdentityMatrix();
 
-	// A mesh's entry: the owner's own, then one per paintable child mesh with geometry
+	// The owner's entry
 	struct MeshEntry
 	{
-		// Null for the owner's own
-		const EveSpaceObjectChild* mesh = nullptr;
-		// From the mesh's space to the grid's: its transform to the owner's object space when it became paintable
-		Matrix toGrid = IdentityMatrix();
 		// Where it is in the pool's table region; NO_SLOT while the painter has no table, or the region is full
 		uint32_t offset = Tr2PainterLayout::NO_SLOT;
 		// The header index it was last uploaded with; NO_SLOT for not uploaded
 		uint32_t uploadedHeader = Tr2PainterLayout::NO_SLOT;
 	};
-	void FreeMeshEntry( MeshEntry& entry );
-	// The paintable child meshes as of the owner's last update
-	std::vector<EveChildPaintableMesh> m_paintableMeshes;
-	// The owner's entry first, then the paintable child meshes', as SyncMeshEntries last found them
-	std::vector<MeshEntry> m_meshEntries = { MeshEntry() };
+	void FreeMeshEntry();
+	MeshEntry m_meshEntry;
 	// Segments PaintSegment painted, in the order painted, waiting for the bounds
 	std::deque<PendingSegment> m_pendingSegments;
 
 	Grid m_grid;
 	// The grid's level: its texel is texelSize * 2^level
 	uint32_t m_level = 0;
+	// The level ChooseLevel chose, which BeginFrame moves to
+	uint32_t m_chosenLevel = 0;
 	// Some of this painter's strokes had to wait for room this frame
 	bool m_shortOfRoom = false;
 	// Units the painter holds: its nodes and its bricks' slots
 	uint32_t m_units = 0;
-	// Units the painter held the last time it dropped all its bricks, scaled to the current level
+	// Units the painter held when all its strokes were last painted, scaled to the current level (GetUnitsWanted)
 	uint32_t m_unitsForBricks = 0;
 	// Per top-level entry, its node in the pool; NO_SLOT for none
 	std::vector<uint32_t> m_top;
@@ -414,10 +406,11 @@ private:
 	float m_reportedMetresPerPixel = 0.0f;
 	// As the last report gave it; 0 for not visible
 	float m_reportedPixelDiameter = 0.0f;
+	// False for an owner's painter (SetPaintable): hidden while no view reports.
+	bool m_alwaysShown = true;
 	// What the owner's views noted since the last pool update, as ReportVisibility takes it: whether any shows the
 	// paint, the smallest metres per pixel (the float maximum for none) and the largest diameter. An owner's views run
 	// one after another, so plain fields do while the painter has one owner.
-	bool m_alwaysShown = true;
 	bool m_viewShown = false;
 	float m_viewMetresPerPixel = std::numeric_limits<float>::max();
 	float m_viewPixelDiameter = 0.0f;

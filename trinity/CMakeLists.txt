@@ -932,6 +932,7 @@ set(_SOURCES
     Lights/Tr2TexturedPointLight.cpp
     Lights/Tr2TexturedPointLight.h
     Lights/Tr2TexturedPointLight_Blue.cpp
+    Painter/ITr2Paintable.h
     Painter/Tr2Brush.cpp
     Painter/Tr2Brush.h
     Painter/Tr2Brush_Blue.cpp

@@ -33,7 +33,6 @@ BLUE_DECLARE_IVECTOR( ITr2Controller );
 BLUE_DECLARE( Tr2ExternalParameter );
 BLUE_DECLARE_VECTOR( Tr2ExternalParameter );
 
-BLUE_DECLARE( Tr2Painter );
 BLUE_DECLARE( EveEffectRoot2 );
 
 BLUE_CLASS( EveEffectRoot2 ) :
@@ -83,7 +82,6 @@ public:
 	void GetRenderables( std::vector<ITr2Renderable*> & renderables, Tr2ImpostorManager * impostors );
 	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
 	void GetPerObjectStructs( EveSpaceObjectVSData & vsData, EveSpaceObjectPSData & psData ) const;
-	uint32_t GetPainterIndex( const EveSpaceObjectChild* mesh ) const override;
 	void UpdateModelCenterWorldPosition( Vector3 & position, Be::Time t );
 	void GetModelCenterWorldPosition( Vector3 & position ) const;
 	bool GetLocalBoundingBox( Vector3 & min, Vector3 & max );
@@ -214,10 +212,6 @@ protected:
 	bool m_display;
 	bool m_mute;
 	PEveSpaceObjectChildVector m_effectChildren;
-	// Paint on the effect, sampled by its children's shaders through PerObjectPS.PainterIndex
-	Tr2PainterPtr m_painter;
-	// The paint's fade (PerObjectPS.PainterFade) in the last view the effect was in, from the painter
-	float m_painterFade = 1.0f;
 
 	Vector3 m_scaling;
 	Quaternion m_rotation;

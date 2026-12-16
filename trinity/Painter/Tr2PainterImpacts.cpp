@@ -187,7 +187,7 @@ uint32_t Tr2PainterImpacts::Pack( double now, const Vector3& origin, const Vecto
 	{
 		const auto& impact = m_impacts[m_impacts.size() - count + i];
 		float age = float( ( now - impact.birth ) / ( impact.end - impact.birth ) );
-		auto colour = PackHalf4( impact.type == 0 ? impact.brush->EvaluateColor( age ) : Vector4( 0.0f, 0.0f, 0.0f, 0.0f ) );
+		auto color = PackHalf4( impact.type == 0 ? impact.brush->EvaluateColor( age ) : Vector4( 0.0f, 0.0f, 0.0f, 0.0f ) );
 		// As Painter.fxh reads it
 		DrawnImpact drawn = {};
 		drawn.p0 = impact.p0;
@@ -196,8 +196,8 @@ uint32_t Tr2PainterImpacts::Pack( double now, const Vector3& origin, const Vecto
 		drawn.falloff = impact.falloff;
 		drawn.brushType = impact.type;
 		drawn.age = age;
-		drawn.colour[0] = uint32_t( colour );
-		drawn.colour[1] = uint32_t( colour >> 32 );
+		drawn.color[0] = uint32_t( color );
+		drawn.color[1] = uint32_t( color >> 32 );
 		memcpy( &words[impactsAt + i * IMPACT_WORDS], &drawn, sizeof( drawn ) );
 	}
 	AppendImpactGrid( boxes, cellsPerUnit, words );

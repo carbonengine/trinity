@@ -4,21 +4,21 @@
 #define CARBON_SPACESCENE_PAINTER_FXH
 
 // Samples the paint a Tr2Painter holds for the object being drawn.
-// Set a Tr2Painter as the object's painter, which puts its index in PerObjectPS.PainterIndex, then call
+// Turn on the mesh's paintable, which gives it a painter and puts its index in PerObjectPS.PainterIndex, then call
 // PainterSampleVolume( PerObjectPS.PainterIndex, position, PerObjectPS.PainterFade ). Nothing needs binding:
 // PainterData is registered by the engine.
 //
 // Paint comes in two kinds, and the material decides what both look like:
-// - Impacts: segments painted lately, drawn exactly from the frame's list until they end. Each is a colour, already
+// - Impacts: segments painted lately, drawn exactly from the frame's list until they end. Each is a color, already
 //   evaluated for this frame, or a damage type (its brush's brushType) with its age.
 // - Stain: a type per texel that stays until it expires, fading out before then, with the texel's distance to the
 //   stain's edge so the edge is smooth between texels.
 //
-// Layout of PainterData, in words, as Tr2PainterLayout in trinity/Painter/Tr2PainterPool.h has it. Its records are the
+// Layout of PainterData, in words, as Tr2PainterLayout in trinity/Painter/Tr2PainterPool.h and .cpp has it. Its records are the
 // structs below, field for field, which loaders read in order:
 // - At word 0: the pool's header (PainterPoolHeader).
 // - At the painter index: the mesh's entry (PainterMeshEntry): from the mesh's space to the painter's grid, and where
-//   the painter's header is. Each paintable mesh of an object has its own, all on the object's one painter.
+//   the painter's header is. Each paintable mesh has its own painter, with one entry.
 // - At the header index: the painter's header (PainterHeader), then its top-level table: one entry per 4^depth bricks
 //   along each axis, node + 1 (0 = nothing there).
 // - Bricks of 8^3 texels share faces with their neighbours, so brick b covers texels 7b to 7b + 7 along each axis.
@@ -74,9 +74,9 @@ static const uint PAINTER_IMPACT_CELLS = PAINTER_IMPACT_CELLS_SIDE * PAINTER_IMP
 
 struct PainterSample
 {
-    // The colour impacts reaching the position, added up, each weighted by (1 - d / radius)^falloff. Add .rgb to
+    // The color impacts reaching the position, added up, each weighted by (1 - d / radius)^falloff. Add .rgb to
     // emission.
-    float4 impactColour;
+    float4 impactColor;
     // The typed impact reaching the position most strongly: its brush's brushType (0 = none), its age as a fraction of
     // its time, and its weight
     uint brushType;
@@ -149,12 +149,12 @@ struct PainterImpact
     float3 p1;
     // The weight at a distance d is (1 - d / radius)^falloff
     float falloff;
-    // Its brush's brushType: 0 for a colour
+    // Its brush's brushType: 0 for a color
     uint brushType;
     // As a fraction of its time
     float age;
-    // RGBA16F, for a colour
-    uint2 colour;
+    // RGBA16F, for a color
+    uint2 color;
 };
 
 // Read the word (or 3 words) at `word` and advance `word` past them, so the loaders below read a record's fields in order
@@ -225,8 +225,8 @@ PainterImpact PainterLoadImpact( uint word )
     impact.falloff = asfloat( _PainterRead( word ) );
     impact.brushType = _PainterRead( word );
     impact.age = asfloat( _PainterRead( word ) );
-    impact.colour.x = _PainterRead( word );
-    impact.colour.y = _PainterRead( word );
+    impact.color.x = _PainterRead( word );
+    impact.color.y = _PainterRead( word );
     return impact;
 }
 
@@ -300,7 +300,7 @@ void _PainterSampleImpacts( PainterHeader header, float3 posGrid, inout PainterS
             float weight = impact.falloff > 0.0 ? pow( saturate( 1.0 - distance / impact.radius ), impact.falloff ) : 1.0;
             if( impact.brushType == 0 )
             {
-                result.impactColour += weight * _PainterUnpackHalf4( impact.colour.x, impact.colour.y );
+                result.impactColor += weight * _PainterUnpackHalf4( impact.color.x, impact.color.y );
             }
             else if( weight > result.impactWeight )
             {
@@ -416,7 +416,7 @@ void _PainterSampleStain( uint headerIndex, PainterHeader header, float3 posGrid
 PainterSample PainterSampleVolume( uint painterIndex, float3 posObj, float fade )
 {
     PainterSample result;
-    result.impactColour = 0;
+    result.impactColor = 0;
     result.brushType = 0;
     result.impactAge = 0;
     result.impactWeight = 0;
@@ -436,7 +436,7 @@ PainterSample PainterSampleVolume( uint painterIndex, float3 posObj, float fade 
     PainterHeader header = PainterLoadHeader( entry.header );
     _PainterSampleImpacts( header, posGrid, result );
     _PainterSampleStain( entry.header, header, posGrid, result );
-    result.impactColour *= fade;
+    result.impactColor *= fade;
     result.impactWeight *= fade;
     result.stainFade *= fade;
     return result;

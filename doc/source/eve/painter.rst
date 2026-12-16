@@ -2,12 +2,12 @@ Painter
 =======
 
 The painter keeps paint that brush strokes leave on a space object: scorch marks, mining scars, laser burns. A
-``Tr2Painter`` belongs to one owner, an ``EveSpaceObject2`` or an ``EveEffectRoot2``, and holds paint in the owner's
-object space. The owner's shaders sample it with ``PainterSampleVolume``.
+``Tr2Painter`` belongs to one mesh, its owner: an ``EveSpaceObject2``, for its own mesh, or an ``EveChildMesh``. It
+holds paint in the mesh's object space. The mesh's shaders sample it with ``PainterSampleVolume``.
 
 Each painted segment leaves two kinds of paint, set by its ``Tr2Brush``:
 
-- An **impact**: drawn exactly by the shaders for a short time (the brush's ``time``), as a colour or as a damage
+- An **impact**: drawn exactly by the shaders for a short time (the brush's ``time``), as a color or as a damage
   type with an age.
 - A **stain**: a type that stays until it expires (the brush's ``stainTime``, at most the pool's ``maxStainTime``).
   The painter keeps each stain as a stroke on the CPU, and the GPU caches the strokes in bricks of texels.
@@ -21,30 +21,32 @@ shader side in ``shaders/include/Carbon/SpaceScene/Painter.fxh`` and ``shaders/M
 Setting up from Python
 ----------------------
 
-Create a painter and set it as the owner's ``painter``. The painter takes its bounds and ``metresPerUnit`` from the
-owner, so nothing else needs setting: ::
+Turn on a mesh's ``paintable`` (the default is ``False``). The mesh then makes a painter, which takes its bounds and
+``metresPerUnit`` from the mesh, so nothing else needs setting: ::
 
     import trinity
 
-    painter = trinity.Tr2Painter()
-    ship.painter = painter          # an EveSpaceObject2 or an EveEffectRoot2
+    ship.paintable = True           # an EveSpaceObject2, for its own mesh, or an EveChildMesh
+    painter = ship.painter          # its Tr2Painter
 
     pool = trinity.GetPainterPool() # the process-wide Tr2PainterPool
 
-A painter has one owner. Don't set the same painter on two objects or effects: their views would update it at the
-same time.
+``painter`` is read-only, and ``None`` while ``paintable`` is ``False``. Turning ``paintable`` off removes the painter
+and its paint. ``paintable`` is saved with the object; the painter and its settings aren't.
 
-``EveSpaceObject2.painter`` puts the painter's index in ``PerObjectPS.PainterIndex``, which its children inherit.
-``EveEffectRoot2.painter`` does the same for its children, with a fade from its size on screen; while the effect's
-``boundingSphereRadius`` is 0 the fade is 1.
+The mesh puts its index in ``PerObjectPS.PainterIndex``, and in ``PerObjectPS.PainterFade`` a fade from its size on
+screen.
 
 Paintable child meshes
 ~~~~~~~~~~~~~~~~~~~~~~
 
-The owner's own mesh always shows the paint. A child ``EveChildMesh`` shows it only when its ``paintable`` attribute is
-``True`` (the default is ``False``), and only on opaque areas. A paintable mesh shows the paint at the owner's
-object-space points where the mesh was when it became paintable, so the paint moves with the mesh. The painter's bounds
-grow to hold the paintable meshes' boxes.
+Each ``EveChildMesh`` has its own ``paintable`` and its own painter, independent of its parent's. Its paint shows only
+on its opaque areas. The paint is in the mesh's space, so it moves with the mesh. An ``EveEffectRoot2`` has no painter;
+turn on ``paintable`` on its child meshes.
+
+Instanced child meshes (``EveChildInstancedMeshes`` and ``EveChildInstanceMeshRenderer``) and smart lights
+(``EveChildSmartLightSet`` and its groups, ``EveSmartLightMesh`` included) are not supported: they have no
+``paintable``. An ``EveChildMesh`` whose mesh is a ``Tr2InstancedMesh`` has it, but isn't supported either.
 
 Tr2Painter attributes
 ~~~~~~~~~~~~~~~~~~~~~
@@ -60,9 +62,9 @@ Tr2Painter attributes
     * - ``boundsMin``, ``boundsMax``
       - float3
       - empty
-      - Object-space box paint can reach; a segment that misses it leaves no paint. While the box has no volume it
-        becomes exactly the owner's local bounding box (with its paintable meshes). At each pool update it grows, with
-        a margin, to hold them, and never shrinks. Set it to make the box larger; set an empty box to fit the owner
+      - Box paint can reach, in the mesh's object space; a segment that misses it leaves no paint. While the box has no
+        volume it becomes exactly the owner's local bounding box. At each pool update it grows, with a margin, to hold
+        that box, and never shrinks. Set it to make the box larger; set an empty box to fit the owner
         again. Not persisted. Changing it keeps the paint; setting an empty box clears it.
     * - ``metresPerUnit``
       - float
@@ -103,11 +105,11 @@ Lengths are metres and times are seconds. Any number of painters can share a bru
     * - ``brushType``
       - int
       - 0
-      - 1 to 255: impacts are that damage type, which the material shades by their age. 0: impacts are a colour.
+      - 1 to 255: impacts are that damage type, which the material shades by their age. 0: impacts are a color.
     * - ``color``
       - ``Tr2CurveColor``
       - None
-      - A colour impact's colour over its life, from 0 (painted) to 1 (ended), evaluated every frame. None fades from
+      - A color impact's color over its life, from 0 (painted) to 1 (ended), evaluated every frame. None fades from
         white to black.
     * - ``stainRadius``
       - float
@@ -126,9 +128,12 @@ Lengths are metres and times are seconds. Any number of painters can share a bru
 Painting
 --------
 
-Paint with ``PaintSegment(p0, p1, brush, age=0)``. ``p0`` and ``p1`` are in the owner's object space. The painter does
+Paint the mesh that was hit with its painter's ``PaintSegment(p0, p1, brush, age=0)``. ``p0`` and ``p1`` are in the
+object space of the root object, the ``EveSpaceObject2`` or ``EveEffectRoot2`` the mesh is on, also for a child mesh:
+its painter converts them to the mesh's space, with the mesh where it was at the last pool update. The painter does
 not pick or ray cast: the caller finds where the paint lands (a pick, a ray cast, a hit from the simulation) and passes
-the segment. Texels within the brush's radii of the segment take its impact and stain. ::
+the segment. A brush that reaches two meshes paints only the one whose painter is called.
+Texels within the brush's radii of the segment take its impact and stain. ::
 
     brush = trinity.Tr2Brush()
     brush.radius = 2.0
@@ -137,24 +142,25 @@ the segment. Texels within the brush's radii of the segment take its impact and 
     brush.stainType = 1
     brush.stainTime = 60.0
 
-    # A single hit: both ends at the same point
-    painter.PaintSegment(hitPos, hitPos, brush)
+    # A single hit: both ends at the same point. mesh is the mesh that was hit
+    mesh.painter.PaintSegment(hitPos, hitPos, brush)
 
-    # A beam: one segment a frame, from last frame's hit point to this frame's
-    painter.PaintSegment(lastHitPos, hitPos, brush)
+    # A beam, a continuous hit such as a laser held on a surface: one segment a frame, from last frame's hit point to
+    # this frame's
+    mesh.painter.PaintSegment(lastHitPos, hitPos, brush)
 
-An impact is a colour unless the brush has a ``brushType``. Its colour is optional: without a ``color`` curve it fades
+An impact is a color unless the brush has a ``brushType``. Its color is optional: without a ``color`` curve it fades
 from white to black over the impact's life. A curve sets it, from 0 (painted) to 1 (ended): ::
 
     # An orange glow that fades out
-    colour = trinity.Tr2CurveColor()
-    colour.AddKey(0.0, (1.0, 0.5, 0.1, 1.0), trinity.Tr2CurveInterpolation.LINEAR)
-    colour.AddKey(1.0, (0.0, 0.0, 0.0, 0.0))
+    color = trinity.Tr2CurveColor()
+    color.AddKey(0.0, (1.0, 0.5, 0.1, 1.0), trinity.Tr2CurveInterpolation.LINEAR)
+    color.AddKey(1.0, (0.0, 0.0, 0.0, 0.0))
     brush.brushType = 0
-    brush.color = colour
+    brush.color = color
 
-The shaders add the colour impacts reaching a pixel into ``impactColour`` (see below). A damage-type impact
-(``brushType`` 1 to 255) has no colour: the material shades it by its age.
+The shaders add the color impacts reaching a pixel into ``impactColor`` (see below). A damage-type impact
+(``brushType`` 1 to 255) has no color: the material shades it by its age.
 
 ``PaintSegment`` returns whether the painter kept an impact or a stroke. It returns ``False`` when the segment misses
 the bounds, when nothing it leaves still shows at its age, and while the segment waits for the bounds. Until the owner
@@ -167,13 +173,14 @@ outside 0 to 255, or the age isn't finite.
 Beams and merging
 ~~~~~~~~~~~~~~~~~
 
-A beam sends one segment a frame. The painter merges them, so a held beam stays a few records rather than one a frame:
+A beam is a continuous hit, such as a laser held on a surface. The caller paints it as one segment a frame, from last
+frame's hit point to this frame's. The painter merges them, so a held beam stays a few records rather than one a frame:
 
 - A stroke that continues the last stroke's line, with the same stain, lengthens that stroke. The joint is dropped where
   the line bends by at most an eighth of a level 0 texel.
-- An impact of the same brush as the latest one merges into it when both its ends are within a tenth of a radius of the
+- An impact of the same brush as the latest one merges into it when both its ends are within 3% of a radius of the
   latest (the latest is painted again and takes the later birth), or when it starts where the latest ends, the joint
-  stays within a tenth of a radius of the line, and it was painted within 0.2 s of the latest.
+  stays within 3% of a radius of the line, and it was painted within 0.2 s of the latest.
 
 Paint with an age
 ~~~~~~~~~~~~~~~~~
@@ -207,9 +214,9 @@ Where nothing is painted, and when the index or the fade is 0, it returns zeros 
     * - Field
       - Type
       - Meaning
-    * - ``impactColour``
+    * - ``impactColor``
       - float4
-      - The colour impacts reaching the position, added up, each weighted by ``(1 - d / radius)^falloff``. Add
+      - The color impacts reaching the position, added up, each weighted by ``(1 - d / radius)^falloff``. Add
         ``.rgb`` to emission.
     * - ``brushType``
       - uint
@@ -248,17 +255,17 @@ documentation: ::
     float stain = saturate( 0.5 - paint.stainDistance / edge ) * paint.stainFade;
     if( paint.stainType == 1 )
     {
-        albedo = lerp( albedo, ScorchColour.rgb, stain );
+        albedo = lerp( albedo, ScorchColor.rgb, stain );
     }
 
     // Typed impact: a heat glow that cools over the impact's life
     if( paint.brushType == 1 )
     {
-        emission += HeatColour.rgb * paint.impactWeight * ( 1.0 - paint.impactAge );
+        emission += HeatColor.rgb * paint.impactWeight * ( 1.0 - paint.impactAge );
     }
 
-    // Colour impacts
-    emission += paint.impactColour.rgb;
+    // Color impacts
+    emission += paint.impactColor.rgb;
 
 The include path is relative to the effect file; adjust the number of ``..`` to its folder.
 
@@ -267,10 +274,12 @@ Level of detail
 
 A painter's stain texel follows the camera. It is ``texelSize * 2^level``, with ``level`` from 0 (the finest) to 8.
 Each pool update, hidden or not, the painter takes the coarsest level whose texel spans at most the pool's
-``texelPixels`` pixels where the owner is nearest the camera. Without a report it uses level 0.
+``texelPixels`` pixels where the owner is nearest the camera, or a coarser one when that one's bricks don't fit in the
+pool (see below). Without a report it uses level 0.
 
 ``pool.SetTexelPixels(texelPixels)`` sets that limit (default 1; it must be above 0 and finite). Larger values take
-fewer bricks; smaller ones give sharper stains. Painters move to the new level at their next update.
+fewer bricks; smaller ones give sharper stains. Painters move to the level it asks for, or a coarser one that fits, at
+their next update.
 
 A level change drops the painter's bricks and paints its strokes into new bricks of the new texel. Hidden painters
 follow the level too, so they are at the right level when they show again.
@@ -282,8 +291,8 @@ The pool keeps everything in one structured buffer (``PainterData``) of 32-bit w
 
 - a 3-word pool header;
 - the **units**, 66 words (264 B) each, each holding a brick's stain or a node of a painter's tree;
-- the **table region**, for each painter's 10-word header, its top-level table (at most 512 entries) and a 13-word
-  entry per mesh that samples it;
+- the **table region**, for each painter's 10-word header, its top-level table (at most 512 entries) and the 13-word
+  entry its mesh samples it through;
 - the **impact region**, for the impacts drawn each frame (12 words each) and, per painter drawing any, a cell grid of
   516 words and its index list (a word per cell an impact reaches).
 
@@ -326,8 +335,9 @@ Each painter also draws at most its newest 256 impacts a frame. On the CPU, each
 Memory used, at the default capacities
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``PainterData`` is created whole when there is a painter to draw, and it neither grows nor shrinks with the paint.
-The Splat pass's three input buffers start at 1024 elements each and double to fit the busiest frame; they are kept,
+``PainterData`` is created whole at the first pool update with a painter, and it neither grows nor shrinks with the
+paint. The Splat pass's three input buffers start at 1024 elements each and
+double to fit the busiest frame; they are kept,
 not shrunk.
 
 .. list-table::
@@ -379,10 +389,12 @@ When room runs short
 Cost grows with the painted area and with the size on screen, since larger objects take finer levels. The pool keeps
 itself from filling in several ways:
 
-- **Fade-out by size on screen.** Each update the pool ranks the painters with paint that a view sees by their owners' size on screen,
-  biggest first, and adds up the units each wants. The size of the first painter that takes the total past 3/4 of the
-  units becomes ``fadeOutPixels``. Owners at or below that size fade their paint out fully, so their painters give up
-  their room. The paint fades in above ``max(lowDetailThreshold, fadeOutPixels)`` over a quarter of the way from the
+- **Coarser levels.** Each update the pool ranks the painters with paint that a view sees by their owners' size on
+  screen, biggest first. Each takes the finest level that fits in what the ones before it leave of 3/4 of the units,
+  but none finer than its metres per pixel ask for.
+- **Fade-out by size on screen.** The size of the first painter that doesn't fit even at the coarsest level becomes
+  ``fadeOutPixels`` (0 while all fit). Owners at or below that size fade their paint out fully, so their painters give
+  up their room. The paint fades in above ``max(lowDetailThreshold, fadeOutPixels)`` over a quarter of the way from the
   scene's low detail threshold to the medium one, as the owner's SH lighting does. At or below the low detail threshold
   no paint shows, whatever ``fadeOutPixels`` is.
 - **Hidden painters hold nothing.** A painter whose paint no view shows frees its table and bricks. Its strokes wait, and
@@ -392,7 +404,8 @@ itself from filling in several ways:
 - **Strokes wait.** When no painter that much smaller holds bricks, the stroke waits. The pool paints strokes biggest on
   screen first, at most 4096 strokes a frame; once one painter finds no room, the painters after it wait too.
 
-Higher resolutions make every object bigger on screen, so they take finer levels and fade out more small objects. The
+Higher resolutions make every object bigger on screen, so painters ask for finer levels, and more of the smaller ones
+get a coarser level than they ask for, or fade out. The
 knobs are the capacities (``SetCapacities``) and ``texelPixels`` (``SetTexelPixels``).
 
 Stain times
@@ -414,14 +427,20 @@ what its views saw, as ``ReportVisibility(shown, metresPerPixel, pixelDiameter)`
 - ``pixelDiameter``: the owner's diameter on screen in pixels, the largest over those views. It sets the ranking and
   ``fadeOutPixels``.
 
-An ``EveSpaceObject2`` reports its views, and so does an ``EveEffectRoot2`` with a bounding sphere. A painter nothing
+An ``EveSpaceObject2`` reports its own visibility and size on screen, without its children, and an ``EveChildMesh`` its
+own, not its parent's. A mesh's painter is hidden while no view sees the mesh. A painter without an owner that nothing
 reports on counts as shown.
 
-Without a scene (tests and tools), call ``ReportVisibility`` yourself if needed, and ``pool.Update(now)`` to run the
-frame's work. ``now`` is the current time in seconds; new paint is stamped with it. Don't call ``Update`` while a space
-scene renders: the scene already does. ::
+Without a scene (tests and tools), nothing gives a mesh's painter its bounds or shows it. Make a painter without an
+owner instead, and set its bounds and ``metresPerUnit``. Call ``ReportVisibility`` yourself if needed, and
+``pool.Update(now)`` to run the frame's work. ``now`` is the current time in seconds; new paint is stamped with it.
+Don't call ``Update`` while a space scene renders: the scene already does. ::
 
     pool = trinity.GetPainterPool()
+    painter = trinity.Tr2Painter()
+    painter.metresPerUnit = 1.0
+    painter.boundsMin = (0.0, 0.0, 0.0)
+    painter.boundsMax = (64.0, 64.0, 64.0)
     painter.PaintSegment(p0, p1, brush)
     pool.Update(now)
     print(painter.strokeCount, painter.brickCount)
@@ -438,7 +457,8 @@ Read-only properties of ``Tr2Painter``:
     * - Name
       - Meaning
     * - ``bufferIndex``
-      - Where the painter's header starts in ``PainterData``; 0 while there is nothing to sample.
+      - Where the painter's header starts in ``PainterData``; 0 while there is nothing to sample. Shaders don't take
+        this index but ``PerObjectPS.PainterIndex``, the mesh's entry, which points at the header.
     * - ``brickCount``
       - Bricks holding a stain slot.
     * - ``strokeCount``
@@ -455,65 +475,67 @@ Read-only properties of ``Tr2Painter``:
 Read-only properties of ``Tr2PainterPool``: ``maxStainTime``, ``stainFadeTime``, ``texelPixels`` and
 ``fadeOutPixels``.
 
-``pool.GetStats()`` returns a dict:
+The pool's statistics are blue statistics, named ``Trinity/Painter/`` and the name below:
+``blue.statistics.Find("Trinity/Painter/Segments").value`` is the value at the end of the last frame.
+
+These count or time one frame, and start again from 0 at the next. Add them up over frames for totals.
 
 .. list-table::
     :header-rows: 1
     :widths: 30 70
 
-    * - Key
+    * - Name
       - Meaning
-    * - ``unitsCapacity``, ``unitsUsed``
-      - Units in the pool and in use.
-    * - ``stainBricksUsed``, ``nodesUsed``
-      - The used units that are bricks and nodes.
-    * - ``tableWordsCapacity``, ``tableWordsUsed``
-      - The table region.
-    * - ``impactWordsCapacity``
-      - The impact region.
-    * - ``impactsDrawn``
-      - Impacts drawn last frame.
-    * - ``bufferBytes``
-      - Size of the buffer; 0 while it doesn't exist.
-    * - ``painters``
-      - Painters.
-    * - ``strokes``, ``strokesWaiting``
-      - Strokes kept, and those not yet painted into bricks.
-    * - ``strokesWaitingForRoom``
-      - Strokes of painters that found no room this frame.
-    * - ``droppedPainters``, ``droppedPainterBricks``
-      - Painters whose bricks went to a painter bigger on screen, and the bricks they held.
-    * - ``fadeOutPixels``
-      - The pool's ``fadeOutPixels``, rounded down.
-    * - ``segmentsQueued``
-      - Segments queued for the next Splat.
-    * - ``segmentsTotal``, ``jobsTotal``
-      - Running totals of segments, and of bricks the Splat pass painted.
-    * - ``bytesUploadedTotal``
-      - Running total of bytes uploaded.
-    * - ``paletteMerges``
+    * - ``PaintTime``, ``UpdateTime``
+      - CPU time of paint calls and of the pool's update, in seconds.
+    * - ``Segments``
+      - Segments going into bricks, new or painted again.
+    * - ``SplatBricks``
+      - Bricks the Splat pass painted.
+    * - ``BytesUploaded``
+      - Bytes sent to the GPU.
+    * - ``DroppedPainterBricks``
+      - Bricks taken from painters smaller on screen than one that needed room.
+    * - ``PaletteMerges``
       - Stains that shared the entry of their type in a brick whose palette was full.
-    * - ``paletteEvictions``
+    * - ``PaletteEvictions``
       - A brick's soonest-expiring stain lost to a new type, as its palette was full.
-    * - ``framesTotal``
-      - Pool updates.
-    * - ``paintMicrosecondsTotal``, ``updateMicrosecondsTotal``
-      - CPU time of paint calls and of the per-frame update.
 
-Blue statistics under ``Trinity/Painter/``: per frame, ``PaintTime``, ``UpdateTime``, ``Segments``, ``SplatBricks``,
-``BytesUploaded``, ``DroppedPainterBricks`` and ``PaletteEvictions``; and what the pool holds, ``Painters``,
-``StainBricks``, ``Nodes``, ``TableWords``, ``Strokes``, ``StrokesWaiting``, ``StrokesWaitingForRoom``, ``Impacts`` and
-``BufferBytes``.
+These are what the pool held at the end of its last update:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 30 70
+
+    * - Name
+      - Meaning
+    * - ``Painters``
+      - Painters.
+    * - ``StainBricks``, ``Nodes``
+      - The units in use as bricks and as nodes.
+    * - ``TableWords``
+      - Words of the table region in use.
+    * - ``Strokes``, ``StrokesWaiting``
+      - Strokes kept, and those not yet painted into bricks.
+    * - ``StrokesWaitingForRoom``
+      - Strokes of painters that found no room in that update.
+    * - ``Impacts``
+      - Impacts drawn.
+    * - ``BufferBytes``
+      - Size of the buffer; 0 while it doesn't exist.
 
 How it works
 ------------
 
 This section is for engine programmers. The layouts are documented in ``Tr2PainterLayout`` in
-``trinity/Painter/Tr2PainterPool.h``, which ``Painter.fxh`` and ``Painter.fx`` repeat.
+``trinity/Painter/Tr2PainterPool.h`` and ``.cpp``, which ``Painter.fxh`` and ``Painter.fx`` repeat.
 
 - **Strokes are the truth, bricks a cache.** A painter keeps each stain as a 32-byte stroke until it expires. Bricks
   can be dropped at any time (a level change, a hidden painter, another painter taking them, a lost device) and the
   strokes are painted into new ones.
+- **The mesh entry.** ``PerObjectPS.PainterIndex`` is where the mesh's entry is in the table region. It holds the
+  transform from the mesh's space to the painter's grid, always the identity as the grid is in the mesh's space, and
+  where the painter's header starts.
 - **The sparse tree.** A painter's header and top-level table sit in the table region. Below the table come ``depth``
   levels of nodes of 4^3 entries; level 0 nodes are pages, whose entries point at the slots of 4^3 bricks. A brick is
   8^3 texels and shares its faces with its neighbours, so brick ``b`` covers texels ``7b`` to ``7b + 7``. Only nodes on
@@ -536,4 +558,5 @@ Known limits
 - Painting the strokes again after a level change is spread over frames (at most 4096 strokes a frame). When many
   objects change level at once, the new bricks can show as a brief pop.
 - Only shown painters hold room. A painter that comes into view paints its strokes again before its stains show.
+- Paint moves rigidly with its mesh: it doesn't follow bones or morph targets.
 - Impacts merge only along collinear segments of the same brush; a beam that sweeps a curve keeps more impacts.

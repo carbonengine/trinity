@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "Tr2PainterPool.h"
+#include "Painter/ITr2Paintable.h"
 #include "Painter/Tr2Painter.h"
 #include "include/TriMath.h"
 #include "Shader/Tr2Effect.h"
@@ -10,21 +11,87 @@
 
 #include <tuple>
 
+// The parts of the layout only the pool uses
+namespace Tr2PainterLayout
+{
+// Most words the buffer may hold: the structured buffer element limit on D3D11
+constexpr uint64_t MAX_BUFFER_WORDS = uint64_t( 1 ) << 27;
+// Most thread groups a dispatch has along an axis
+constexpr uint32_t MAX_DISPATCH_GROUPS = 65535;
+
+// Two entries to a word
+constexpr uint32_t STAIN_PALETTE_WORDS = STAIN_PALETTE_ENTRIES / 2;
+// A mask of every palette entry, bit n for entry n
+constexpr uint32_t STAIN_ALL_ENTRIES = ( 1u << STAIN_PALETTE_ENTRIES ) - 1;
+
+/**
+ * @brief A palette entry: a stain type in bits 0-7 (0 = none), and in bits 8-15 the step of the stain clock it expires
+ * at, modulo STAIN_CLOCK_STEPS.
+ */
+inline uint16_t PackPaletteEntry( uint32_t type, uint32_t expiryStep )
+{
+	return uint16_t( type | expiryStep << 8 );
+}
+inline uint32_t PaletteEntryType( uint32_t entry )
+{
+	return entry & 0xff;
+}
+inline uint32_t PaletteEntryStep( uint32_t entry )
+{
+	return entry >> 8;
+}
+static_assert( STAIN_CLOCK_STEPS == 1u << 8, "A palette entry holds a step of the stain clock in 8 bits" );
+
+// A brick's stain
+struct StainSlot
+{
+	// Entries two to a word, the lower first. Entry 0 is never used, as index 0 means no stain. The CPU uploads it.
+	uint32_t palette[STAIN_PALETTE_WORDS];
+	// Word y + 8z holds the x-row of 8 texels, texel x in bits 4x to 4x + 3: its index in bits 4x and 4x + 1, its
+	// distance in bits 4x + 2 and 4x + 3. The Splat pass writes them. Only the Splat pass and the sampler read the
+	// distances (Painter.fxh has the encoding): with them the stain's edge falls between texels, not on the grid.
+	uint32_t rows[BRICK_TEXELS * BRICK_TEXELS];
+};
+constexpr uint32_t STAIN_SLOT_WORDS = WordsOf<StainSlot>();
+// A unit holds a node or a brick's stain slot
+constexpr uint32_t UNIT_WORDS = STAIN_SLOT_WORDS;
+static_assert( NODE_ENTRIES <= UNIT_WORDS, "A node fits a unit" );
+static_assert( offsetof( StainSlot, palette ) == 0 && offsetof( StainSlot, rows ) == 2 * sizeof( uint32_t ) && UNIT_WORDS == 66, "StainSlot must match the PAINTER_STAIN_ offsets and PAINTER_UNIT_WORDS in Painter.fxh" );
+
+// The pool's header, at the start of PainterData
+struct PoolHeader
+{
+	// First word of the unit region, which holds the nodes and the stain slots
+	uint32_t unitBase;
+	// Now on the stain clock: steps since the clock's origin, modulo STAIN_CLOCK_STEPS
+	float stainClock;
+	// Steps a stain fades out over before it expires; 0 for no fade
+	float stainFadeSteps;
+};
+constexpr uint32_t POOL_HEADER_WORDS = WordsOf<PoolHeader>();
+static_assert( POOL_HEADER_WORDS == 3, "PoolHeader must be 3 words, like PainterPoolHeader in Painter.fxh" );
+
+// A segment list is a count, then an entry per segment: its index in SplatSegments, with the palette entry it leaves in
+// the texels it reaches in the top STAIN_INDEX_BITS bits. So a frame holds fewer than 2^LIST_ENTRY_SHIFT segments.
+constexpr uint32_t LIST_ENTRY_SHIFT = 32 - STAIN_INDEX_BITS;
+constexpr uint32_t LIST_SEGMENT_MASK = ( 1u << LIST_ENTRY_SHIFT ) - 1;
+}
+
 using namespace Tr2PainterLayout;
 
 // Per frame
-CCP_STATS_DECLARE( painterPaintTime, "Trinity/Painter/PaintTime", true, CST_TIME, "Per-frame CPU time of paint calls: painters' PaintSegment" );
 CCP_STATS_DECLARE( painterUpdateTime, "Trinity/Painter/UpdateTime", true, CST_TIME, "Per-frame CPU time of the painter pool's update: strokes into bricks, uploads and the Splat dispatch" );
 CCP_STATS_DECLARE( painterSegments, "Trinity/Painter/Segments", true, CST_COUNTER_LOW, "Stroke segments going into bricks per frame, new or painted again" );
 CCP_STATS_DECLARE( painterSplatBricks, "Trinity/Painter/SplatBricks", true, CST_COUNTER_LOW, "Bricks the Splat pass painted per frame" );
 CCP_STATS_DECLARE( painterBytesUploaded, "Trinity/Painter/BytesUploaded", true, CST_COUNTER_HIGH, "Bytes sent to the GPU per frame: buffer updates and the Splat input" );
 CCP_STATS_DECLARE( painterDroppedPainterBricks, "Trinity/Painter/DroppedPainterBricks", true, CST_COUNTER_LOW, "Stain bricks taken per frame from painters smaller on screen than one that needed room" );
+CCP_STATS_DECLARE( painterPaletteMerges, "Trinity/Painter/PaletteMerges", true, CST_COUNTER_LOW, "Stains per frame that shared the entry of their type in a brick whose palette was full" );
 CCP_STATS_DECLARE( painterPaletteEvictions, "Trinity/Painter/PaletteEvictions", true, CST_COUNTER_LOW, "Stains lost per frame from bricks whose palette was full" );
 // What the pool holds, at the end of each update
 CCP_STATS_DECLARE( painterPainters, "Trinity/Painter/Painters", false, CST_COUNTER_LOW, "Tr2Painters" );
 CCP_STATS_DECLARE( painterStainBricks, "Trinity/Painter/StainBricks", false, CST_COUNTER_LOW, "Stain bricks in use" );
 CCP_STATS_DECLARE( painterNodes, "Trinity/Painter/Nodes", false, CST_COUNTER_LOW, "Tree nodes in use" );
-CCP_STATS_DECLARE( painterTableWords, "Trinity/Painter/TableWords", false, CST_COUNTER_HIGH, "Table words in use: painters' headers and top-level tables" );
+CCP_STATS_DECLARE( painterTableWords, "Trinity/Painter/TableWords", false, CST_COUNTER_HIGH, "Table words in use: painters' headers, top-level tables and mesh entries" );
 CCP_STATS_DECLARE( painterStrokes, "Trinity/Painter/Strokes", false, CST_COUNTER_LOW, "Strokes kept, their stain not yet expired" );
 CCP_STATS_DECLARE( painterStrokesWaiting, "Trinity/Painter/StrokesWaiting", false, CST_COUNTER_LOW, "Strokes not yet painted into bricks" );
 CCP_STATS_DECLARE( painterStrokesWaitingForRoom, "Trinity/Painter/StrokesWaitingForRoom", false, CST_COUNTER_LOW, "Strokes of painters that found no slot or nodes for a stroke this frame" );
@@ -38,11 +105,6 @@ const char* const EFFECT_PATH = "res:/graphics/effect/managed/space/system/paint
 // Most strokes painted into the bricks a frame, so painting a painter's strokes again when it is shown is spread over
 // frames rather than stalling one
 constexpr uint32_t STROKES_PER_FRAME = 4096;
-
-uint64_t NanosecondsSince( uint64_t timestamp )
-{
-	return uint64_t( double( CcpGetTimestamp() - timestamp ) * 1e9 / double( CcpGetTimestampFrequency() ) );
-}
 
 // Never destroyed, like the global variable store; the device releases its buffers
 RootNoLock<Tr2PainterPool>* g_pool = nullptr;
@@ -59,16 +121,13 @@ Tr2PainterPool::Tr2PainterPool( IRoot* )
 	m_segmentsInput.gpuBuffer.CreateInstance();
 	// Consumers declare PainterData with AutoRegister, so they find it in the global store
 	GlobalStore().RegisterVariable( "PainterData", static_cast<ITr2GpuBuffer*>( m_gpuBuffer ) );
-	// The Splat pass finds its buffers in a store of its own
-	m_variables.CreateInstance();
-	m_variables->RegisterVariable( "PainterData", static_cast<ITr2GpuBuffer*>( m_gpuBuffer ) );
-	m_variables->RegisterVariable( "SplatJobs", static_cast<ITr2GpuBuffer*>( m_jobsInput.gpuBuffer ) );
-	m_variables->RegisterVariable( "SplatLists", static_cast<ITr2GpuBuffer*>( m_listsInput.gpuBuffer ) );
-	m_variables->RegisterVariable( "SplatSegments", static_cast<ITr2GpuBuffer*>( m_segmentsInput.gpuBuffer ) );
 	m_effect.CreateInstance();
 	m_effect->StartUpdate();
 	m_effect->SetEffectPathName( EFFECT_PATH );
-	m_effect->SetVariableStore( m_variables );
+	m_effect->SetParameter( BlueSharedString( "PainterData" ), static_cast<ITr2GpuBuffer*>( m_gpuBuffer ) );
+	m_effect->SetParameter( BlueSharedString( "SplatJobs" ), static_cast<ITr2GpuBuffer*>( m_jobsInput.gpuBuffer ) );
+	m_effect->SetParameter( BlueSharedString( "SplatLists" ), static_cast<ITr2GpuBuffer*>( m_listsInput.gpuBuffer ) );
+	m_effect->SetParameter( BlueSharedString( "SplatSegments" ), static_cast<ITr2GpuBuffer*>( m_segmentsInput.gpuBuffer ) );
 	m_effect->EndUpdate();
 	ResetAll();
 	if( BeOS )
@@ -123,13 +182,6 @@ void Tr2PainterPool::UnregisterPainter( Tr2Painter* painter )
 	m_painters.erase( std::remove( m_painters.begin(), m_painters.end(), painter ), m_painters.end() );
 }
 
-void Tr2PainterPool::CountPaintTime( uint64_t startTimestamp )
-{
-	auto nanoseconds = NanosecondsSince( startTimestamp );
-	m_paintNanoseconds += nanoseconds;
-	g_ccpStatistics_painterPaintTime.Add( double( nanoseconds ) * 1e-9 );
-}
-
 void Tr2PainterPool::LogImpactRegionFull()
 {
 	if( !m_impactRegionFullLogged )
@@ -139,14 +191,8 @@ void Tr2PainterPool::LogImpactRegionFull()
 	}
 }
 
-void Tr2PainterPool::CountUpload( uint64_t bytes )
-{
-	m_bytesUploaded += bytes;
-	CCP_STATS_ADD( painterBytesUploaded, bytes );
-}
-
 // --------------------------------------------------------------------------------------
-// Capacities, stain times and stats
+// Capacities and stain times
 
 void Tr2PainterPool::ResetAll()
 {
@@ -286,20 +332,22 @@ void Tr2PainterPool::RankPainters()
 
 void Tr2PainterPool::UpdateFadeOut()
 {
-	// The painters with paint whose owners a view sees, biggest on screen first: the first one that takes the units they
-	// want past 3/4 of the pool fades out, and every one no bigger than it
+	// The painters with paint whose owners a view sees, biggest on screen first: each takes the finest level that fits in
+	// what the ones before it leave of 3/4 of the pool. The first one that doesn't fit at any level fades out, and every
+	// one no bigger than it.
 	m_fadeOutPixels = 0.0f;
-	uint64_t units = 0;
+	uint64_t room = uint64_t( m_unitCapacity ) * 3 / 4;
 	for( auto painter : m_painters )
 	{
-		if( painter->m_reportedPixelDiameter > 0.0f && painter->HasPaint() )
+		bool counts = m_fadeOutPixels == 0.0f && painter->m_reportedPixelDiameter > 0.0f && painter->HasPaint();
+		uint64_t units = painter->ChooseLevel( counts ? room : std::numeric_limits<uint64_t>::max() );
+		if( counts && units > room )
 		{
-			units += painter->GetUnitsWanted();
-			if( units * 4 > uint64_t( m_unitCapacity ) * 3 )
-			{
-				m_fadeOutPixels = painter->m_reportedPixelDiameter;
-				break;
-			}
+			m_fadeOutPixels = painter->m_reportedPixelDiameter;
+		}
+		else if( counts )
+		{
+			room -= units;
 		}
 	}
 }
@@ -328,44 +376,6 @@ uint64_t Tr2PainterPool::CountStrokesWaitingForRoom() const
 uint64_t Tr2PainterPool::GetBufferBytes() const
 {
 	return m_buffer.IsValid() ? uint64_t( m_bufferWords ) * sizeof( uint32_t ) : 0;
-}
-
-std::map<std::string, uint64_t> Tr2PainterPool::GetStats() const
-{
-	uint64_t strokes;
-	uint64_t strokesWaiting;
-	CountStrokes( strokes, strokesWaiting );
-	std::map<std::string, uint64_t> stats{
-		{ "unitsCapacity", m_unitCapacity },
-		{ "unitsUsed", m_unitCapacity - m_freeUnits.size() },
-		{ "stainBricksUsed", m_slotsUsed },
-		{ "nodesUsed", m_nodesUsed },
-		{ "droppedPainters", m_droppedPainters },
-		{ "droppedPainterBricks", m_droppedPainterBricks },
-		{ "strokesWaitingForRoom", CountStrokesWaitingForRoom() },
-		{ "fadeOutPixels", uint64_t( m_fadeOutPixels ) },
-		{ "tableWordsCapacity", m_tableCapacity },
-		{ "tableWordsUsed", m_tableUsed },
-		{ "impactWordsCapacity", m_impactWords },
-		{ "impactsDrawn", m_impactsDrawn },
-		{ "bufferBytes", GetBufferBytes() },
-		{ "painters", m_painters.size() },
-		{ "strokes", strokes },
-		{ "strokesWaiting", strokesWaiting },
-		{ "segmentsQueued", m_segments.size() },
-		{ "segmentsTotal", m_segmentsTotal },
-		{ "jobsTotal", m_jobsTotal },
-		{ "bytesUploadedTotal", m_bytesUploaded },
-		{ "paletteMerges", m_paletteMerges },
-		{ "paletteEvictions", m_paletteEvictions },
-		{ "framesTotal", m_framesTotal },
-		{
-			"paintMicrosecondsTotal",
-			m_paintNanoseconds / 1000,
-		},
-		{ "updateMicrosecondsTotal", m_updateNanoseconds / 1000 }
-	};
-	return stats;
 }
 
 // --------------------------------------------------------------------------------------
@@ -646,8 +656,6 @@ bool Tr2PainterPool::Reserve( const Tr2Painter* painter, uint32_t count )
 		auto used = m_slotsUsed;
 		// Its strokes wait for room to go into new bricks
 		least->DropBricks();
-		++m_droppedPainters;
-		m_droppedPainterBricks += used - m_slotsUsed;
 		CCP_STATS_ADD( painterDroppedPainterBricks, used - m_slotsUsed );
 	}
 	return true;
@@ -763,7 +771,7 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 		// Every entry holds a live stain, so the segment shares the entry of its type that expires last. That entry
 		// takes the later expiry of the two: when it is the new one, the entry's older texels last a little longer, and
 		// otherwise the new texels do.
-		++m_paletteMerges;
+		CCP_STATS_INC( painterPaletteMerges );
 		entry = latestOfType;
 		if( newStepsLeft > stepsLeft[entry] )
 		{
@@ -774,7 +782,6 @@ uint32_t Tr2PainterPool::AssignPaletteEntry( uint32_t slotIndex, uint32_t type, 
 	else
 	{
 		// Every entry holds a live stain of another type: the one that expires soonest loses its texels' stain now
-		++m_paletteEvictions;
 		CCP_STATS_INC( painterPaletteEvictions );
 		entry = soonestToExpire;
 		slot.clear |= 1u << entry;
@@ -826,7 +833,6 @@ uint32_t Tr2PainterPool::AddSegment( const Vector3& p0, const Vector3& p1, float
 	segment.radius = radius;
 	segment.p1 = p1;
 	m_segments.push_back( segment );
-	++m_segmentsTotal;
 	CCP_STATS_INC( painterSegments );
 	return uint32_t( m_segments.size() - 1 );
 }
@@ -914,7 +920,6 @@ void Tr2PainterPool::Splat( Tr2RenderContext& renderContext )
 		return;
 	}
 	Tr2Renderer::RunComputeShader( m_effect, BlueSharedString( "Splat" ), groupsX, groupsY, 1, renderContext );
-	m_jobsTotal += jobCount;
 	CCP_STATS_ADD( painterSplatBricks, jobCount );
 }
 
@@ -1003,15 +1008,19 @@ bool Tr2PainterPool::UploadInput( Input& input, const char* name, uint32_t strid
 		CCP_LOGERR( "Tr2Painter: failed to upload %s; this frame's paint is lost, and the painters paint their strokes again", name );
 		return false;
 	}
-	CountUpload( uint64_t( count ) * stride );
+	CCP_STATS_ADD( painterBytesUploaded, uint64_t( count ) * stride );
 	return true;
 }
 
 // --------------------------------------------------------------------------------------
 // Per frame
 
-void Tr2PainterPool::UpdateForFrame( uint64_t frameNumber, double now, Tr2RenderContext& renderContext )
+void Tr2PainterPool::UpdateForFrame( uint64_t frameNumber, double now, const std::vector<ITr2Paintable*>& paintables, Tr2RenderContext& renderContext )
 {
+	for( auto paintable : paintables )
+	{
+		paintable->UpdatePainter();
+	}
 	if( m_hasFrame && frameNumber == m_lastFrame )
 	{
 		return;
@@ -1029,9 +1038,8 @@ void Tr2PainterPool::Update( double now )
 
 void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 {
-	TRINITY_STATS_ZONE( __FUNCTION__ );
-	auto start = CcpGetTimestamp();
-	ON_BLOCK_EXIT( [&] { EndFrame( NanosecondsSince( start ) ); } );
+	ON_BLOCK_EXIT( [&] { EndFrame(); } );
+	TRINITY_STATS_SCOPED_TIME( painterUpdateTime );
 	m_now = now;
 	m_hasTime = true;
 	++m_framesTotal;
@@ -1044,7 +1052,8 @@ void Tr2PainterPool::RunFrame( double now, Tr2RenderContext& renderContext )
 	{
 		painter->TakeViews();
 	}
-	// Before the painters' BeginFrame: the fade-out counts the paint and the units wanted as the last frame left them
+	// Before the painters' BeginFrame, which moves to the levels chosen here: the fade-out counts the paint and the units
+	// wanted as the last frame left them
 	RankPainters();
 	UpdateFadeOut();
 	for( auto painter : m_painters )
@@ -1146,11 +1155,9 @@ void Tr2PainterPool::UploadDirtyPalettes()
 	m_dirtyPalettes.clear();
 }
 
-void Tr2PainterPool::EndFrame( uint64_t updateNanoseconds )
+void Tr2PainterPool::EndFrame()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	m_updateNanoseconds += updateNanoseconds;
-	g_ccpStatistics_painterUpdateTime.Add( double( updateNanoseconds ) * 1e-9 );
 	uint64_t strokes;
 	uint64_t strokesWaiting;
 	CountStrokes( strokes, strokesWaiting );
@@ -1213,7 +1220,6 @@ bool Tr2PainterPool::Upload( uint32_t offset, uint32_t count, const void* data )
 		return false;
 	}
 	auto first = m_pendingWords.size();
-	auto srcOffset = uint32_t( first * sizeof( uint32_t ) );
 	auto dstOffset = offset * uint32_t( sizeof( uint32_t ) );
 	auto size = count * uint32_t( sizeof( uint32_t ) );
 	// Copied as bytes, so data can be a header struct as well as words
@@ -1226,7 +1232,8 @@ bool Tr2PainterPool::Upload( uint32_t offset, uint32_t count, const void* data )
 	}
 	else
 	{
-		m_pendingRegions.push_back( { dstOffset, srcOffset, size } );
+		// FlushUploads sets the source: m_pendingWords may move as it grows
+		m_pendingRegions.push_back( { dstOffset, nullptr, size } );
 	}
 	return true;
 }
@@ -1238,9 +1245,16 @@ void Tr2PainterPool::FlushUploads( Tr2RenderContext& renderContext )
 	{
 		return;
 	}
+	// The regions' words are back to back, in order
+	const uint32_t* source = m_pendingWords.data();
+	for( auto& region : m_pendingRegions )
+	{
+		region.source = source;
+		source += region.size / sizeof( uint32_t );
+	}
 	// One batched update a frame, so per-update costs (staging and barriers on DX12) are paid once
 	auto bytes = uint32_t( m_pendingWords.size() * sizeof( uint32_t ) );
-	bool failed = FAILED( m_buffer.UpdateBufferRegions( m_pendingRegions.data(), uint32_t( m_pendingRegions.size() ), m_pendingWords.data(), bytes, renderContext ) );
+	bool failed = FAILED( m_buffer.UpdateBufferRegions( m_pendingRegions.data(), uint32_t( m_pendingRegions.size() ), renderContext ) );
 	m_pendingWords.clear();
 	m_pendingRegions.clear();
 	if( failed )
@@ -1250,5 +1264,5 @@ void Tr2PainterPool::FlushUploads( Tr2RenderContext& renderContext )
 		ReleaseResources( TriStorage( 0 ) );
 		return;
 	}
-	CountUpload( bytes );
+	CCP_STATS_ADD( painterBytesUploaded, bytes );
 }

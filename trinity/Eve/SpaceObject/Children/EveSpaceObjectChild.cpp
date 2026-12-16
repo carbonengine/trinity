@@ -135,10 +135,6 @@ void EveSpaceObjectChild::CollectOwnedGeometry( TriBatchType type, const Matrix&
 {
 }
 
-void EveSpaceObjectChild::CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const
-{
-}
-
 EveDamageOverlayPtr EveSpaceObjectChild::GetPartDamageOverlay( PartTag ) const
 {
 	return nullptr;

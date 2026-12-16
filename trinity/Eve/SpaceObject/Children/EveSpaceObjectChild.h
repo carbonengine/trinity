@@ -50,21 +50,6 @@ struct EveChildGeometry
 };
 
 /**
- * @brief A paintable child mesh and its transform to the owner's object space, for the owner's Tr2Painter.
- * @see EveSpaceObjectChild::CollectPaintableMeshes
- */
-struct EveChildPaintableMesh
-{
-	const class EveSpaceObjectChild* mesh = nullptr;
-	Matrix childToObject = IdentityMatrix();
-	// The mesh's bounding box in its own space, as its geometry gives it, which the painter's bounds grow to hold; none
-	// while its geometry has none. The painter checks it.
-	bool hasBox = false;
-	Vector3 boxMin = Vector3( 0.0f, 0.0f, 0.0f );
-	Vector3 boxMax = Vector3( 0.0f, 0.0f, 0.0f );
-};
-
-/**
  * @brief Appends the areas of a mesh to the given area pool.
  */
 void EveCollectAreas( TriBatchType type, class Tr2MeshBase* mesh, std::vector<EveChildGeometryArea>& areaPool );
@@ -308,13 +293,6 @@ public:
 	 * @param areaPool Pool receiving the areas of the collected geometries.
 	 */
 	virtual void CollectOwnedGeometry( TriBatchType type, const Matrix& parentTransform, std::vector<EveChildGeometry>& out, std::vector<EveChildGeometryArea>& areaPool ) const;
-
-	/**
-	 * @brief Collects the paintable meshes among this child and its children, for the owner's painter.
-	 * @param parentTransform The parent's transform to the owner's object space.
-	 * @param out The paintable meshes with opaque areas, and their transforms to the owner's object space.
-	 */
-	virtual void CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const;
 
 	/**
 	 * @brief Returns the damage overlay of the given part.

@@ -22,15 +22,15 @@ class Tr2PainterImpacts
 public:
 	struct Impact
 	{
-		Vector3 p0;
-		Vector3 p1;
+		Vector3 p0 = Vector3( 0.0f, 0.0f, 0.0f );
+		Vector3 p1 = Vector3( 0.0f, 0.0f, 0.0f );
 		// In object units
-		float radius;
-		float falloff;
-		uint32_t type;
-		double birth;
-		double end;
-		// For a colour impact's colour, which follows the brush's curve as it is now
+		float radius = 0.0f;
+		float falloff = 0.0f;
+		uint32_t type = 0;
+		double birth = 0.0;
+		double end = 0.0;
+		// For a color impact's color, which follows the brush's curve as it is now
 		Tr2BrushPtr brush;
 	};
 

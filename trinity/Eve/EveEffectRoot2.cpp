@@ -2,7 +2,6 @@
 
 #include "StdAfx.h"
 #include "EveEffectRoot2.h"
-#include "Painter/Tr2Painter.h"
 
 #include "Utilities/BoundingSphere.h"
 #include "Utilities/BoundingBox.h"
@@ -259,13 +258,6 @@ void EveEffectRoot2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 		( *it )->Update( time, time );
 	}
 
-	if( m_painter )
-	{
-		// Before the children, which take its index from GetPerObjectStructs. Its views report its visibility while it has
-		// a bounding sphere to measure; without one its paint always shows.
-		m_painter->UpdateOwner( *this, m_effectChildren, m_boundingSphere.w <= 0.0f );
-	}
-
 	if( !m_effectChildren.empty() )
 	{
 		Matrix worldTransform;
@@ -292,18 +284,6 @@ void EveEffectRoot2::UpdateVisibility( const EveUpdateContext& updateContext, co
 	if( !m_display )
 	{
 		return;
-	}
-
-	if( m_painter && m_boundingSphere.w > 0.0f )
-	{
-		// The painter notes the view and gives the paint's fade there; a view the effect isn't in keeps the last fade
-		Vector4 sphere = m_boundingSphere;
-		BoundingSphereTransform( m_lastUpdateMatrix, sphere );
-		const auto& frustum = updateContext.GetFrustum();
-		if( frustum.IsSphereVisible( &sphere ) )
-		{
-			m_painterFade = m_painter->UpdateView( updateContext, sphere, frustum.GetPixelSizeAccross( &sphere ) );
-		}
 	}
 
 	if( m_dynamicLODSelection )
@@ -541,14 +521,6 @@ void EveEffectRoot2::GetPerObjectStructs( EveSpaceObjectVSData& vsData, EveSpace
 	psData.shipData.y = 1.f;
 	// boundingsphere
 	psData.shipData.w = 1.f;
-	// Without a bounding sphere the effect doesn't measure its size on screen: its paint always shows
-	psData.painterIndex = GetPainterIndex( nullptr );
-	psData.painterFade = m_boundingSphere.w > 0.0f ? m_painterFade : 1.f;
-}
-
-uint32_t EveEffectRoot2::GetPainterIndex( const EveSpaceObjectChild* mesh ) const
-{
-	return m_painter ? m_painter->GetSampleIndex( mesh ) : 0;
 }
 
 void EveEffectRoot2::RegisterSecondaryLightSource( Tr2ShLightingManager& manager )

@@ -11,6 +11,7 @@
 #include "../Tr2SSAO.h"
 #include "Eve/EveCamera.h"
 #include "../Particle/Tr2GpuParticleSystem.h"
+#include "../Painter/ITr2Paintable.h"
 #include "../Painter/Tr2PainterPool.h"
 #include "../Tr2TextureReference.h"
 #include "Resources/TriTextureRes.h"
@@ -384,7 +385,7 @@ void EveSpaceSceneRenderDriver::UpdateSceneFrame( const EveSceneView::Camera& ma
 	// Once per frame however many scenes render, and only once a painter exists.
 	if( auto painterPool = Tr2PainterPool::GetIfCreated() )
 	{
-		painterPool->UpdateForFrame( renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber(), Tr2PainterPool::SimTimeToSeconds( simTime ), renderContext );
+		painterPool->UpdateForFrame( renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber(), Tr2PainterPool::SimTimeToSeconds( simTime ), m_scene->m_componentRegistry->GetComponents<ITr2Paintable>(), renderContext );
 	}
 }
 

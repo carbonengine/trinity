@@ -40,6 +40,7 @@
 #include "Tr2RingBuffer.h"
 #include <ITr2AudGeometry.h>
 #include "Eve/SpaceObject/Utils/EveAudioOccluder.h"
+#include "Painter/ITr2Paintable.h"
 
 #include <ITriFunction.h>
 #include <atomic>
@@ -144,7 +145,7 @@ struct EveSpaceObjectPSData
 
 	Vector4 customData = { 0, 0, 0, 0 };
 
-	// Tr2Painter::GetBufferIndex of the object's painter, 0 = none (PainterIndex in Painter.fxh)
+	// Tr2Painter::GetSampleIndex of the mesh's painter, 0 = none (PainterIndex in Painter.fxh)
 	uint32_t painterIndex = 0;
 	// How much of the paint shows by the object's size on screen (EveSpaceObject2::UpdatePainterVisibility); shaders
 	// multiply by it
@@ -253,6 +254,7 @@ BLUE_CLASS( EveSpaceObject2 ) :
 	public IEveSpaceObjectDecalOwner,
 	public IEveSpaceObjectAttachmentOwner,
 	public ITr2LightOwner,
+	public ITr2Paintable,
 	public EveEntity
 {
 public:
@@ -312,7 +314,6 @@ public:
 	virtual void SetProceduralContainerVariable( const char* name, float value ) override;
 	virtual bool IsPickable() const;
 	virtual void GetParentData( IEveSpaceObject2::ParentData * pd ) const;
-	uint32_t GetPainterIndex( const EveSpaceObjectChild* mesh ) const override;
 	void InvalidateMergedLocators( LocatorInvalidationReason reason ) override;
 
 	void EnsureChildLocatorMerged() const;
@@ -586,6 +587,9 @@ public:
 	float GetBoundingSphereRadius() const;
 	Vector3 GetBoundingSphereCenter() const;
 
+	void SetPaintable( bool paintable );
+	bool GetPaintable() const;
+
 protected:
 	// Activation-Strength
 	float m_activationStrength;
@@ -725,17 +729,17 @@ protected:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// Paint on the object's mesh, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
+	bool m_paintable = false;
+	// Null while not paintable
 	Tr2PainterPtr m_painter;
 
 	/**
 	 * @brief Sets the paint's fade for the view whose visibility was just updated, from the painter, which notes the
-	 * view: the bounds with children and their size on screen.
+	 * view: the object's own bounding sphere, without children, and its size on screen.
 	 */
 	void UpdatePainterVisibility( const EveUpdateContext& updateContext );
-	/**
-	 * @brief Gives the painter, if any, the object's transform, box and mesh, and puts its index in the per-object data. Before the children update, as they copy that data.
-	 */
-	void UpdatePainter();
+	// ITr2Paintable
+	void UpdatePainter() override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// PlacementObservers

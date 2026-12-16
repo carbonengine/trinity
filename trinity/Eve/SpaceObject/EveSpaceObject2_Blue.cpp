@@ -206,6 +206,7 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_INTERFACE( IEveInheritPropertiesOwner )
 		MAP_INTERFACE( IEveSpaceObjectDecalOwner )
 		MAP_INTERFACE( ITr2LightOwner )
+		MAP_INTERFACE( ITr2Paintable )
 		MAP_INTERFACE( IEveSpaceObjectAttachmentOwner )
 
 		MAP_ATTRIBUTE( "name", m_name, "", Be::READWRITE | Be::NOTIFY | Be::PERSIST )
@@ -328,7 +329,12 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_PROPERTY( "audioGeometry", GetAudioGeometry, SetAudioGeometry, "Audio geometry interface for Wwise Spatial Audio occlusion and diffraction processing." )
 
 		MAP_ATTRIBUTE( "impactOverlay", m_impactOverlay, "object for rendering damage/impact fx on this space object.", Be::READWRITE | Be::PERSIST )
-		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object's mesh, in its object space; None for no paint. The object updates it every frame and puts its index in PerObjectPS.PainterIndex, which its children inherit, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh). A painter has one owner: don't set the same painter on another object or effect, as their views would update it at the same time", Be::READWRITE | Be::PERSIST )
+
+
+		MAP_ATTRIBUTE( "paintable", m_paintable, "Whether this object's own mesh has a painter and shows its paint. Off (the default), or turned off, it has none, and no paint. Its child meshes have their own", Be::PERSISTONLY )
+		MAP_PROPERTY( "paintable", GetPaintable, SetPaintable, "Whether this object's own mesh has a painter and shows its paint. Off (the default), or turned off, it has none, and no paint. Its child meshes have their own" )
+
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object's own mesh, in its object space; None while paintable is off. The object puts its index in PerObjectPS.PainterIndex, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READ )
 		MAP_ATTRIBUTE( "decals", m_decals, "list of all decals on this space object.", Be::READ | Be::PERSIST )
 
 		MAP_ATTRIBUTE(

@@ -13,6 +13,7 @@
 #include "TriFrustumOrtho.h"
 #include "Utilities/BoundingBox.h"
 #include "Resources/TriGeometryRes.h"
+#include "Painter/Tr2Painter.h"
 #include "Eve/SpaceObject/Utils/EveLocatorSets.h"
 #include <ITr2AudGeometry.h>
 #include "Tr2GpuStructuredBuffer.h"
@@ -77,6 +78,8 @@ EveChildMesh::~EveChildMesh()
 
 bool EveChildMesh::Initialize()
 {
+	Tr2Painter::SetPaintable( m_painter, m_paintable );
+
 	if( m_staticTransform )
 	{
 		RebuildLocalTransform();
@@ -250,6 +253,10 @@ void EveChildMesh::RegisterComponents()
 				registry->RegisterComponent<IEveShadowCaster>( this );
 			}
 		}
+		if( m_paintable )
+		{
+			registry->RegisterComponent<ITr2Paintable>( this );
+		}
 
 		for( auto it = std::begin( m_attachments ); it != std::end( m_attachments ); ++it )
 		{
@@ -409,6 +416,7 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 			m_mesh->UseWithScreenSize( m_currentScreenSize, m_worldBoundingSphere.radius );
 		}
 
+		float pixelDiameter = m_currentScreenSize;
 		m_currentScreenSize *= invLodFactor;
 		m_currentInstanceScreenSize *= invLodFactor;
 
@@ -416,6 +424,11 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 		{
 			m_isVisible = parentLod >= m_lowestLodVisible && m_currentScreenSize >= m_minScreenSize;
 			m_instancesVisible = m_isVisible && m_currentInstanceScreenSize >= s_instanceScreenSizeThreshold;
+			if( m_painter && m_isVisible && m_display )
+			{
+				m_painterFade = m_painter->UpdateView( updateContext, Vector4( m_worldBoundingSphere.center, m_worldBoundingSphere.radius ), pixelDiameter );
+				m_psData.painterFade = m_painterFade;
+			}
 		}
 	}
 
@@ -997,8 +1010,6 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 	{
 		params.spaceObjectParent->GetPerObjectStructs( m_vsData, m_psData );
 		params.spaceObjectParent->GetParentData( &m_parentData );
-		// Its own entry on the owner's painter, which takes its position into the painter's grid
-		m_psData.painterIndex = m_paintable ? params.spaceObjectParent->GetPainterIndex( this ) : 0;
 
 		if( m_inheritOverlayEffects )
 		{
@@ -1029,6 +1040,10 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 		// update the world transform of the parent
 		m_parentData.transform = m_worldTransform;
 	}
+
+	// Its own paint, not the parent's
+	m_psData.painterIndex = m_painter ? m_painter->GetSampleIndex() : 0;
+	m_psData.painterFade = m_painterFade;
 
 	m_activationStrength = params.activationStrength;
 
@@ -2021,23 +2036,27 @@ void EveChildMesh::CollectOwnedGeometry( TriBatchType type, const Matrix& parent
 	out.push_back( source );
 }
 
-void EveChildMesh::CollectPaintableMeshes( const Matrix& parentTransform, std::vector<EveChildPaintableMesh>& out ) const
+void EveChildMesh::UpdatePainter()
 {
-	if( !m_paintable || !m_mesh || !m_mesh->GetGeometryResource() )
+	if( !m_painter || !m_mesh || !m_hasUpdated )
 	{
 		return;
 	}
-	// Only opaque areas show the paint
-	Tr2MeshAreaVector* areas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
-	if( !areas || areas->empty() )
+	Matrix rootToMesh = IdentityMatrix();
+	if( auto owner = GetOwner() )
 	{
-		return;
+		Matrix worldToMesh;
+		if( !Inverse( worldToMesh, m_worldTransform ) )
+		{
+			// Scaled to nothing: the painter keeps what it last got
+			return;
+		}
+		owner->GetLocalToWorldTransform( rootToMesh );
+		rootToMesh = rootToMesh * worldToMesh;
 	}
-	EveChildPaintableMesh paintable;
-	paintable.mesh = this;
-	paintable.childToObject = ComputeLocalTransform() * parentTransform;
-	paintable.hasBox = m_mesh->GetBoundingBox( paintable.boxMin, paintable.boxMax );
-	out.push_back( paintable );
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	bool hasBox = m_mesh->GetBoundingBox( boxMin, boxMax );
+	m_painter->UpdateOwner( m_worldTransform, rootToMesh, hasBox, boxMin, boxMax );
 }
 
 void EveChildMesh::SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets )
@@ -2111,4 +2130,23 @@ bool EveChildMesh::GetPartDamageLocatorAnimatedLocal( PartTag, int index, Vector
 
 	EveGetLocatorPose( m_animationUpdater, ( *locators )[index], position, direction );
 	return true;
+}
+
+void EveChildMesh::SetPaintable( bool paintable )
+{
+	if( m_paintable != paintable )
+	{
+		m_paintable = paintable;
+		Tr2Painter::SetPaintable( m_painter, m_paintable );
+		auto registry = this->GetComponentRegistry();
+		if( registry )
+		{
+			ReRegister();
+		}
+	}
+}
+
+bool EveChildMesh::GetPaintable() const
+{
+	return m_paintable;
 }
