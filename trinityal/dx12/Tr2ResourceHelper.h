@@ -31,8 +31,8 @@ public:
 	ALResult MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2PrimaryRenderContextAL& renderContext );
 	void UnmapForWriting( Tr2PrimaryRenderContextAL& renderContext );
 
-	// Regions must already be checked: none empty, and each inside the buffer and the data
-	ALResult UpdateBufferRegions( Tr2LockType::Type lockType, const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext );
+	// Regions must already be checked: none empty, and each with a source and inside the buffer
+	ALResult UpdateBufferRegions( Tr2LockType::Type lockType, const Tr2BufferRegionAL* regions, uint32_t regionCount, Tr2RenderContextAL& renderContext );
 
 	ID3D12Resource* GetResource() const;
 	D3D12_GPU_VIRTUAL_ADDRESS GetGpuView() const;

@@ -23,20 +23,22 @@ void ExpectBufferWords( Tr2BufferAL& buffer, const uint32_t* expected, uint32_t 
 	buffer.UnmapForReading( renderContext );
 }
 
-// Updates a buffer holding 0-7 with two runs from one block of data, and a later region overlapping the second, which wins
+// Updates a buffer holding 0-7 with two regions from separate sources, and a later region overlapping the second, which wins
 void ExpectRegionsUpdated( Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContextAL& renderContext )
 {
 	Tr2BufferAL buffer;
 	uint32_t initial[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };
 	ASSERT_HRESULT_SUCCEEDED( buffer.Create( sizeof( uint32_t ), 8, Tr2GpuUsage::SHADER_RESOURCE, cpuUsage, initial, renderContext ) );
 
-	uint32_t data[5] = { 100, 101, 102, 103, 200 };
+	uint32_t first[2] = { 100, 101 };
+	uint32_t second[2] = { 102, 103 };
+	uint32_t last = 200;
 	Tr2BufferRegionAL regions[] = {
-		{ 1 * sizeof( uint32_t ), 0 * sizeof( uint32_t ), 2 * sizeof( uint32_t ) },
-		{ 5 * sizeof( uint32_t ), 2 * sizeof( uint32_t ), 2 * sizeof( uint32_t ) },
-		{ 6 * sizeof( uint32_t ), 4 * sizeof( uint32_t ), 1 * sizeof( uint32_t ) },
+		{ 1 * sizeof( uint32_t ), first, sizeof( first ) },
+		{ 5 * sizeof( uint32_t ), second, sizeof( second ) },
+		{ 6 * sizeof( uint32_t ), &last, sizeof( last ) },
 	};
-	ASSERT_HRESULT_SUCCEEDED( buffer.UpdateBufferRegions( regions, 3, data, sizeof( data ), renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( buffer.UpdateBufferRegions( regions, 3, renderContext ) );
 
 	uint32_t expected[8] = { 0, 100, 101, 3, 4, 102, 200, 7 };
 	ExpectBufferWords( buffer, expected, 8, renderContext );
@@ -247,21 +249,21 @@ TEST_F( Buffer, UpdatingRegionsOfInvalidBufferFails )
 {
 	Tr2BufferAL buffer;
 	uint32_t data = 0;
-	Tr2BufferRegionAL region = { 0, 0, sizeof( data ) };
-	ASSERT_HRESULT_FAILED( buffer.UpdateBufferRegions( &region, 1, &data, sizeof( data ), *renderContext ) );
+	Tr2BufferRegionAL region = { 0, &data, sizeof( data ) };
+	ASSERT_HRESULT_FAILED( buffer.UpdateBufferRegions( &region, 1, *renderContext ) );
 }
 
-TEST_F( Buffer, UpdatingRegionsOutsideBufferOrDataFails )
+TEST_F( Buffer, UpdatingRegionsOutsideBufferOrWithoutSourceFails )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2BufferAL buffer;
 	ASSERT_HRESULT_SUCCEEDED( buffer.Create( sizeof( uint32_t ), 4, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, *renderContext ) );
 
 	uint32_t data[2] = { 0 };
-	Tr2BufferRegionAL pastBufferEnd = { 12, 0, 8 };
-	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( &pastBufferEnd, 1, data, sizeof( data ), *renderContext ) ) );
-	Tr2BufferRegionAL pastDataEnd = { 0, 4, 8 };
-	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( &pastDataEnd, 1, data, sizeof( data ), *renderContext ) ) );
+	Tr2BufferRegionAL pastBufferEnd = { 12, data, 8 };
+	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( &pastBufferEnd, 1, *renderContext ) ) );
+	Tr2BufferRegionAL nullSource = { 0, nullptr, 8 };
+	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( &nullSource, 1, *renderContext ) ) );
 }
 
 TEST_F( Buffer, UpdatingEmptyRegionFails )
@@ -271,8 +273,8 @@ TEST_F( Buffer, UpdatingEmptyRegionFails )
 	ASSERT_HRESULT_SUCCEEDED( buffer.Create( sizeof( uint32_t ), 4, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, *renderContext ) );
 
 	uint32_t data = 0;
-	Tr2BufferRegionAL regions[] = { { 0, 0, sizeof( data ) }, { 4, 0, 0 } };
-	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( regions, 2, &data, sizeof( data ), *renderContext ) ) );
+	Tr2BufferRegionAL regions[] = { { 0, &data, sizeof( data ) }, { 4, &data, 0 } };
+	EXPECT_EQ( E_INVALIDARG, HRESULT( buffer.UpdateBufferRegions( regions, 2, *renderContext ) ) );
 }
 
 TEST_F( Buffer, UpdatingNoRegionsSucceeds )
@@ -280,13 +282,13 @@ TEST_F( Buffer, UpdatingNoRegionsSucceeds )
 	ENSURE_GPU_OR_SKIP
 	Tr2BufferAL buffer;
 	ASSERT_HRESULT_SUCCEEDED( buffer.Create( sizeof( uint32_t ), 4, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( buffer.UpdateBufferRegions( nullptr, 0, nullptr, 0, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( buffer.UpdateBufferRegions( nullptr, 0, *renderContext ) );
 }
 
 TEST_F( Buffer, CanUpdateBufferRegions )
 {
 	ENSURE_GPU_OR_SKIP
-	// On DX12 the regions go through a scratch holding just the data, copied from their srcOffset
+	// On DX12 the regions go through a scratch holding just their data, back to back
 	ExpectRegionsUpdated( Tr2CpuUsage::WRITE | Tr2CpuUsage::READ, *renderContext );
 }
 

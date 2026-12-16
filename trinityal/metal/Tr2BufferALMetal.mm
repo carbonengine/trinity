@@ -277,11 +277,8 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 ALResult Tr2BufferAL::UpdateBufferRegions(
 	const Tr2BufferRegionAL* regions,
 	uint32_t regionCount,
-	const void* data,
-	uint32_t dataSize,
 	Tr2RenderContextAL& renderContext )
 {
-	auto src = static_cast<const uint8_t*>( data );
 	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) ||
 		HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) )
 	{
@@ -291,23 +288,38 @@ ALResult Tr2BufferAL::UpdateBufferRegions(
 		for( uint32_t i = 0; i < regionCount; ++i )
 		{
 			const auto& region = regions[i];
-			memcpy( static_cast<uint8_t*>( dest ) + region.dstOffset, src + region.srcOffset, region.size );
+			memcpy( static_cast<uint8_t*>( dest ) + region.dstOffset, region.source, region.size );
 		}
 		UnmapForWriting( renderContext );
 	}
 	else
 	{
-		// One staging buffer holding all the data, and a copy per region
+		// One staging buffer holding the regions' data back to back, and a copy per region
+		size_t stagingSize = 0;
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			stagingSize += regions[i].size;
+		}
 		id<MTLBuffer> staging = m_metalContext->CreateMetalBuffer(
-			renderContext.GetMetalWorkQueue(), dataSize, MTLResourceStorageModeManaged, data );
+			renderContext.GetMetalWorkQueue(), stagingSize, MTLResourceStorageModeManaged, nil );
+		size_t writeOffset = 0;
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			memcpy( static_cast<uint8_t*>( staging.contents ) + writeOffset, region.source, region.size );
+			writeOffset += region.size;
+		}
+		m_metalContext->IndicateBufferModified( staging, 0, stagingSize );
 		// Overlapping regions copy different bytes to the same place, so a later region wins only if these copies run
 		// in order. They share one blit encoder and both buffers use automatic hazard tracking. Apple says a tracked
 		// write holds back later commands until it finishes, but doesn't say whether that applies to commands within
 		// one blit encoder, so the order is unconfirmed.
+		size_t readOffset = 0;
 		for( uint32_t i = 0; i < regionCount; ++i )
 		{
 			const auto& region = regions[i];
-			renderContext.GetMetalWorkQueue()->CopyBufferToBuffer( m_mtlBuffer, region.dstOffset, staging, region.srcOffset, region.size );
+			renderContext.GetMetalWorkQueue()->CopyBufferToBuffer( m_mtlBuffer, region.dstOffset, staging, readOffset, region.size );
+			readOffset += region.size;
 		}
 		m_metalContext->DestroyMetalBuffer( staging );
 	}

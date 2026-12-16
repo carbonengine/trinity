@@ -125,7 +125,7 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& )
 {
 }
 
-ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL*, uint32_t, const void*, uint32_t, Tr2RenderContextAL& )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL*, uint32_t, Tr2RenderContextAL& )
 {
 	// Nothing is stored, and WRITE_OFTEN buffers are refused
 	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )

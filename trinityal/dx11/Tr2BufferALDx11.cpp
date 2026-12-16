@@ -401,9 +401,8 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 	}
 }
 
-ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, Tr2RenderContextAL& renderContext )
 {
-	auto src = static_cast<const uint8_t*>( data );
 	if( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::WRITE_OFTEN ) )
 	{
 		// One map for all the regions
@@ -413,7 +412,7 @@ ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uin
 		for( uint32_t i = 0; i < regionCount; ++i )
 		{
 			const auto& region = regions[i];
-			memcpy( dst + region.dstOffset, src + region.srcOffset, region.size );
+			memcpy( dst + region.dstOffset, region.source, region.size );
 		}
 		UnmapForWriting( renderContext );
 	}
@@ -424,7 +423,7 @@ ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uin
 		{
 			const auto& region = regions[i];
 			D3D11_BOX box = { region.dstOffset, 0, 0, region.dstOffset + region.size, 1, 1 };
-			renderContext.m_context->UpdateSubresource( m_buffer, 0, &box, src + region.srcOffset, 0, 0 );
+			renderContext.m_context->UpdateSubresource( m_buffer, 0, &box, region.source, 0, 0 );
 		}
 	}
 	return S_OK;

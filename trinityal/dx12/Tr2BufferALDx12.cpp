@@ -296,9 +296,9 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& )
 	m_buffer.UnmapForWriting( *m_owner );
 }
 
-ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext )
+ALResult Tr2BufferAL::UpdateBufferRegions( const Tr2BufferRegionAL* regions, uint32_t regionCount, Tr2RenderContextAL& renderContext )
 {
-	return m_buffer.UpdateBufferRegions( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) ? Tr2LockType::NON_SYNCHRONIZED : Tr2LockType::SYNCHRONIZED, regions, regionCount, data, dataSize, renderContext );
+	return m_buffer.UpdateBufferRegions( HasFlag( m_desc.cpuUsage, Tr2CpuUsage::NON_SYNCRONIZED_WRITE ) ? Tr2LockType::NON_SYNCHRONIZED : Tr2LockType::SYNCHRONIZED, regions, regionCount, renderContext );
 }
 
 ALResult Tr2BufferAL::MapForReading( const void*& data, Tr2RenderContextAL& renderContext )

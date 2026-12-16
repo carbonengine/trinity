@@ -256,7 +256,7 @@ void Tr2ResourceHelper::UnmapForWriting( Tr2PrimaryRenderContextAL& renderContex
 	m_mapped = Resource();
 }
 
-ALResult Tr2ResourceHelper::UpdateBufferRegions( Tr2LockType::Type lockType, const Tr2BufferRegionAL* regions, uint32_t regionCount, const void* data, uint32_t dataSize, Tr2RenderContextAL& renderContext )
+ALResult Tr2ResourceHelper::UpdateBufferRegions( Tr2LockType::Type lockType, const Tr2BufferRegionAL* regions, uint32_t regionCount, Tr2RenderContextAL& renderContext )
 {
 	if( m_strategy == DYNAMIC )
 	{
@@ -265,20 +265,33 @@ ALResult Tr2ResourceHelper::UpdateBufferRegions( Tr2LockType::Type lockType, con
 	// Whichever scratch the regions go through, it is one staging allocation and one pair of barriers for all of them
 	if( lockType == Tr2LockType::SYNCHRONIZED && m_strategy == STATIC )
 	{
-		// A scratch holding just the data, so regions copy from their srcOffset
+		// A scratch holding just the regions' data, back to back
+		size_t scratchSize = 0;
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			scratchSize += regions[i].size;
+		}
 		Resource scratch;
-		FORWARD_HR( CreateScratch( scratch, *renderContext.m_ownerDevice, dataSize ) );
-		memcpy( scratch.cpuAddress, data, dataSize );
+		FORWARD_HR( CreateScratch( scratch, *renderContext.m_ownerDevice, scratchSize ) );
+		size_t writeOffset = 0;
+		for( uint32_t i = 0; i < regionCount; ++i )
+		{
+			const auto& region = regions[i];
+			memcpy( static_cast<uint8_t*>( scratch.cpuAddress ) + writeOffset, region.source, region.size );
+			writeOffset += region.size;
+		}
 
 		// Overlapping regions copy different bytes to the same place here, and the later region wins only because
 		// legacy ResourceBarrier makes every copy synchronous, with an implicit sync and flush after each one (D3D12
 		// Enhanced Barriers spec, "Synchronous Copy, Discard and Resolve"). Enhanced barriers drop that: sequential
 		// writes to one resource need a barrier between them.
 		CopyToGpuResource( renderContext, [&]() {
+			uint64_t readOffset = 0;
 			for( uint32_t i = 0; i < regionCount; ++i )
 			{
 				const auto& region = regions[i];
-				renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, region.dstOffset, scratch.resource, region.srcOffset, region.size );
+				renderContext.m_commandList->CopyBufferRegion( m_gpuResource.resource, region.dstOffset, scratch.resource, readOffset, region.size );
+				readOffset += region.size;
 			}
 		} );
 		RELEASE_LATER( renderContext.m_ownerDevice, scratch.resource );
@@ -290,11 +303,10 @@ ALResult Tr2ResourceHelper::UpdateBufferRegions( Tr2LockType::Type lockType, con
 	// doesn't matter.
 	void* mapped = nullptr;
 	FORWARD_HR( MapForWriting( mapped, lockType, *renderContext.m_ownerDevice ) );
-	auto src = static_cast<const uint8_t*>( data );
 	for( uint32_t i = 0; i < regionCount; ++i )
 	{
 		const auto& region = regions[i];
-		memcpy( static_cast<uint8_t*>( mapped ) + region.dstOffset, src + region.srcOffset, region.size );
+		memcpy( static_cast<uint8_t*>( mapped ) + region.dstOffset, region.source, region.size );
 	}
 	CopyToGpuResource( renderContext, [&]() {
 		for( uint32_t i = 0; i < regionCount; ++i )
