@@ -221,6 +221,15 @@ void Tr2Fsr3UpscalingTechnique::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent
 	}
 }
 
+void Tr2Fsr3UpscalingTechnique::OnFrameGenerationSwapChainReleasing( IDXGISwapChain4* swapChain )
+{
+	for( auto& keyAndContext : m_contexts )
+	{
+		// every context of this technique is created by CreateContextInstance
+		static_cast<Tr2Fsr3UpscalingContext*>( keyAndContext.second.get() )->DetachFromSwapChain( swapChain );
+	}
+}
+
 Tr2UpscalingContextAL* Tr2Fsr3UpscalingTechnique::CreateContextInstance( Tr2UpscalingAL::UpscalingContextParams params )
 {
 	return new Tr2Fsr3UpscalingContext( *this, m_setting, m_frameGeneration, m_swapChainContext, params );
@@ -322,6 +331,27 @@ void Tr2Fsr3UpscalingContext::DisableFrameGen()
 		return;
 	}
 	CCP_LOGNOTICE( "FSR3: frame generation disabled, no frame generation was prepared for this frame" );
+}
+
+void Tr2Fsr3UpscalingContext::DetachFromSwapChain( IDXGISwapChain4* swapChain )
+{
+	if( !m_framegenerationFfxContext )
+	{
+		return;
+	}
+	// FFX only reaches the swap chain through the configure's swapChain: with a null one it leaves frame generation
+	// on in the swap chain, still calling this context's callback. So configure against the outgoing swap chain.
+	m_frameGenerationConfig.frameGenerationEnabled = false;
+	m_frameGenerationConfig.swapChain = swapChain;
+	m_frameGenerationConfig.frameGenerationCallback = nullptr;
+	m_frameGenerationConfig.presentCallback = nullptr;
+	m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
+	auto retCode = ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
+	if( retCode != ffx::ReturnCode::Ok )
+	{
+		CCP_LOGERR( "FSR3 error while detaching frame generation from the swapchain %d", retCode );
+	}
+	m_frameGenerationConfig.swapChain = nullptr;
 }
 
 void Tr2Fsr3UpscalingContext::SetupForReuse()
@@ -606,6 +636,13 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 	std::copy( std::begin( dispatchParameters.cameraPos ), std::end( dispatchParameters.cameraPos ), cameraInfo.cameraPosition );
 
 	dispatchFgPrep.header.pNext = &cameraInfo.header;
+
+	// the frame generation swap chain may have changed since the last dispatch, or be gone (DetachFromSwapChain)
+	m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().GetFrameGenerationSwapChainDx12();
+	if( !m_frameGenerationConfig.swapChain )
+	{
+		return Tr2UpscalingAL::Result::OK;
+	}
 
 	const bool wasEnabled = m_frameGenerationConfig.frameGenerationEnabled;
 	m_frameGenerationConfig.frameID = dispatchParameters.currentFrameIndex;

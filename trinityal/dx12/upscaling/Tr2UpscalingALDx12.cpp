@@ -89,6 +89,10 @@ CComPtr<IDXGIFactory4> Tr2UpscalingTechniqueDx12::ReplaceFactory( CComPtr<IDXGIF
 {
 	return factory;
 }
+
+void Tr2UpscalingTechniqueDx12::OnFrameGenerationSwapChainReleasing( IDXGISwapChain4* )
+{
+}
 }
 
 #endif

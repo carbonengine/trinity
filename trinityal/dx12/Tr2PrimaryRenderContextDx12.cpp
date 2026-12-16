@@ -603,6 +603,9 @@ void Tr2PrimaryRenderContextAL::Destroy()
 		}
 	}
 
+	// before the upscaler releases its swap chain integration, so that it can still detach from the swap chain
+	SetFrameGenerationSwapChainDx12( nullptr, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
+
 	if( m_upscalingTechnique )
 	{
 		m_upscalingTechnique->ReleaseResources();
@@ -618,7 +621,6 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	}
 
 	m_pendingPresents.clear();
-	SetFrameGenerationSwapChainDx12( nullptr, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
 
 	m_statsQuery = nullptr;
 	m_statsResult = nullptr;
@@ -1098,6 +1100,12 @@ void Tr2PrimaryRenderContextAL::RemoveScheduledPresentDx12( IDXGISwapChain3* swa
 
 void Tr2PrimaryRenderContextAL::SetFrameGenerationSwapChainDx12( IDXGISwapChain4* swapChain, Tr2RenderContextEnum::PixelFormat format )
 {
+	if( m_frameGenerationSwapChain && m_frameGenerationSwapChain != swapChain && m_upscalingTechnique )
+	{
+		// Let the upscaler turn frame generation off in the outgoing swap chain while it can still reach it:
+		// a swap chain left with frame generation on keeps calling into contexts that are destroyed later.
+		m_upscalingTechnique->OnFrameGenerationSwapChainReleasing( m_frameGenerationSwapChain );
+	}
 	m_frameGenerationSwapChain = swapChain;
 	m_frameGenerationBackBufferFormat = swapChain ? format : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 }

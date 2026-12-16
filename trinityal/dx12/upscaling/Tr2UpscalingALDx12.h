@@ -28,6 +28,10 @@ public:
 	virtual CComPtr<ID3D12Device> ReplaceDevice( CComPtr<ID3D12Device>& device );
 	virtual CComPtr<ID3D12CommandQueue> ReplaceCommandQueue( CComPtr<ID3D12CommandQueue>& commandQueue );
 	virtual CComPtr<IDXGIFactory4> ReplaceFactory( CComPtr<IDXGIFactory4>& factory );
+
+	/** Called while swapChain is still alive, before it stops being the frame generation swap chain
+	(it is destroyed, or another swap chain takes its place). The technique must detach from it. */
+	virtual void OnFrameGenerationSwapChainReleasing( IDXGISwapChain4* swapChain );
 };
 
 TrinityALImpl::Tr2UpscalingTechniqueDx12* CreateUpscalingTechnique( Tr2RenderContextAL& renderContext, Tr2UpscalingAL::Technique technique, Tr2UpscalingAL::Setting setting, bool frameGeneration, uint32_t adapter );
