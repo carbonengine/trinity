@@ -101,6 +101,9 @@ public:
 private:
 	void UpdateWorldTransform( Be::Time time );
 
+	/// Sends the world transform to the emitter, which then plays its events from there.
+	void SendPlacementToEmitter();
+
 protected:
 	ITriVectorFunctionPtr m_ballPosition;
 	ITriQuaternionFunctionPtr m_ballRotation;
