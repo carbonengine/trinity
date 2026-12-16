@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 // Declared in Tr2PipelineStateCacheAL.cpp: shared by every cache.
 CCP_STATS_DECLARED_ELSEWHERE( pipelineStateCreateCount );
@@ -67,14 +68,18 @@ public:
 	// Not while a pipeline state is being created.
 	void Clear()
 	{
-		std::lock_guard<std::mutex> lock( m_mutex );
-#if CCP_ASSERT_ENABLED
-		for( const auto& entry : m_entries )
+		// Dropped after unlocking: see Entries.
+		Entries cleared;
 		{
-			CCP_ASSERT_M( entry.second.m_ready, "Pipeline states cleared while one is being created" );
-		}
+			std::lock_guard<std::mutex> lock( m_mutex );
+#if CCP_ASSERT_ENABLED
+			for( const auto& entry : m_entries )
+			{
+				CCP_ASSERT_M( entry.second.m_ready, "Pipeline states cleared while one is being created" );
+			}
 #endif
-		m_entries.clear();
+			cleared.swap( m_entries );
+		}
 	}
 
 protected:
@@ -92,18 +97,22 @@ private:
 	template <typename Predicate>
 	void EraseIf( Predicate&& shouldErase )
 	{
-		std::lock_guard<std::mutex> lock( m_mutex );
-		for( auto it = m_entries.begin(); it != m_entries.end(); )
+		// Dropped after unlocking: see Entries.
+		std::vector<typename Entries::node_type> erased;
 		{
-			CCP_ASSERT_M( it->second.m_ready, "Pipeline states erased while one is being created" );
-			if( shouldErase( it->first ) )
+			std::lock_guard<std::mutex> lock( m_mutex );
+			for( auto it = m_entries.begin(); it != m_entries.end(); )
 			{
-				ReleasePipelineState( it->second.m_value );
-				it = m_entries.erase( it );
-			}
-			else
-			{
-				++it;
+				CCP_ASSERT_M( it->second.m_ready, "Pipeline states erased while one is being created" );
+				if( shouldErase( it->first ) )
+				{
+					ReleasePipelineState( it->second.m_value );
+					erased.push_back( m_entries.extract( it++ ) );
+				}
+				else
+				{
+					++it;
+				}
 			}
 		}
 	}
@@ -148,6 +157,8 @@ private:
 			succeeded = CreatePipelineState( storedKey, created );
 		}
 
+		// Dropped after unlocking: see Entries.
+		typename Entries::node_type failed;
 		{
 			std::lock_guard<std::mutex> lock( m_mutex );
 			auto entry = m_entries.find( storedKey );
@@ -159,7 +170,7 @@ private:
 			}
 			else
 			{
-				m_entries.erase( entry );
+				failed = m_entries.extract( entry );
 			}
 		}
 		m_created.notify_all();
@@ -178,11 +189,16 @@ private:
 		Value m_value{};
 	};
 
+	// A key may hold the last reference to its program or vertex layout, whose destruction erases its pipeline
+	// states from this cache. So entries are never dropped while the lock is held: they are taken out under the
+	// lock and dropped after unlocking.
+	using Entries = std::unordered_map<Tr2PipelineStateDescriptionAL::Key, Entry>;
+
 	const uint32_t m_graphicsDependencies;
 	std::mutex m_mutex;
 	// Notified whenever a creation finishes, successfully or not.
 	std::condition_variable m_created;
-	std::unordered_map<Tr2PipelineStateDescriptionAL::Key, Entry> m_entries;
+	Entries m_entries;
 };
 
 #endif
