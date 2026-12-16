@@ -11,11 +11,11 @@
  *
  * An impact of the same brush as the latest merges into it, so a beam held on a spot or dragged across the object stays
  * a few impacts rather than one a frame:
- * - Both its ends within a tenth of a radius of the latest impact: the latest is painted again, and takes the later
+ * - Both its ends within 3% of a radius of the latest impact: the latest is painted again, and takes the later
  *   birth.
- * - It starts where the latest ends, the joint stays within a tenth of a radius of the line to its end, and it was
- *   painted within 0.2 s of the latest's birth: the latest reaches its end. No part of it is then more than 0.2 s off
- *   in age.
+ * - It starts where the latest ends, the distances of the joints dropped so far from the line as it was then sum to at
+ *   most 3% of a radius, and it was painted within 0.2 s of the latest's birth: the latest reaches its end. No part of
+ *   it is then more than 0.2 s off in age.
  */
 class Tr2PainterImpacts
 {
@@ -30,6 +30,8 @@ public:
 		uint32_t type = 0;
 		double birth = 0.0;
 		double end = 0.0;
+		// Summed distances of the joints merging dropped, each from the line it made: bounds how far the line has drifted
+		float bend = 0.0f;
 		// For a color impact's color, which follows the brush's curve as it is now
 		Tr2BrushPtr brush;
 	};

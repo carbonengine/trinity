@@ -112,9 +112,11 @@ bool Tr2PainterImpacts::Merge( const Impact& impact )
 		return true;
 	}
 	Segment extended( impact.p1 - last.p0 );
-	if( LengthSq( impact.p0 - last.p1 ) <= tolerance2 && extended.Distance2( last.p1 - last.p0 ) <= tolerance2 && std::abs( impact.birth - last.birth ) <= 0.2 )
+	float bend = last.bend + std::sqrt( extended.Distance2( last.p1 - last.p0 ) );
+	if( LengthSq( impact.p0 - last.p1 ) <= tolerance2 && bend * bend <= tolerance2 && std::abs( impact.birth - last.birth ) <= 0.2 )
 	{
 		last.p1 = impact.p1;
+		last.bend = bend;
 		return true;
 	}
 	return false;

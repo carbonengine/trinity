@@ -395,6 +395,8 @@ private:
 	// In the order they were painted; those before m_strokesPainted are in the bricks
 	std::vector<Stroke> m_strokes;
 	size_t m_strokesPainted = 0;
+	// Summed distances of the joints dropped from the last stroke, each from the line it made: bounds how far it has drifted
+	float m_lastStrokeBend = 0.0f;
 	Tr2PainterImpacts m_impacts;
 	// Where this frame's impacts start in the buffer and how many there are, as in the header
 	uint32_t m_impactStart = 0;

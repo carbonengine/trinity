@@ -539,19 +539,22 @@ bool Tr2Painter::KeepSegment( const Vector3& p0, const Vector3& p1, Tr2Brush* br
 void Tr2Painter::AddStroke( const Stroke& stroke )
 {
 	// A segment that continues the last stroke's line, with the same stain, lengthens that stroke instead: the joint is
-	// dropped where the line bends by at most an eighth of a level 0 texel. If the last stroke was already painted it is
+	// dropped while the bends of those dropped sum to at most an eighth of a level 0 texel. If the last stroke was already painted it is
 	// painted again whole; the bricks it reached just take it twice.
 	float tolerance = 0.125f * m_texelSize / m_metresPerUnit;
 	Stroke* last = m_strokes.empty() ? nullptr : &m_strokes.back();
+	float bend = last ? m_lastStrokeBend + std::sqrt( Segment( stroke.p1 - last->p0 ).Distance2( last->p1 - last->p0 ) ) : 0.0f;
 	if( last && last->type == stroke.type && last->radius == stroke.radius && last->expiryStep == stroke.expiryStep && LengthSq( stroke.p0 - last->p1 ) == 0.0f &&
-		Segment( stroke.p1 - last->p0 ).Distance2( stroke.p0 - last->p0 ) <= tolerance * tolerance )
+		bend <= tolerance )
 	{
 		last->p1 = stroke.p1;
+		m_lastStrokeBend = bend;
 		m_strokesPainted = std::min( m_strokesPainted, m_strokes.size() - 1 );
 	}
 	else
 	{
 		m_strokes.push_back( stroke );
+		m_lastStrokeBend = 0.0f;
 	}
 }
 
@@ -877,6 +880,11 @@ void Tr2Painter::ForgetExpiredStrokes()
 		{
 			paintedKept += i < m_strokesPainted ? 1 : 0;
 			m_strokes[kept++] = m_strokes[i];
+		}
+		else if( i + 1 == m_strokes.size() )
+		{
+			// The bend of the one before isn't known, so it isn't lengthened
+			m_lastStrokeBend = std::numeric_limits<float>::max();
 		}
 	}
 	m_strokes.erase( m_strokes.begin() + kept, m_strokes.end() );

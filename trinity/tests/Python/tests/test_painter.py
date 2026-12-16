@@ -9,6 +9,7 @@ A painter takes segments in the object space of its owner's root object; without
 the space of its bounds. Most tests paint points of the bounds' bottom face, which paints
 the bottom layer of bricks. Tests that paint more than one painter place them APART."""
 
+import math
 import unittest
 
 import blue
@@ -268,6 +269,34 @@ class TestPainter(PainterTestCase):
         # A turn starts another
         self.paint(painter, (30.0, 10.0), (30.0, 20.0))
         self.assertEqual(painter.impactCount, 2)
+
+    def paintPath(self, points):
+        """Paints segments from each point to the next on a new painter, all before one update."""
+        painter = make_painter()
+        points = [on_bottom(painter, point) for point in points]
+        for p0, p1 in zip(points, points[1:]):
+            painter.PaintSegment(p0, p1, self.brush)
+        self.pool.Update(NOW)
+        return painter
+
+    def test_arcDoesntMergeIntoItsChord(self):
+        # A quarter circle of radius 20, in steps under and over 3% of the impact's radius
+        for step in (0.05, 0.5):
+            count = int(10.0 * math.pi / step)
+            angles = [0.5 * math.pi * i / count for i in range(count + 1)]
+            painter = self.paintPath([(32.0 + 20.0 * math.cos(a), 32.0 + 20.0 * math.sin(a)) for a in angles])
+            # A chord that strays 1/8 unit from the circle is 4.5 long, and the arc 31
+            self.assertGreaterEqual(painter.strokeCount, 7, step)
+            self.assertGreaterEqual(painter.impactCount, 7, step)
+            # Most steps still merge
+            self.assertLess(painter.strokeCount, 20, step)
+            self.assertLess(painter.impactCount, 20, step)
+
+    def test_straightLineInSmallStepsMergesIntoOne(self):
+        for step in (0.05, 0.5):
+            count = int(40.0 / step)
+            painter = self.paintPath([(10.0 + 0.6 * step * i, 10.0 + 0.8 * step * i) for i in range(count + 1)])
+            self.assertEqual((painter.strokeCount, painter.impactCount), (1, 1), step)
 
     def test_segmentContinuingAnOlderImpactDoesntMerge(self):
         painter = make_painter()

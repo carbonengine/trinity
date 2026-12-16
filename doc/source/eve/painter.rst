@@ -176,11 +176,14 @@ Beams and merging
 A beam is a continuous hit, such as a laser held on a surface. The caller paints it as one segment a frame, from last
 frame's hit point to this frame's. The painter merges them, so a held beam stays a few records rather than one a frame:
 
-- A stroke that continues the last stroke's line, with the same stain, lengthens that stroke. The joint is dropped where
-  the line bends by at most an eighth of a level 0 texel.
+- A stroke that continues the last stroke's line, with the same stain, lengthens that stroke. Joints are dropped while
+  their distances from the line sum to at most an eighth of a level 0 texel.
 - An impact of the same brush as the latest one merges into it when both its ends are within 3% of a radius of the
-  latest (the latest is painted again and takes the later birth), or when it starts where the latest ends, the joint
-  stays within 3% of a radius of the line, and it was painted within 0.2 s of the latest.
+  latest (the latest is painted again and takes the later birth), or when it starts where the latest ends, the
+  distances of the dropped joints from the line sum to at most 3% of a radius, and it was painted within 0.2 s of the
+  latest.
+
+The sums keep a curve a curve: a beam held still on a rotating object draws an arc, which becomes several records.
 
 Paint with an age
 ~~~~~~~~~~~~~~~~~
