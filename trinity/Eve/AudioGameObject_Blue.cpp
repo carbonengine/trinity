@@ -30,25 +30,25 @@ const Be::ClassInfo* AudioGameObject::ExposeToBlue()
 			"rotation",
 			m_rotation,
 			"Local rotation of the object",
-			Be::READWRITE | Be::PERSIST )
+			Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 
 		MAP_ATTRIBUTE(
 			"translation",
 			m_translation,
 			"Local translation of the object",
-			Be::READWRITE | Be::PERSIST )
+			Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 
 		MAP_ATTRIBUTE(
 			"translationCurve",
 			m_ballPosition,
 			"Function for animated position updates",
-			Be::READWRITE | Be::PERSIST )
+			Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 
 		MAP_ATTRIBUTE(
 			"rotationCurve",
 			m_ballRotation,
 			"Function for animated rotation updates",
-			Be::READWRITE | Be::PERSIST )
+			Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 
 		MAP_ATTRIBUTE(
 			"display",
