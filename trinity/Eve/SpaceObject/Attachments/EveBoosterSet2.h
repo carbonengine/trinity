@@ -329,12 +329,6 @@ private:
 	// derive the point light for one booster from its persisted entry
 	void ComputeBoosterLight( const EveBoosterItem& item, BoosterLight& out ) const;
 
-	// clear boosters/glows/trails/bounding info while preserving effects and visual
-	// settings; used internally by RebuildBoosters() before re-adding from fresh locators
-	void PrepareForRebuild();
-	// rebuild glows after all boosters have been re-added; used internally by RebuildBoosters()
-	void FinalizeRebuild();
-
 	// toggle display
 	bool m_display;
 	// show them always on strength 1.0 (for jessica editing)

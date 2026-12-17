@@ -803,36 +803,6 @@ void EveBoosterSet2::Clear()
 }
 
 // --------------------------------------------------------------------------------
-// Description:
-//   Drop all per-booster state ahead of a rebuild. Boosters, glows and trails are
-//   all cleared here and re-created by the Add() calls that follow; what survives is
-//   the set-level configuration (effects, glow/halo/light settings), since those live
-//   outside the per-booster arrays. The per-booster metadata that RebuildBoosters()
-//   restores is snapshotted by that caller before this runs, not preserved here.
-// --------------------------------------------------------------------------------
-void EveBoosterSet2::PrepareForRebuild()
-{
-	Clear();
-
-	// Clear() leaves m_maxSize alone; a rebuild re-derives it from the boosters it
-	// re-adds, so reset it here to avoid carrying over a stale maximum.
-	m_maxSize = 0.f;
-}
-
-// --------------------------------------------------------------------------------
-// Description:
-//   Finalize the rebuild by rebuilding glows after all boosters have been added.
-//   Call this after PrepareForRebuild() and all Add() calls.
-// --------------------------------------------------------------------------------
-void EveBoosterSet2::FinalizeRebuild()
-{
-	if( m_glows )
-	{
-		m_glows->Rebuild();
-	}
-}
-
-// --------------------------------------------------------------------------------
 void EveBoosterSet2::Add( const Matrix* localMatrix, const Vector4* functionality, bool hasTrail, uint32_t atlasIndex0, uint32_t atlasIndex1, float lightScale )
 {
 	// keep source data for persistence
@@ -909,7 +879,10 @@ void EveBoosterSet2::RebuildBoosters( const std::vector<Matrix>& locatorTransfor
 		previous.push_back( m_boosters[i] );
 	}
 
-	PrepareForRebuild();
+	// drop boosters, glows and trails; set-level settings (effects, glow/halo/light) survive.
+	// Clear() leaves m_maxSize alone, so reset it here; Add() re-derives it below
+	Clear();
+	m_maxSize = 0.f;
 
 	for( size_t i = 0; i < locatorTransforms.size(); ++i )
 	{
@@ -932,7 +905,11 @@ void EveBoosterSet2::RebuildBoosters( const std::vector<Matrix>& locatorTransfor
 		Add( &locatorTransforms[i], &functionality, hasTrail, atlasIndex0, atlasIndex1, lightScale );
 	}
 
-	FinalizeRebuild();
+	// glows are rebuilt once, after all boosters have been re-added
+	if( m_glows )
+	{
+		m_glows->Rebuild();
+	}
 	PrepareResources();
 }
 
