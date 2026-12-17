@@ -237,6 +237,8 @@ set(_SOURCES
     metal/Tr2GpuTimerALMetal.mm
     metal/Tr2OcclusionQueryALMetal.h
     metal/Tr2OcclusionQueryALMetal.mm
+    metal/Tr2PipelineStateCacheMetal.h
+    metal/Tr2PipelineStateCacheMetal.mm
     metal/Tr2PipelineStatsQueryALMetal.h
     metal/Tr2PipelineStatsQueryALMetal.mm
     metal/Tr2PrimaryRenderContextMetal.h

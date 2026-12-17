@@ -70,12 +70,6 @@ Tr2RenderContextAL::Tr2RenderContextAL() :
 	m_events( nullptr ),
 	m_metalContext( nil ),
 	m_workQueue( nil ),
-	m_depthWriteEnabled( true ),
-	m_depthCompareEnabled( false ),
-	m_readOnlyDepth( false ),
-	m_alphaBlendEnable( false ),
-	m_separateAlphaBlendEnabled( false ),
-	m_srgbWriteEnable( false ),
 	m_isPrimary( false ),
 	m_caps(),
 	m_upscalingTechnique( nullptr )
@@ -94,6 +88,8 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_shaderProgram = Tr2ShaderProgramAL();
+	// Before the Metal context and its pipeline state caches go.
+	m_pipelineState.Reset();
 
 	std::fill( std::begin( m_boundRenderTargets ), std::end( m_boundRenderTargets ), BoundRT{} );
 	std::fill( std::begin( m_stackRT ), std::end( m_stackRT ), TrackableStdStack<BoundRT>{} );
@@ -114,7 +110,6 @@ void Tr2RenderContextAL::SetAsPrimary()
 {
 	m_isPrimary = true;
 	m_metalContext = new TrinityALImpl::MetalContext;
-	m_depthCompareFunction = MTLCompareFunctionAlways;
 
 	m_metalIndexBuffer = nil;
 	m_caMetalLayer = nil;
@@ -152,6 +147,10 @@ void Tr2RenderContextAL::Destroy()
 	}
 	m_boundDepthStencil = Tr2TextureAL();
 	m_bindings.Discard();
+	m_shaderProgram = Tr2ShaderProgramAL();
+	m_vertexLayout = Tr2VertexLayoutAL();
+	m_pipelineState.Reset();
+	m_usedVertexStreamsOutdated = true;
 	m_isValid = false;
 }
 
@@ -171,11 +170,14 @@ ALResult Tr2RenderContextAL::SetStreamSource( uint32_t stream,
 
 	if( !buffer.IsValid() )
 	{
-		m_workQueue->SetVertexStream( stream, nil, 0, 0 );
+		m_workQueue->SetVertexStream( stream, nil, 0 );
+		m_boundVertexStreams[stream].buffer = nil;
+		m_boundVertexStreams[stream].offset = 0;
+		m_boundVertexStreams[stream].stride = 0;
 		return S_OK;
 	}
 
-	m_workQueue->SetVertexStream( stream, buffer.m_buffer->GetMetalBuffer(), stride, offset );
+	m_workQueue->SetVertexStream( stream, buffer.m_buffer->GetMetalBuffer(), offset );
 
 	m_boundVertexStreams[stream].buffer = buffer.m_buffer->GetMetalBuffer();
 	m_boundVertexStreams[stream].offset = offset;
@@ -227,7 +229,7 @@ void Tr2RenderContextAL::BufferRewritten( id<MTLBuffer> from, id<MTLBuffer> to )
 		if( m_boundVertexStreams[i].buffer == from )
 		{
 			TrinityALImpl::MetalContext* metalContext = GetMetalContext();
-			m_workQueue->SetVertexStream( i, to, m_boundVertexStreams[i].stride, m_boundVertexStreams[i].offset );
+			m_workQueue->SetVertexStream( i, to, m_boundVertexStreams[i].offset );
 			m_boundVertexStreams[i].buffer = to;
 		}
 	}
@@ -524,18 +526,105 @@ void Tr2RenderContextAL::CheckDrawResources()
 {
 	UseResourceBindings();
 
-	if( m_vertexLayout.IsValid() )
+	if( m_usedVertexStreamsOutdated )
 	{
-		const auto descriptor = m_vertexLayout.m_layout->GetVertexDescriptor( *m_shaderProgram.m_program );
-		if( descriptor.needsDummyStream )
+		m_usedVertexStreams = 0;
+		m_usesDummyVertexStream = false;
+		if( m_vertexLayout.IsValid() )
 		{
-			m_workQueue->SetVertexStream( METAL_VERTEX_STREAM_DUMMY, GetMetalContext()->GetDummyBuffer(), sizeof( float ) * 4, 0 );
+			const auto vertexDescriptor = m_vertexLayout.m_layout->GetVertexDescriptor( *m_shaderProgram.m_program );
+			m_usedVertexStreams = vertexDescriptor.streamMask;
+			m_usesDummyVertexStream = vertexDescriptor.needsDummyStream;
 		}
-		m_workQueue->SetCurrentVertexDescriptor( descriptor.descriptor, descriptor.streamMask, descriptor.baseHash );
+		m_usedVertexStreamsOutdated = false;
 	}
-	else
+	if( m_usesDummyVertexStream )
 	{
-		m_workQueue->SetCurrentVertexDescriptor( nil, 0, 0 );
+		m_workQueue->SetVertexStream( METAL_VERTEX_STREAM_DUMMY, m_metalContext->GetDummyBuffer(), 0 );
+	}
+	// Only the strides of the streams the program reads are part of the pipeline state.
+	for( uint32_t stream = 0; stream < VERTEX_STREAM_COUNT; ++stream )
+	{
+		uint32_t stride = 0;
+		if( m_usedVertexStreams & ( 1 << stream ) )
+		{
+			stride = stream == METAL_VERTEX_STREAM_DUMMY ? sizeof( float ) * 4 : m_boundVertexStreams[stream].stride;
+		}
+		m_pipelineState.SetVertexStride( stream, stride );
+	}
+
+	m_pipelineStateChanges |= m_pipelineState.TakeChanges();
+	if( !m_pipelineStateChanges )
+	{
+		return;
+	}
+	const auto& description = m_pipelineState.GetDescription();
+	TrinityALImpl::MetalUtils& utils = *m_metalContext->m_utils;
+
+	if( m_pipelineStateChanges & m_metalContext->m_pipelineStates.GetGraphicsDependencies() )
+	{
+		Tr2PipelineStateMetal pipelineState;
+		m_metalContext->m_pipelineStates.GetOrCreateGraphics( description, pipelineState );
+		m_workQueue->SetRenderPipelineState( pipelineState.render );
+	}
+
+	if( m_pipelineStateChanges & ( Tr2PipelineStateDescriptionAL::DEPTH_STENCIL | Tr2PipelineStateDescriptionAL::ATTACHMENTS ) )
+	{
+		// Metal requires depth and stencil off when the depth-stencil target has none. The parts that are off keep
+		// their defaults, so that they don't make more depth-stencil states.
+		const MTLPixelFormat format = utils.GetMTLPixelFormat( PixelFormat( description.attachments.depthStencilFormat ) );
+		const auto& source = description.depthStencil;
+		Tr2PipelineStateDescriptionAL::DepthStencil depthStencil;
+		depthStencil.depthEnable = source.depthEnable && TrinityALImpl::HasDepth( format );
+		if( depthStencil.depthEnable )
+		{
+			depthStencil.depthWriteEnable = source.depthWriteEnable;
+			depthStencil.depthFunc = source.depthFunc;
+		}
+		else
+		{
+			depthStencil.depthWriteEnable = 0;
+		}
+		if( source.stencilEnable && TrinityALImpl::HasStencil( format ) )
+		{
+			depthStencil.stencilEnable = 1;
+			depthStencil.stencilReadMask = source.stencilReadMask;
+			depthStencil.stencilWriteMask = source.stencilWriteMask;
+			depthStencil.stencilFail = source.stencilFail;
+			depthStencil.stencilDepthFail = source.stencilDepthFail;
+			depthStencil.stencilPass = source.stencilPass;
+			depthStencil.stencilFunc = source.stencilFunc;
+		}
+		m_workQueue->SetDepthStencilState( m_metalContext->GetDepthStencilState( depthStencil ) );
+	}
+
+	if( m_pipelineStateChanges & Tr2PipelineStateDescriptionAL::RASTERIZER )
+	{
+		const auto& rasterizer = description.rasterizer;
+		m_workQueue->SetCullMode( utils.GetMTLCullMode( CullMode( rasterizer.cullMode ) ) );
+		m_workQueue->SetFillMode( rasterizer.fillMode == FM_WIREFRAME ? MTLTriangleFillModeLines : MTLTriangleFillModeFill );
+		// The tracker keeps the depth bias floats as their bits.
+		float depthBias;
+		float slopeScale;
+		memcpy( &depthBias, &rasterizer.depthBias, sizeof( depthBias ) );
+		memcpy( &slopeScale, &rasterizer.slopeScaledDepthBias, sizeof( slopeScale ) );
+		m_workQueue->SetDepthBias( &depthBias, &slopeScale, nullptr );
+		m_workQueue->SetDepthClipEnable( rasterizer.depthClipEnable != 0 );
+	}
+
+	m_pipelineStateChanges = 0;
+}
+
+// A compute pipeline state depends on the program only: the other changes wait for the next draw.
+void Tr2RenderContextAL::ApplyComputePipelineState()
+{
+	m_pipelineStateChanges |= m_pipelineState.TakeChanges();
+	if( m_pipelineStateChanges & Tr2PipelineStateDescriptionAL::PROGRAM )
+	{
+		Tr2PipelineStateMetal pipelineState;
+		m_metalContext->m_pipelineStates.GetOrCreateCompute( m_pipelineState.GetDescription(), pipelineState );
+		m_workQueue->SetComputePipelineState( pipelineState.compute );
+		m_pipelineStateChanges &= ~Tr2PipelineStateDescriptionAL::PROGRAM;
 	}
 }
 
@@ -617,6 +706,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
 ALResult Tr2RenderContextAL::RunComputeShader( unsigned groupDimX, unsigned groupDimY, unsigned groupDimZ )
 {
 	UseResourceBindings();
+	ApplyComputePipelineState();
 
 	m_workQueue->Dispatch( groupDimX, groupDimY, groupDimZ );
 
@@ -631,6 +721,7 @@ ALResult Tr2RenderContextAL::RunComputeShaderIndirect( Tr2BufferAL& indirectPara
 	}
 
 	UseResourceBindings();
+	ApplyComputePipelineState();
 
 	m_workQueue->Dispatch( indirectParams.m_buffer->GetMetalBuffer(), offset );
 
@@ -716,13 +807,11 @@ uint64_t Tr2RenderContextAL::UploadConstants( const Tr2ConstantBufferAL& buffer 
 
 void Tr2RenderContextAL::SetReadOnlyDepth( bool enable )
 {
-	if( m_readOnlyDepth == enable )
+	if( m_pipelineState.GetReadOnlyDepth() == enable )
 	{
 		return;
 	}
-	m_readOnlyDepth = enable;
-
-	m_workQueue->SetDepthState( m_depthWriteEnabled && !enable );
+	m_pipelineState.SetReadOnlyDepth( enable );
 
 	if( !enable )
 	{
@@ -741,7 +830,7 @@ void Tr2RenderContextAL::SetReadOnlyDepth( bool enable )
 
 bool Tr2RenderContextAL::GetReadOnlyDepth() const
 {
-	return m_readOnlyDepth;
+	return m_pipelineState.GetReadOnlyDepth();
 }
 
 ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
@@ -761,6 +850,9 @@ ALResult Tr2RenderContextAL::SetDepthStencil( const Tr2TextureAL& depthStencil )
 	m_boundDepthStencil = depthStencil;
 
 	m_workQueue->SetDepthStencilAttachment( depthStencilTexture );
+
+	m_pipelineState.SetDepthStencilFormat( depthStencil.GetFormat() );
+	TrackSampleDesc();
 	return S_OK;
 }
 
@@ -769,8 +861,9 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	id<MTLTexture> renderTargetTexture = nil;
 	if( renderTarget.m_texture->IsValid() )
 	{
-		renderTargetTexture = !m_srgbWriteEnable ? renderTarget.m_texture->GetMetalTexture() :
-												   renderTarget.m_texture->GetSRGBViewMetalTexture();
+		renderTargetTexture = !m_pipelineState.GetSrgbWriteEnable() ?
+			renderTarget.m_texture->GetMetalTexture() :
+			renderTarget.m_texture->GetSRGBViewMetalTexture();
 	}
 
 	m_workQueue->SetRenderAttachments( renderTargetTexture, slot, slice );
@@ -783,7 +876,31 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 			Tr2Viewport( m_boundRenderTargets[0].texture.GetWidth(), m_boundRenderTargets[0].texture.GetHeight() ) );
 	}
 
+	// The work queue binds the render targets up to the last one set, with gaps.
+	uint32_t count = 0;
+	for( uint32_t i = 0; i != MAX_RENDER_TARGET; ++i )
+	{
+		if( m_boundRenderTargets[i].texture.IsValid() )
+		{
+			count = i + 1;
+		}
+	}
+	m_pipelineState.SetRenderTargetCount( count );
+	m_pipelineState.SetRenderTargetFormat( slot, renderTarget.GetFormat() );
+	TrackSampleDesc();
+
 	return S_OK;
+}
+
+// A render pipeline state's sample count is that of render target 0, or of the depth-stencil target without one.
+void Tr2RenderContextAL::TrackSampleDesc()
+{
+	const Tr2TextureAL& target =
+		m_boundRenderTargets[0].texture.IsValid() ? m_boundRenderTargets[0].texture : m_boundDepthStencil;
+	if( target.IsValid() )
+	{
+		m_pipelineState.SetSampleDesc( target.GetMsaaDesc() );
+	}
 }
 
 ALResult Tr2RenderContextAL::CreateDevice( uint32_t Adapter,
@@ -888,6 +1005,9 @@ ALResult Tr2RenderContextAL::EndScene()
 
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_shaderProgram = Tr2ShaderProgramAL();
+	m_pipelineState.SetVertexLayout( m_vertexLayout );
+	m_pipelineState.SetShaderProgram( m_shaderProgram );
+	m_usedVertexStreamsOutdated = true;
 	m_bindings.Discard();
 
 	return S_OK;
@@ -911,6 +1031,8 @@ bool Tr2RenderContextAL::IsValid()
 ALResult Tr2RenderContextAL::SetVertexLayout( const Tr2VertexLayoutAL& layout )
 {
 	m_vertexLayout = layout;
+	m_pipelineState.SetVertexLayout( layout );
+	m_usedVertexStreamsOutdated = true;
 
 	return S_OK;
 }
@@ -923,223 +1045,54 @@ ALResult Tr2RenderContextAL::SetShaderProgram( const Tr2ShaderProgramAL& shaderP
 	}
 
 	m_shaderProgram = shaderProgram;
+	m_pipelineState.SetShaderProgram( shaderProgram );
+	m_usedVertexStreamsOutdated = true;
 
-	// Move this into shaderProgram itself to remove need for getters.
-	m_workQueue->SetShaders( shaderProgram.m_program->GetVertexShader(),
-							 shaderProgram.m_program->GetFragmentShader(),
-							 shaderProgram.m_program->GetComputeKernel(),
-							 shaderProgram.m_program->GetThreadGroupSize(),
-							 shaderProgram.m_program->GetResourceMasks() );
+	m_workQueue->SetShaders( shaderProgram.m_program->GetThreadGroupSize(), shaderProgram.m_program->GetResourceMasks() );
 
 	m_bindings.SetProgram( shaderProgram.IsValid() ? shaderProgram.TrinityALImpl_GetObject() : nullptr );
 
 	return S_OK;
 }
 
-//
-// JM - This implementation may incur some overhead due to the amount of conditional checking
-// the metal context functions do on the supplied pointers (see stencil setting). Eventually
-// we'll remove the actual setting here and just store the values in some state and we'll do
-// a wholesale setting of state in some combined function just before we draw.
-//
 ALResult Tr2RenderContextAL::SetRenderState( RenderState state, uint32_t value )
 {
-	TrinityALImpl::MetalContext* metalContext = GetMetalContext();
+	if( m_pipelineState.SetRenderState( state, value ) )
+	{
+		if( state == RS_SRGBWRITEENABLE )
+		{
+			// Render targets are bound through their sRGB views while sRGB writes are on.
+			for( unsigned i = 0; i != MAX_RENDER_TARGET; ++i )
+			{
+				if( m_boundRenderTargets[i].texture.IsValid() )
+				{
+					auto& texture = *m_boundRenderTargets[i].texture.m_texture;
+					id<MTLTexture> renderTargetTexture =
+						m_pipelineState.GetSrgbWriteEnable() ? texture.GetSRGBViewMetalTexture() : texture.GetMetalTexture();
+					m_workQueue->SetRenderAttachments( renderTargetTexture, i, m_boundRenderTargets[i].slice );
+				}
+			}
+		}
+		return S_OK;
+	}
 
 	switch( state )
 	{
-	case RS_ZENABLE: {
-		// You don't enable/disable depth test explicitly in Metal you just set the compare mode.
-		if( !value )
-		{
-			m_depthCompareEnabled = false;
-			m_workQueue->SetDepthCompareFn( MTLCompareFunctionAlways );
-		}
-		else
-		{
-			m_depthCompareEnabled = true;
-			m_workQueue->SetDepthCompareFn( m_depthCompareFunction );
-		}
+	case RS_STENCILREF:
+		m_workQueue->SetStencilRefValue( value );
 		return S_OK;
-	}
-	case RS_ZWRITEENABLE: {
-		m_depthWriteEnabled = value ? true : false;
-		m_workQueue->SetDepthState( m_depthWriteEnabled && !m_readOnlyDepth );
+	case RS_BLENDFACTOR:
+		m_workQueue->SetBlendColor( value );
 		return S_OK;
-	}
-	case RS_ZFUNC: {
-		// Need to store this as depth test can be enabled/disabled (which Metal has no analog for - you just set the compare mode).
-		m_depthCompareFunction = metalContext->m_utils->GetMTLCompareFunction( value );
-		if( !m_depthCompareEnabled )
-		{
-			m_workQueue->SetDepthCompareFn( MTLCompareFunctionAlways );
-		}
-		else
-		{
-			m_workQueue->SetDepthCompareFn( m_depthCompareFunction );
-		}
-
-		return S_OK;
-	}
 	case RS_ALPHATESTENABLE:
 	case RS_ALPHAREF:
 	case RS_ALPHAFUNC:
-		return S_OK;
 	case RS_CLIPPING:
 	case RS_CLIPPLANEENABLE:
 		return S_OK;
-	case RS_SRCBLEND: {
-		MTLBlendFactor srcBlend = metalContext->m_utils->GetMTLBlendFactor( value );
-		m_workQueue->SetSrcBlend( 0, srcBlend );
-		return S_OK;
-	}
-	case RS_DESTBLEND: {
-		MTLBlendFactor destBlend = metalContext->m_utils->GetMTLBlendFactor( value );
-		m_workQueue->SetDestBlend( 0, destBlend );
-		return S_OK;
-	}
-	case RS_SRCBLENDALPHA: {
-		MTLBlendFactor srcBlend = metalContext->m_utils->GetMTLBlendFactor( value );
-		m_workQueue->SetSrcBlendAlpha( 0, srcBlend );
-		return S_OK;
-	}
-	case RS_DESTBLENDALPHA: {
-		MTLBlendFactor destBlend = metalContext->m_utils->GetMTLBlendFactor( value );
-		m_workQueue->SetDestBlendAlpha( 0, destBlend );
-		return S_OK;
-	}
-	case RS_BLENDOP: {
-		MTLBlendOperation blendOp = metalContext->m_utils->GetMTLBlendOperation( value );
-		m_workQueue->SetBlendOp( 0, blendOp );
-		return S_OK;
-	}
-	case RS_BLENDOPALPHA: {
-		MTLBlendOperation blendOp = metalContext->m_utils->GetMTLBlendOperation( value );
-		m_workQueue->SetBlendOpAlpha( 0, blendOp );
-		return S_OK;
-	}
-	case RS_CULLMODE: {
-		MTLCullMode cullMode = metalContext->m_utils->GetMTLCullMode( (Tr2RenderContextEnum::CullMode)value );
-		m_workQueue->SetCullMode( cullMode );
-		return S_OK;
-	}
-	case RS_ALPHABLENDENABLE: {
-		TrinityALImpl::MetalBlendType blendType = value ?
-			( m_separateAlphaBlendEnabled ? TrinityALImpl::METAL_BLENDING_ENABLED_SEPARATE_ALPHA :
-											TrinityALImpl::METAL_BLENDING_ENABLED ) :
-			TrinityALImpl::METAL_BLENDING_DISABLED;
-		m_alphaBlendEnable = value != 0;
-		m_workQueue->SetBlendType( 0, blendType );
-		return S_OK;
-	}
-	case RS_STENCILENABLE: {
-		bool stencilEnable = value ? true : false;
-		m_workQueue->SetStencilState( stencilEnable );
-		return S_OK;
-	}
-	case RS_STENCILFAIL: {
-		MTLStencilOperation stencilOp = metalContext->m_utils->GetMTLStencilOperation( value );
-		m_workQueue->SetStencilFailOp( stencilOp );
-		return S_OK;
-	}
-	case RS_STENCILZFAIL: {
-		MTLStencilOperation stencilOp = metalContext->m_utils->GetMTLStencilOperation( value );
-		m_workQueue->SetStencilDepthFailOp( stencilOp );
-		return S_OK;
-	}
-	case RS_STENCILPASS: {
-		MTLStencilOperation stencilOp = metalContext->m_utils->GetMTLStencilOperation( value );
-		m_workQueue->SetStencilPassOp( stencilOp );
-		return S_OK;
-	}
-	case RS_STENCILFUNC: {
-		MTLCompareFunction stencilCompareFn = metalContext->m_utils->GetMTLCompareFunction( value );
-		m_workQueue->SetStencilCompareFn( stencilCompareFn );
-		return S_OK;
-	}
-	case RS_STENCILREF: {
-		m_workQueue->SetStencilRefValue( value );
-		return S_OK;
-	}
-	case RS_STENCILMASK: {
-		m_workQueue->SetStencilMask( value );
-		return S_OK;
-	}
-	case RS_COLORWRITEENABLE: {
-		MTLColorWriteMask writeMask = metalContext->m_utils->GetMTLColorWriteMask( (ColorWriteEnable)value );
-		m_workQueue->SetColorWriteMask( 0, writeMask );
-		return S_OK;
-	}
-	case RS_SLOPESCALEDEPTHBIAS: {
-		float slopeScale = *(float*)&value;
-		m_workQueue->SetDepthBias( nil, &slopeScale, nil );
-		return S_OK;
-	}
-	case RS_BLENDFACTOR: {
-		m_workQueue->SetBlendColor( 0, value );
-		return S_OK;
-	}
-	case RS_DEPTHBIAS:
-	case RS_ZBIAS: {
-		float depthBias = *(float*)&value;
-		m_workQueue->SetDepthBias( &depthBias, nil, nil );
-		return S_OK;
-	}
-	case RS_DEPTH_CLIP_ENABLE: {
-		m_workQueue->SetDepthClipEnable( value != 0 );
-		return S_OK;
-	}
-	case RS_SEPARATEALPHABLENDENABLE: {
-		m_separateAlphaBlendEnabled = value != 0;
-		TrinityALImpl::MetalBlendType blendType = m_alphaBlendEnable ?
-			( value ? TrinityALImpl::METAL_BLENDING_ENABLED_SEPARATE_ALPHA : TrinityALImpl::METAL_BLENDING_ENABLED ) :
-			TrinityALImpl::METAL_BLENDING_DISABLED;
-		m_workQueue->SetBlendType( 0, blendType );
-		return S_OK;
-	}
-	case RS_SRGBWRITEENABLE:
-		m_srgbWriteEnable = value;
-
-		if( value )
-		{
-			for( unsigned i = 0; i != MAX_RENDER_TARGET; ++i )
-			{
-				if( m_boundRenderTargets[i].texture.IsValid() )
-				{
-					id<MTLTexture> renderTargetTexture =
-						m_boundRenderTargets[i].texture.m_texture->GetSRGBViewMetalTexture();
-					m_workQueue->SetRenderAttachments( renderTargetTexture, i, m_boundRenderTargets[i].slice );
-				}
-			}
-		}
-		else
-		{
-			for( unsigned i = 0; i != MAX_RENDER_TARGET; ++i )
-			{
-				if( m_boundRenderTargets[i].texture.IsValid() )
-				{
-					id<MTLTexture> renderTargetTexture = m_boundRenderTargets[i].texture.m_texture->GetMetalTexture();
-					m_workQueue->SetRenderAttachments( renderTargetTexture, i, m_boundRenderTargets[i].slice );
-				}
-			}
-		}
-		return S_OK;
-	case RS_FILLMODE:
-		switch( value )
-		{
-		case FM_SOLID:
-			m_workQueue->SetFillMode( MTLTriangleFillModeFill );
-			return S_OK;
-		case FM_WIREFRAME:
-			m_workQueue->SetFillMode( MTLTriangleFillModeLines );
-			return S_OK;
-		default:
-			return E_INVALIDARG;
-		}
 	default:
 		return E_INVALIDARG;
 	}
-	return S_OK;
 }
 
 ALResult Tr2RenderContextAL::SetRenderStates( const uint32_t* stateValuePairs, uint32_t count )

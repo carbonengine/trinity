@@ -6,6 +6,7 @@
 #include "MetalWorkQueue.h"
 #include "MetalUtils.h"
 #include "MetalResourceArray.h"
+#include "Tr2PipelineStateCacheMetal.h"
 
 // Macros to cut down on code for passing through of work queue functions
 
@@ -32,6 +33,14 @@ public:
 	~MetalContext();
 
 	MetalUtils* m_utils;
+
+	// The pipeline states of this context's render contexts.
+	Tr2PipelineStateCacheMetal m_pipelineStates{ *this };
+
+	// The depth-stencil state for the depth-stencil part of a pipeline state description, created on first use.
+	// Depth and stencil apply as given: the caller turns them off when the depth-stencil attachment has no depth or
+	// no stencil. Returns nil if creation failed; failures aren't cached.
+	id<MTLDepthStencilState> GetDepthStencilState( const Tr2PipelineStateDescriptionAL::DepthStencil& depthStencil );
 
 	id<MTLBuffer> CreateMetalBuffer( MetalWorkQueue* workQueue,
 									 size_t sizeInBytes,
@@ -88,12 +97,6 @@ public:
 
 	double GetGpuTimerRate() const;
 
-	id<MTLRenderPipelineState> GetCachedRenderPipelineState( size_t renderPipelineDescriptorHash );
-	void AddRenderPipelineStateToCache( size_t renderPipelineDescriptorHash, id<MTLRenderPipelineState> pipelineState );
-	id<MTLComputePipelineState> GetCachedComputePipelineState( size_t computePipelineDescriptorHash );
-	void AddComputePipelineStateToCache( size_t computePipelineDescriptorHash,
-										 id<MTLComputePipelineState> pipelineState );
-
 	MetalWorkQueue* GetPrimaryWorkQueue();
 
 	ConstantBufferAllocator& GetConstantBufferAllocator();
@@ -125,9 +128,6 @@ private:
 	ResourceArrayArgumentBuffer m_resourceHeap;
 
 
-	std::unordered_map<size_t, id<MTLRenderPipelineState>> m_renderPipelineStateMap;
-	std::unordered_map<size_t, id<MTLComputePipelineState>> m_computePipelineStateMap;
-
 	std::vector<void*> m_destroyedConstantBuffers;
 
 	struct ReleasingItem
@@ -136,6 +136,19 @@ private:
 		uint64_t frame;
 	};
 	std::vector<ReleasingItem> m_pendingRelease;
+
+	// Depth-stencil parts compare and hash as bytes: they have no padding.
+	struct DepthStencilHash
+	{
+		size_t operator()( const Tr2PipelineStateDescriptionAL::DepthStencil& depthStencil ) const;
+	};
+	struct DepthStencilEqual
+	{
+		bool operator()( const Tr2PipelineStateDescriptionAL::DepthStencil& a, const Tr2PipelineStateDescriptionAL::DepthStencil& b ) const;
+	};
+	std::mutex m_depthStencilMutex;
+	// Guarded by m_depthStencilMutex.
+	std::unordered_map<Tr2PipelineStateDescriptionAL::DepthStencil, id<MTLDepthStencilState>, DepthStencilHash, DepthStencilEqual> m_depthStencilStates;
 
 	void GenerateDummyTexture();
 	void GenerateDummyBuffer();

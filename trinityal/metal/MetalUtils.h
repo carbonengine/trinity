@@ -22,6 +22,36 @@
 namespace TrinityALImpl
 {
 
+// Whether a depth-stencil attachment of this format has depth or stencil.
+inline bool HasDepth( MTLPixelFormat format )
+{
+	switch( format )
+	{
+	case MTLPixelFormatDepth16Unorm:
+	case MTLPixelFormatDepth32Float:
+	case MTLPixelFormatDepth24Unorm_Stencil8:
+	case MTLPixelFormatDepth32Float_Stencil8:
+		return true;
+	default:
+		return false;
+	}
+}
+
+inline bool HasStencil( MTLPixelFormat format )
+{
+	switch( format )
+	{
+	case MTLPixelFormatStencil8:
+	case MTLPixelFormatX32_Stencil8:
+	case MTLPixelFormatX24_Stencil8:
+	case MTLPixelFormatDepth24Unorm_Stencil8:
+	case MTLPixelFormatDepth32Float_Stencil8:
+		return true;
+	default:
+		return false;
+	}
+}
+
 struct MetalColor
 {
 	float red;

@@ -5,6 +5,8 @@
 #include "MetalContext.h"
 #include "ALLog.h"
 
+#include <cstring>
+
 extern bool g_brokenMacOSNvidiaDrivers;
 
 CCP_STATS_DECLARE( constantDataSize,
@@ -60,6 +62,9 @@ MetalContext::MetalContext() :
 
 MetalContext::~MetalContext()
 {
+	// Cleared first: dropping an entry can destroy its program or vertex layout, which erases its entries.
+	m_pipelineStates.Clear();
+
 	m_pendingRelease.clear();
 
 	delete m_utils;
@@ -496,42 +501,6 @@ id<MTLCommandQueue> MetalContext::GetCommandQueue()
 	return m_commandQueue;
 }
 
-id<MTLRenderPipelineState> MetalContext::GetCachedRenderPipelineState( size_t renderPipelineDescriptorHash )
-{
-	id<MTLRenderPipelineState> pipelineState = nil;
-
-	auto pipelineStateIt = m_renderPipelineStateMap.find( renderPipelineDescriptorHash );
-	if( pipelineStateIt != m_renderPipelineStateMap.end() )
-	{
-		pipelineState = pipelineStateIt->second;
-	}
-	return pipelineState;
-}
-
-void MetalContext::AddRenderPipelineStateToCache( size_t renderPipelineDescriptorHash,
-												  id<MTLRenderPipelineState> pipelineState )
-{
-	m_renderPipelineStateMap.emplace( renderPipelineDescriptorHash, pipelineState );
-}
-
-id<MTLComputePipelineState> MetalContext::GetCachedComputePipelineState( size_t computePipelineDescriptorHash )
-{
-	id<MTLComputePipelineState> pipelineState = nil;
-
-	auto pipelineStateIt = m_computePipelineStateMap.find( computePipelineDescriptorHash );
-	if( pipelineStateIt != m_computePipelineStateMap.end() )
-	{
-		pipelineState = pipelineStateIt->second;
-	}
-	return pipelineState;
-}
-
-void MetalContext::AddComputePipelineStateToCache( size_t computePipelineDescriptorHash,
-												   id<MTLComputePipelineState> pipelineState )
-{
-	m_computePipelineStateMap.emplace( computePipelineDescriptorHash, pipelineState );
-}
-
 MetalWorkQueue* MetalContext::GetPrimaryWorkQueue()
 {
 	return &m_primaryWorkQueue;
@@ -553,6 +522,53 @@ void MetalContext::FlushPendingRelease( uint64_t renderedFrame )
 											end( m_pendingRelease ),
 											[&]( auto& item ) { return item.frame <= renderedFrame; } ),
 							end( m_pendingRelease ) );
+}
+
+id<MTLDepthStencilState> MetalContext::GetDepthStencilState( const Tr2PipelineStateDescriptionAL::DepthStencil& depthStencil )
+{
+	// Depth-stencil states are quick to create, so they are created under the lock.
+	std::lock_guard<std::mutex> lock( m_depthStencilMutex );
+	auto found = m_depthStencilStates.find( depthStencil );
+	if( found != m_depthStencilStates.end() )
+	{
+		return found->second;
+	}
+
+	MTLDepthStencilDescriptor* descriptor = [MTLDepthStencilDescriptor new];
+	// As in D3D, turning off the depth test also turns off depth writes.
+	descriptor.depthCompareFunction =
+		depthStencil.depthEnable ? m_utils->GetMTLCompareFunction( depthStencil.depthFunc ) : MTLCompareFunctionAlways;
+	descriptor.depthWriteEnabled = depthStencil.depthEnable && depthStencil.depthWriteEnable ? YES : NO;
+
+	if( depthStencil.stencilEnable )
+	{
+		MTLStencilDescriptor* stencil = [MTLStencilDescriptor new];
+		stencil.stencilCompareFunction = m_utils->GetMTLCompareFunction( depthStencil.stencilFunc );
+		stencil.stencilFailureOperation = m_utils->GetMTLStencilOperation( depthStencil.stencilFail );
+		stencil.depthFailureOperation = m_utils->GetMTLStencilOperation( depthStencil.stencilDepthFail );
+		stencil.depthStencilPassOperation = m_utils->GetMTLStencilOperation( depthStencil.stencilPass );
+		stencil.readMask = depthStencil.stencilReadMask;
+		stencil.writeMask = depthStencil.stencilWriteMask;
+		descriptor.frontFaceStencil = stencil;
+		descriptor.backFaceStencil = stencil;
+	}
+
+	id<MTLDepthStencilState> depthStencilState = [m_device newDepthStencilStateWithDescriptor:descriptor];
+	if( depthStencilState )
+	{
+		m_depthStencilStates.emplace( depthStencil, depthStencilState );
+	}
+	return depthStencilState;
+}
+
+size_t MetalContext::DepthStencilHash::operator()( const Tr2PipelineStateDescriptionAL::DepthStencil& depthStencil ) const
+{
+	return CcpHashFNV1( &depthStencil, sizeof( depthStencil ) );
+}
+
+bool MetalContext::DepthStencilEqual::operator()( const Tr2PipelineStateDescriptionAL::DepthStencil& a, const Tr2PipelineStateDescriptionAL::DepthStencil& b ) const
+{
+	return memcmp( &a, &b, sizeof( a ) ) == 0;
 }
 
 } // namespace TrinityALImpl

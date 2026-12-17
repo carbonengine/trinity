@@ -17,6 +17,7 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 	m_vertexFunction( nil ),
 	m_fragmentFunction( nil ),
 	m_computeFunction( nil ),
+	m_metalContext( nullptr ),
 	m_threadGroupSize( MTLSizeMake( 1, 1, 1 ) )
 {
 	for( uint32_t i = 0; i < Tr2RenderContextEnum::SHADER_TYPE_COUNT; i++ )
@@ -177,6 +178,10 @@ void Tr2ShaderProgramAL::Destroy()
 	m_threadGroupSize = MTLSizeMake( 1, 1, 1 );
 	m_iaInputs.clear();
 	m_registerMap = Tr2RegisterMapAL();
+	if( MetalContext* metalContext = std::exchange( m_metalContext, nullptr ) )
+	{
+		metalContext->m_pipelineStates.EraseProgram( this );
+	}
 }
 
 bool Tr2ShaderProgramAL::IsValid() const

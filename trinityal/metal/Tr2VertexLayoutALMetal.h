@@ -38,7 +38,6 @@ public:
 		MTLVertexDescriptor* descriptor = nil;
 		uint8_t streamMask = 0;
 		bool needsDummyStream = false;
-		size_t baseHash = 0;
 	};
 
 	// The vertex descriptor of this vertex layout for the program's vertex inputs, created on first use. Any thread.
@@ -61,7 +60,6 @@ private:
 	};
 
 	VertexDescriptor GenerateVertexDescriptor( const std::vector<Tr2ShaderPipelineInputAL>& shaderInputs ) const;
-	void CalculateHash( VertexDescriptor& result ) const;
 
 	std::vector<Item> m_items;
 	Tr2RenderContextAL* m_renderContext;

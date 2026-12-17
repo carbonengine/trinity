@@ -49,7 +49,6 @@ class Tr2RtShaderTableAL;
 #define METAL_UAV_TEXTURE_COUNT 31
 
 // 8 (depth compare functions) * 2 (depth on / off) + 1 (temporary state)
-#define METAL_DEPTHSTENCIL_CACHE_SIZE 17
 
 enum MetalEncoderType
 {
@@ -84,19 +83,10 @@ enum MetalRenderEncoderDirtyState : uint32_t
 	METAL_RENDERENCODERDIRTYSTATE_BLENDCOLOR = 1u << 2,
 	METAL_RENDERENCODERDIRTYSTATE_DEPTHBIAS = 1u << 3,
 	METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE = 1u << 4,
-	METAL_RENDERENCODERDIRTYSTATE_VERTEXDESCRIPTOR = 1u << 5,
-	METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS = 1u << 6,
-	METAL_RENDERENCODERDIRTYSTATE_FILLMODE = 1u << 7,
-	METAL_RENDERENCODERDIRTYSTATE_DEPTHCLIP = 1u << 8,
+	METAL_RENDERENCODERDIRTYSTATE_FILLMODE = 1u << 5,
+	METAL_RENDERENCODERDIRTYSTATE_DEPTHCLIP = 1u << 6,
 
-	METAL_RENDERENCODERDIRTYSTATE_ALL = 0b0111111111u
-};
-
-enum MetalBlendType
-{
-	METAL_BLENDING_DISABLED,
-	METAL_BLENDING_ENABLED,
-	METAL_BLENDING_ENABLED_SEPARATE_ALPHA
+	METAL_RENDERENCODERDIRTYSTATE_ALL = ( 1u << 7 ) - 1
 };
 
 struct MetalDepthBias
@@ -104,21 +94,6 @@ struct MetalDepthBias
 	float depthBias;
 	float slopeScale;
 	float clamp;
-};
-
-struct MetalBlendState
-{
-	MetalBlendType blendType;
-	bool alphaCoverageEnable;
-	MTLBlendOperation rgbBlendOp;
-	MTLBlendOperation alphaBlendOp;
-	MTLBlendFactor srcColorFactor;
-	MTLBlendFactor destColorFactor;
-	MTLBlendFactor srcAlphaFactor;
-	MTLBlendFactor destAlphaFactor;
-	MetalColor blendColor;
-	MTLColorWriteMask writeMask;
-	size_t hashValue;
 };
 
 struct MetalClearState
@@ -253,35 +228,19 @@ public:
 	void ResolveMsaa( id<MTLTexture> source, id<MTLTexture> destination );
 
 	void SetVertexDescriptor( MTLVertexDescriptor& vertexDescriptor );
-	void SetShaders( id<MTLFunction> vertexFunction,
-					 id<MTLFunction> fragmentFunction,
-					 id<MTLFunction> computeFunction,
-					 MTLSize threadGroupSize,
-					 const ShaderResourceMask* resourceMasks );
+	void SetShaders( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks );
+	// The pipeline states and depth-stencil state of the next draws and dispatches. A nil pipeline state skips them.
+	void SetRenderPipelineState( id<MTLRenderPipelineState> pipelineState );
+	void SetComputePipelineState( id<MTLComputePipelineState> pipelineState );
+	void SetDepthStencilState( id<MTLDepthStencilState> depthStencilState );
 
 	void SetViewport( float originX, float originY, float width, float height, float znear, float zfar );
 	void SetCullMode( MTLCullMode cullMode );
 	void SetFillMode( MTLTriangleFillMode fillMode );
 	void SetDepthBias( float* depthBias, float* slopeScale, float* clamp );
 	void SetDepthClipEnable( bool enable );
-	void SetBlendColor( uint32_t attachmentIndex, uint32_t blendColor );
-	void SetSrcBlend( uint32_t attachmentIndex, MTLBlendFactor factor );
-	void SetDestBlend( uint32_t attachmentIndex, MTLBlendFactor factor );
-	void SetSrcBlendAlpha( uint32_t attachmentIndex, MTLBlendFactor factor );
-	void SetDestBlendAlpha( uint32_t attachmentIndex, MTLBlendFactor factor );
-	void SetBlendOp( uint32_t attachmentIndex, MTLBlendOperation op );
-	void SetBlendOpAlpha( uint32_t attachmentIndex, MTLBlendOperation op );
-	void SetBlendType( uint32_t attachmentIndex, MetalBlendType blendType );
-	void SetColorWriteMask( uint32_t attachmentIndex, MTLColorWriteMask writeMask );
-	void SetDepthState( bool enabled );
-	void SetDepthCompareFn( MTLCompareFunction fn );
-	void SetStencilState( bool enabled );
-	void SetStencilDepthFailOp( MTLStencilOperation op );
-	void SetStencilFailOp( MTLStencilOperation op );
-	void SetStencilPassOp( MTLStencilOperation op );
-	void SetStencilCompareFn( MTLCompareFunction fn );
+	void SetBlendColor( uint32_t blendColor );
 	void SetStencilRefValue( uint32_t value );
-	void SetStencilMask( uint32_t mask );
 
 	void SetRenderAttachments( id<MTLTexture> texture, uint32_t index, uint32_t slice = 0 );
 	void SetDepthStencilAttachment( id<MTLTexture> texture );
@@ -311,8 +270,7 @@ public:
 	void ResetTextures( Tr2RenderContextEnum::ShaderType shaderType );
 	void ResetSamplers( Tr2RenderContextEnum::ShaderType shaderType );
 
-	void SetVertexStream( uint32 stream, id<MTLBuffer> buffer, uint32 stride, uint32 offset );
-	void SetCurrentVertexDescriptor( MTLVertexDescriptor* vertexDescriptor, uint8_t vertexStreamMask, size_t baseHash );
+	void SetVertexStream( uint32 stream, id<MTLBuffer> buffer, uint32 offset );
 
 	void ClearAttachment( MTLClearColor* clearColor,
 						  float* clearDepth,
@@ -401,12 +359,9 @@ private:
 														 std::vector<id<MTLResource>>& readResources,
 														 std::vector<id<MTLResource>>& writeResources ) const;
 
-	size_t CalculateVertexDescriptorHash();
-	size_t CalculateAttachmentsHash();
 
 	void SetRenderTargetSizedScissorRect();
 
-	id<MTLDepthStencilState> GetCachedDepthStencilState( MTLDepthStencilDescriptor* descriptor );
 	void ApplyRenderPassHint();
 	void SetRenderStatesDirty();
 
@@ -449,11 +404,8 @@ private:
 	MTLCullMode m_cullMode;
 	MTLTriangleFillMode m_fillMode;
 	MetalDepthBias m_depthBias;
-	MetalBlendState m_blendState[METAL_MAX_RENDER_TARGETS];
+	MetalColor m_blendColor;
 	MTLDepthClipMode m_depthClipMode;
-	MTLDepthStencilDescriptor* m_depthStencilDescriptor;
-	MTLStencilDescriptor* m_frontFaceStencilDescriptor;
-	MTLStencilDescriptor* m_backFaceStencilDescriptor;
 	uint32_t m_stencilReferenceValue;
 
 	// These should come from the attachment direectly
@@ -463,23 +415,17 @@ private:
 	MTLRenderPipelineColorAttachmentDescriptor* m_renderPipelineColorAttachmentDescriptor;
 	MTLRenderPipelineDescriptor* m_renderPipelineDescriptor;
 
-	size_t m_currentVertexDescriptorHash;
-	size_t m_currentAttachmentsHash;
-	size_t m_currentRenderPipelineDescriptorHash;
-	size_t m_currentComputePipelineDescriptorHash;
-	size_t m_currentDepthStencilDescriptorHash;
-
+	// Set by the render context.
+	id<MTLRenderPipelineState> m_renderPipelineState;
+	id<MTLComputePipelineState> m_computePipelineState;
+	id<MTLDepthStencilState> m_depthStencilState;
+	// Bound to the current encoder.
 	id<MTLRenderPipelineState> m_currentRenderPipelineState;
 	id<MTLComputePipelineState> m_currentComputePipelineState;
-	id<MTLDepthStencilState> m_currentDepthStencilState;
 
-	id<MTLDepthStencilState> m_depthStencilStateCache[METAL_DEPTHSTENCIL_CACHE_SIZE];
-
-	id<MTLFunction> m_vertexFunction;
-	id<MTLFunction> m_fragmentFunction;
-	id<MTLFunction> m_computeFunction;
-	id<MTLFunction> m_clearBufferComputeFunctions[2];
-	id<MTLFunction> m_clearTextureComputeFunctions[2];
+	// The clear kernels (float and uint).
+	id<MTLComputePipelineState> m_clearBufferPipelineStates[2];
+	id<MTLComputePipelineState> m_clearTexturePipelineStates[2];
 	MTLSize m_threadGroupSize;
 	const ShaderResourceMask* m_shaderResourceMasks;
 
@@ -510,17 +456,6 @@ private:
 	uint32_t m_dirtyTexturesMask[Tr2RenderContextEnum::SHADER_TYPE_COUNT];
 	uint32_t m_dirtySamplersMask[Tr2RenderContextEnum::SHADER_TYPE_COUNT];
 
-	struct VertexStream
-	{
-		uint32_t stride;
-	};
-	VertexStream m_boundVertexStreams[METAL_VERTEX_STREAM_BUFFER_COUNT];
-	// The vertex layout's cached descriptor last passed to SetCurrentVertexDescriptor; only used to detect changes.
-	MTLVertexDescriptor* m_currentCachedVertexDescriptor;
-	// Copy of m_currentCachedVertexDescriptor that encoding fills in (strides of the bound streams).
-	MTLVertexDescriptor* m_currentVertexDescriptor;
-	uint8_t m_currentVertexStreamMask;
-	size_t m_currentVertexDescriptorBaseHash;
 
 
 	MetalRenderPassHint m_pendingRenderPassHint;

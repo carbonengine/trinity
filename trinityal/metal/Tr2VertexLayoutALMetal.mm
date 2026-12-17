@@ -81,6 +81,7 @@ void Tr2VertexLayoutAL::Destroy()
 	if( m_renderContext )
 	{
 		MetalContext* metalContext = m_renderContext->GetMetalContext();
+		metalContext->m_pipelineStates.EraseVertexLayout( this );
 
 		std::lock_guard<std::mutex> lock( m_vertexDescriptorsMutex );
 		for( const auto& existing : m_vertexDescriptors )
@@ -165,45 +166,8 @@ Tr2VertexLayoutAL::VertexDescriptor
 			result.needsDummyStream = true;
 		}
 	}
-	CalculateHash( result );
 
 	return result;
-}
-
-void Tr2VertexLayoutAL::CalculateHash( VertexDescriptor& result ) const
-{
-	auto hash_combine = []( std::size_t& seed, uint32_t v ) {
-		std::hash<uint32_t> hasher;
-		seed ^= hasher( v ) + 0x9e3779b9 + ( seed << 6 ) + ( seed >> 2 );
-	};
-
-	size_t hashVal = 0;
-	unsigned int mask = result.streamMask;
-	for( int i = 0; mask && i < METAL_MAX_VERTEX_ATTRIBUTES; ++i )
-	{
-		auto stream = result.descriptor.attributes[i].bufferIndex;
-		unsigned int flag = ( 1 << stream );
-		if( mask & flag )
-		{
-			hash_combine( hashVal, (uint32_t)result.descriptor.attributes[i].bufferIndex );
-			hash_combine( hashVal, (uint32_t)result.descriptor.attributes[i].offset );
-			hash_combine( hashVal, (uint32_t)result.descriptor.attributes[i].format );
-		}
-	}
-
-	mask = result.streamMask;
-	for( int i = 0; mask && i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-	{
-		unsigned int flag = ( 1 << i );
-		if( mask & flag )
-		{
-			hash_combine( hashVal, (uint32_t)result.descriptor.layouts[i].stepFunction );
-			hash_combine( hashVal, (uint32_t)result.descriptor.layouts[i].stepRate );
-
-			mask = mask & ~flag;
-		}
-	}
-	result.baseHash = hashVal;
 }
 
 // Tr2ShaderPipelineInputAL's operator== leaves out the type and dimension, which the vertex descriptor depends on.

@@ -46,21 +46,13 @@ MetalWorkQueue::MetalWorkQueue() :
 	m_cullMode( MTLCullModeNone ),
 	m_fillMode( MTLTriangleFillModeFill ),
 	m_depthBias( MetalDepthBias{ 0.0f, 0.0f, FLT_MAX } ),
+	m_blendColor( MetalColor{ 0.0f, 0.0f, 0.0f, 0.0f } ),
 	m_depthClipMode( MTLDepthClipModeClip ),
 	m_stencilReferenceValue( 0 ),
 	m_outputPixelFormat( MTLPixelFormatInvalid ),
 	m_outputDepthFormat( MTLPixelFormatInvalid ),
-	m_currentVertexDescriptorHash( 0 ),
-	m_currentAttachmentsHash( 0 ),
-	m_currentRenderPipelineDescriptorHash( 0 ),
-	m_currentComputePipelineDescriptorHash( 0 ),
-	m_currentDepthStencilDescriptorHash( 0 ),
 	m_threadGroupSize( MTLSizeMake( 1, 1, 1 ) ),
 	m_shaderResourceMasks( nullptr ),
-	m_currentCachedVertexDescriptor( nil ),
-	m_currentVertexDescriptor( nil ),
-	m_currentVertexStreamMask( 0 ),
-	m_currentVertexDescriptorBaseHash( 0 ),
 	m_hasPendingRenderPassHint( false ),
 	m_hasPendingRenderTargetBarrier( false ),
 	m_pendingClear( false ),
@@ -80,30 +72,7 @@ MetalWorkQueue::MetalWorkQueue() :
 	static_assert( sizeof( m_dirtySamplersMask[0] ) * 8 >= METAL_MAX_BOUND_SAMPLERS,
 				   "Mask data type is too small to hold all sampler flags." );
 
-	for( uint32_t i = 0; i < METAL_MAX_RENDER_TARGETS; ++i )
-	{
-		m_blendState[i].blendType = METAL_BLENDING_DISABLED;
-		m_blendState[i].alphaCoverageEnable = false;
-		m_blendState[i].rgbBlendOp = MTLBlendOperationAdd;
-		m_blendState[i].alphaBlendOp = MTLBlendOperationAdd;
-		m_blendState[i].srcColorFactor = MTLBlendFactorOne;
-		m_blendState[i].destColorFactor = MTLBlendFactorZero;
-		m_blendState[i].srcAlphaFactor = MTLBlendFactorOne;
-		m_blendState[i].destAlphaFactor = MTLBlendFactorZero;
-		m_blendState[i].blendColor = MetalColor{ 0.0f, 0.0f, 0.0f, 0.0f };
-		m_blendState[i].writeMask = MTLColorWriteMaskAll;
-	}
-
 	m_frameSemaphore = dispatch_semaphore_create( 2 );
-
-	m_depthStencilDescriptor = [MTLDepthStencilDescriptor new];
-	m_depthStencilDescriptor.depthWriteEnabled = false;
-	m_depthStencilDescriptor.depthCompareFunction = MTLCompareFunctionLessEqual;
-
-	for( int i = 0; i < METAL_DEPTHSTENCIL_CACHE_SIZE; ++i )
-	{
-		m_depthStencilStateCache[i] = nil;
-	}
 
 #if 0
 	for (int i = 0; i < METAL_MAX_RENDER_TARGETS; i++)
@@ -122,15 +91,8 @@ MetalWorkQueue::MetalWorkQueue() :
 	m_clearState.clearStencilValue  = 0;
 #endif
 
-	m_frontFaceStencilDescriptor = [[MTLStencilDescriptor alloc] init];
-	m_backFaceStencilDescriptor = [[MTLStencilDescriptor alloc] init];
 	m_drawRenderPassDescriptor = [[MTLRenderPassDescriptor alloc] init];
 	m_blitAndPresentRenderPassDescriptor = [[MTLRenderPassDescriptor alloc] init];
-
-	for( int i = 0; i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-	{
-		m_boundVertexStreams[i].stride = 0;
-	}
 
 	const ShaderType shaderTypes[] = { VERTEX_SHADER, PIXEL_SHADER, COMPUTE_SHADER };
 	for( auto shaderType : shaderTypes )
@@ -140,15 +102,12 @@ MetalWorkQueue::MetalWorkQueue() :
 		ResetSamplers( shaderType );
 	}
 
-	m_vertexFunction = nil;
-	m_fragmentFunction = nil;
-	m_computeFunction = nil;
 	m_shaderResourceMasks = nullptr;
 
-	m_clearBufferComputeFunctions[0] = nil;
-	m_clearBufferComputeFunctions[1] = nil;
-	m_clearTextureComputeFunctions[0] = nil;
-	m_clearTextureComputeFunctions[1] = nil;
+	m_clearBufferPipelineStates[0] = nil;
+	m_clearBufferPipelineStates[1] = nil;
+	m_clearTexturePipelineStates[0] = nil;
+	m_clearTexturePipelineStates[1] = nil;
 
 	m_visibilityBuffer = nil;
 	m_maxVisibilityQueries = 0;
@@ -178,16 +137,8 @@ MetalWorkQueue::~MetalWorkQueue()
 	}
 
 #if !__has_feature( objc_arc )
-	[m_depthStencilDescriptor release];
-	[m_frontFaceStencilDescriptor release];
-	[m_backFaceStencilDescriptor release];
 	[m_drawRenderPassDescriptor release];
 	[m_blitAndPresentRenderPassDescriptor release];
-
-	for( int i = 0; i < METAL_DEPTHSTENCIL_CACHE_SIZE; ++i )
-	{
-		[m_depthStencilStateCache[i] release];
-	}
 
 	if( m_presentBlitPipeline )
 	{
@@ -253,33 +204,29 @@ void MetalWorkQueue::CreateClearFunctions()
 	// 	METAL_LOG(@"Found function %@", shaderLib.functionNames[i]);
 	// }
 
-	m_clearBufferComputeFunctions[0] = [shaderLib newFunctionWithName:@"ClearFloatBuffer"];
-	if( !m_clearBufferComputeFunctions[0] )
-	{
-		CCP_AL_LOGERR( "Couldn't load ClearFloatBuffer function from library." );
-		CCP_ASSERT( false );
-	}
-
-	m_clearBufferComputeFunctions[1] = [shaderLib newFunctionWithName:@"ClearUIntBuffer"];
-	if( !m_clearBufferComputeFunctions[1] )
-	{
-		CCP_AL_LOGERR( "Couldn't load ClearUIntBuffer function from library." );
-		CCP_ASSERT( false );
-	}
-
-	m_clearTextureComputeFunctions[0] = [shaderLib newFunctionWithName:@"ClearFloatTexture"];
-	if( !m_clearTextureComputeFunctions[0] )
-	{
-		CCP_AL_LOGERR( "Couldn't load ClearFloatTexture function from library." );
-		CCP_ASSERT( false );
-	}
-
-	m_clearTextureComputeFunctions[1] = [shaderLib newFunctionWithName:@"ClearUIntTexture"];
-	if( !m_clearTextureComputeFunctions[1] )
-	{
-		CCP_AL_LOGERR( "Couldn't load ClearUIntTexture function from library." );
-		CCP_ASSERT( false );
-	}
+	const auto createPipelineState = [this, shaderLib]( NSString* name ) -> id<MTLComputePipelineState> {
+		id<MTLFunction> function = [shaderLib newFunctionWithName:name];
+		if( !function )
+		{
+			CCP_AL_LOGERR( "Couldn't load %s function from library.", name.UTF8String );
+			CCP_ASSERT( false );
+			return nil;
+		}
+		NSError* pipelineError = nil;
+		id<MTLComputePipelineState> pipelineState = [m_device newComputePipelineStateWithFunction:function error:&pipelineError];
+		if( !pipelineState )
+		{
+			CCP_AL_LOGERR( "Couldn't create the %s pipeline state. Error: %s",
+						   name.UTF8String,
+						   pipelineError.localizedDescription.UTF8String );
+			CCP_ASSERT( false );
+		}
+		return pipelineState;
+	};
+	m_clearBufferPipelineStates[0] = createPipelineState( @"ClearFloatBuffer" );
+	m_clearBufferPipelineStates[1] = createPipelineState( @"ClearUIntBuffer" );
+	m_clearTexturePipelineStates[0] = createPipelineState( @"ClearFloatTexture" );
+	m_clearTexturePipelineStates[1] = createPipelineState( @"ClearUIntTexture" );
 }
 
 void MetalWorkQueue::SetCommandQueue( id<MTLCommandQueue> commandQueue )
@@ -315,16 +262,7 @@ void MetalWorkQueue::ResetWorkQueue()
 	m_generatesEndOfQueueEvent = false;
 	m_pendingClear = false;
 
-	// Can't reset vertex descriptor because operations like synchronising resources cause command buffer flushes
-	// and we need to retain this. Probably applies to other state too so may have to rethink the point at which call this fn.
-	// m_currentVertexDescriptor              = nil;
-	// m_currentVertexDescriptorHash          = 0;
-	m_currentAttachmentsHash = 0;
-	m_currentRenderPipelineDescriptorHash = 0;
 	m_currentRenderPipelineState = nil;
-	m_currentDepthStencilDescriptorHash = 0;
-	m_currentDepthStencilState = nil;
-	m_currentComputePipelineDescriptorHash = 0;
 	m_currentComputePipelineState = nil;
 	m_currentRenderPassDescriptor = m_drawRenderPassDescriptor;
 	m_visibilityQueriesInThisEncoder = 0;
@@ -335,11 +273,6 @@ void MetalWorkQueue::ResetWorkQueue()
 void MetalWorkQueue::ResetFrame()
 {
 	m_pipelineQueriesInProgress.clear();
-
-	for( int i = 0; i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-	{
-		m_boundVertexStreams[i].stride = 0;
-	}
 
 	const ShaderType shaderTypes[] = { VERTEX_SHADER, PIXEL_SHADER, COMPUTE_SHADER };
 	for( auto shaderType : shaderTypes )
@@ -1120,23 +1053,17 @@ void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const float values[4] )
 	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
 	size_t length = buffer.length / sizeof( float );
 
-	id<MTLFunction> oldComputeFunction = m_computeFunction;
-	m_computeFunction = m_clearBufferComputeFunctions[0];
-
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
+	[computeEncoder setComputePipelineState:m_clearBufferPipelineStates[0]];
+	// The next dispatch sets its own pipeline state again.
+	m_currentComputePipelineState = m_clearBufferPipelineStates[0];
 
-	// Create and set a new pipelinestate if required.
-	if( EmitComputePipelineState() )
-	{
-		[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
-		[computeEncoder setBytes:&length length:sizeof( length ) atIndex:1];
-		[computeEncoder setBuffer:buffer offset:0 atIndex:2];
+	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
+	[computeEncoder setBytes:&length length:sizeof( length ) atIndex:1];
+	[computeEncoder setBuffer:buffer offset:0 atIndex:2];
 
-		[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, 1, 1 ) threadsPerThreadgroup:threadGroupSize];
-	}
+	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, 1, 1 ) threadsPerThreadgroup:threadGroupSize];
 	ReleaseEncoder( false );
-
-	m_computeFunction = oldComputeFunction;
 
 	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
 }
@@ -1162,23 +1089,17 @@ void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const uint32_t values[4]
 	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
 	size_t length = buffer.length / sizeof( uint32_t );
 
-	id<MTLFunction> oldComputeFunction = m_computeFunction;
-	m_computeFunction = m_clearBufferComputeFunctions[1];
-
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
+	[computeEncoder setComputePipelineState:m_clearBufferPipelineStates[1]];
+	// The next dispatch sets its own pipeline state again.
+	m_currentComputePipelineState = m_clearBufferPipelineStates[1];
 
-	// Create and set a new pipelinestate if required.
-	if( EmitComputePipelineState() )
-	{
-		[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
-		[computeEncoder setBytes:&length length:sizeof( length ) atIndex:1];
-		[computeEncoder setBuffer:buffer offset:0 atIndex:2];
+	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
+	[computeEncoder setBytes:&length length:sizeof( length ) atIndex:1];
+	[computeEncoder setBuffer:buffer offset:0 atIndex:2];
 
-		[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, 1, 1 ) threadsPerThreadgroup:threadGroupSize];
-	}
+	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, 1, 1 ) threadsPerThreadgroup:threadGroupSize];
 	ReleaseEncoder( false );
-
-	m_computeFunction = oldComputeFunction;
 
 	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
 }
@@ -1200,23 +1121,17 @@ void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, co
 	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
 	NSUInteger groupDimY = ( height + threadGroupSize.height - 1 ) / threadGroupSize.height;
 
-	id<MTLFunction> oldComputeFunction = m_computeFunction;
-	m_computeFunction = m_clearTextureComputeFunctions[0];
-
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
+	[computeEncoder setComputePipelineState:m_clearTexturePipelineStates[0]];
+	// The next dispatch sets its own pipeline state again.
+	m_currentComputePipelineState = m_clearTexturePipelineStates[0];
 
-	// Create and set a new pipelinestate if required.
-	if( EmitComputePipelineState() )
-	{
-		[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
-		[computeEncoder setTexture:texture atIndex:0];
+	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
+	[computeEncoder setTexture:texture atIndex:0];
 
-		[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
-					   threadsPerThreadgroup:threadGroupSize];
-	}
+	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
+				   threadsPerThreadgroup:threadGroupSize];
 	ReleaseEncoder( false );
-
-	m_computeFunction = oldComputeFunction;
 
 	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
 }
@@ -1238,23 +1153,17 @@ void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, co
 	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
 	NSUInteger groupDimY = ( height + threadGroupSize.height - 1 ) / threadGroupSize.height;
 
-	id<MTLFunction> oldComputeFunction = m_computeFunction;
-	m_computeFunction = m_clearTextureComputeFunctions[1];
-
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
+	[computeEncoder setComputePipelineState:m_clearTexturePipelineStates[1]];
+	// The next dispatch sets its own pipeline state again.
+	m_currentComputePipelineState = m_clearTexturePipelineStates[1];
 
-	// Create and set a new pipelinestate if required.
-	if( EmitComputePipelineState() )
-	{
-		[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
-		[computeEncoder setTexture:texture atIndex:0];
+	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
+	[computeEncoder setTexture:texture atIndex:0];
 
-		[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
-					   threadsPerThreadgroup:threadGroupSize];
-	}
+	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
+				   threadsPerThreadgroup:threadGroupSize];
 	ReleaseEncoder( false );
-
-	m_computeFunction = oldComputeFunction;
 
 	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
 }
@@ -1387,114 +1296,6 @@ void MetalWorkQueue::ResolveMsaa( id<MTLTexture> source, id<MTLTexture> destinat
 	m_hasPendingRenderPassHint = bkHasPendingRenderPassHint;
 }
 
-// FROM BOOST
-template <class T> inline void hash_combine( std::size_t& seed, const T& v )
-{
-	std::hash<T> hasher;
-	seed ^= hasher( v ) + 0x9e3779b9 + ( seed << 6 ) + ( seed >> 2 );
-}
-
-id<MTLDepthStencilState> MetalWorkQueue::GetCachedDepthStencilState( MTLDepthStencilDescriptor* descriptor )
-{
-	if( !descriptor )
-	{
-		return nil;
-	}
-
-	id<MTLDepthStencilState> result = nil;
-	int index = METAL_DEPTHSTENCIL_CACHE_SIZE - 1; // index of temporary state
-
-	// NOTE: For simplicity we will cache only depth-stencil states without stencil. All other depth-stencil
-	// states will go into a temporary cache entry (the last one).
-	if( m_depthStencilDescriptor.frontFaceStencil.stencilCompareFunction == MTLCompareFunctionAlways &&
-		m_depthStencilDescriptor.backFaceStencil.stencilCompareFunction == MTLCompareFunctionAlways )
-	{
-		index = int( descriptor.depthCompareFunction * 2 + ( descriptor.depthWriteEnabled ? 1 : 0 ) );
-		CCP_ASSERT( index < METAL_DEPTHSTENCIL_CACHE_SIZE );
-
-		result = m_depthStencilStateCache[index];
-
-		// Cache entry is not yet populated?
-		if( !result )
-		{
-			result = [m_device newDepthStencilStateWithDescriptor:descriptor];
-			m_depthStencilStateCache[index] = result;
-		}
-	}
-	else
-	{
-#if !__has_feature( objc_arc )
-		[m_depthStencilStateCache[index] release];
-#endif
-
-		result = [m_device newDepthStencilStateWithDescriptor:descriptor];
-		m_depthStencilStateCache[index] = result;
-	}
-
-	return result;
-}
-
-size_t MetalWorkQueue::CalculateVertexDescriptorHash()
-{
-	size_t hashVal = 0;
-	if( m_currentVertexDescriptor )
-	{
-		hash_combine( hashVal, m_currentVertexDescriptorBaseHash );
-		unsigned int mask = m_currentVertexStreamMask;
-		for( int i = 0; mask && i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-		{
-			unsigned int flag = ( 1 << i );
-			if( mask & flag )
-			{
-				hash_combine( hashVal, (uint32_t)m_currentVertexDescriptor.layouts[i].stride );
-
-				mask = mask & ~flag;
-			}
-		}
-	}
-
-	return hashVal;
-}
-
-size_t MetalWorkQueue::CalculateAttachmentsHash()
-{
-	size_t hashVal = 0;
-	size_t sampleCount = 0;
-
-	for( uint32_t i = 0; i < m_numRenderAttachments; ++i )
-	{
-		hash_combine( hashVal, (uint32_t)m_blendState[i].blendType );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].alphaCoverageEnable );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].rgbBlendOp );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].alphaBlendOp );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].srcColorFactor );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].srcAlphaFactor );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].destColorFactor );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].destAlphaFactor );
-		hash_combine( hashVal, (uint32_t)m_blendState[i].writeMask );
-
-		if( m_currentRenderPassDescriptor.colorAttachments[i].texture )
-		{
-			hash_combine( hashVal, (uint32_t)m_currentRenderPassDescriptor.colorAttachments[i].texture.pixelFormat );
-			sampleCount = m_currentRenderPassDescriptor.colorAttachments[i].texture.sampleCount;
-		}
-	}
-
-	if( m_currentRenderPassDescriptor.depthAttachment.texture )
-	{
-		hash_combine( hashVal, (uint32_t)m_currentRenderPassDescriptor.depthAttachment.texture.pixelFormat );
-		sampleCount = m_currentRenderPassDescriptor.depthAttachment.texture.sampleCount;
-	}
-	if( m_currentRenderPassDescriptor.stencilAttachment.texture )
-	{
-		hash_combine( hashVal, (uint32_t)m_currentRenderPassDescriptor.stencilAttachment.texture.pixelFormat );
-	}
-
-	hash_combine( hashVal, (uint32_t)sampleCount );
-
-	return hashVal;
-}
-
 void MetalWorkQueue::SetRenderTargetSizedScissorRect()
 {
 	NSUInteger width = 0;
@@ -1525,148 +1326,16 @@ bool MetalWorkQueue::EmitRenderPipelineState()
 		return false;
 	}
 
-	id<MTLRenderPipelineState> pipelineState = nil;
-
-#if METAL_ENABLE_RENDER_STATE_CACHING
-	size_t hashVal = 0;
-
-	hash_combine( hashVal, (__bridge void*)m_device );
-	hash_combine( hashVal, (__bridge void*)m_vertexFunction );
-	hash_combine( hashVal, (__bridge void*)m_fragmentFunction );
-	hash_combine( hashVal, m_currentVertexDescriptorHash );
-	hash_combine( hashVal, m_currentAttachmentsHash );
-
-	pipelineState = m_context->GetCachedRenderPipelineState( hashVal );
-	m_currentRenderPipelineDescriptorHash = hashVal;
-#endif
-
-	if( !pipelineState )
+	// Nil when the pipeline state couldn't be created: the draw is skipped.
+	if( !m_renderPipelineState )
 	{
-		MTLRenderPipelineDescriptor* renderPipelineStateDescriptor = [MTLRenderPipelineDescriptor new];
-
-		renderPipelineStateDescriptor.label = @"Standard render pipeline";
-
-		renderPipelineStateDescriptor.vertexDescriptor = m_currentVertexDescriptor;
-		renderPipelineStateDescriptor.inputPrimitiveTopology = MTLPrimitiveTopologyClassUnspecified;
-
-		renderPipelineStateDescriptor.vertexFunction = m_vertexFunction;
-		renderPipelineStateDescriptor.fragmentFunction = m_fragmentFunction;
-		renderPipelineStateDescriptor.rasterizationEnabled = ( m_fragmentFunction != nil );
-
-#if METAL_TESSELLATION_SUPPORT
-		renderPipelineStateDescriptor.maxTessellationFactor = 1;
-		renderPipelineStateDescriptor.tessellationFactorScaleEnabled = NO;
-		renderPipelineStateDescriptor.tessellationFactorFormat = MTLTessellationFactorFormatHalf;
-		renderPipelineStateDescriptor.tessellationControlPointIndexType = MTLTessellationControlPointIndexTypeNone;
-		renderPipelineStateDescriptor.tessellationFactorStepFunction = MTLTessellationFactorStepFunctionConstant;
-		renderPipelineStateDescriptor.tessellationOutputWindingOrder = MTLWindingCounterClockwise;
-		renderPipelineStateDescriptor.tessellationPartitionMode = MTLTessellationPartitionModePow2;
-#endif
-
-		// This is set for all attachments so pick it off the first one.
-		renderPipelineStateDescriptor.alphaToCoverageEnabled = m_blendState[0].alphaCoverageEnable ? YES : NO;
-
-		size_t sampleCount = 0;
-		for( uint32_t i = 0; i < m_numRenderAttachments; ++i )
-		{
-			if( m_blendState[0].blendType == METAL_BLENDING_ENABLED )
-			{
-				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = YES;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
-				renderPipelineStateDescriptor.colorAttachments[i].rgbBlendOperation = m_blendState[0].rgbBlendOp;
-				renderPipelineStateDescriptor.colorAttachments[i].sourceRGBBlendFactor = m_blendState[0].srcColorFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].destinationRGBBlendFactor =
-					m_blendState[0].destColorFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].alphaBlendOperation = m_blendState[0].rgbBlendOp;
-				renderPipelineStateDescriptor.colorAttachments[i].sourceAlphaBlendFactor =
-					m_blendState[0].srcColorFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].destinationAlphaBlendFactor =
-					m_blendState[0].destColorFactor;
-			}
-			else if( m_blendState[0].blendType == METAL_BLENDING_ENABLED_SEPARATE_ALPHA )
-			{
-				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = YES;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
-				renderPipelineStateDescriptor.colorAttachments[i].rgbBlendOperation = m_blendState[0].rgbBlendOp;
-				renderPipelineStateDescriptor.colorAttachments[i].sourceRGBBlendFactor = m_blendState[0].srcColorFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].destinationRGBBlendFactor =
-					m_blendState[0].destColorFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].alphaBlendOperation = m_blendState[0].alphaBlendOp;
-				renderPipelineStateDescriptor.colorAttachments[i].sourceAlphaBlendFactor =
-					m_blendState[0].srcAlphaFactor;
-				renderPipelineStateDescriptor.colorAttachments[i].destinationAlphaBlendFactor =
-					m_blendState[0].destAlphaFactor;
-			}
-			else
-			{
-				renderPipelineStateDescriptor.colorAttachments[i].blendingEnabled = NO;
-				renderPipelineStateDescriptor.colorAttachments[i].writeMask = m_blendState[0].writeMask;
-			}
-
-			if( m_currentRenderPassDescriptor.colorAttachments[i].texture )
-			{
-				renderPipelineStateDescriptor.colorAttachments[i].pixelFormat =
-					m_currentRenderPassDescriptor.colorAttachments[i].texture.pixelFormat;
-				// All sample counts should match so doesn't matter if we pick this up multiple times
-				sampleCount = m_currentRenderPassDescriptor.colorAttachments[i].texture.sampleCount;
-			}
-			else
-			{
-				renderPipelineStateDescriptor.colorAttachments[i].pixelFormat = MTLPixelFormatInvalid;
-			}
-		}
-
-		if( m_currentRenderPassDescriptor.depthAttachment.texture )
-		{
-			renderPipelineStateDescriptor.depthAttachmentPixelFormat =
-				m_currentRenderPassDescriptor.depthAttachment.texture.pixelFormat;
-			sampleCount = m_currentRenderPassDescriptor.depthAttachment.texture.sampleCount;
-		}
-		else
-		{
-			renderPipelineStateDescriptor.depthAttachmentPixelFormat = MTLPixelFormatInvalid;
-		}
-
-		if( m_currentRenderPassDescriptor.stencilAttachment.texture )
-		{
-			renderPipelineStateDescriptor.stencilAttachmentPixelFormat =
-				m_currentRenderPassDescriptor.stencilAttachment.texture.pixelFormat;
-		}
-		else
-		{
-			renderPipelineStateDescriptor.stencilAttachmentPixelFormat = MTLPixelFormatInvalid;
-		}
-
-		// Sample count can be derived from multiple sources - they should all be the same however (validation layer will complain if not).
-		renderPipelineStateDescriptor.rasterSampleCount = sampleCount;
-		renderPipelineStateDescriptor.sampleCount = sampleCount;
-
-		NSError* error = nil;
-
-		pipelineState = [m_device newRenderPipelineStateWithDescriptor:renderPipelineStateDescriptor error:&error];
-
-#if !__has_feature( objc_arc )
-		[renderPipelineStateDescriptor release];
-#endif
-
-		if( !pipelineState )
-		{
-			CCP_AL_LOGERR( "Failed to created pipeline state. Error: %s", error.localizedDescription.UTF8String );
-#if !__has_feature( objc_arc )
-			[error release];
-#endif
-			return false;
-		}
-
-#if METAL_ENABLE_RENDER_STATE_CACHING
-		m_context->AddRenderPipelineStateToCache( hashVal, pipelineState );
-#endif
+		return false;
 	}
 
-	if( pipelineState != m_currentRenderPipelineState )
+	if( m_renderPipelineState != m_currentRenderPipelineState )
 	{
-		[m_currentRenderEncoder setRenderPipelineState:pipelineState];
-		m_currentRenderPipelineState = pipelineState;
+		[m_currentRenderEncoder setRenderPipelineState:m_renderPipelineState];
+		m_currentRenderPipelineState = m_renderPipelineState;
 	}
 
 	return true;
@@ -1721,10 +1390,10 @@ bool MetalWorkQueue::EmitRenderEncoderState()
 
 	if( m_dirtyRenderEncoderState & METAL_RENDERENCODERDIRTYSTATE_BLENDCOLOR )
 	{
-		[m_currentRenderEncoder setBlendColorRed:m_blendState[0].blendColor.red
-										   green:m_blendState[0].blendColor.green
-											blue:m_blendState[0].blendColor.blue
-										   alpha:m_blendState[0].blendColor.alpha];
+		[m_currentRenderEncoder setBlendColorRed:m_blendColor.red
+										   green:m_blendColor.green
+											blue:m_blendColor.blue
+										   alpha:m_blendColor.alpha];
 		m_dirtyRenderEncoderState &= ~METAL_RENDERENCODERDIRTYSTATE_BLENDCOLOR;
 	}
 
@@ -1744,57 +1413,9 @@ bool MetalWorkQueue::EmitRenderEncoderState()
 
 	if( m_dirtyRenderEncoderState & METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE )
 	{
-		// Make sure we don't enable depth write when the depth attachment is not set.
-		BOOL depthWriteEnabled = m_depthStencilDescriptor.depthWriteEnabled;
-		MTLCompareFunction depthCompareFunction = m_depthStencilDescriptor.depthCompareFunction;
-
-		if( !m_currentRenderPassDescriptor.depthAttachment.texture )
-		{
-			m_depthStencilDescriptor.depthWriteEnabled = NO;
-			m_depthStencilDescriptor.depthCompareFunction = MTLCompareFunctionAlways;
-		}
-
-		id<MTLDepthStencilState> depthStencilState = GetCachedDepthStencilState( m_depthStencilDescriptor );
-		[m_currentRenderEncoder setDepthStencilState:depthStencilState];
-
-		// Restore state set before this fuction call.
-		m_depthStencilDescriptor.depthWriteEnabled = depthWriteEnabled;
-		m_depthStencilDescriptor.depthCompareFunction = depthCompareFunction;
-
+		[m_currentRenderEncoder setDepthStencilState:m_depthStencilState];
+		[m_currentRenderEncoder setStencilReferenceValue:m_stencilReferenceValue];
 		m_dirtyRenderEncoderState &= ~METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-
-	if( m_dirtyRenderEncoderState & METAL_RENDERENCODERDIRTYSTATE_VERTEXDESCRIPTOR )
-	{
-		if( m_currentVertexDescriptor )
-		{
-			for( int i = 0; i < METAL_VERTEX_STREAM_BUFFER_COUNT; ++i )
-			{
-				if( m_currentVertexStreamMask & ( 1 << i ) )
-				{
-					m_currentVertexDescriptor.layouts[i].stride = m_boundVertexStreams[i].stride;
-				}
-				else
-				{
-					m_currentVertexDescriptor.layouts[i].stride = 0;
-				}
-			}
-		}
-
-#if METAL_ENABLE_RENDER_STATE_CACHING
-		m_currentVertexDescriptorHash = CalculateVertexDescriptorHash();
-#endif
-
-		m_dirtyRenderEncoderState &= ~METAL_RENDERENCODERDIRTYSTATE_VERTEXDESCRIPTOR;
-	}
-
-	if( m_dirtyRenderEncoderState & METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS )
-	{
-#if METAL_ENABLE_RENDER_STATE_CACHING
-		m_currentAttachmentsHash = CalculateAttachmentsHash();
-#endif
-
-		m_dirtyRenderEncoderState &= ~METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
 	}
 
 	// Make sure we updated all dirty render states.
@@ -1818,48 +1439,16 @@ bool MetalWorkQueue::EmitComputePipelineState()
 		return false;
 	}
 
-	id<MTLComputePipelineState> pipelineState = nil;
-
-#if METAL_ENABLE_COMPUTE_STATE_CACHING
-	size_t hashVal = 0;
-
-	hash_combine( hashVal, (__bridge void*)m_device );
-	hash_combine( hashVal, (__bridge void*)m_computeFunction );
-
-	// If this matches the current pipeline state then we should already have the correct pipeline bound.
-	if( hashVal == m_currentComputePipelineDescriptorHash && m_currentComputePipelineState != nil )
+	// Nil when the pipeline state couldn't be created: the dispatch is skipped.
+	if( !m_computePipelineState )
 	{
-		return true;
+		return false;
 	}
 
-	pipelineState = m_context->GetCachedComputePipelineState( hashVal );
-	m_currentComputePipelineDescriptorHash = hashVal;
-#endif
-
-	if( !pipelineState )
+	if( m_computePipelineState != m_currentComputePipelineState )
 	{
-		NSError* error = NULL;
-		pipelineState = [m_device newComputePipelineStateWithFunction:m_computeFunction error:&error];
-
-		if( !pipelineState )
-		{
-			CCP_AL_LOGERR( "Failed to create compute pipeline state. Error: %s",
-						   error.localizedDescription.UTF8String );
-#if !__has_feature( objc_arc )
-			[error release];
-#endif
-			return false;
-		}
-
-#if METAL_ENABLE_COMPUTE_STATE_CACHING
-		m_context->AddComputePipelineStateToCache( hashVal, pipelineState );
-#endif
-	}
-
-	if( pipelineState != m_currentComputePipelineState )
-	{
-		[m_currentComputeEncoder setComputePipelineState:pipelineState];
-		m_currentComputePipelineState = pipelineState;
+		[m_currentComputeEncoder setComputePipelineState:m_computePipelineState];
+		m_currentComputePipelineState = m_computePipelineState;
 	}
 
 	return true;
@@ -1966,8 +1555,6 @@ void MetalWorkQueue::SetRenderAttachments( id<MTLTexture> texture, uint32_t inde
 	}
 
 	SetRenderTargetSizedScissorRect();
-
-	m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
 }
 
 void MetalWorkQueue::SetDepthStencilAttachment( id<MTLTexture> texture )
@@ -2033,11 +1620,6 @@ void MetalWorkQueue::SetDepthStencilAttachment( id<MTLTexture> texture )
 
 			METAL_LOG( @"Log:SetDepthStencilAttachment - depth to nil" );
 		}
-
-		// Make sure depthWriteEnabled state will be recalculated.
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
 	}
 
 	// Change stencil attachment.
@@ -2060,28 +1642,36 @@ void MetalWorkQueue::SetDepthStencilAttachment( id<MTLTexture> texture )
 			m_currentRenderPassDescriptor.stencilAttachment.loadAction = MTLLoadActionDontCare;
 			m_currentRenderPassDescriptor.stencilAttachment.storeAction = MTLStoreActionDontCare;
 
-			SetStencilState( false );
-
 			METAL_LOG( @"Log:SetDepthStencilAttachment - stencil to nil" );
 		}
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
 	}
 
 	SetRenderTargetSizedScissorRect();
 }
 
-void MetalWorkQueue::SetShaders( id<MTLFunction> vertexFunction,
-								 id<MTLFunction> fragmentFunction,
-								 id<MTLFunction> computeFunction,
-								 MTLSize threadGroupSize,
-								 const ShaderResourceMask* resourceMasks )
+void MetalWorkQueue::SetShaders( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks )
 {
-	m_vertexFunction = vertexFunction;
-	m_fragmentFunction = fragmentFunction;
-	m_computeFunction = computeFunction;
 	m_threadGroupSize = threadGroupSize;
 	m_shaderResourceMasks = resourceMasks;
+}
+
+void MetalWorkQueue::SetRenderPipelineState( id<MTLRenderPipelineState> pipelineState )
+{
+	m_renderPipelineState = pipelineState;
+}
+
+void MetalWorkQueue::SetComputePipelineState( id<MTLComputePipelineState> pipelineState )
+{
+	m_computePipelineState = pipelineState;
+}
+
+void MetalWorkQueue::SetDepthStencilState( id<MTLDepthStencilState> depthStencilState )
+{
+	if( m_depthStencilState != depthStencilState )
+	{
+		m_depthStencilState = depthStencilState;
+		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
+	}
 }
 
 void MetalWorkQueue::SetViewport( float originX, float originY, float width, float height, float znear, float zfar )
@@ -2126,88 +1716,6 @@ void MetalWorkQueue::SetDepthClipEnable( bool enable )
 	m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHCLIP;
 }
 
-void MetalWorkQueue::SetDepthState( bool enabled )
-{
-	if( m_depthStencilDescriptor.depthWriteEnabled != enabled )
-	{
-		m_depthStencilDescriptor.depthWriteEnabled = enabled;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetDepthCompareFn( MTLCompareFunction fn )
-{
-	if( m_depthStencilDescriptor.depthCompareFunction != fn )
-	{
-		m_depthStencilDescriptor.depthCompareFunction = fn;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetStencilState( bool enabled )
-{
-	if( enabled )
-	{
-		m_depthStencilDescriptor.frontFaceStencil = m_frontFaceStencilDescriptor;
-		m_depthStencilDescriptor.backFaceStencil = m_backFaceStencilDescriptor;
-	}
-	else
-	{
-		m_depthStencilDescriptor.frontFaceStencil = nil;
-		m_depthStencilDescriptor.backFaceStencil = nil;
-	}
-
-	m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-}
-
-void MetalWorkQueue::SetStencilDepthFailOp( MTLStencilOperation op )
-{
-	if( m_frontFaceStencilDescriptor.depthFailureOperation != op ||
-		m_backFaceStencilDescriptor.depthFailureOperation != op )
-	{
-		m_frontFaceStencilDescriptor.depthFailureOperation = op;
-		m_backFaceStencilDescriptor.depthFailureOperation = op;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetStencilFailOp( MTLStencilOperation op )
-{
-	if( m_frontFaceStencilDescriptor.stencilFailureOperation != op ||
-		m_backFaceStencilDescriptor.stencilFailureOperation != op )
-	{
-		m_frontFaceStencilDescriptor.stencilFailureOperation = op;
-		m_backFaceStencilDescriptor.stencilFailureOperation = op;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetStencilPassOp( MTLStencilOperation op )
-{
-	if( m_frontFaceStencilDescriptor.depthStencilPassOperation != op ||
-		m_backFaceStencilDescriptor.depthStencilPassOperation != op )
-	{
-		m_frontFaceStencilDescriptor.depthStencilPassOperation = op;
-		m_backFaceStencilDescriptor.depthStencilPassOperation = op;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetStencilCompareFn( MTLCompareFunction fn )
-{
-	if( m_frontFaceStencilDescriptor.stencilCompareFunction != fn ||
-		m_backFaceStencilDescriptor.stencilCompareFunction != fn )
-	{
-		m_frontFaceStencilDescriptor.stencilCompareFunction = fn;
-		m_backFaceStencilDescriptor.stencilCompareFunction = fn;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
 void MetalWorkQueue::SetStencilRefValue( uint32_t value )
 {
 	if( m_stencilReferenceValue != value )
@@ -2217,101 +1725,14 @@ void MetalWorkQueue::SetStencilRefValue( uint32_t value )
 	}
 }
 
-void MetalWorkQueue::SetStencilMask( uint32_t mask )
+void MetalWorkQueue::SetBlendColor( uint32_t blendColor )
 {
-	if( m_frontFaceStencilDescriptor.readMask != mask || m_frontFaceStencilDescriptor.writeMask != mask ||
-		m_backFaceStencilDescriptor.readMask != mask || m_backFaceStencilDescriptor.writeMask != mask )
-	{
-		m_frontFaceStencilDescriptor.readMask = mask;
-		m_frontFaceStencilDescriptor.writeMask = mask;
-
-		m_backFaceStencilDescriptor.readMask = mask;
-		m_backFaceStencilDescriptor.writeMask = mask;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_DEPTHSTENCILSTATE;
-	}
-}
-
-void MetalWorkQueue::SetBlendColor( uint32_t attachmentIndex, uint32_t blendColor )
-{
-	m_blendState[attachmentIndex].blendColor.red = float( ( blendColor >> 0 ) & 0xff ) / 255.f;
-	m_blendState[attachmentIndex].blendColor.green = float( ( blendColor >> 8 ) & 0xff ) / 255.f;
-	m_blendState[attachmentIndex].blendColor.blue = float( ( blendColor >> 16 ) & 0xff ) / 255.f;
-	m_blendState[attachmentIndex].blendColor.alpha = float( ( blendColor >> 24 ) & 0xff ) / 255.f;
+	m_blendColor.red = float( ( blendColor >> 0 ) & 0xff ) / 255.f;
+	m_blendColor.green = float( ( blendColor >> 8 ) & 0xff ) / 255.f;
+	m_blendColor.blue = float( ( blendColor >> 16 ) & 0xff ) / 255.f;
+	m_blendColor.alpha = float( ( blendColor >> 24 ) & 0xff ) / 255.f;
 
 	m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_BLENDCOLOR;
-}
-
-void MetalWorkQueue::SetSrcBlend( uint32_t attachmentIndex, MTLBlendFactor factor )
-{
-	if( m_blendState[attachmentIndex].srcColorFactor != factor )
-	{
-		m_blendState[attachmentIndex].srcColorFactor = factor;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetDestBlend( uint32_t attachmentIndex, MTLBlendFactor factor )
-{
-	if( m_blendState[attachmentIndex].destColorFactor != factor )
-	{
-		m_blendState[attachmentIndex].destColorFactor = factor;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetSrcBlendAlpha( uint32_t attachmentIndex, MTLBlendFactor factor )
-{
-	if( m_blendState[attachmentIndex].srcAlphaFactor != factor )
-	{
-		m_blendState[attachmentIndex].srcAlphaFactor = factor;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetDestBlendAlpha( uint32_t attachmentIndex, MTLBlendFactor factor )
-{
-	if( m_blendState[attachmentIndex].destAlphaFactor != factor )
-	{
-		m_blendState[attachmentIndex].destAlphaFactor = factor;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetBlendOp( uint32_t attachmentIndex, MTLBlendOperation op )
-{
-	if( m_blendState[attachmentIndex].rgbBlendOp != op )
-	{
-		m_blendState[attachmentIndex].rgbBlendOp = op;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetBlendOpAlpha( uint32_t attachmentIndex, MTLBlendOperation op )
-{
-	if( m_blendState[attachmentIndex].alphaBlendOp != op )
-	{
-		m_blendState[attachmentIndex].alphaBlendOp = op;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetBlendType( uint32_t attachmentIndex, MetalBlendType blendType )
-{
-	if( m_blendState[attachmentIndex].blendType != blendType )
-	{
-		m_blendState[attachmentIndex].blendType = blendType;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
-}
-
-void MetalWorkQueue::SetColorWriteMask( uint32_t attachmentIndex, MTLColorWriteMask writeMask )
-{
-	if( m_blendState[attachmentIndex].writeMask != writeMask )
-	{
-		m_blendState[attachmentIndex].writeMask = writeMask;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_ATTACHMENTS;
-	}
 }
 
 void MetalWorkQueue::SetConstants( Tr2RenderContextEnum::ShaderType shaderType,
@@ -2492,14 +1913,14 @@ void MetalWorkQueue::ResetSamplers( Tr2RenderContextEnum::ShaderType shaderType 
 	m_dirtySamplersMask[shaderType] = ~0u;
 }
 
-void MetalWorkQueue::SetVertexStream( uint32 stream, id<MTLBuffer> buffer, uint32 stride, uint32 offset )
+void MetalWorkQueue::SetVertexStream( uint32 stream, id<MTLBuffer> buffer, uint32 offset )
 {
 	CCP_ASSERT( stream < METAL_VERTEX_STREAM_BUFFER_COUNT );
 	const uint32_t bufferIndex = METAL_VERTEX_STREAM_BUFFER_OFFSET + stream;
 
 	auto& boundBuffer = m_buffers[VERTEX_SHADER][bufferIndex];
 
-	if( boundBuffer.buffer == buffer && boundBuffer.offset == offset && m_boundVertexStreams[stream].stride == stride )
+	if( boundBuffer.buffer == buffer && boundBuffer.offset == offset )
 	{
 		return;
 	}
@@ -2510,27 +1931,6 @@ void MetalWorkQueue::SetVertexStream( uint32 stream, id<MTLBuffer> buffer, uint3
 	uint32_t flag = ( 1 << bufferIndex );
 	m_activeBuffersMask[VERTEX_SHADER] |= flag;
 	m_dirtyBuffersMask[VERTEX_SHADER] |= flag;
-
-	if( m_boundVertexStreams[stream].stride != stride )
-	{
-		m_boundVertexStreams[stream].stride = stride;
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_VERTEXDESCRIPTOR;
-	}
-}
-
-void MetalWorkQueue::SetCurrentVertexDescriptor( MTLVertexDescriptor* vertexDescriptor,
-												 uint8_t vertexStreamMask,
-												 size_t baseHash )
-{
-	if( m_currentCachedVertexDescriptor != vertexDescriptor || m_currentVertexStreamMask != vertexStreamMask )
-	{
-		m_currentCachedVertexDescriptor = vertexDescriptor;
-		m_currentVertexDescriptor = [vertexDescriptor copy];
-		m_currentVertexStreamMask = vertexStreamMask;
-		m_currentVertexDescriptorBaseHash = baseHash;
-
-		m_dirtyRenderEncoderState |= METAL_RENDERENCODERDIRTYSTATE_VERTEXDESCRIPTOR;
-	}
 }
 
 void MetalWorkQueue::SetVertexBufferBindings()
@@ -3107,6 +2507,8 @@ void MetalWorkQueue::DispatchRays( Tr2RtPipelineStateAL* pipeline,
 		[computeEncoder useResources:readResources.data() count:readResources.size() usage:MTLResourceUsageRead];
 		[computeEncoder useResources:writeResources.data() count:writeResources.size() usage:MTLResourceUsageWrite];
 		[computeEncoder setComputePipelineState:pipeline->GetRtPipeline( rayGenIndex )];
+		// The next dispatch sets its own pipeline state again.
+		m_currentComputePipelineState = pipeline->GetRtPipeline( rayGenIndex );
 
 		// Launch a rectangular grid of threads on the GPU to perform ray tracing, with one thread per
 		// pixel. The sample needs to align the number of threads to a multiple of the threadgroup

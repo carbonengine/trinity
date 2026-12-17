@@ -18,6 +18,7 @@
 #include "../include/Tr2RenderPassAL.h"
 #include "../Tr2HalHelperStructures.h"
 #include "../Tr2AdapterStructures.h"
+#include "../Tr2PipelineStateTrackerAL.h"
 #include "../include/Tr2RtTopLevelAccelerationStructureAL.h"
 #include "MetalContext.h"
 #include "Tr2ResourceBindingsMetal.h"
@@ -321,7 +322,6 @@ protected:
 	};
 
 	MetalPrimitiveInfo m_metalPrimitiveInfo;
-	MTLCompareFunction m_depthCompareFunction;
 	CAMetalLayer* m_caMetalLayer;
 
 	static const uint32_t VERTEX_STREAM_COUNT = METAL_VERTEX_STREAM_BUFFER_COUNT;
@@ -331,17 +331,20 @@ protected:
 		id<MTLBuffer> buffer;
 		uint32_t offset;
 		uint32_t stride;
-	} m_boundVertexStreams[VERTEX_STREAM_COUNT];
+	} m_boundVertexStreams[VERTEX_STREAM_COUNT] = {};
 
 	Tr2RenderContextEnum::Topology m_topology;
 	TrinityALImpl::Tr2DrawUPHelper m_drawUPHelper;
 
-	bool m_depthWriteEnabled;
-	bool m_depthCompareEnabled;
-	bool m_readOnlyDepth;
-	bool m_srgbWriteEnable;
-	bool m_alphaBlendEnable;
-	bool m_separateAlphaBlendEnabled;
+	Tr2PipelineStateTrackerAL m_pipelineState;
+	// The tracker's changes not yet applied to the work queue.
+	uint32_t m_pipelineStateChanges = 0;
+	// The vertex streams the vertex layout feeds the program, one of which may be the dummy stream. Updated at the next
+	// draw after a program or vertex layout change.
+	uint8_t m_usedVertexStreams = 0;
+	bool m_usesDummyVertexStream = false;
+	bool m_usedVertexStreamsOutdated = true;
+
 	bool m_isPrimary;
 
 	uint32_t m_queueIndex;
@@ -351,6 +354,8 @@ protected:
 
 public:
 	void CheckDrawResources();
+	void ApplyComputePipelineState();
+	void TrackSampleDesc();
 
 	MTLIndexType m_metalIndexType;
 	id<MTLBuffer> m_metalIndexBuffer;
