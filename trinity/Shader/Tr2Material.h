@@ -97,15 +97,11 @@ struct Tr2MaterialStageInput
 	Tr2EffectParamVector m_textures;
 	Tr2EffectParamVector m_uavs;
 	Tr2ConstantBufferAL m_constantBuffer;
-	CcpMallocBuffer m_constantMirror;
+	TrackableStdVector<uint8_t> m_constantMirror;
 	bool m_constantBufferDirty;
 	Tr2SharedConstantBuffers::Key m_sharedBufferKey;
 	//Tr2SamplerOverrideDataVector m_samplers;
 
-	// previously AllocateConstantMirror
-	//bool AllocateConstantBuffer( uint32_t size );
-
-	// new AllocateConstantMirror
 	void AllocateConstants( uint32_t size );
 	void GetSharedConstantBuffer( const void* contents, uint32_t size );
 };
@@ -131,9 +127,6 @@ class Tr2EffectPassParameters : public PassParametersOwner
 public:
 	Tr2EffectPassParameters();
 	~Tr2EffectPassParameters();
-
-	void AllocateConstantMirror( Tr2RenderContextEnum::ShaderType type, unsigned int size );
-	void GetSharedConstantBuffer( Tr2RenderContextEnum::ShaderType type, const void* contents, unsigned int size );
 
 	Tr2MaterialStageInput m_stageInput[Tr2RenderContextEnum::SHADER_TYPE_COUNT];
 

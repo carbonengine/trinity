@@ -51,27 +51,27 @@ public:
 
 	void py__init__();
 
-	virtual bool OnModified( Be::Var * val );
+	virtual bool OnModified( Be::Var* val );
 
 	// IEveSpaceObject2
 	void UpdateSyncronous( const EveUpdateContext& updateContext );
 	void UpdateAsyncronous( const EveUpdateContext& updateContext );
 	void UpdateVisibility( const EveUpdateContext& updateContext, const Matrix& parentTransform );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables, Tr2ImpostorManager * impostors );
-	bool GetBoundingSphere( Vector4 & sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
-	void GetPerObjectStructs( EveSpaceObjectVSData & vsData, EveSpaceObjectPSData & psData ) const;
-	void UpdateModelCenterWorldPosition( Vector3 & position, Be::Time t );
-	void GetModelCenterWorldPosition( Vector3 & position ) const;
-	bool GetLocalBoundingBox( Vector3 & min, Vector3 & max );
-	void GetLocalToWorldTransform( Matrix & transform ) const;
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables, Tr2ImpostorManager* impostors );
+	bool GetBoundingSphere( Vector4& sphere, BoundingSphereQuery query = EVE_BOUNDS_NORMAL ) const;
+	void GetPerObjectStructs( EveSpaceObjectVSData& vsData, EveSpaceObjectPSData& psData ) const;
+	void UpdateModelCenterWorldPosition( Vector3& position, Be::Time t );
+	void GetModelCenterWorldPosition( Vector3& position ) const;
+	bool GetLocalBoundingBox( Vector3& min, Vector3& max );
+	void GetLocalToWorldTransform( Matrix& transform ) const;
 
 	// IWorldPosition
 	virtual Vector3 GetWorldPosition();
 	virtual Quaternion GetWorldRotation();
 
 	// ITr2DebugRenderable
-	virtual void GetDebugOptions( Tr2DebugRendererOptions & options );
-	virtual void RenderDebugInfo( ITr2DebugRenderer2 & renderer );
+	virtual void GetDebugOptions( Tr2DebugRendererOptions& options );
+	virtual void RenderDebugInfo( ITr2DebugRenderer2& renderer );
 
 	/**
 	 * @brief Gets the audio emitter for this object.
@@ -100,6 +100,9 @@ public:
 
 private:
 	void UpdateWorldTransform( Be::Time time );
+
+	/// Sends the world transform to the emitter, which then plays its events from there.
+	void SendPlacementToEmitter();
 
 protected:
 	ITriVectorFunctionPtr m_ballPosition;

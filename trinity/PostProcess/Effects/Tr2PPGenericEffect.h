@@ -62,7 +62,7 @@ public:
 	static constexpr const char* SourceTextureName = "Blit";
 
 private:
-	void AddBlendableParameter( const Tr2EffectConstant& constant, const uint8_t* defaultValues );
+	void AddBlendableParameter( const Tr2EffectConstant& constant, const Tr2EffectStageInput& stage );
 
 	unsigned m_lastHashValue = 0;
 	unsigned m_nonBlendableHash = 0;
