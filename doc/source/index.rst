@@ -10,4 +10,5 @@ carbon-trinity Documentation
     eve/generic-pp-effects
     eve/meshes
     eve/modular-assembly
+    eve/painter
     eve/voxel-support

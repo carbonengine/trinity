@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveChildMesh.h"
+#include "Painter/Tr2Painter.h"
 
 BLUE_DEFINE_INTERFACE( IMultiPartObjectElement );
 BLUE_DEFINE( EveChildMesh );
@@ -22,6 +23,7 @@ const Be::ClassInfo* EveChildMesh::ExposeToBlue()
 		MAP_INTERFACE( ITr2LightOwner )
 		MAP_INTERFACE( ITr2Pickable )
 		MAP_INTERFACE( IEveShadowCaster )
+		MAP_INTERFACE( ITr2Paintable )
 
 		MAP_ATTRIBUTE( "name", m_name, "", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "display", m_display, "", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
@@ -29,6 +31,9 @@ const Be::ClassInfo* EveChildMesh::ExposeToBlue()
 		MAP_ATTRIBUTE( "overlayEffects", m_overlayEffects, "Overlay effects owned by this child mesh. Rendered over the child's mesh areas, underneath any inherited parent overlay effects.", Be::READ | Be::PERSIST )
 		MAP_ATTRIBUTE( "damageOverlay", m_damageOverlay, "Armor/hull damage owned by this part. Renders whether or not the part is attached to a ship.", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "castShadow", m_castShadow, "", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
+		MAP_ATTRIBUTE( "paintable", m_paintable, "Whether this mesh has a painter, and shows its paint on its opaque areas. Off (the default), or turned off, it has none, and no paint", Be::PERSISTONLY )
+		MAP_PROPERTY( "paintable", GetPaintable, SetPaintable, "Whether this mesh has a painter, and shows its paint on its opaque areas. Off (the default), or turned off, it has none, and no paint" )
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this mesh, which moves with it; None while paintable is off. PaintSegment takes points in the object space of the space object or effect root the mesh is on", Be::READ )
 		MAP_ATTRIBUTE( "updateAnimation", m_updateAnimation, "Should the object update its animation updater every frame", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "mesh", m_mesh, "", Be::READWRITE | Be::PERSIST | Be::NOTIFY )
 

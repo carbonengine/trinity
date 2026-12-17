@@ -71,7 +71,8 @@ BLUE_CLASS( EveChildMesh ) :
 	public IEveShadowCaster,
 	public Tr2DeviceResource,
 	public ITr2MeshMorph,
-	public ITr2Pickable
+	public ITr2Pickable,
+	public ITr2Paintable
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -165,6 +166,10 @@ public:
 	IRoot* GetID( uint16_t ) override;
 	void GetPickingBatches( ITriRenderBatchAccumulator* batches, Tr2PickTypes pickTypes, const Tr2PerObjectData* perObjectData ) override;
 
+	//////////////////////////////////////////////////////////////////////////
+	// ITr2Paintable
+	void UpdatePainter() override;
+
 	// access
 	Tr2MeshBase* GetMesh() const;
 	void SetMesh( Tr2MeshBase* mesh );
@@ -215,6 +220,9 @@ public:
 
 	void SetArmorDamageShaderEffect( Tr2Effect* effect );
 	bool GetDamageLocatorBindPositionLocal( int index, Vector3& out ) const;
+
+	void SetPaintable( bool paintable );
+	bool GetPaintable() const;
 
 protected:
 	const LocatorStructureList* GetOwnedDamageLocators() const;
@@ -280,6 +288,8 @@ protected:
 	bool m_isVisible;
 	bool m_instancesVisible;
 	bool m_castShadow;
+	// It has a painter and shows its paint; off, it has none
+	bool m_paintable = false;
 	bool m_updateAnimation;
 	bool m_bakeMorphs;
 	bool m_dirtyRtMesh;
@@ -288,6 +298,11 @@ protected:
 	bool m_reverseWinding = false;
 
 	float m_activationStrength;
+
+	// Null while not paintable
+	Tr2PainterPtr m_painter;
+	// The paint's fade (PerObjectPS.PainterFade) in the last view the mesh was visible in, from the painter
+	float m_painterFade = 1.0f;
 
 	Origin m_origin;
 

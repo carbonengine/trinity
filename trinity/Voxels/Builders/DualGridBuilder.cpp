@@ -92,7 +92,7 @@ std::vector<Vector3> DualGridBuilder::SplitNormals( std::vector<Vector3>& positi
 DualGridBuilder::TriangleMesh DualGridBuilder::Tessellate( const TriangleMesh& mesh, const voxelUtils::MeshEdges& edges, uint32_t factor, const std::atomic<bool>& cancel )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	CCP_ASSERT( factor >= 2 && factor <= Tr2VoxelGeometry::s_maxTessellation );
+	CCP_ASSERT( factor >= 2 && factor <= s_maxTessellation );
 
 	const TessellationPattern pattern( factor );
 	const uint32_t n = factor;

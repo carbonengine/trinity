@@ -35,6 +35,7 @@
 #include "Controllers/ITr2Controller.h"
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
 #include "Eve/SpaceObject/Children/EveChildMesh.h"
+#include "Painter/Tr2Painter.h"
 #include "Shader/Tr2Shader.h"
 
 #include "../../Tr2RingBuffer.h"
@@ -213,6 +214,7 @@ EveSpaceObject2::EveSpaceObject2( IRoot* lockobj ) :
 
 	memset( &m_psData, 0, sizeof( EveSpaceObjectPSData ) );
 	memset( &m_vsData, 0, sizeof( EveSpaceObjectVSData ) );
+	m_psData.painterFade = 1.0f;
 
 	m_controllers.SetNotify( this );
 	m_lights.SetNotify( this );
@@ -256,6 +258,8 @@ EveSpaceObject2::~EveSpaceObject2()
 
 bool EveSpaceObject2::Initialize()
 {
+	Tr2Painter::SetPaintable( m_painter, m_paintable );
+
 	m_allowLodSelection = true;
 	if( m_mesh )
 	{
@@ -676,6 +680,8 @@ void EveSpaceObject2::UpdateAsyncronous( const EveUpdateContext& updateContext )
 	{
 		m_psData.impactDataOffset = (float)m_impactOverlay->GetDataTextureOffset();
 	}
+
+	m_psData.painterIndex = m_painter ? m_painter->GetSampleIndex() : 0;
 
 	for( size_t i = 0; i < EVE_SPACEOBJECT_CUSTOWMASK_MAX; ++i )
 	{
@@ -1403,6 +1409,30 @@ void EveSpaceObject2::UpdateShLighting( Tr2ShLightingManager& manager, const Eve
 	}
 }
 
+void EveSpaceObject2::UpdatePainterVisibility( const EveUpdateContext& updateContext )
+{
+	// Runs in parallel with other objects' visibility updates: only this object's data and its painter's are touched
+	if( !m_isVisible )
+	{
+		// Not drawn in this view, or not displayed at all; the per-object data keeps the last visible view's fade
+		return;
+	}
+	Vector4 sphere;
+	GetBoundingSphere( sphere );
+	m_psData.painterFade = m_painter->UpdateView( updateContext, sphere, m_estimatedPixelDiameter );
+}
+
+void EveSpaceObject2::UpdatePainter()
+{
+	if( !m_painter || !m_update )
+	{
+		return;
+	}
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	bool hasBox = GetLocalBoundingBox( boxMin, boxMax );
+	m_painter->UpdateOwner( m_worldTransform, IdentityMatrix(), hasBox, boxMin, boxMax );
+}
+
 void EveSpaceObject2::ClearShLighting()
 {
 	memset( m_psData.shLightingCoefficients, 0, sizeof( m_psData.shLightingCoefficients ) );
@@ -1682,6 +1712,11 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 			m_lodLevelWithChildren = TR2_LOD_LOW;
 			m_impostorMode = m_allowLodSelection;
 		}
+	}
+
+	if( m_painter )
+	{
+		UpdatePainterVisibility( updateContext );
 	}
 
 	for( auto it = m_observers.begin(); it != m_observers.end(); ++it )
@@ -4103,6 +4138,11 @@ void EveSpaceObject2::RegisterComponents()
 			registry->RegisterComponent<IEveShadowCaster>( this );
 		}
 
+		if( m_paintable )
+		{
+			registry->RegisterComponent<ITr2Paintable>( this );
+		}
+
 		for( auto it = begin( m_effectChildren ); it != end( m_effectChildren ); ++it )
 		{
 			if( EveEntityPtr entity = BlueCastPtr( *it ) )
@@ -4579,4 +4619,23 @@ void EveSpaceObject2::UpdateAudioGeometry()
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
 	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform );
+}
+
+void EveSpaceObject2::SetPaintable( bool paintable )
+{
+	if( m_paintable != paintable )
+	{
+		m_paintable = paintable;
+		Tr2Painter::SetPaintable( m_painter, m_paintable );
+		auto registry = this->GetComponentRegistry();
+		if( registry )
+		{
+			ReRegister();
+		}
+	}
+}
+
+bool EveSpaceObject2::GetPaintable() const
+{
+	return m_paintable;
 }
