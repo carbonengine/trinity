@@ -6,7 +6,7 @@
 #include "EveLODHelper.h"
 #include "Eve/EveUpdateContext.h"
 
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 
 struct ITr2Renderable;
 struct ViewDistanceInfo;
@@ -89,6 +89,7 @@ BLUE_INTERFACE( IEveSpaceObject2 ) :
 		return false;
 	}
 
+	/// Transmission loss of the object's meshes, or TR2_AUD_DEFAULT_TRANSMISSION_LOSS for carbon-audio's setting.
 	virtual float GetAudioTransmissionLoss() const
 	{
 		return TR2_AUD_DEFAULT_TRANSMISSION_LOSS;

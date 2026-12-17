@@ -2,7 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveSpaceObject2.h"
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include "TriConstants.h"
 #include "Tr2GrannyAnimation.h"
 #include "Utilities/MatrixUtils.h"
@@ -22,7 +22,7 @@ BLUE_DEFINE_INTERFACE( IEveSceneRegistrationObject );
 BLUE_DEFINE_INTERFACE( IEveReflectionRenderable );
 BLUE_DEFINE_INTERFACE( ITr2LightOwner );
 BLUE_DEFINE_INTERFACE( IEveSpaceObjectAttachmentOwner );
-BLUE_DEFINE_INTERFACE( ITr2AudGeometry );
+BLUE_DEFINE_INTERFACE( ITr2AudGeometry2 );
 BLUE_DEFINE_ABSTRACT( EveSpaceObject2 );
 
 #if BLUE_WITH_PYTHON
@@ -326,7 +326,7 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 
 		MAP_PROPERTY( "audioGeometry", GetAudioGeometry, SetAudioGeometry, "Audio geometry interface for Wwise Spatial Audio occlusion and diffraction processing." )
 		MAP_ATTRIBUTE( "isAudioOccluder", m_isAudioOccluder, "Whether this object and the meshes it carries block sound for Wwise Spatial Audio. False for ships, which only listen; a ship drawn with another model class, such as a Creation, gets it set by the game.", Be::READWRITE )
-		MAP_ATTRIBUTE( "audioTransmissionLoss", m_audioTransmissionLoss, "Transmission loss [0, 1] of this object's meshes and the meshes it carries, for sound passing through them in Wwise Spatial Audio. Negative, the default, uses the audio manager's transmissionLoss.", Be::READWRITE )
+		MAP_ATTRIBUTE( "audioTransmissionLoss", m_audioTransmissionLoss, "Wwise Spatial Audio transmission loss [0, 1] of this object's meshes and the meshes it carries. Negative, the default, uses the audio manager's transmissionLoss.", Be::READWRITE )
 
 		MAP_ATTRIBUTE( "impactOverlay", m_impactOverlay, "object for rendering damage/impact fx on this space object.", Be::READWRITE | Be::PERSIST )
 		MAP_ATTRIBUTE( "decals", m_decals, "list of all decals on this space object.", Be::READ | Be::PERSIST )

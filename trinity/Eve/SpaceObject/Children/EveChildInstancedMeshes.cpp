@@ -83,7 +83,7 @@ void EveChildInstancedMeshes::UpdateAudioGeometry()
 	const bool moved = m_audioWorldTransform != m_worldTransform;
 	const float minSize = GetEveAudioOcclusionMinSize();
 	const bool sizeLimitChanged = m_audioMinSize != minSize;
-	const bool transmissionLossChanged = m_audioRegisteredTransmissionLoss != m_audioTransmissionLoss;
+	const bool transmissionLossChanged = m_audioTransmissionLoss != m_parentAudioTransmissionLoss;
 	if( !m_audioGeometryDirty && !m_audioGeometryPending && !moved && !sizeLimitChanged && !transmissionLossChanged )
 	{
 		return;
@@ -118,13 +118,13 @@ void EveChildInstancedMeshes::UpdateAudioGeometry()
 
 	m_audioWorldTransform = m_worldTransform;
 	m_audioMinSize = minSize;
-	m_audioRegisteredTransmissionLoss = m_audioTransmissionLoss;
+	m_audioTransmissionLoss = m_parentAudioTransmissionLoss;
 	m_audioGeometryPending = false;
 	for( AudioInstance& audioInstance : m_audioInstances )
 	{
 		const Mesh& mesh = m_meshes[audioInstance.mesh];
 		m_audioGeometryPending |= mesh.geometry && mesh.geometry->IsLoading();
-		audioInstance.occluder.Update( m_audioGeometry, mesh.geometry, mesh.meshIndex, audioInstance.localTransform * m_worldTransform, m_audioTransmissionLoss );
+		audioInstance.occluder.Update( m_audioGeometry, mesh.geometry, mesh.meshIndex, audioInstance.localTransform * m_worldTransform, m_parentAudioTransmissionLoss );
 	}
 }
 
@@ -290,14 +290,7 @@ void EveChildInstancedMeshes::UpdateSyncronous( const EveUpdateContext& updateCo
 	m_worldTransform = params.localToWorldTransform;
 
 	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
-	if( params.spaceObjectParent )
-	{
-		m_audioTransmissionLoss = params.spaceObjectParent->GetAudioTransmissionLoss();
-	}
-	else
-	{
-		m_audioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
-	}
+	m_parentAudioTransmissionLoss = GetEveAudioTransmissionLoss( params.spaceObjectParent );
 
 	// overlay effect curves must update on the game thread; they may reference attributes that are not thread safe
 	Be::Time time = updateContext.GetTime();

@@ -303,7 +303,7 @@ protected:
 	PIEveSpaceObjectAttachmentVector m_attachments;
 	PTr2LightVector m_lights;
 
-	ITr2AudGeometryPtr m_audioGeometry;
+	ITr2AudGeometry2Ptr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
 	// One per instance transform, in the same order
 	std::vector<EveAudioOccluder> m_audioInstanceOccluders;
@@ -319,8 +319,7 @@ protected:
 	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry and the space object parent,
 	/// if any, is an audio occluder.
 	bool m_audioGeometryRequested;
-	/// The space object parent's transmission loss, as of the last UpdateSyncronous.
-	float m_audioTransmissionLoss;
+	float m_parentAudioTransmissionLoss;
 
 	void UnregisterAudioGeometry();
 

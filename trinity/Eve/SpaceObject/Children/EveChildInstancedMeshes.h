@@ -221,14 +221,12 @@ private:
 
 	void UnregisterAudioGeometry();
 
-	ITr2AudGeometryPtr m_audioGeometry;
+	ITr2AudGeometry2Ptr m_audioGeometry;
 	std::vector<AudioInstance> m_audioInstances;
 	Matrix m_audioWorldTransform = IdentityMatrix();
 	float m_audioMinSize = 0.0f;
-	/// Transmission loss the instances were registered with.
-	float m_audioRegisteredTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
-	/// The space object parent's transmission loss, as of the last UpdateSyncronous.
 	float m_audioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
+	float m_parentAudioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	bool m_audioGeometryDirty = true;
 	// a geometry resource is still loading, so its instances are not registered yet
 	bool m_audioGeometryPending = false;

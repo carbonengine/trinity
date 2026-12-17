@@ -2,11 +2,13 @@
 
 #include "StdAfx.h"
 #include "EveAudioOccluder.h"
+#include "Eve/IEveSpaceObject2.h"
 #include "Resources/TriGeometryRes.h"
 #include "TriSettingsRegistrar.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <limits>
 
 static float s_eveAudioOcclusionMinSize = 500.0f;
@@ -21,6 +23,15 @@ float GetEveAudioOcclusionMinSize()
 		return s_eveAudioOcclusionMinSize;
 	}
 	return 0.0f;
+}
+
+float GetEveAudioTransmissionLoss( const IEveSpaceObject2* spaceObject )
+{
+	if( !spaceObject || std::isnan( spaceObject->GetAudioTransmissionLoss() ) )
+	{
+		return TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
+	}
+	return spaceObject->GetAudioTransmissionLoss();
 }
 
 static float OccluderSize( const Tr2AudGeometryData& data, const Matrix& m )
@@ -79,14 +90,14 @@ EveAudioOccluder& EveAudioOccluder::operator=( EveAudioOccluder&& other ) noexce
 	return *this;
 }
 
-ITr2AudGeometryPtr EveAudioOccluder::CreateAudioGeometry()
+ITr2AudGeometry2Ptr EveAudioOccluder::CreateAudioGeometry()
 {
-	ITr2AudGeometryPtr audio;
-	BeClasses->CreateInstanceFromName( "AudGeometry", BlueInterfaceIID<ITr2AudGeometry>(), reinterpret_cast<void**>( &audio.p ) );
+	ITr2AudGeometry2Ptr audio;
+	BeClasses->CreateInstanceFromName( "AudGeometry", BlueInterfaceIID<ITr2AudGeometry2>(), reinterpret_cast<void**>( &audio.p ) );
 	return audio;
 }
 
-void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform, float transmissionLoss )
+void EveAudioOccluder::Update( ITr2AudGeometry2* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform, float transmissionLoss )
 {
 	const AudioGeometryResData* audioGeometry = nullptr;
 	if( audio && geometry && geometry->IsGood() )
@@ -100,15 +111,13 @@ void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry,
 		return;
 	}
 
-	if( m_geometrySetId == audioGeometry->m_id && m_audio.p == audio )
+	if( m_geometrySetId == audioGeometry->m_id && m_audio.p == audio && m_transmissionLoss == transmissionLoss )
 	{
-		if( m_transmissionLoss == transmissionLoss )
-		{
-			SetTransform( worldTransform );
-			return;
-		}
+		SetTransform( worldTransform );
+		return;
 	}
-	else
+
+	if( m_audio.p != audio )
 	{
 		Release();
 	}
