@@ -35,6 +35,8 @@ public:
 		DualContouring,
 	};
 
+	// Declaring Initialize() below would hide IBlueResource's Initialize( name, ext ), which clang reports as an error.
+	using Tr2ProceduralGeometryProvider::Initialize;
 	bool Initialize() override;
 	bool OnModified( Be::Var* value ) override;
 
