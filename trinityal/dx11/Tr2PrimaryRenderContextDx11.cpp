@@ -47,7 +47,7 @@ Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_deviceStatisticsQueryEmpty( false ),
 	m_upscalingTechnique( nullptr )
 {
-	m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
+	m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 }
 
 Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
@@ -79,8 +79,8 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_deviceStatistics = nullptr;
 
 	m_d3dDevice11 = nullptr;
-	m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
-	m_annotation = nullptr;
+	m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
+	m_renderContext.m_annotation = nullptr;
 
 	m_zeroVertexBuffer = Tr2BufferAL();
 
@@ -132,8 +132,8 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 	}
 
 
-	m_context.Release();
-	m_annotation = nullptr;
+	m_renderContext.m_context.Release();
+	m_renderContext.m_annotation = nullptr;
 
 	D3D_DRIVER_TYPE driverType = D3D_DRIVER_TYPE_UNKNOWN;
 	if( desc.software )
@@ -156,7 +156,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 			D3D11_SDK_VERSION,
 			&m_d3dDevice11,
 			&levelSupported,
-			&m_context );
+			&m_renderContext.m_context );
 	};
 
 	HRESULT HR = createDevice();
@@ -172,7 +172,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 	else
 	{
 		m_d3dDevice11 = nullptr;
-		m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
+		m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 
 		if( g_requestDeviceDebugLayer )
 		{
@@ -200,12 +200,12 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 		}
 	}
 
-	if( !m_d3dDevice11 || !m_context )
+	if( !m_d3dDevice11 || !m_renderContext.m_context )
 	{
 		CCP_AL_LOGERR( "Failed to D3D11CreateDevice" );
 		m_d3dDevice11 = nullptr;
 		m_softwareAdapter = false;
-		m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
+		m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 		return E_FAIL;
 	}
 
@@ -218,7 +218,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 	}
 
 	uint32_t zero = 0;
-	m_context->IASetVertexBuffers( VERTEX_BUFFER_ZERO_STREAM_RESERVED,
+	m_renderContext.m_context->IASetVertexBuffers( VERTEX_BUFFER_ZERO_STREAM_RESERVED,
 								   1,
 								   &m_zeroVertexBuffer.m_buffer->m_buffer,
 								   &zero,
@@ -243,13 +243,12 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 		}
 	}
 
-	Tr2RenderContextAL::m_secondaryDevice11 = m_d3dDevice11;
-	Tr2RenderContextAL::m_context = m_context;
+	m_renderContext.m_secondaryDevice11 = m_d3dDevice11;
 	if( g_requestDebugMarkers )
 	{
-		m_annotation = CComQIPtr<ID3DUserDefinedAnnotation>( m_context );
+		m_renderContext.m_annotation = CComQIPtr<ID3DUserDefinedAnnotation>( m_renderContext.m_context );
 	}
-	Tr2RenderContextAL::m_boundDepthStencil = Tr2TextureAL();
+	m_renderContext.m_boundDepthStencil = Tr2TextureAL();
 
 	m_frameTimer.Create( *this );
 
@@ -258,8 +257,8 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 
 ALResult Tr2PrimaryRenderContextAL::EndFrame()
 {
-	m_frameTimer.End( *this );
-	auto frameTime = m_frameTimer.GetTime( *this );
+	m_frameTimer.End( m_renderContext );
+	auto frameTime = m_frameTimer.GetTime( m_renderContext );
 	if( frameTime > 0 )
 	{
 #if CCP_STATS_ENABLED
@@ -275,20 +274,20 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 			queryDesc.Query = D3D11_QUERY_PIPELINE_STATISTICS;
 			queryDesc.MiscFlags = 0;
 			m_d3dDevice11->CreateQuery( &queryDesc, &m_deviceStatistics );
-			m_context->Begin( m_deviceStatistics );
+			m_renderContext.m_context->Begin( m_deviceStatistics );
 			m_deviceStatisticsQueryEmpty = false;
 		}
 		else
 		{
 			if( !m_deviceStatisticsQueryEmpty )
 			{
-				m_context->End( m_deviceStatistics );
+				m_renderContext.m_context->End( m_deviceStatistics );
 				m_deviceStatisticsQueryEmpty = true;
 			}
 
 			D3D11_QUERY_DATA_PIPELINE_STATISTICS GPUProbeStats;
 			if( m_deviceStatisticsQueryEmpty &&
-				m_context->GetData( m_deviceStatistics, &GPUProbeStats, sizeof( GPUProbeStats ), 0 ) == S_OK )
+				m_renderContext.m_context->GetData( m_deviceStatistics, &GPUProbeStats, sizeof( GPUProbeStats ), 0 ) == S_OK )
 			{
 				CCP_STATS_SET( dx11IAVertices, GPUProbeStats.IAVertices );
 				CCP_STATS_SET( dx11IAPrimitives, GPUProbeStats.IAPrimitives );
@@ -301,7 +300,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 				CCP_STATS_SET( dx11HSInvocations, GPUProbeStats.HSInvocations );
 				CCP_STATS_SET( dx11DSInvocations, GPUProbeStats.DSInvocations );
 
-				m_context->Begin( m_deviceStatistics );
+				m_renderContext.m_context->Begin( m_deviceStatistics );
 				m_deviceStatisticsQueryEmpty = false;
 			}
 		}
@@ -313,7 +312,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 		{
 			if( !fence.recordedFrame )
 			{
-				m_context->End( fence.query );
+				m_renderContext.m_context->End( fence.query );
 				fence.recordedFrame = m_recodingFrame;
 				foundFence = true;
 				break;
@@ -328,7 +327,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 			desc.Query = D3D11_QUERY_EVENT;
 			desc.MiscFlags = 0;
 			m_d3dDevice11->CreateQuery( &desc, &fence.query );
-			m_context->End( fence.query );
+			m_renderContext.m_context->End( fence.query );
 
 			m_frameFences.push_back( fence );
 		}
@@ -336,7 +335,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 
 	if( m_pendingPresents.empty() )
 	{
-		m_context->Flush();
+		m_renderContext.m_context->Flush();
 	}
 	ExecutePendingPresents();
 
@@ -346,7 +345,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 	{
 		if( fence.recordedFrame )
 		{
-			HRESULT hr = m_context->GetData( fence.query, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH );
+			HRESULT hr = m_renderContext.m_context->GetData( fence.query, nullptr, 0, D3D11_ASYNC_GETDATA_DONOTFLUSH );
 			if( hr != S_FALSE )
 			{
 				m_renderedFrame = std::max( m_renderedFrame, fence.recordedFrame );
@@ -391,8 +390,8 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 		queue->ClearStoredMessages();
 	}
 
-	m_frameTimer.Begin( *this );
-	SetRenderTarget( Tr2TextureAL() );
+	m_frameTimer.Begin( m_renderContext );
+	m_renderContext.SetRenderTarget( Tr2TextureAL() );
 
 	return S_OK;
 }
@@ -408,6 +407,11 @@ void Tr2PrimaryRenderContextAL::ScheduleSwapChainPresentDx11( IDXGISwapChain* sw
 		}
 	}
 	m_pendingPresents.push_back( { swapChain, backBuffer, presentInterval } );
+}
+
+Tr2RenderContextAL& Tr2PrimaryRenderContextAL::GetRenderContext()
+{
+	return m_renderContext;
 }
 
 void Tr2PrimaryRenderContextAL::ExecutePendingPresents()
@@ -430,7 +434,7 @@ void Tr2PrimaryRenderContextAL::ExecutePendingPresents()
 
 bool Tr2PrimaryRenderContextAL::IsValid()
 {
-	return m_d3dDevice11 != nullptr && m_context.p != (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext;
+	return m_d3dDevice11 != nullptr && m_renderContext.m_context.p != (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext;
 }
 
 const Tr2CapsAL& Tr2PrimaryRenderContextAL::GetCaps() const
@@ -459,7 +463,7 @@ Tr2UpscalingAL::Result Tr2PrimaryRenderContextAL::EnableUpscaling( Tr2UpscalingA
 		return Tr2UpscalingAL::Result::TECHNIQUE_NOT_SUPPORTED;
 	}
 
-	m_upscalingTechnique = TrinityALImpl::CreateUpscalingTechnique( *this, tech, setting, frameGeneration, adapter );
+	m_upscalingTechnique = TrinityALImpl::CreateUpscalingTechnique( m_renderContext, tech, setting, frameGeneration, adapter );
 	if( m_upscalingTechnique == nullptr )
 	{
 		return Tr2UpscalingAL::Result::TECHNIQUE_NOT_SUPPORTED;
@@ -568,7 +572,7 @@ std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2PrimaryRen
 			continue;
 		}
 
-		auto tech = TrinityALImpl::CreateUpscalingTechnique( *this, technique, Tr2UpscalingAL::Setting::NATIVE, false, adapter );
+		auto tech = TrinityALImpl::CreateUpscalingTechnique( m_renderContext, technique, Tr2UpscalingAL::Setting::NATIVE, false, adapter );
 		if( tech )
 		{
 			uint32_t allSettings = 0;
