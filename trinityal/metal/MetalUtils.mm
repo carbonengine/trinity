@@ -401,6 +401,7 @@ ConstantBufferAllocator::Entry ConstantBufferAllocator::Allocate( const void* da
 		{
 			auto pageIndex = offset >> 32;
 			++pageIndex;
+			CCP_ASSERT( pageIndex < MAX_PAGE_COUNT );
 			if( !m_pages[pageIndex] )
 			{
 				CreatePage( uint32_t( pageIndex ) );

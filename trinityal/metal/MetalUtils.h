@@ -126,7 +126,8 @@ public:
 
 	static const uint32_t CONST_PAGE_SIZE = 2 * 1024 * 1024;
 	static const uint32_t CONST_ALIGNMENT = 256;
-	static const uint32_t MAX_PAGE_COUNT = 32;
+	// Pages are created when a frame first needs them, so only the page table's size is fixed: 2 GB of constants per frame.
+	static const uint32_t MAX_PAGE_COUNT = 1024;
 
 private:
 	void CreatePage( uint32_t index );
