@@ -4582,5 +4582,5 @@ void EveSpaceObject2::UpdateAudioGeometry()
 	{
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
-	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform );
+	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform, m_audioTransmissionLoss );
 }

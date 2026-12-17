@@ -6,6 +6,8 @@
 #include "EveLODHelper.h"
 #include "Eve/EveUpdateContext.h"
 
+#include <ITr2AudGeometry.h>
+
 struct ITr2Renderable;
 struct ViewDistanceInfo;
 struct EveSpaceObjectVSData;
@@ -85,6 +87,11 @@ BLUE_INTERFACE( IEveSpaceObject2 ) :
 	virtual bool IsAudioOccluder() const
 	{
 		return false;
+	}
+
+	virtual float GetAudioTransmissionLoss() const
+	{
+		return TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	}
 
 	virtual void SetProceduralContainerVariable( const char* name, float value )

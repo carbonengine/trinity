@@ -55,7 +55,8 @@ EveAudioOccluder::EveAudioOccluder( EveAudioOccluder&& other ) noexcept :
 	m_audio( other.m_audio ),
 	m_instanceId( other.m_instanceId ),
 	m_geometrySetId( other.m_geometrySetId ),
-	m_transform( other.m_transform )
+	m_transform( other.m_transform ),
+	m_transmissionLoss( other.m_transmissionLoss )
 {
 	// The registration moved with the instance ID, so the other one needs its own.
 	other.m_instanceId = s_nextInstanceId++;
@@ -72,6 +73,7 @@ EveAudioOccluder& EveAudioOccluder::operator=( EveAudioOccluder&& other ) noexce
 		m_audio = other.m_audio;
 		m_geometrySetId = other.m_geometrySetId;
 		m_transform = other.m_transform;
+		m_transmissionLoss = other.m_transmissionLoss;
 		other.m_geometrySetId = 0;
 	}
 	return *this;
@@ -84,7 +86,7 @@ ITr2AudGeometryPtr EveAudioOccluder::CreateAudioGeometry()
 	return audio;
 }
 
-void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform )
+void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform, float transmissionLoss )
 {
 	const AudioGeometryResData* audioGeometry = nullptr;
 	if( audio && geometry && geometry->IsGood() )
@@ -100,15 +102,22 @@ void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry,
 
 	if( m_geometrySetId == audioGeometry->m_id && m_audio.p == audio )
 	{
-		SetTransform( worldTransform );
-		return;
+		if( m_transmissionLoss == transmissionLoss )
+		{
+			SetTransform( worldTransform );
+			return;
+		}
+	}
+	else
+	{
+		Release();
 	}
 
-	Release();
 	m_audio = audio;
 	m_geometrySetId = audioGeometry->m_id;
 	m_transform = worldTransform;
-	m_audio->SetGeometry( m_geometrySetId, m_instanceId, audioGeometry->m_data, worldTransform );
+	m_transmissionLoss = transmissionLoss;
+	m_audio->SetGeometry( m_geometrySetId, m_instanceId, audioGeometry->m_data, worldTransform, transmissionLoss );
 }
 
 void EveAudioOccluder::SetTransform( const Matrix& worldTransform )

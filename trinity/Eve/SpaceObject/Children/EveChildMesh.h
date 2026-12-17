@@ -309,6 +309,7 @@ protected:
 	std::vector<EveAudioOccluder> m_audioInstanceOccluders;
 	uint64_t m_audioInstancesGeometryId = 0;
 	float m_audioInstancesMinSize = 0.0f;
+	float m_audioInstancesTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	bool m_audioInstancesDirty = true;
 
 	// An instanced mesh gets one occluder per affine instance transform and none without instances. Its occluders are
@@ -318,6 +319,8 @@ protected:
 	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry and the space object parent,
 	/// if any, is an audio occluder.
 	bool m_audioGeometryRequested;
+	/// The space object parent's transmission loss, as of the last UpdateSyncronous.
+	float m_audioTransmissionLoss;
 
 	void UnregisterAudioGeometry();
 

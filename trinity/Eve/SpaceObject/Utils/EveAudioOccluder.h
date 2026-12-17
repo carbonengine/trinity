@@ -22,10 +22,11 @@ public:
 	EveAudioOccluder( const EveAudioOccluder& ) = delete;
 	EveAudioOccluder& operator=( const EveAudioOccluder& ) = delete;
 
-	// Registers the mesh once its audio geometry is loaded and registers it again when the resource reloads.
-	// Releases when there is nothing to register or the mesh is smaller than GetEveAudioOcclusionMinSize().
+	// Registers the mesh once its audio geometry is loaded and registers it again when the resource reloads or
+	// transmissionLoss changes. transmissionLoss is [0, 1], or TR2_AUD_DEFAULT_TRANSMISSION_LOSS for carbon-audio's
+	// setting. Releases when there is nothing to register or the mesh is smaller than GetEveAudioOcclusionMinSize().
 	// Reads the resource, so call it from the main thread.
-	void Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform );
+	void Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform, float transmissionLoss );
 
 	// Moves the registered instance. Does not touch the resource.
 	void SetTransform( const Matrix& worldTransform );
@@ -41,4 +42,5 @@ private:
 	// 0 while not registered
 	uint64_t m_geometrySetId = 0;
 	Matrix m_transform = IdentityMatrix();
+	float m_transmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 };

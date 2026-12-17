@@ -70,6 +70,7 @@ EveChildMesh::EveChildMesh( IRoot* lockobj ) :
 	m_origin( SPACE ),
 	m_reflectionMode( EntityComponents::REFLECT_NEVER ),
 	m_audioGeometryRequested( false ),
+	m_audioTransmissionLoss( TR2_AUD_DEFAULT_TRANSMISSION_LOSS ),
 	m_instanceCount( 0 ),
 	m_morphAnimationOffsets( {} ),
 	EveChildTransform(),
@@ -1183,6 +1184,14 @@ void EveChildMesh::UpdateSyncronous( const EveUpdateContext& updateContext, cons
 	}
 
 	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
+	if( params.spaceObjectParent )
+	{
+		m_audioTransmissionLoss = params.spaceObjectParent->GetAudioTransmissionLoss();
+	}
+	else
+	{
+		m_audioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
+	}
 }
 
 void EveChildMesh::GetLocalToWorldTransform( Matrix& transform ) const
@@ -1268,7 +1277,7 @@ void EveChildMesh::UpdateAudioGeometry()
 	{
 		m_audioInstanceOccluders.clear();
 		m_audioInstancesDirty = true;
-		m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform );
+		m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform, m_audioTransmissionLoss );
 		return;
 	}
 
@@ -1277,7 +1286,7 @@ void EveChildMesh::UpdateAudioGeometry()
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
 	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
-	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize || m_audioInstancesTransmissionLoss != m_audioTransmissionLoss;
 	if( !changed )
 	{
 		UpdateAudioGeometryTransforms();
@@ -1287,13 +1296,14 @@ void EveChildMesh::UpdateAudioGeometry()
 	m_audioInstancesDirty = false;
 	m_audioInstancesGeometryId = geometryId;
 	m_audioInstancesMinSize = minSize;
+	m_audioInstancesTransmissionLoss = m_audioTransmissionLoss;
 
 	m_audioInstanceOccluders.resize( m_instanceTransforms.size() );
 	for( size_t i = 0; i < m_audioInstanceOccluders.size(); ++i )
 	{
 		if( IsAffineTransform( m_instanceTransforms[i] ) )
 		{
-			m_audioInstanceOccluders[i].Update( m_audioGeometry, geometry, m_mesh->GetMeshIndex(), m_instanceTransforms[i] * m_worldTransform );
+			m_audioInstanceOccluders[i].Update( m_audioGeometry, geometry, m_mesh->GetMeshIndex(), m_instanceTransforms[i] * m_worldTransform, m_audioTransmissionLoss );
 		}
 		else
 		{

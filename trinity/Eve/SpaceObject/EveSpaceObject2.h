@@ -779,6 +779,7 @@ protected:
 	ITr2AudGeometryPtr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
 	bool m_isAudioOccluder = true;
+	float m_audioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry.
 	bool m_audioGeometryRequested;
 
@@ -788,6 +789,11 @@ public:
 	virtual bool IsAudioOccluder() const override
 	{
 		return m_isAudioOccluder;
+	}
+
+	virtual float GetAudioTransmissionLoss() const override
+	{
+		return m_audioTransmissionLoss;
 	}
 
 	/////////////////////////////////////////////////////////////////////////////////////
