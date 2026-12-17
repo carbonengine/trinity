@@ -17,7 +17,6 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 	m_vertexFunction( nil ),
 	m_fragmentFunction( nil ),
 	m_computeFunction( nil ),
-	m_iaInputsHash( 0 ),
 	m_threadGroupSize( MTLSizeMake( 1, 1, 1 ) )
 {
 	for( uint32_t i = 0; i < Tr2RenderContextEnum::SHADER_TYPE_COUNT; i++ )
@@ -128,14 +127,6 @@ ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2Pr
 	}
 
 	m_registerMap = Tr2RegisterMapAL( shaders, count );
-	if( m_iaInputs.empty() )
-	{
-		m_iaInputsHash = 0;
-	}
-	else
-	{
-		m_iaInputsHash = CcpHashFNV1( m_iaInputs.data(), m_iaInputs.size() * sizeof( Tr2ShaderPipelineInputAL ) );
-	}
 
 	m_isValid = true;
 	return S_OK;
@@ -185,7 +176,6 @@ void Tr2ShaderProgramAL::Destroy()
 	m_computeFunction = nil;
 	m_threadGroupSize = MTLSizeMake( 1, 1, 1 );
 	m_iaInputs.clear();
-	m_iaInputsHash = 0;
 	m_registerMap = Tr2RegisterMapAL();
 }
 
@@ -222,11 +212,6 @@ const ShaderResourceMask* Tr2ShaderProgramAL::GetResourceMasks() const
 const std::vector<Tr2ShaderPipelineInputAL>& Tr2ShaderProgramAL::GetInputs() const
 {
 	return m_iaInputs;
-}
-
-size_t Tr2ShaderProgramAL::GetInputsHash() const
-{
-	return m_iaInputsHash;
 }
 
 const Tr2RegisterMapAL& Tr2ShaderProgramAL::GetRegisterMap() const

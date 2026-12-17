@@ -82,11 +82,12 @@ void Tr2VertexLayoutAL::Destroy()
 	{
 		MetalContext* metalContext = m_renderContext->GetMetalContext();
 
-		for( auto descriptor : m_metalVertexDescriptors )
+		std::lock_guard<std::mutex> lock( m_vertexDescriptorsMutex );
+		for( const auto& existing : m_vertexDescriptors )
 		{
-			metalContext->DestroyVertexLayout( descriptor.second.descriptor );
+			metalContext->DestroyVertexLayout( existing.vertexDescriptor.descriptor );
 		}
-		m_metalVertexDescriptors.clear();
+		m_vertexDescriptors.clear();
 	}
 	m_items.clear();
 	m_renderContext = nullptr;
@@ -104,11 +105,12 @@ ALResult Tr2VertexLayoutAL::SetName( const char* name )
 	return S_OK;
 }
 
-Tr2VertexLayoutAL::MetalVertexDescriptor
+Tr2VertexLayoutAL::VertexDescriptor
 	Tr2VertexLayoutAL::GenerateVertexDescriptor( const std::vector<Tr2ShaderPipelineInputAL>& shaderInputs ) const
 {
 	MetalContext* metalContext = m_renderContext->GetMetalContext();
-	MetalVertexDescriptor result = { metalContext->CreateVertexLayout(), 0, 0, false };
+	VertexDescriptor result;
+	result.descriptor = metalContext->CreateVertexLayout();
 
 	static_assert( sizeof( result.streamMask ) * 8 >= METAL_VERTEX_STREAM_BUFFER_COUNT,
 				   "Please use a type with more bits for m_vertexStreamMask." );
@@ -168,7 +170,7 @@ Tr2VertexLayoutAL::MetalVertexDescriptor
 	return result;
 }
 
-void Tr2VertexLayoutAL::CalculateHash( MetalVertexDescriptor& result ) const
+void Tr2VertexLayoutAL::CalculateHash( VertexDescriptor& result ) const
 {
 	auto hash_combine = []( std::size_t& seed, uint32_t v ) {
 		std::hash<uint32_t> hasher;
@@ -204,30 +206,30 @@ void Tr2VertexLayoutAL::CalculateHash( MetalVertexDescriptor& result ) const
 	result.baseHash = hashVal;
 }
 
-void Tr2VertexLayoutAL::SetVertexLayout( const std::shared_ptr<TrinityALImpl::Tr2ShaderProgramAL>& shaderProgram,
-										 Tr2RenderContextAL& renderContext )
+// Tr2ShaderPipelineInputAL's operator== leaves out the type and dimension, which the vertex descriptor depends on.
+static bool SameInputs( const std::vector<Tr2ShaderPipelineInputAL>& a, const std::vector<Tr2ShaderPipelineInputAL>& b )
 {
-	MetalVertexDescriptor descriptor;
+	return std::equal( a.begin(), a.end(), b.begin(), b.end(), []( const Tr2ShaderPipelineInputAL& x, const Tr2ShaderPipelineInputAL& y ) {
+		return x.usage == y.usage && x.usageIndex == y.usageIndex && x.registerIndex == y.registerIndex &&
+			   x.usedMask == y.usedMask && x.type == y.type && x.dimension == y.dimension;
+	} );
+}
 
-	auto inputHash = shaderProgram->GetInputsHash();
-	auto found = m_metalVertexDescriptors.find( inputHash );
-	if( found != end( m_metalVertexDescriptors ) )
-	{
-		descriptor = found->second;
-	}
-	else
-	{
-		descriptor = GenerateVertexDescriptor( shaderProgram->GetInputs() );
-		m_metalVertexDescriptors[inputHash] = descriptor;
-	}
+Tr2VertexLayoutAL::VertexDescriptor Tr2VertexLayoutAL::GetVertexDescriptor( const TrinityALImpl::Tr2ShaderProgramAL& program ) const
+{
+	const auto& inputs = program.GetInputs();
 
-	if( descriptor.needsDummyStream )
+	std::lock_guard<std::mutex> lock( m_vertexDescriptorsMutex );
+	for( const auto& existing : m_vertexDescriptors )
 	{
-		renderContext.GetMetalWorkQueue()->SetVertexStream(
-			METAL_VERTEX_STREAM_DUMMY, renderContext.GetMetalContext()->GetDummyBuffer(), sizeof( float ) * 4, 0 );
+		if( SameInputs( existing.vertexShaderInputs, inputs ) )
+		{
+			return existing.vertexDescriptor;
+		}
 	}
-	renderContext.GetMetalWorkQueue()->SetCurrentVertexDescriptor(
-		descriptor.descriptor, descriptor.streamMask, descriptor.baseHash );
+	VertexDescriptor created = GenerateVertexDescriptor( inputs );
+	m_vertexDescriptors.push_back( { inputs, created } );
+	return created;
 }
 }
 

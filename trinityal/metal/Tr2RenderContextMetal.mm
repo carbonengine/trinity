@@ -526,7 +526,12 @@ void Tr2RenderContextAL::CheckDrawResources()
 
 	if( m_vertexLayout.IsValid() )
 	{
-		m_vertexLayout.m_layout->SetVertexLayout( m_shaderProgram.m_program, *this );
+		const auto descriptor = m_vertexLayout.m_layout->GetVertexDescriptor( *m_shaderProgram.m_program );
+		if( descriptor.needsDummyStream )
+		{
+			m_workQueue->SetVertexStream( METAL_VERTEX_STREAM_DUMMY, GetMetalContext()->GetDummyBuffer(), sizeof( float ) * 4, 0 );
+		}
+		m_workQueue->SetCurrentVertexDescriptor( descriptor.descriptor, descriptor.streamMask, descriptor.baseHash );
 	}
 	else
 	{

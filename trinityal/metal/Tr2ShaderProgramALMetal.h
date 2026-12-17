@@ -35,7 +35,6 @@ public:
 	const Tr2RegisterMapAL& GetRegisterMap() const;
 
 	const std::vector<Tr2ShaderPipelineInputAL>& GetInputs() const;
-	size_t GetInputsHash() const;
 
 private:
 	id<MTLFunction>
@@ -45,7 +44,6 @@ private:
 	id<MTLFunction> m_fragmentFunction;
 	id<MTLFunction> m_computeFunction;
 	std::vector<Tr2ShaderPipelineInputAL> m_iaInputs;
-	size_t m_iaInputsHash;
 	ShaderResourceMask m_resourceMask[Tr2RenderContextEnum::SHADER_TYPE_COUNT];
 	MetalContext* m_metalContext;
 	Tr2RegisterMapAL m_registerMap;
