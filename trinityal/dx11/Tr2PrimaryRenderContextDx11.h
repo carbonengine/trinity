@@ -19,16 +19,10 @@ struct Tr2DeviceDescAL;
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
-class Tr2PrimaryRenderContextAL : public Tr2RenderContextAL
+class Tr2PrimaryRenderContextAL
 {
 public:
 	Tr2PrimaryRenderContextAL();
-	/** The render context that records the primary context's commands; for now the primary context itself */
-	Tr2RenderContextAL& GetRenderContext()
-	{
-		return *this;
-	}
-
 	~Tr2PrimaryRenderContextAL();
 	void Destroy();
 
@@ -59,6 +53,13 @@ public:
 
 	/** Records a present of a swap chain, executed when the frame ends */
 	void ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval );
+
+	/** The render context that records the primary context's commands */
+	Tr2RenderContextAL& GetRenderContext();
+
+private:
+	// Declared first: constructed before and destroyed after everything else, as the base class used to be
+	Tr2RenderContextAL m_renderContext;
 
 public:
 	bool m_usingEXDevice;

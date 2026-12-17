@@ -45,16 +45,10 @@ class GenerateMipsResources;
 }
 
 
-class Tr2PrimaryRenderContextAL : public Tr2RenderContextAL
+class Tr2PrimaryRenderContextAL
 {
 public:
 	Tr2PrimaryRenderContextAL();
-	/** The render context that records the primary context's commands; for now the primary context itself */
-	Tr2RenderContextAL& GetRenderContext()
-	{
-		return *this;
-	}
-
 	~Tr2PrimaryRenderContextAL();
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
@@ -72,6 +66,13 @@ public:
 
 	uint64_t GetRecordingFrameNumber() const;
 	uint64_t GetRenderedFrameNumber() const;
+
+	/** The render context that records the primary context's commands */
+	Tr2RenderContextAL& GetRenderContext();
+
+private:
+	// Declared first: constructed before and destroyed after everything else, as the base class used to be
+	Tr2RenderContextAL m_renderContext;
 
 public:
 	TrinityALImpl::GenerateMipsResources* m_genMipsResources;

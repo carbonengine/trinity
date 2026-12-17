@@ -320,6 +320,8 @@ private:
 
 	Tr2RenderContextAL( const Tr2RenderContextAL& ) /* = delete */;
 	Tr2RenderContextAL& operator=( const Tr2RenderContextAL& ) /* = delete */;
+
+	friend class Tr2PrimaryRenderContextAL;
 };
 
 #endif
