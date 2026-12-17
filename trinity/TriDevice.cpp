@@ -524,9 +524,10 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	s_resourcesToBeRemoved.clear();
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	// Same goes for the effect state manager
-	GetEffectStateManager( renderContext ).ReleaseDeviceResources( s );
+	GetEffectStateManager( context ).ReleaseDeviceResources( s );
 	Tr2Renderer::ReleaseDeviceResources( s );
 
 #if BLUE_WITH_PYTHON
@@ -592,7 +593,7 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 
 	DestroyDeviceResources( s );
 
-	renderContext.ReleaseDeviceResources();
+	context.ReleaseDeviceResources();
 }
 
 void TriDevice::RebuildDeviceResourcesInPython()
@@ -1093,7 +1094,7 @@ ALResult TriDevice::EndFrame()
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( m_mainSwapChain )
 	{
-		m_mainSwapChain->Present( mPresentParam.presentInterval, renderContext );
+		m_mainSwapChain->Present( mPresentParam.presentInterval, renderContext.GetRenderContext() );
 	}
 	return renderContext.EndFrame();
 }
@@ -1225,6 +1226,7 @@ bool TriDevice::Render()
 	Throttle();
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	Tr2SyncToGpu::GetInstance().Tick();
 
@@ -1238,13 +1240,13 @@ bool TriDevice::Render()
     // Render into the device window's back buffer unless the render jobs say otherwise
     if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
     {
-        renderContext.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
-        renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
+        context.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
+        context.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
     }
     
     Tr2Viewport vp;
     mViewport.ConvertToTr2Viewport( vp );
-    renderContext.SetViewport( vp );
+    context.SetViewport( vp );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( 0 );
 
@@ -1430,7 +1432,7 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
-	Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext );
+	Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext.GetRenderContext() );
 	params.allowFramegen = allowFramegen;
 	params.displayWidth = displayWidth;
 	params.displayHeight = displayHeight;

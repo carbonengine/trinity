@@ -19,8 +19,9 @@ void WithValidRenderContext::SetUpTestCase()
 {
 	WithWindow::SetUpTestCase();
 
-	renderContext = new Tr2PrimaryRenderContextAL();
-	Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( renderContext );
+	primaryContext = new Tr2PrimaryRenderContextAL();
+	renderContext = &primaryContext->GetRenderContext();
+	Tr2RenderContextAL::SetPrimaryRenderContext( primaryContext );
 
 	Tr2DisplayModeInfo mode;
 	CR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
@@ -29,10 +30,10 @@ void WithValidRenderContext::SetUpTestCase()
 	swapChainDesc.height = 480;
 	swapChainDesc.format = mode.format;
 
-	CR( renderContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	if( renderContext->IsValid() )
+	CR( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	if( primaryContext->IsValid() )
 	{
-		CR( swapChain.Create( WithWindow::GetWindowHandle(), swapChainDesc, *renderContext ) );
+		CR( swapChain.Create( WithWindow::GetWindowHandle(), swapChainDesc, *primaryContext ) );
 		CR( BindBackBuffer() );
 	}
 
@@ -47,9 +48,10 @@ void WithValidRenderContext::SetUpTestCase()
 void WithValidRenderContext::TearDownTestCase()
 {
 	swapChain = Tr2SwapChainAL();
-	delete renderContext;
-	Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( nullptr );
 	renderContext = nullptr;
+	delete primaryContext;
+	primaryContext = nullptr;
+	Tr2RenderContextAL::SetPrimaryRenderContext( nullptr );
 
 	WithWindow::TearDownTestCase();
 }
@@ -228,14 +230,14 @@ void SaveReadableRenderTarget( Tr2TextureAL& rt, const char* outFilePath, Tr2Ren
 	return ::testing::AssertionSuccess();
 }
 
-Tr2TextureAL GetReadableBackBuffer( Tr2PrimaryRenderContextAL& renderContext )
+Tr2TextureAL GetReadableBackBuffer( Tr2PrimaryRenderContextAL& primaryContext )
 {
 	auto rt = WithValidRenderContext::GetBackBuffer();
 	if( rt.GetMsaaDesc().samples > 1 )
 	{
 		Tr2TextureAL readable;
-		CR_RETURN_VAL( readable.Create( Tr2BitmapDimensions( rt.GetWidth(), rt.GetHeight(), 1, rt.GetFormat() ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, renderContext ), readable );
-		CR_RETURN_VAL( rt.Resolve( readable, renderContext ), Tr2TextureAL() );
+		CR_RETURN_VAL( readable.Create( Tr2BitmapDimensions( rt.GetWidth(), rt.GetHeight(), 1, rt.GetFormat() ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, primaryContext ), readable );
+		CR_RETURN_VAL( rt.Resolve( readable, primaryContext.GetRenderContext() ), Tr2TextureAL() );
 		return readable;
 	}
 	return rt;
@@ -291,7 +293,7 @@ bool WithValidRenderContext::MachineHasGfxAdapter()
 
 void WithValidRenderContext::MakeScreenShot( const char* outFilePath )
 {
-	auto rt = GetReadableBackBuffer( *renderContext );
+	auto rt = GetReadableBackBuffer( *primaryContext );
 	ASSERT_TRUE( rt.IsValid() );
 	SaveReadableRenderTarget( rt, outFilePath, *renderContext );
 }
@@ -326,7 +328,7 @@ void WithValidRenderContext::MakeTestScreenShot()
 	}
 	else
 	{
-		auto rt = GetReadableBackBuffer( *renderContext );
+		auto rt = GetReadableBackBuffer( *primaryContext );
 		ASSERT_TRUE( rt.IsValid() );
 		ASSERT_TRUE( CompareWithBitmap( path.c_str(), rt, *renderContext ) );
 	}
@@ -345,7 +347,7 @@ ALResult WithValidRenderContext::PresentFrame()
 	{
 		FORWARD_HR( swapChain.Present( Tr2RenderContextEnum::PRESENT_INTERVAL_ONE, *renderContext ) );
 	}
-	FORWARD_HR( renderContext->EndFrame() );
+	FORWARD_HR( primaryContext->EndFrame() );
 	return swapChain.IsValid() ? BindBackBuffer() : ALResult( S_OK );
 }
 
@@ -356,4 +358,5 @@ Tr2TextureAL WithValidRenderContext::GetBackBuffer()
 
 Tr2SwapChainDescAL WithValidRenderContext::swapChainDesc;
 Tr2SwapChainAL WithValidRenderContext::swapChain;
-Tr2PrimaryRenderContextAL* WithValidRenderContext::renderContext = nullptr;
+Tr2PrimaryRenderContextAL* WithValidRenderContext::primaryContext = nullptr;
+Tr2RenderContextAL* WithValidRenderContext::renderContext = nullptr;

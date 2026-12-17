@@ -247,7 +247,7 @@ void Tr2Shader::ProcessEffect()
 	{
 		for( auto& pass : t.passes )
 		{
-			if( auto program = GetEffectStateManager( renderContext ).GetShaderProgram( pass.shaderProgram ) )
+			if( auto program = GetEffectStateManager( renderContext.GetRenderContext() ).GetShaderProgram( pass.shaderProgram ) )
 			{
 				pass.indirectLayout = Tr2IndirectDrawBufferLayout( *program, renderContext );
 			}

@@ -508,6 +508,7 @@ bool Tr2EffectDescription::Read( const void* data,
 								 const char* effectName )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	techniques.clear();
 	annotations.clear();
@@ -606,7 +607,7 @@ bool Tr2EffectDescription::Read( const void* data,
 						ReadRegisters( pass.stageInputs[type].signature, stream, version, type );
 					}
 
-					ReadInput( pass.stageInputs[type], stream, version, type, renderContext );
+					ReadInput( pass.stageInputs[type], stream, version, type, context );
 
 					pass.stageInputs[type].m_shader = Tr2EffectStateManager::RegisterShader(
 						type,
@@ -728,14 +729,14 @@ bool Tr2EffectDescription::Read( const void* data,
 
 					auto shaderType = Tr2RenderContextEnum::COMPUTE_SHADER;
 					ReadRegisters( library.globalInput.signature, stream, version, shaderType );
-					ReadInput( library.globalInput, stream, version, shaderType, renderContext );
+					ReadInput( library.globalInput, stream, version, shaderType, context );
 					for( auto sampler = begin( library.globalInput.samplers ); sampler != end( library.globalInput.samplers ); ++sampler )
 					{
 						library.globalStaticBindings.SetSampler( shaderType, sampler->first, sampler->second.sampler );
 					}
 
 					ReadRegisters( library.localInput.signature, stream, version, shaderType );
-					ReadInput( library.localInput, stream, version, shaderType, renderContext );
+					ReadInput( library.localInput, stream, version, shaderType, context );
 				}
 			}
 		}

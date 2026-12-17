@@ -187,6 +187,7 @@ bool EveSpaceSceneRenderDriver::OnPrepareResources()
 void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	if( m_settings.enableUpscaling )
 	{
@@ -198,7 +199,7 @@ void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize
 		}
 		if( width != displaySize.width || height != displaySize.height )
 		{
-			Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext );
+			Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( context );
 			params.allowFramegen = true;
 			params.displayWidth = displaySize.width;
 			params.displayHeight = displaySize.height;
@@ -207,7 +208,7 @@ void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize
 
 			m_upscalingContext = renderContext.CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 			// m_upscalingContext may not have been successfully created, so we need to check it before calling GetUpscalingInfo
-			m_upscalingInfo = renderContext.GetPrimaryRenderContext().GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingInfo = context.GetPrimaryRenderContext().GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 		}
 	}
 	else if( m_upscalingContext )

@@ -19,17 +19,17 @@ TEST_F( WithRenderContext, CreatingSwapChainWithoutRenderContextFails )
 {
 	RenderWindow window;
 	Tr2SwapChainAL sc;
-	ASSERT_HRESULT_FAILED( sc.Create( window, *renderContext ) );
+	ASSERT_HRESULT_FAILED( sc.Create( window, *primaryContext ) );
 }
 
 TEST_F( SwapChain, CanCreateSwapChain )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window;
 		Tr2SwapChainAL sc;
-		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *primaryContext ) );
 		EXPECT_TRUE( sc.IsValid() );
 		EXPECT_TRUE( sc.GetBackBuffer().IsValid() );
 #if ( TRINITY_PLATFORM != TRINITY_STUB )
@@ -44,11 +44,11 @@ TEST_F( SwapChain, CanCreateSwapChain )
 TEST_F( SwapChain, SwapChainEqualsItself )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window;
 		Tr2SwapChainAL sc;
-		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *primaryContext ) );
 		EXPECT_TRUE( sc == sc );
 	}
 }
@@ -56,15 +56,15 @@ TEST_F( SwapChain, SwapChainEqualsItself )
 TEST_F( SwapChain, DifferentSwapChainsAreNotEqual )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window1;
 		Tr2SwapChainAL sc1;
-		ASSERT_HRESULT_SUCCEEDED( sc1.Create( window1, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc1.Create( window1, *primaryContext ) );
 
 		RenderWindow window2;
 		Tr2SwapChainAL sc2;
-		ASSERT_HRESULT_SUCCEEDED( sc2.Create( window2, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc2.Create( window2, *primaryContext ) );
 
 		EXPECT_FALSE( sc1 == sc2 );
 	}
@@ -73,11 +73,11 @@ TEST_F( SwapChain, DifferentSwapChainsAreNotEqual )
 TEST_F( SwapChain, SwapChainHasMemoryClass )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window;
 		Tr2SwapChainAL sc;
-		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *primaryContext ) );
 
 		auto memoryClass = sc.GetMemoryClass();
 		EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );
@@ -87,11 +87,11 @@ TEST_F( SwapChain, SwapChainHasMemoryClass )
 TEST_F( SwapChain, CanPresentSwapChain )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window;
 		Tr2SwapChainAL sc;
-		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *primaryContext ) );
 
 		uint32_t g = 127;
 
@@ -121,7 +121,7 @@ TEST_F( SwapChain, CanPresentSwapChain )
 TEST_F( SwapChain, CanRecreateSwapChain )
 {
 	ENSURE_GPU_OR_SKIP
-	if( renderContext->GetCaps().SupportsStandaloneSwapChain() )
+	if( primaryContext->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		RenderWindow window;
 
@@ -129,7 +129,7 @@ TEST_F( SwapChain, CanRecreateSwapChain )
 
 		auto frame = [&] {
 			Tr2SwapChainAL sc;
-			ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *renderContext ) );
+			ASSERT_HRESULT_SUCCEEDED( sc.Create( window, *primaryContext ) );
 
 			ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
 

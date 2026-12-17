@@ -292,7 +292,7 @@ void EveTrailsSet::InitializeInstanceBuffer()
 		sizeof( InstanceVertex ),
 		trailCount,
 		&verts[0],
-		renderContext,
+		renderContext.GetRenderContext(),
 		m_instanceBuffer ) );
 }
 

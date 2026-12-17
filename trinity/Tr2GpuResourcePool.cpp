@@ -174,7 +174,7 @@ Tr2GpuResourcePool::Texture Tr2GpuResourcePool::GetPersistentTexture( const char
 		tex->resource.SetName( name );
 		if( auto initFunc = std::get_if<std::function<void( Tr2TextureAL & texture, Tr2RenderContextAL & renderContext )>>( &initializer ) )
 		{
-			( *initFunc )( tex->resource, renderContext );
+			( *initFunc )( tex->resource, renderContext.GetRenderContext() );
 		}
 		tex->lastAccessFrame = renderContext.GetRecordingFrameNumber();
 		tex->name = name;
@@ -246,7 +246,7 @@ Tr2GpuResourcePool::Buffer Tr2GpuResourcePool::GetPersistentBuffer( const char* 
 		buf->resource.SetName( name );
 		if( auto initFunc = std::get_if<std::function<void( Tr2BufferAL & buffer, Tr2RenderContextAL & renderContext )>>( &initializer ) )
 		{
-			( *initFunc )( buf->resource, renderContext );
+			( *initFunc )( buf->resource, renderContext.GetRenderContext() );
 		}
 		buf->lastAccessFrame = renderContext.GetRecordingFrameNumber();
 		buf->name = name;

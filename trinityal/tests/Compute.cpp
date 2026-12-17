@@ -22,14 +22,14 @@ TEST_F( Compute, CanReadCSResult )
 						 .Add( Tr2ShaderRegisterAL::UAV_BUFFER, 0 )
 						 .Add( Tr2ShaderThreadGroupSizeAL( 1, 1, 1 ) );
 	Tr2ShaderAL cs;
-	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *primaryContext ) );
 
 	Tr2ShaderAL shaders[] = { cs };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *primaryContext ) );
 
 	Tr2BufferAL output;
-	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( sp ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetUav( Tr2RenderContextEnum::COMPUTE_SHADER, 0, output ) );
@@ -62,22 +62,22 @@ TEST_F( Compute, DISABLED_CanAddInCS )
 						 .Add( Tr2ShaderThreadGroupSizeAL( 1, 1, 1 ) );
 
 	Tr2ShaderAL cs;
-	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *primaryContext ) );
 
 	Tr2ShaderAL shaders[] = { cs };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *primaryContext ) );
 
 	float data1[] = { 1.f, 2.f, 3.f, 4.f };
 	float data2[] = { 100.f, 200.f, 300.f, 400.f };
 
 	Tr2BufferAL arg1;
-	ASSERT_HRESULT_SUCCEEDED( arg1.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( arg1.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data1, *primaryContext ) );
 	Tr2BufferAL arg2;
-	ASSERT_HRESULT_SUCCEEDED( arg2.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data2, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( arg2.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data2, *primaryContext ) );
 
 	Tr2BufferAL output;
-	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( sp ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetSrv( Tr2RenderContextEnum::COMPUTE_SHADER, 0, arg1 ) );
@@ -113,26 +113,26 @@ TEST_F( Compute, CanAddConstantInCS )
 						 .Add( Tr2ShaderThreadGroupSizeAL( 1, 1, 1 ) );
 
 	Tr2ShaderAL cs;
-	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *primaryContext ) );
 
 	Tr2ShaderAL shaders[] = { cs };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *primaryContext ) );
 
 	float data1[] = { 1.f, 2.f, 3.f, 4.f };
 	float data2[] = { 100.f, 200.f, 300.f, 400.f };
 
 	Tr2BufferAL arg1;
-	ASSERT_HRESULT_SUCCEEDED( arg1.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( arg1.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, data1, *primaryContext ) );
 	Tr2ConstantBufferAL arg2;
-	ASSERT_HRESULT_SUCCEEDED( arg2.Create( sizeof( data2 ), *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( arg2.Create( sizeof( data2 ), *primaryContext ) );
 	float* data;
 	ASSERT_HRESULT_SUCCEEDED( arg2.Lock( (void**)&data, *renderContext ) );
 	memcpy( data, data2, sizeof( data2 ) );
 	ASSERT_HRESULT_SUCCEEDED( arg2.Unlock( *renderContext ) );
 
 	Tr2BufferAL output;
-	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( sp ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetSrv( Tr2RenderContextEnum::COMPUTE_SHADER, 0, arg1 ) );
@@ -168,10 +168,10 @@ TEST_F( Compute, DISABLED_CanRead2DTextureInCS )
 						 .Add( Tr2ShaderThreadGroupSizeAL( 1, 1, 1 ) );
 
 	Tr2ShaderAL cs;
-	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *primaryContext ) );
 	Tr2ShaderAL shaders[] = { cs };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *primaryContext ) );
 
 	float data1[] = { 1.f, 2.f, 3.f, 4.f };
 	float data2[] = { 100.f };
@@ -186,7 +186,7 @@ TEST_F( Compute, DISABLED_CanRead2DTextureInCS )
 
 
 	Tr2TextureAL input;
-	ASSERT_HRESULT_SUCCEEDED( input.Create( Tr2BitmapDimensions( 2, 2, 2, PIXEL_FORMAT_R32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, texData, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( input.Create( Tr2BitmapDimensions( 2, 2, 2, PIXEL_FORMAT_R32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, texData, *primaryContext ) );
 
 	float border[4] = { 0 };
 	Tr2SamplerStateAL sampl;
@@ -197,10 +197,10 @@ TEST_F( Compute, DISABLED_CanRead2DTextureInCS )
 			1,
 			0.0f,
 			100.f ),
-		*renderContext ) );
+		*primaryContext ) );
 
 	Tr2BufferAL output;
-	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32G32B32A32_FLOAT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( sp ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetSrv( Tr2RenderContextEnum::COMPUTE_SHADER, 0, input ) );
@@ -232,13 +232,13 @@ TEST_F( Compute, CanDispatchCSGroups )
 						 .Add( Tr2ShaderThreadGroupSizeAL( 10, 10, 2 ) );
 
 	Tr2ShaderAL cs;
-	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cs.Create( COMPUTE_SHADER, vsBytecode, signature, "", *primaryContext ) );
 	Tr2ShaderAL shaders[] = { cs };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 1, *primaryContext ) );
 
 	Tr2BufferAL output;
-	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32_UINT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( output.Create( PIXEL_FORMAT_R32_UINT, 1, Tr2GpuUsage::UNORDERED_ACCESS, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( sp ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetUav( Tr2RenderContextEnum::COMPUTE_SHADER, 0, output ) );

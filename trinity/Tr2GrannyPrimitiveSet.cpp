@@ -54,6 +54,7 @@ void Tr2GrannyPrimitiveSet::ReleaseResources( TriStorage s )
 bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
 		Tr2VertexDefinition vd;
@@ -85,7 +86,7 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 		}
 
 		TriangleVertex* vertexBuffer;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
 
 		memcpy( vertexBuffer, &m_points[0], sizeof( TriangleVertex ) * m_points.size() );
 
@@ -98,7 +99,7 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 		m_boundingSphere.z = center.z;
 		m_boundingSphere.w = radius;
 
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 	}
 
 	if( m_triangleIndices.size() )

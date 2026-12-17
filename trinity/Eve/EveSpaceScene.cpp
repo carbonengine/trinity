@@ -3605,12 +3605,13 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 	ON_BLOCK_EXIT( Tr2Renderer::PopProjection );
 	Tr2Renderer::PushViewTransform();
 	ON_BLOCK_EXIT( Tr2Renderer::PopViewTransform );
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& context = renderContext.GetRenderContext();
+	auto& esm = GetEffectStateManager( context );
 	esm.PushViewport();
 	ON_BLOCK_EXIT( [&] { esm.PopViewport(); } );
 
 	// Render for picking, limit our view to the pick ray
-	SetupTransformsForPicking( fx, fy, proj, view, viewport, renderContext );
+	SetupTransformsForPicking( fx, fy, proj, view, viewport, context );
 
 	std::vector<IRootPtr>& blueObjects = pickingReadback.m_blueObjects;
 
@@ -3659,7 +3660,7 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 			esm.PushDepthStencilBuffer( m_pickDepthBuffer );
 			ON_BLOCK_EXIT( [&] { esm.PopDepthStencilBuffer(); } );
 
-			renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0, 0.0f );
+			context.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0, 0.0f );
 
 			esm.SetFullScreenViewport();
 			{
@@ -3704,15 +3705,15 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 				m_pickingBatches->Finalize();
 
 				esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-				RenderBatchesForPicking( renderContext, m_pickingBatches, BlueSharedString( "Picking" ) );
+				RenderBatchesForPicking( context, m_pickingBatches, BlueSharedString( "Picking" ) );
 
 
 				//clear depth for debug rendering
-				renderContext.Clear( CLEARFLAGS_ZBUFFER, 0, 0.0f );
+				context.Clear( CLEARFLAGS_ZBUFFER, 0, 0.0f );
 
 				if( m_debugRenderer )
 				{
-					m_debugRenderer->Pick( pickingReadback, renderContext );
+					m_debugRenderer->Pick( pickingReadback, context );
 				}
 
 

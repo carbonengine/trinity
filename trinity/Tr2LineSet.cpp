@@ -49,6 +49,7 @@ void Tr2LineSet::ReleaseResources( TriStorage s )
 bool Tr2LineSet::OnPrepareResources()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 
 	// Visible lines
@@ -101,9 +102,9 @@ bool Tr2LineSet::OnPrepareResources()
 		ComputeBoundingSphere( static_cast<Vector3*>( &m_lines[0].m_position1 ), (unsigned int)m_lines.size() * 2, sizeof( LineData ) / 2, center, radius );
 
 		void* vertexBuffer;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
 		memcpy( vertexBuffer, &m_lines[0], sizeof( LineData ) * m_lines.size() );
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 
 		m_boundingSphere.x = center.x;
 		m_boundingSphere.y = center.y;
@@ -129,9 +130,9 @@ bool Tr2LineSet::OnPrepareResources()
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}
 		void* vertexBuffer;
-		CR_RETURN_VAL( m_pickingVertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
+		CR_RETURN_VAL( m_pickingVertexBuffer.MapForWriting( vertexBuffer, context ), false );
 		memcpy( vertexBuffer, &m_triangles[0], sizeof( Triangle ) * m_triangles.size() );
-		m_pickingVertexBuffer.UnmapForWriting( renderContext );
+		m_pickingVertexBuffer.UnmapForWriting( context );
 	}
 
 	return true;

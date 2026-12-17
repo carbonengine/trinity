@@ -48,18 +48,19 @@ public:
 		if( size > 0 )
 		{
 			USE_MAIN_THREAD_RENDER_CONTEXT();
+			auto& context = renderContext.GetRenderContext();
 
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, renderContext.GetPrimaryRenderContext() ) );
+				CR_RETURN( buffer.Create( size, renderContext ) );
 			}
 			void* data = nullptr;
 
-			if( SUCCEEDED( buffer.Lock( &data, renderContext ) ) && data )
+			if( SUCCEEDED( buffer.Lock( &data, context ) ) && data )
 			{
 				owner.UpdatePerObjectBuffer( shaderType, size, data );
-				buffer.Unlock( renderContext );
+				buffer.Unlock( context );
 			}
 		}
 		m_bufferDirty = false;

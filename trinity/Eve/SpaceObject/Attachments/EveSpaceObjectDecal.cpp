@@ -594,6 +594,7 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	// is loaded and good?
 	if( !geomRes )
@@ -658,21 +659,21 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 
 		if( readingBuffers )
 		{
-			if( FAILED( lod->m_vertexAllocation.MapForReading( originalVertices, renderContext ) ) )
+			if( FAILED( lod->m_vertexAllocation.MapForReading( originalVertices, context ) ) )
 			{
 				return;
 			}
 		}
-		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
+		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_vertexAllocation.UnmapForReading( context ); } );
 
 		if( readingBuffers )
 		{
-			if( FAILED( lod->m_indexAllocation.MapForReading( originalIndices, renderContext ) ) )
+			if( FAILED( lod->m_indexAllocation.MapForReading( originalIndices, context ) ) )
 			{
 				return;
 			}
 		}
-		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_indexAllocation.UnmapForReading( renderContext ); } );
+		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_indexAllocation.UnmapForReading( context ); } );
 
 		if( i == meshCache.buffers.size() )
 		{
@@ -798,7 +799,7 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 	// dont create empty buffer
 	if( !allIndices.empty() )
 	{
-		if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( allIndices.size() ), allIndices.data(), renderContext, newDecal->m_indexBuffer ) ) )
+		if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( allIndices.size() ), allIndices.data(), context, newDecal->m_indexBuffer ) ) )
 		{
 			return;
 		}
@@ -895,7 +896,7 @@ void EveSpaceObjectDecal::CreateStaticIndexBuffers( TriGeometryResPtr geomRes )
 
 		indices.insert( end( indices ), begin( buffer ), end( buffer ) );
 	}
-	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), renderContext, newDecal->m_indexBuffer ) ) )
+	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), renderContext.GetRenderContext(), newDecal->m_indexBuffer ) ) )
 	{
 		return;
 	}

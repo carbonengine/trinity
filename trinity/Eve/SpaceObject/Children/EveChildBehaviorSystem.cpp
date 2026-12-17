@@ -635,7 +635,7 @@ void EveChildBehaviorSystem::GetRenderables( std::vector<ITr2Renderable*>& rende
 	renderables.push_back( this );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	UpdateBuffer( renderContext );
+	UpdateBuffer( renderContext.GetRenderContext() );
 
 	for( auto it = begin( m_behaviorGroups ); it != end( m_behaviorGroups ); ++it )
 	{

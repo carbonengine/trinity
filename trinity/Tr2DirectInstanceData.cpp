@@ -195,7 +195,7 @@ void* Tr2DirectInstanceData::GetData( unsigned count )
 		}
 	}
 	uint8_t* data = nullptr;
-	if( FAILED( m_vertexBuffer.MapForWriting( data, renderContext ) ) )
+	if( FAILED( m_vertexBuffer.MapForWriting( data, renderContext.GetRenderContext() ) ) )
 	{
 		return nullptr;
 	}
@@ -217,7 +217,7 @@ void Tr2DirectInstanceData::UpdateData()
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	m_vertexBuffer.UnmapForWriting( renderContext );
+	m_vertexBuffer.UnmapForWriting( renderContext.GetRenderContext() );
 }
 
 // --------------------------------------------------------------------------------------

@@ -1462,14 +1462,15 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 	if( renderer.HasOption( GetRawRoot(), "Shadow Maps" ) || m_debugRenderShadowMaps )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto& esm = GetEffectStateManager( renderContext );
+		auto& context = renderContext.GetRenderContext();
+		auto& esm = GetEffectStateManager( context );
 		esm.PushViewport();
 		int i = 0;
 		for( auto it = m_lightRenderTargets.begin(); it != m_lightRenderTargets.end(); ++it )
 		{
 			esm.SetViewport( 200, 200, 10, 10 + i * 210, 0.0, 1.0 );
 			auto tex = dynamic_cast<Tr2RenderTarget*>( *it )->GetTexture();
-			Tr2Renderer::DrawTexture( renderContext, *tex );
+			Tr2Renderer::DrawTexture( context, *tex );
 			i++;
 		}
 		esm.PopViewport();

@@ -68,7 +68,7 @@ ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryR
 		}
 	}
 
-	return g_sharedBuffer.Allocate( sizeof( Vertex ), MAX_QUAD_COUNT * 4, data.data(), renderContext, vb );
+	return g_sharedBuffer.Allocate( sizeof( Vertex ), MAX_QUAD_COUNT * 4, data.data(), renderContext.GetRenderContext(), vb );
 }
 
 }
@@ -380,7 +380,7 @@ bool EveStretch2::OnPrepareResources()
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::POSITION );
 
-	m_vertexDeclHandle = GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( def );
+	m_vertexDeclHandle = GetEffectStateManager( renderContext.GetRenderContext() ).GetVertexDeclarationHandle( def );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_quadCount );
 	return true;

@@ -244,7 +244,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 				{
 					if( shader->HasVertexBufferAccessInRtShadow() )
 					{
-						vertexBufferData = area.rtMeshArea->GetGeometryConstants( *lod.rtMesh, renderContext );
+						vertexBufferData = area.rtMeshArea->GetGeometryConstants( *lod.rtMesh, renderContext.GetRenderContext() );
 					}
 				}
 				rtManager.GetGeometry().AddGeometry( *lod.rtMesh, *area.rtMeshArea, effect, &m_rtPerObjectData, vertexBufferData, lod.instanceWorldTransforms.data(), lod.instanceWorldTransforms.size() );

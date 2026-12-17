@@ -237,7 +237,7 @@ bool Tr2GpuParticleSystem::OnPrepareResources()
 		m_counters->SetName( "GPU Particle Counters" );
 		m_clearRequested = true;
 	}
-	UpdateGpuEmitterParams( renderContext );
+	UpdateGpuEmitterParams( renderContext.GetRenderContext() );
 	return true;
 }
 

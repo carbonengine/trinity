@@ -270,6 +270,7 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 
 	/*
@@ -315,7 +316,7 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 		return; //Nothing to copy
 	}
 
-	GPU_REGION( renderContext, "Copy arguments" );
+	GPU_REGION( context, "Copy arguments" );
 
 	{
 		D3D12_RESOURCE_TRANSITION_BARRIER transition = {
@@ -331,14 +332,14 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 			transition
 		};
 
-		TrinityALImpl::ResourceBarrier( renderContext.m_commandList, 1, &barrier );
+		TrinityALImpl::ResourceBarrier( context.m_commandList, 1, &barrier );
 	}
 
 	for( int i = 0; i <= copyIndex; i++ )
 	{
 		int start = copyRanges[i].start;
 		int end = copyRanges[i].end;
-		renderContext.m_commandList->CopyBufferRegion( m_defaultBuffer, start, m_uploadBuffer, start, end - start );
+		context.m_commandList->CopyBufferRegion( m_defaultBuffer, start, m_uploadBuffer, start, end - start );
 	}
 
 	{
@@ -355,7 +356,7 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 			transition
 		};
 
-		TrinityALImpl::ResourceBarrier( renderContext.m_commandList, 1, &barrier );
+		TrinityALImpl::ResourceBarrier( context.m_commandList, 1, &barrier );
 	}
 #endif
 }

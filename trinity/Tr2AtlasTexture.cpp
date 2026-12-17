@@ -336,7 +336,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x ), uint32_t( m_y ), uint32_t( m_x + m_width ), uint32_t( m_y + m_height ) ),
 						 pData,
 						 pitch,
-						 renderContext )
+						 renderContext.GetRenderContext() )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -375,7 +375,7 @@ bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigne
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x - margin ), uint32_t( m_y - margin ), uint32_t( m_x + m_width + margin ), uint32_t( m_y + m_height + margin ) ),
 						 data,
 						 pitch,
-						 renderContext )
+						 renderContext.GetRenderContext() )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -414,7 +414,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	texture->UnmapForWriting( renderContext );
+	texture->UnmapForWriting( renderContext.GetRenderContext() );
 
 	m_isLocked = false;
 	SetGood( true );

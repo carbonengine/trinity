@@ -315,7 +315,7 @@ bool CreateIndexBuffer( T count, Tr2SuballocatedBuffer::Allocation& buffer, bool
 	{
 		g_sharedBuffer.Free( buffer );
 	}
-	auto hr = g_sharedBuffer.Allocate( sizeof( T ), count * 6, indices.data(), renderContext, buffer );
+	auto hr = g_sharedBuffer.Allocate( sizeof( T ), count * 6, indices.data(), renderContext.GetRenderContext(), buffer );
 
 	if( FAILED( hr ) )
 	{
@@ -348,7 +348,7 @@ bool Tr2Renderer::Initialize()
 	s_poolAllocator = CCP_NEW( "Tr2Renderer/s_poolAllocator" ) TriPoolAllocator();
 
 	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	GetEffectStateManager( renderContext ).Initialize();
+	GetEffectStateManager( renderContext.GetRenderContext() ).Initialize();
 
 	s_viewport2projectionAdjustment = IdentityMatrix();
 
@@ -359,7 +359,7 @@ void Tr2Renderer::Shutdown()
 {
 	GlobalStore().UnregisterVariable( "Time" );
 	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	GetEffectStateManager( renderContext ).Shutdown();
+	GetEffectStateManager( renderContext.GetRenderContext() ).Shutdown();
 
 	CCP_DELETE s_blitter;
 	CCP_DELETE s_debugTextRenderer;
@@ -705,7 +705,7 @@ void Tr2Renderer::Printf( TriDebugFont font, const Vector3& pos, uint32_t color,
 	Tr2Rect rect;
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Tr2Viewport vp;
-	renderContext.GetViewport( vp );
+	renderContext.GetRenderContext().GetViewport( vp );
 
 	Vector3 screenPos = ProjectWorldToScreen( pos, vp );
 
@@ -733,7 +733,7 @@ void Tr2Renderer::Printf( TriDebugFont font, int fontStyle, const Vector3& pos, 
 	Tr2Rect rect;
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Tr2Viewport vp;
-	renderContext.GetViewport( vp );
+	renderContext.GetRenderContext().GetViewport( vp );
 
 	Vector3 screenPos = ProjectWorldToScreen( pos, vp );
 
@@ -1069,7 +1069,7 @@ void Tr2Renderer::EndFrame()
 HRESULT Tr2Renderer::BeginRenderContext()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.BeginScene();
+	return renderContext.GetRenderContext().BeginScene();
 }
 
 HRESULT Tr2Renderer::EndRenderContext()
@@ -1080,7 +1080,7 @@ HRESULT Tr2Renderer::EndRenderContext()
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.EndScene();
+	return renderContext.GetRenderContext().EndScene();
 }
 
 TriPoolAllocator* Tr2Renderer::GetPoolAllocator()
@@ -1392,7 +1392,7 @@ void Tr2Renderer::RenderDebugInfo( Tr2RenderContext& renderContext )
 const TriViewport& Tr2Renderer::GetViewport()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return GetEffectStateManager( renderContext ).GetViewport();
+	return GetEffectStateManager( renderContext.GetRenderContext() ).GetViewport();
 }
 
 TriSettings& Tr2Renderer::GetSettings()

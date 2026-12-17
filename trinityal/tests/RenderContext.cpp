@@ -51,7 +51,7 @@ TEST_F( RenderContext, CanGetRenderTargetSize )
 	uint32_t height = 0xDeadBeef;
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->PushRenderTarget() );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( rt ) );
@@ -70,7 +70,7 @@ TEST_F( RenderContext, CanGetRenderTargetSizeForNonZeroSlot )
 	const uint32_t slot = 2;
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->PushRenderTarget( 0 ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( Tr2TextureAL() ) );
@@ -343,7 +343,7 @@ TEST( RenderContextEnum, CanConvertPixelFormatTosRgb )
 TEST_F( RenderContext, PrimaryRenderContextIsSetCorrectly )
 {
 	ENSURE_GPU_OR_SKIP
-	EXPECT_EQ( renderContext, &renderContext->GetPrimaryRenderContext() );
+	EXPECT_EQ( primaryContext, &renderContext->GetPrimaryRenderContext() );
 }
 
 TEST_F( RenderContext, CanBeginAndEndScene )

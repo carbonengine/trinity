@@ -214,7 +214,7 @@ bool Tr2RuntimeInstanceData::OnPrepareResources()
 		if( !m_vb.IsValid() )
 		{
 			USE_MAIN_THREAD_RENDER_CONTEXT();
-			auto hr = g_sharedBuffer.Allocate( m_stride, m_count, m_data.get(), renderContext, m_vb );
+			auto hr = g_sharedBuffer.Allocate( m_stride, m_count, m_data.get(), renderContext.GetRenderContext(), m_vb );
 			if( FAILED( hr ) )
 			{
 				return false;
@@ -448,7 +448,7 @@ void Tr2RuntimeInstanceData::UpdateData()
 	if( m_vb.IsValid() )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_vb.Update( m_data.get(), renderContext );
+		m_vb.Update( m_data.get(), renderContext.GetRenderContext() );
 	}
 
 	if( !m_vb.IsValid() )

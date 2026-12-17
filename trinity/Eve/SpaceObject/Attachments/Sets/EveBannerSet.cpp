@@ -381,7 +381,7 @@ bool EveBannerSet::OnPrepareResources()
 	item.m_instanceStepRate = 0;
 	def.m_items.push_back( item );
 
-	m_vertexDeclaration = GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( def );
+	m_vertexDeclaration = GetEffectStateManager( renderContext.GetRenderContext() ).GetVertexDeclarationHandle( def );
 	if( !m_vertexBuffer.IsValid() || !m_indexBuffer.IsValid() )
 	{
 		Rebuild();
@@ -433,8 +433,9 @@ void EveBannerSet::Rebuild()
 	if( !vertices.empty() )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		g_sharedBuffer.Allocate( sizeof( Vertex ), uint32_t( vertices.size() ), &vertices[0], renderContext, m_vertexBuffer );
-		g_sharedBuffer.Allocate( sizeof( uint16_t ), uint32_t( indices.size() ), &indices[0], renderContext, m_indexBuffer );
+		auto& context = renderContext.GetRenderContext();
+		g_sharedBuffer.Allocate( sizeof( Vertex ), uint32_t( vertices.size() ), &vertices[0], context, m_vertexBuffer );
+		g_sharedBuffer.Allocate( sizeof( uint16_t ), uint32_t( indices.size() ), &indices[0], context, m_indexBuffer );
 	}
 }
 

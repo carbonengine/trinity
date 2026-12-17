@@ -93,6 +93,7 @@ void Tr2DataTextureManager::SetVariables()
 void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	// 0
 	m_maxPixelCount = m_maxBlockCount = 0;
@@ -108,7 +109,7 @@ void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 	uint32_t pitch = 0;
 	int32_t pixelOffset = 0;
 	m_dataTextureOffsets.clear();
-	if( SUCCEEDED( m_dataTexture->GetTexture()->MapForWriting( Tr2TextureSubresource( 0 ), data, pitch, renderContext ) ) )
+	if( SUCCEEDED( m_dataTexture->GetTexture()->MapForWriting( Tr2TextureSubresource( 0 ), data, pitch, context ) ) )
 	{
 		uint8_t* mem = (uint8_t*)data;
 
@@ -151,7 +152,7 @@ void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 				pixelOffset += block->blockLength + 1;
 			}
 		}
-		m_dataTexture->GetTexture()->UnmapForWriting( renderContext );
+		m_dataTexture->GetTexture()->UnmapForWriting( context );
 	}
 
 	// keep track of some numbers, just for debugging

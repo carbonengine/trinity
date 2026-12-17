@@ -160,7 +160,7 @@ float Tr2ProfileTimer::GpuTime() const
 	if( m_gpuTimer.IsValid() )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		return m_gpuTimer.GetTime( renderContext ) * 1000.f;
+		return m_gpuTimer.GetTime( renderContext.GetRenderContext() ) * 1000.f;
 	}
 	return -1.f;
 }

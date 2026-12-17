@@ -47,7 +47,7 @@ void Tr2GpuProfiler::BeginFrame( uint64_t frameNumber )
 		sprintf_s( buffer, "Frame %llu", frameNumber );
 
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		Begin( nullptr, buffer, renderContext );
+		Begin( nullptr, buffer, renderContext.GetRenderContext() );
 	}
 }
 
@@ -56,12 +56,13 @@ void Tr2GpuProfiler::EndFrame()
 	if( m_capturing )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
+		auto& context = renderContext.GetRenderContext();
 		CR( m_frameFence.Create( renderContext ) );
-		CR( m_frameFence.PutFence( renderContext ) );
+		CR( m_frameFence.PutFence( context ) );
 
 		while( !m_stack.empty() )
 		{
-			End( renderContext );
+			End( context );
 		}
 		m_capturing = false;
 	}
@@ -106,7 +107,7 @@ bool Tr2GpuProfiler::IsDataReady()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	bool result = false;
-	m_frameFence.IsReached( result, renderContext ).GetResult();
+	m_frameFence.IsReached( result, renderContext.GetRenderContext() ).GetResult();
 	return result;
 }
 
@@ -141,6 +142,7 @@ BlueScriptValue Tr2GpuProfiler::GetRegionReport( size_t& index )
 {
 #if BLUE_WITH_PYTHON
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	auto result = PyList_New( 0 );
 
@@ -164,12 +166,12 @@ BlueScriptValue Tr2GpuProfiler::GetRegionReport( size_t& index )
 
 		auto stats = PyDict_New();
 		{
-			auto value = PyFloat_FromDouble( zone.timer.GetTime( renderContext ) );
+			auto value = PyFloat_FromDouble( zone.timer.GetTime( context ) );
 			PyDict_SetItemString( stats, "GPU Time", value );
 			Py_DecRef( value );
 		}
 		Tr2PipelineStatsDataAL data;
-		if( SUCCEEDED( zone.query.GetStats( data, renderContext ) ) )
+		if( SUCCEEDED( zone.query.GetStats( data, context ) ) )
 		{
 			auto count = Tr2PipelineStatsQueryAL::GetValueCount( data );
 			for( size_t i = 0; i < count; ++i )

@@ -165,7 +165,7 @@ bool Tr2TextureAtlas::DoPrepare( Tr2AtlasTexture* tex )
 	tex->m_textureWidth = m_width;
 	tex->m_textureHeight = m_height;
 
-	Tr2ImageIOHelpers::CopyToTexture( *tex->m_loadedBitmap, m_texture, area->rect.left, area->rect.top, m_margin, renderContext );
+	Tr2ImageIOHelpers::CopyToTexture( *tex->m_loadedBitmap, m_texture, area->rect.left, area->rect.top, m_margin, renderContext.GetRenderContext() );
 
 	if( m_hasMipMaps )
 	{
@@ -867,6 +867,7 @@ Tr2RenderContextEnum::PixelFormat Tr2TextureAtlas::GetFormat() const
 void Tr2TextureAtlas::PaintEmptyArea( Tr2TextureAtlasArea* area )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	if( !area || !m_paintEmptyAreas || !m_texture.IsValid() )
 	{
@@ -898,8 +899,8 @@ void Tr2TextureAtlas::PaintEmptyArea( Tr2TextureAtlasArea* area )
 
 	void* rgba = nullptr;
 	uint32_t pitch = 0;
-	CR_RETURN( m_texture.MapForWriting( Tr2TextureSubresource( 0 ), rgba, pitch, renderContext ) );
-	ON_BLOCK_EXIT( [&] { m_texture.UnmapForWriting( renderContext ); } );
+	CR_RETURN( m_texture.MapForWriting( Tr2TextureSubresource( 0 ), rgba, pitch, context ) );
+	ON_BLOCK_EXIT( [&] { m_texture.UnmapForWriting( context ); } );
 
 	uint8_t* dst = (uint8_t*)rgba;
 
@@ -1038,6 +1039,7 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	if( !m_texture.IsValid() || !tex || !tex->GetTexture() )
 	{
@@ -1053,7 +1055,7 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 		Tr2TextureSubresource dest( 0, 0 );
 		dest.m_box.left = r.left;
 		dest.m_box.top = r.top;
-		return SUCCEEDED( m_texture.CopySubresourceRegion( dest, *tex->GetTexture(), Tr2TextureSubresource( 0, 0 ), renderContext ) );
+		return SUCCEEDED( m_texture.CopySubresourceRegion( dest, *tex->GetTexture(), Tr2TextureSubresource( 0, 0 ), context ) );
 	}
 
 	if( m_hasMipMaps )
@@ -1063,8 +1065,8 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 
 	const void* srcData = nullptr;
 	unsigned srcPitch = 0;
-	CR_RETURN_VAL( tex->GetTexture()->MapForReading( Tr2TextureSubresource( 0 ), srcData, srcPitch, renderContext ), false );
-	ON_BLOCK_EXIT( [&] { tex->GetTexture()->UnmapForReading( renderContext ); } );
+	CR_RETURN_VAL( tex->GetTexture()->MapForReading( Tr2TextureSubresource( 0 ), srcData, srcPitch, context ), false );
+	ON_BLOCK_EXIT( [&] { tex->GetTexture()->UnmapForReading( context ); } );
 
 	std::vector<unsigned char> pixels;
 	unsigned pitch = 0;
@@ -1073,7 +1075,7 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 	// Area may be larger than texture due to alignment
 	uint32_t right = r.left + tex->GetWidth() + 2 * m_margin;
 	uint32_t bottom = r.top + tex->GetHeight() + 2 * m_margin;
-	return SUCCEEDED( m_texture.UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( r.left, r.top, right, bottom ), &pixels[0], pitch, 0, renderContext ) );
+	return SUCCEEDED( m_texture.UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( r.left, r.top, right, bottom ), &pixels[0], pitch, 0, context ) );
 }
 
 ALResult Tr2TextureAtlas::CreateTexture( unsigned int width, unsigned int height, AtlasTextureType type, Tr2AtlasTexture** result )
@@ -1327,7 +1329,7 @@ bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 	subrect.m_box.right = copyRect.right;
 	subrect.m_box.top = copyRect.top;
 	subrect.m_box.bottom = copyRect.bottom;
-	if( SUCCEEDED( tex->m_texture.CopySubresourceRegion( Tr2TextureSubresource(), m_texture, subrect, renderContext ) ) )
+	if( SUCCEEDED( tex->m_texture.CopySubresourceRegion( Tr2TextureSubresource(), m_texture, subrect, renderContext.GetRenderContext() ) ) )
 	{
 		tex->m_x = 0;
 		tex->m_y = 0;

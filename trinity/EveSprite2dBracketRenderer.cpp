@@ -22,6 +22,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 	using namespace Tr2RenderContextEnum;
 
 	if( !m_display )
@@ -60,7 +61,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 		m_bracketCountInBuffers = (unsigned int)m_brackets.size();
 
 		// Fill in the parts of the vertex buffer that don't change
-		HRESULT hr = m_vertexBuffer.MapForWriting( vertices, renderContext );
+		HRESULT hr = m_vertexBuffer.MapForWriting( vertices, context );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock vertex buffer (%d)", __FUNCTION__, hr );
@@ -69,13 +70,13 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 
 		// Fill the index buffer now - it only changes when the count changes.
 		unsigned short* indices;
-		hr = m_indexBuffer.MapForWriting( indices, renderContext );
+		hr = m_indexBuffer.MapForWriting( indices, context );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock index buffer (%d)", __FUNCTION__, hr );
 			return;
 		}
-		ON_BLOCK_EXIT( [&] { m_indexBuffer.UnmapForWriting( renderContext ); } );
+		ON_BLOCK_EXIT( [&] { m_indexBuffer.UnmapForWriting( context ); } );
 
 		unsigned short* curIndex = indices;
 		unsigned int spriteIx = 0;
@@ -108,7 +109,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 	}
 	else
 	{
-		auto hr = m_vertexBuffer.MapForWriting( vertices, renderContext );
+		auto hr = m_vertexBuffer.MapForWriting( vertices, context );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock vertex buffer", __FUNCTION__ );
@@ -193,7 +194,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 		curVertex += 4;
 	}
 
-	m_vertexBuffer.UnmapForWriting( renderContext );
+	m_vertexBuffer.UnmapForWriting( context );
 
 	renderer->SetTexture( 0, m_iconAtlas, S2D_TS_NONE );
 	renderer->RenderTriangleVerts( m_vertexBuffer, vertexCount, m_indexBuffer, indexCount );

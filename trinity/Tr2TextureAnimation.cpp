@@ -228,7 +228,7 @@ void Tr2TextureAnimation::UpdateGrids()
 	{
 		TRINITY_STATS_ZONE( "UpdateSubresource" );
 		auto& bitmap = m_asyncState->decoders[i].GetFrameBitmap();
-		m_grids[i].frame.UpdateSubresource( Tr2TextureSubresource( 0 ), bitmap.GetRawData(), bitmap.GetPitch(), bitmap.GetPitch() * bitmap.GetHeight(), renderContext );
+		m_grids[i].frame.UpdateSubresource( Tr2TextureSubresource( 0 ), bitmap.GetRawData(), bitmap.GetPitch(), bitmap.GetPitch() * bitmap.GetHeight(), renderContext.GetRenderContext() );
 	}
 }
 

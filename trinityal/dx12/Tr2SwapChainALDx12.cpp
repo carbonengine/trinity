@@ -119,7 +119,7 @@ ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChai
 	{
 		// A window can only have one flip model swap chain. A previous swap chain of this window
 		// might still be referenced by pending releases, so wait for the GPU and try again.
-		FORWARD_HR( renderContext.FlushAndSyncDx12( renderContext ) );
+		FORWARD_HR( renderContext.FlushAndSyncDx12( renderContext.GetRenderContext() ) );
 		renderContext.FlushPendingRelease();
 		hr = Tr2SwapChainUtils::CreateSwapChain( swapChain, windowHandle, resolvedDesc, renderContext.m_commandQueue, nullptr, renderContext );
 	}
@@ -162,7 +162,7 @@ ALResult Tr2SwapChainAL::AttachBackBuffers()
 		m_backBuffer.SetName( m_name.c_str() );
 	}
 
-	m_owner->ResourceBarrierDx12( TrinityALImpl::Transition( m_backBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
+	m_owner->GetRenderContext().ResourceBarrierDx12( TrinityALImpl::Transition( m_backBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
 	return S_OK;
 }
 
@@ -207,7 +207,7 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 	// including the ones held by frames in flight.
 	m_owner->RemoveScheduledPresentDx12( m_swapChain );
 	m_backBuffer.m_texture->Destroy();
-	FORWARD_HR( m_owner->FlushAndSyncDx12( *m_owner ) );
+	FORWARD_HR( m_owner->FlushAndSyncDx12( m_owner->GetRenderContext() ) );
 	m_owner->FlushPendingRelease();
 
 	CR_RETURN_HR( m_swapChain->ResizeBuffers( m_desc.bufferCount, width, height, DXGI_FORMAT( m_desc.format ), m_swapChainFlags ) );

@@ -674,6 +674,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 		{
 			TRINITY_STATS_ZONE( __FUNCTION__ );
 			USE_MAIN_THREAD_RENDER_CONTEXT();
+			auto& context = renderContext.GetRenderContext();
 
 			for( auto& over : m_samplerOverrides )
 			{
@@ -714,7 +715,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						}
 
 						auto& input = pp.m_stageInput[i];
-						MapPassParameters( Tr2RenderContextEnum::ShaderType( i ), input, pp, stage, desc, renderContext );
+						MapPassParameters( Tr2RenderContextEnum::ShaderType( i ), input, pp, stage, desc, context );
 
 						if( !stage.resources.empty() )
 						{
@@ -750,7 +751,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						auto& stage = desc.techniques[technique].libraries[libIx].globalInput;
 						auto& input = lib.m_globalInput;
 
-						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, renderContext );
+						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, context );
 
 						if( !stage.resources.empty() )
 						{
@@ -767,7 +768,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						auto& input = lib.m_localInput;
 
 
-						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, renderContext );
+						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, context );
 
 						if( !stage.resources.empty() )
 						{

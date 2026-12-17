@@ -361,7 +361,7 @@ int32_t Tr2RenderTarget::GenerateMipMaps()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return GetRenderTarget().GenerateMipMaps( renderContext ).GetResult();
+	return GetRenderTarget().GenerateMipMaps( renderContext.GetRenderContext() ).GetResult();
 }
 
 int32_t Tr2RenderTarget::Resolve( Tr2RenderTarget* destination )
@@ -372,7 +372,7 @@ int32_t Tr2RenderTarget::Resolve( Tr2RenderTarget* destination )
 	{
 		return E_FAIL;
 	}
-	return GetRenderTarget().Resolve( *destination, renderContext ).GetResult();
+	return GetRenderTarget().Resolve( *destination, renderContext.GetRenderContext() ).GetResult();
 }
 
 // --------------------------------------------------------------------------------------

@@ -156,7 +156,7 @@ static PyObject* PyPick( PyObject* self, PyObject* args )
 	results.area = 0;
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	pThis->PickObject( renderContext, x, y, projection, view, viewport, results );
+	pThis->PickObject( renderContext.GetRenderContext(), x, y, projection, view, viewport, results );
 
 	PyObject* result = PyDict_New();
 	if( results.components & ITr2PickableScene::PICK_OBJECT )
@@ -248,7 +248,7 @@ PyObject* PyPickObjectAndArea( PyObject* self, PyObject* args )
 	results.area = 0;
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	pThis->PickObject( renderContext, x, y, projection, view, viewport, results );
+	pThis->PickObject( renderContext.GetRenderContext(), x, y, projection, view, viewport, results );
 
 	if( results.object )
 	{
@@ -308,7 +308,7 @@ PyObject* PyInteriorPickPointAndObject( PyObject* self, PyObject* args )
 	results.object = NULL;
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	pThis->PickObject( renderContext, x, y, projection, view, viewport, results );
+	pThis->PickObject( renderContext.GetRenderContext(), x, y, projection, view, viewport, results );
 
 	if( results.object )
 	{

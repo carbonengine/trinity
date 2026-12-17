@@ -344,7 +344,7 @@ bool EveChildCloud::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_2, s_decl.POSITION );
 		}
 
-		m_declaration = GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( s_decl );
+		m_declaration = GetEffectStateManager( renderContext.GetRenderContext() ).GetVertexDeclarationHandle( s_decl );
 	}
 	return true;
 }

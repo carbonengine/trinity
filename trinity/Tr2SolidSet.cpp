@@ -41,6 +41,7 @@ void Tr2SolidSet::ReleaseResources( TriStorage s )
 bool Tr2SolidSet::OnPrepareResources()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -98,9 +99,9 @@ bool Tr2SolidSet::OnPrepareResources()
 		ComputeBoundingSphere( &vertexBuffer[0].m_position, (unsigned int)m_triangles.size() * 3, sizeof( TriangleVertex ), center, radius );
 
 		TriangleVertex* data;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( data, renderContext ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( data, context ), false );
 		memcpy( data, vertexBuffer.data(), vertexBuffer.size() * sizeof( TriangleVertex ) );
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 
 		m_boundingSphere.x = center.x;
 		m_boundingSphere.y = center.y;

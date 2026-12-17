@@ -52,6 +52,12 @@ class Tr2RenderContextAL
 {
 public:
 	Tr2RenderContextAL();
+	/** On this platform the primary render context is the render context itself (see TrinityALForward.h) */
+	Tr2RenderContextAL& GetRenderContext()
+	{
+		return *this;
+	}
+
 	~Tr2RenderContextAL();
 	void Destroy();
 

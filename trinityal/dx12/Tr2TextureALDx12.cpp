@@ -444,7 +444,7 @@ struct Tr2TextureAL::MipMapGenerator
 			TrinityALImpl::ResourceBarrier( commandList, 1, &barrier );
 		}
 
-		m_device.DirtyDescriptorCache();
+		m_device.GetRenderContext().DirtyDescriptorCache();
 
 		return S_OK;
 	}
@@ -649,7 +649,7 @@ ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2Primar
 
 		if( !IsReady( renderContext ) )
 		{
-			CR_RETURN_HR( renderContext.FlushAndSyncDx12( renderContext ) );
+			CR_RETURN_HR( renderContext.FlushAndSyncDx12( renderContext.GetRenderContext() ) );
 		}
 	}
 
@@ -818,6 +818,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 
 	CComPtr<ID3D12Resource> scratch;
 	uint64_t writeScratchSize = 0;
+	auto& context = renderContext.GetRenderContext();
 	if( initialData )
 	{
 		auto subresources = std::max( 1u, desc.GetArraySize() ) * resourceDesc.MipLevels;
@@ -843,7 +844,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 
 
 		if( !UpdateSubresources(
-				renderContext.m_commandList,
+				context.m_commandList,
 				texture,
 				scratch,
 				0,
@@ -855,10 +856,10 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 		}
 		if( defaultState != creationState )
 		{
-			renderContext.ResourceBarrierDx12( Transition( texture, creationState, defaultState ) );
+			context.ResourceBarrierDx12( Transition( texture, creationState, defaultState ) );
 			if( RequiresImmediateBarriers( gpuUsage ) )
 			{
-				renderContext.FlushBarriersDx12( texture );
+				context.FlushBarriersDx12( texture );
 			}
 		}
 		RELEASE_LATER( &renderContext, scratch );
@@ -1597,8 +1598,9 @@ std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSub
 					   IID_PPV_ARGS( &scratch ) ),
 				   nullptr );
 
-	renderContext.ResourceBarrierDx12( Transition( texture, m_defaultState, D3D12_RESOURCE_STATE_COPY_SOURCE ) );
-	renderContext.FlushBarriersDx12( texture );
+	auto& context = renderContext.GetRenderContext();
+	context.ResourceBarrierDx12( Transition( texture, m_defaultState, D3D12_RESOURCE_STATE_COPY_SOURCE ) );
+	context.FlushBarriersDx12( texture );
 
 	auto subresource = region.m_startFace * m_desc.GetTrueMipCount() + region.m_startMipLevel;
 	D3D12_RESOURCE_DESC desc = texture->GetDesc();
@@ -1608,10 +1610,10 @@ std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSub
 	D3D12_TEXTURE_COPY_LOCATION Src = { texture, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, subresource };
 	D3D12_TEXTURE_COPY_LOCATION Dst = { scratch, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, layout };
 
-	renderContext.m_commandList->CopyTextureRegion( &Dst, 0, 0, 0, &Src, nullptr );
+	context.m_commandList->CopyTextureRegion( &Dst, 0, 0, 0, &Src, nullptr );
 
-	renderContext.ResourceBarrierDx12( Transition( texture, D3D12_RESOURCE_STATE_COPY_SOURCE, m_defaultState ) );
-	FlushBarriersMaybe( *this, renderContext );
+	context.ResourceBarrierDx12( Transition( texture, D3D12_RESOURCE_STATE_COPY_SOURCE, m_defaultState ) );
+	FlushBarriersMaybe( *this, context );
 
 	return std::make_shared<Tr2ReadbackAL>( scratch, layout.Footprint.RowPitch, renderContext.GetRecordingFrameNumber(), &renderContext );
 }

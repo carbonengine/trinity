@@ -46,7 +46,7 @@ static PyObject* PyPickPointAndObject( PyObject* self, PyObject* args )
 	results.object = NULL;
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	pThis->PickObject( renderContext, x, y, projection, view, viewport, results );
+	pThis->PickObject( renderContext.GetRenderContext(), x, y, projection, view, viewport, results );
 
 	if( results.object )
 	{

@@ -125,7 +125,7 @@ ALResult Tr2BufferAL::Create(
 		while( hr == E_OUTOFMEMORY && retries )
 		{
 			CCP_AL_LOGWARN( "CreateBuffer failed with E_OUTOFMEMORY - retrying after Flush" );
-			renderContext.m_context->Flush();
+			renderContext.GetRenderContext().m_context->Flush();
 			hr = renderContext.m_d3dDevice11->CreateBuffer( &bd, initialData ? &initialData11 : nullptr, &m_buffer );
 			--retries;
 		}

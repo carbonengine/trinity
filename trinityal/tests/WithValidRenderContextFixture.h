@@ -32,7 +32,9 @@ public:
 
 	static Tr2SwapChainDescAL swapChainDesc;
 	static Tr2SwapChainAL swapChain;
-	static Tr2PrimaryRenderContextAL* renderContext;
+	static Tr2PrimaryRenderContextAL* primaryContext;
+	/** The render context of primaryContext */
+	static Tr2RenderContextAL* renderContext;
 
 private:
 	bool m_madeScreenshot;

@@ -61,7 +61,7 @@ void Tr2Sprite2dLayer::GatherSprites( Tr2Sprite2dScene* renderer )
 	{
 		if( m_clearBackground )
 		{
-			renderContext.Clear( CLEARFLAGS_TARGET, m_backgroundColor, 0, 0 );
+			renderContext.GetRenderContext().Clear( CLEARFLAGS_TARGET, m_backgroundColor, 0, 0 );
 		}
 
 		for( ITr2SpriteObjectVector::reverse_iterator it = m_background.rbegin(); it != m_background.rend(); ++it )

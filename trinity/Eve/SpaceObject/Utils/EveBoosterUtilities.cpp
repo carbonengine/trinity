@@ -56,7 +56,7 @@ ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContex
 	( p++ )->position = Vector3( 1.0f, 1.0f, -1.0f );
 	( p++ )->position = Vector3( -1.0f, 1.0f, -1.0f );
 
-	return g_sharedBuffer.Allocate( sizeof( Vertex ), vertexCount, &vertices[0], renderContext, vb );
+	return g_sharedBuffer.Allocate( sizeof( Vertex ), vertexCount, &vertices[0], renderContext.GetRenderContext(), vb );
 }
 
 ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContext& renderContext )
@@ -83,7 +83,7 @@ ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderConte
 		++p;
 	}
 
-	return g_sharedBuffer.Allocate( sizeof( EveBoosterVertex ), vertexCount, &vertices[0], renderContext, vb );
+	return g_sharedBuffer.Allocate( sizeof( EveBoosterVertex ), vertexCount, &vertices[0], renderContext.GetRenderContext(), vb );
 }
 
 }

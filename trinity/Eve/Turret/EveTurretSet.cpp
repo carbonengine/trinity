@@ -307,7 +307,7 @@ void EveTurretSet::InitializeInstanceBuffer()
 		sizeof( float ),
 		EVE_MAX_TURRETS_PER_SET,
 		pBufferData,
-		renderContext,
+		renderContext.GetRenderContext(),
 		m_instanceBuffer ) );
 }
 
@@ -2422,6 +2422,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 
 	for( auto it = m_singleTurrets.begin(); it != m_singleTurrets.end(); ++it )
@@ -2435,7 +2436,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 
 			EveTurretSetPSData* perObjectData;
 
-			it->rtPerObjectData.Lock( (void**)&perObjectData, renderContext );
+			it->rtPerObjectData.Lock( (void**)&perObjectData, context );
 
 			perObjectData->m_shipData = m_parentData.shipData;
 			perObjectData->m_clipData1 = Vector4( TransformCoord( m_parentData.clipSphereCenter, Inverse( it->localMatrix ) ), m_parentData.clipRadiusSq );
@@ -2449,7 +2450,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 				memset( perObjectData->m_shLightingCoefficients, 0, sizeof( perObjectData->m_shLightingCoefficients ) );
 			}
 
-			it->rtPerObjectData.Unlock( renderContext );
+			it->rtPerObjectData.Unlock( context );
 
 			rtManager.GetGeometry().AddGeometry( *it->rtMesh, *it->rtMeshArea, m_turretEffect, &it->rtPerObjectData, nullptr, it->worldMatrix );
 		}

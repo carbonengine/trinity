@@ -359,6 +359,7 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	// collect this while looping through the list
 	m_currentSubmittedLineCount = 0;
@@ -592,11 +593,11 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 		}
 
 		// lock and fill it
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
 
 		memcpy( vertexBuffer, buffer, byteSize );
 
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 	}
 
 	return true;

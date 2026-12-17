@@ -305,7 +305,7 @@ void Tr2ReflectionProbe::RunFilter()
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	DestroyRenderTargets();
 	DoPrepareResources( PIXEL_FORMAT_R16G16B16A16_FLOAT, renderContext );
-	Filter( Tr2Renderer::GetInverseViewTransform().GetZ(), renderContext );
+	Filter( Tr2Renderer::GetInverseViewTransform().GetZ(), renderContext.GetRenderContext() );
 }
 
 bool Tr2ReflectionProbe::IsHollyWoodModeOn() const

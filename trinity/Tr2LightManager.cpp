@@ -766,7 +766,7 @@ bool Tr2LightManager::OnPrepareResources()
 
 	for( auto& view : m_views )
 	{
-		CreateViewBuffers( view, renderContext );
+		CreateViewBuffers( view, renderContext.GetRenderContext() );
 	}
 	m_perFrameData.Create( sizeof( PerFrameData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, renderContext );
 

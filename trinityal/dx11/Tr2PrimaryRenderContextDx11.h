@@ -23,6 +23,12 @@ class Tr2PrimaryRenderContextAL : public Tr2RenderContextAL
 {
 public:
 	Tr2PrimaryRenderContextAL();
+	/** The render context that records the primary context's commands; for now the primary context itself */
+	Tr2RenderContextAL& GetRenderContext()
+	{
+		return *this;
+	}
+
 	~Tr2PrimaryRenderContextAL();
 	void Destroy();
 

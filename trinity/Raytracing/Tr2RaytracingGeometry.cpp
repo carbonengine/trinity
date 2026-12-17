@@ -400,7 +400,7 @@ const Tr2RtBottomLevelAccelerationStructureAL& Tr2RaytracingMeshArea::BuildBlas(
 
 		if( update )
 		{
-			if( FAILED( m_blas.Update( geometry, renderContext.GetPrimaryRenderContext() ) ) )
+			if( FAILED( m_blas.Update( geometry, renderContext.GetPrimaryRenderContext().GetRenderContext() ) ) )
 			{
 				//This will fail gracefully whenever the LOD changes, so fall back to rebuild in this case.
 				//CCP_LOGERR( "Failed to update BLAS, recreating it instead" );

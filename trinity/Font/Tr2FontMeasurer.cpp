@@ -529,6 +529,7 @@ void Tr2FontMeasurer::DrawToTexture( TriTextureRes* texture )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	if( !texture )
 	{
@@ -543,8 +544,8 @@ void Tr2FontMeasurer::DrawToTexture( TriTextureRes* texture )
 
 	void* pBits;
 	uint32_t Pitch;
-	CR_RETURN( tex->MapForWriting( Tr2TextureSubresource( 0 ), pBits, Pitch, renderContext ) );
-	ON_BLOCK_EXIT( [&] { tex->UnmapForWriting( renderContext ); } );
+	CR_RETURN( tex->MapForWriting( Tr2TextureSubresource( 0 ), pBits, Pitch, context ) );
+	ON_BLOCK_EXIT( [&] { tex->UnmapForWriting( context ); } );
 
 	DrawToBuffer( texture->GetWidth(),
 				  texture->GetHeight(),

@@ -180,6 +180,7 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 	if( !renderContext.IsValid() )
 	{
 		m_segmentCount = 0;
@@ -247,10 +248,10 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 		m_vertexBuffer.Create( sizeof( LineVertex ), capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, renderContext );
 	}
 	void* bufferData = nullptr;
-	if( SUCCEEDED( m_vertexBuffer.MapForWriting( bufferData, renderContext ) ) && bufferData )
+	if( SUCCEEDED( m_vertexBuffer.MapForWriting( bufferData, context ) ) && bufferData )
 	{
 		memcpy( bufferData, data, m_segmentCount * SEGMENT_VERTEX_COUNT * sizeof( LineVertex ) );
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 	}
 	else
 	{

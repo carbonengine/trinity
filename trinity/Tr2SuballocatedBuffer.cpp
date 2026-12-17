@@ -147,7 +147,7 @@ ALResult Tr2SuballocatedBuffer::Expand()
 	//If the previous buffer had valid data, we copy it over to the new buffer.
 	if( m_buffer.IsValid() )
 	{
-		renderContext.CopySubBuffer( newBuffer, 0, m_buffer, 0, oldBufferSize );
+		renderContext.GetRenderContext().CopySubBuffer( newBuffer, 0, m_buffer, 0, oldBufferSize );
 	}
 
 	m_buffer = newBuffer;

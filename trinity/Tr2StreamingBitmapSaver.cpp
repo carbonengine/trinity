@@ -204,11 +204,12 @@ ALResult Tr2StreamingBitmapSaver::CopyFromRenderTargetRegion(
 	unsigned height = min( unsigned( bottom - top ), m_rowsPerBatch - offsetY );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 	const void* data;
 	unsigned srcPitch;
 	HRESULT hr;
 
-	if( FAILED( hr = rt->GetRenderTarget().MapForReading( Tr2TextureSubresource( 0 ), data, srcPitch, renderContext ) ) )
+	if( FAILED( hr = rt->GetRenderTarget().MapForReading( Tr2TextureSubresource( 0 ), data, srcPitch, context ) ) )
 	{
 		CCP_LOGWARN( "Tr2StreamingBitmapSaver::CopyFromRenderTargetRegion: failed to lock renderTarget" );
 		return hr;
@@ -228,7 +229,7 @@ ALResult Tr2StreamingBitmapSaver::CopyFromRenderTargetRegion(
 		memcpy( dst, src, pitch );
 	}
 
-	rt->GetRenderTarget().UnmapForReading( renderContext );
+	rt->GetRenderTarget().UnmapForReading( context );
 
 	return S_OK;
 }

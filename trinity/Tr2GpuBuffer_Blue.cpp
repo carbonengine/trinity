@@ -53,15 +53,16 @@ PyObject* PyGetData( PyObject* self, PyObject* args )
 	auto buffer = pThis->GetGpuBuffer( 0 );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	const void* data = nullptr;
-	auto hr = buffer->MapForReading( data, renderContext );
+	auto hr = buffer->MapForReading( data, context );
 	if( FAILED( hr ) )
 	{
 		PyErr_SetString( BeGetException( hr ), BeGetErrorMessage( hr ) );
 		return nullptr;
 	}
-	ON_BLOCK_EXIT( [&]() { buffer->UnmapForReading( renderContext ); } );
+	ON_BLOCK_EXIT( [&]() { buffer->UnmapForReading( context ); } );
 
 	return PyVerCompat::ToPyBytes( static_cast<const char*>( data ), buffer->GetSize() );
 }

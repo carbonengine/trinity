@@ -937,7 +937,7 @@ bool EveBoosterSet2::OnPrepareResources()
 	}
 
 	// now build the "instance" buffer, which depends on the actual number of booster, this set currently holds
-	RebuildInstanceData( renderContext );
+	RebuildInstanceData( renderContext.GetRenderContext() );
 
 	if( m_trails )
 	{
@@ -980,7 +980,7 @@ void EveBoosterSet2::RebuildInstanceData( Tr2RenderContext& /*renderContext*/ )
 	CR_RETURN( g_sharedBuffer.Allocate( sizeof( InstanceVertex ),
 										boosterCount,
 										&vertices[0],
-										renderContext,
+										renderContext.GetRenderContext(),
 										m_instanceBuffer ) );
 }
 

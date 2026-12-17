@@ -52,7 +52,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 
 			Tr2RenderContextEnum::RenderContextStatus status = Tr2RenderContextEnum::CONTEXT_STATUS_INVALID;
 			std::string marker, markerMessage;
-			if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().GetGpuStateMarker( status, marker ) ) )
+			if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().GetRenderContext().GetGpuStateMarker( status, marker ) ) )
 			{
 				markerMessage = ", GPU marker: " + marker;
 			}

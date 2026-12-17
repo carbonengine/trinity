@@ -489,7 +489,7 @@ bool TriTextureRes::Save( const wchar_t* filename )
 
 	if( !saveBitmap.CreateInstance() ||
 		!saveBitmap->CreateFromBitmapDimensions( *this ) ||
-		!saveBitmap->CopyFromTextureRes( *this, renderContext ) )
+		!saveBitmap->CopyFromTextureRes( *this, renderContext.GetRenderContext() ) )
 	{
 		return false;
 	}
@@ -531,7 +531,7 @@ bool TriTextureRes::DoPrepareAsyncSave( void )
 
 	if( !m_asyncSaveBitmap.CreateInstance() ||
 		!m_asyncSaveBitmap->CreateFromBitmapDimensions( *this ) ||
-		!m_asyncSaveBitmap->CopyFromTextureRes( *this, renderContext ) )
+		!m_asyncSaveBitmap->CopyFromTextureRes( *this, renderContext.GetRenderContext() ) )
 	{
 		CCP_LOGERR( "Failed to save (%S)", m_saveFilename.c_str() );
 		return false;
@@ -859,7 +859,7 @@ long TriTextureRes::UpdateSubresource( unsigned left, unsigned top, unsigned rig
 	if( Tr2TextureAL* texture = GetTexture() )
 	{
 		uint32_t slicePitch = 0;
-		return (HRESULT)texture->UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( left, top, right, bottom ), source, sourcePitch, slicePitch, renderContext );
+		return (HRESULT)texture->UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( left, top, right, bottom ), source, sourcePitch, slicePitch, renderContext.GetRenderContext() );
 	}
 	return E_FAIL;
 }
@@ -898,6 +898,7 @@ bool TriTextureRes::SetTextureFromRT( Tr2RenderTarget* renderTarget )
 bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	DestroyOwnTexture();
 
@@ -930,7 +931,7 @@ bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget
 
 		Tr2TextureSubresource dst;
 		dst.SetRect( 0, 0, width, height );
-		if( FAILED( m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), *renderTarget, dst, renderContext ) ) )
+		if( FAILED( m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), *renderTarget, dst, context ) ) )
 		{
 			m_ownTexture = Tr2TextureAL();
 			return false;
@@ -940,11 +941,11 @@ bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget
 	{
 		// No mipmaps, just locking the RT and initializing a new texture with its contents using initialData should work.
 		Tr2SubresourceData srd;
-		if( FAILED( rt.MapForReading( Tr2TextureSubresource( 0 ), srd.m_sysMem, srd.m_sysMemPitch, renderContext ) ) )
+		if( FAILED( rt.MapForReading( Tr2TextureSubresource( 0 ), srd.m_sysMem, srd.m_sysMemPitch, context ) ) )
 		{
 			return false;
 		}
-		ON_BLOCK_EXIT( [&] { rt.UnmapForReading( renderContext ); } );
+		ON_BLOCK_EXIT( [&] { rt.UnmapForReading( context ); } );
 
 		srd.m_sysMemSlicePitch = rt.GetHeight() * srd.m_sysMemPitch;
 
@@ -1065,7 +1066,7 @@ BlueStdResult TriTextureRes::CreateFromTexture( TriTextureRes* texture )
 				   BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "could not create a texture" ) );
 
 	CR_RETURN_VAL(
-		m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), other, Tr2TextureSubresource(), renderContext ),
+		m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), other, Tr2TextureSubresource(), renderContext.GetRenderContext() ),
 		BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "could not copy a texture" ) );
 	m_isTextureResizable = false;
 	return BLUE_STD_RESULT_OK;

@@ -565,7 +565,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::Dispatch( Tr2UpscalingAL::Dispat
 Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchUpscaling( Tr2UpscalingAL::DispatchParameters& dispatchParameters )
 {
 	ffx::DispatchDescUpscale dispatchUpscale{};
-	dispatchUpscale.commandList = m_params.renderContext.GetPrimaryRenderContext().m_commandList;
+	dispatchUpscale.commandList = m_params.renderContext.GetPrimaryRenderContext().GetRenderContext().m_commandList;
 	dispatchUpscale.color = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.input, L"FSR3_InputColor" );
 	dispatchUpscale.depth = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.depth, L"FSR3_InputDepth" );
 	dispatchUpscale.motionVectors = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.velocity, L"FSR3_InputMotionVectors" );
@@ -625,7 +625,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 	dispatchFgPrep.cameraFovAngleVertical = dispatchParameters.fieldOfView;
 	dispatchFgPrep.cameraFar = dispatchParameters.frontClip;
 	dispatchFgPrep.cameraNear = dispatchParameters.backClip;
-	dispatchFgPrep.commandList = m_params.renderContext.GetPrimaryRenderContext().m_commandList;
+	dispatchFgPrep.commandList = m_params.renderContext.GetPrimaryRenderContext().GetRenderContext().m_commandList;
 	dispatchFgPrep.viewSpaceToMetersFactor = 1.f;
 	dispatchFgPrep.frameID = dispatchParameters.currentFrameIndex;
 

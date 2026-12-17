@@ -57,7 +57,7 @@ private:
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_OBJECT;
-		PickObject( renderContext, x, y, proj, view, vp, results );
+		PickObject( renderContext.GetRenderContext(), x, y, proj, view, vp, results );
 		return results.object;
 	}
 	void SetupTransformsForPicking( float fx, float fy, TriProjection* proj, TriView* view, TriViewport* viewport );

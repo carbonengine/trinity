@@ -4485,13 +4485,14 @@ void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* in
 	}
 
 	EveSpaceObjectPSData* bufferPtr;
-	perObjectData.Lock( (void**)&bufferPtr, renderContext );
+	auto& context = renderContext.GetRenderContext();
+	perObjectData.Lock( (void**)&bufferPtr, context );
 	*bufferPtr = psData;
 	if( instanceTransform )
 	{
 		*reinterpret_cast<Matrix*>( bufferPtr + 1 ) = Transpose( *instanceTransform );
 	}
-	perObjectData.Unlock( renderContext );
+	perObjectData.Unlock( context );
 }
 
 void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
@@ -4537,7 +4538,7 @@ void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 				const Tr2ConstantBufferAL* vertexBufferData = nullptr;
 				if( area->HasVertexBufferAccessInRtShadow() )
 				{
-					vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, renderContext );
+					vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, renderContext.GetRenderContext() );
 				}
 				rtManager.GetGeometry().AddGeometry( *rtMesh, *geometry, area->GetMaterialInterface(), &m_rtPerObjectData, vertexBufferData, m_worldTransform );
 			}

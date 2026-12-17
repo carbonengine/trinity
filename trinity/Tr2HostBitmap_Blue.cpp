@@ -12,6 +12,7 @@ BLUE_DEFINE( Tr2HostBitmap );
 static PyObject* PyInit( PyObject* self, PyObject* args )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	Tr2HostBitmap* pThis = BluePythonCast<Tr2HostBitmap*>( self );
 
@@ -24,7 +25,7 @@ static PyObject* PyInit( PyObject* self, PyObject* args )
 		{
 			auto& rt = renderTarget->GetRenderTarget();
 			pThis->Create( rt.GetWidth(), rt.GetHeight(), rt.GetTrueMipCount(), rt.GetFormat() );
-			pThis->CopyFromRenderTarget( *renderTarget, renderContext );
+			pThis->CopyFromRenderTarget( *renderTarget, context );
 			Py_RETURN_NONE;
 		}
 
@@ -33,7 +34,7 @@ static PyObject* PyInit( PyObject* self, PyObject* args )
 		if( BluePythonCast<TriTextureRes*>( pyBlueObject ) && BlueExtractArgument( pyBlueObject, textureRes, 1 ) && textureRes && textureRes->IsGood() )
 		{
 			pThis->Create( textureRes->GetWidth(), textureRes->GetHeight(), textureRes->GetTrueMipCount(), textureRes->GetFormat() );
-			pThis->CopyFromTextureRes( *textureRes, renderContext );
+			pThis->CopyFromTextureRes( *textureRes, context );
 			Py_RETURN_NONE;
 		}
 
@@ -44,7 +45,7 @@ static PyObject* PyInit( PyObject* self, PyObject* args )
 		{
 			auto& texture = *textureAtlas->GetTexture();
 			pThis->Create( texture.GetWidth(), texture.GetHeight(), texture.GetTrueMipCount(), texture.GetFormat() );
-			pThis->CopyFromTexture( texture, renderContext );
+			pThis->CopyFromTexture( texture, context );
 			Py_RETURN_NONE;
 		}
 

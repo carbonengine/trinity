@@ -194,7 +194,7 @@ bool EveHazeSet::OnPrepareResources()
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	CR_RETURN_VAL( g_sharedBuffer.Allocate( sizeof( HazeVertex ), m_vertexCount, &verts[0], renderContext, m_vertexBuffer ), false );
+	CR_RETURN_VAL( g_sharedBuffer.Allocate( sizeof( HazeVertex ), m_vertexCount, &verts[0], renderContext.GetRenderContext(), m_vertexBuffer ), false );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_vertexCount / 4 );
 

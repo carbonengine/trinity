@@ -120,7 +120,7 @@ namespace
 struct MainThreadRenderContext
 {
 	MainThreadRenderContext() :
-		esm( renderContext )
+		esm( renderContext.GetRenderContext() )
 	{
 		esm.Initialize();
 		pickingObjectLowBitsVariable = GlobalStore().RegisterVariable( "pickingObjectLowBits", 0 );
@@ -140,7 +140,7 @@ std::unique_ptr<MainThreadRenderContext> s_mainThreadRenderContext;
 
 MainThreadRenderContext& GetMainThreadState( Tr2RenderContext& renderContext )
 {
-	CCP_ASSERT( s_mainThreadRenderContext && &renderContext == &static_cast<Tr2RenderContext&>( s_mainThreadRenderContext->renderContext ) );
+	CCP_ASSERT( s_mainThreadRenderContext && &renderContext == &s_mainThreadRenderContext->renderContext.GetRenderContext() );
 	return *s_mainThreadRenderContext;
 }
 

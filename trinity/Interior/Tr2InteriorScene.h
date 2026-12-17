@@ -247,7 +247,7 @@ private:
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_OBJECT;
-		PickObject( renderContext, x, y, proj, view, vp, results );
+		PickObject( renderContext.GetRenderContext(), x, y, proj, view, vp, results );
 		return results.object;
 	}
 
@@ -256,7 +256,7 @@ private:
 		USE_MAIN_THREAD_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_UV;
-		PickObject( renderContext, x, y, proj, view, vp, results );
+		PickObject( renderContext.GetRenderContext(), x, y, proj, view, vp, results );
 		return results.uv;
 	}
 

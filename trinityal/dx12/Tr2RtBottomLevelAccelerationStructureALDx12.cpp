@@ -104,7 +104,8 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 	{
 		return E_INVALIDARG;
 	}
-	if( !renderContext.m_commandList4 )
+	auto& context = renderContext.GetRenderContext();
+	if( !context.m_commandList4 )
 	{
 		return E_INVALIDCALL;
 	}
@@ -159,7 +160,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 	desc.ScratchAccelerationStructureData = scratch->GetGPUVirtualAddress();
 	desc.DestAccelerationStructureData = buffer->GetGPUVirtualAddress();
 
-	BuildRaytracingAccelerationStructure( desc, geometry, renderContext );
+	BuildRaytracingAccelerationStructure( desc, geometry, context );
 
 	m_buffer = buffer;
 	m_owner = &renderContext;

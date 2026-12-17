@@ -347,19 +347,20 @@ bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext ) const
 
 ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext )
 {
+	auto& context = renderContext.GetRenderContext();
 	if( !m_pointer )
 	{
 		//DX11 Map() will always wait if the resource is in use, so no need to wait until the GPU is done manually
 
 		D3D11_MAPPED_SUBRESOURCE ms = { nullptr, 0, 0 };
-		HRESULT hr = renderContext.m_context->Map( m_stagingTexture, 0, D3D11_MAP_READ, 0, &ms );
+		HRESULT hr = context.m_context->Map( m_stagingTexture, 0, D3D11_MAP_READ, 0, &ms );
 
 		if( !ms.pData )
 		{
 			return E_FAIL;
 		}
 
-		m_context = renderContext.m_context;
+		m_context = context.m_context;
 		m_pointer = ms.pData;
 		m_rowPitch = ms.RowPitch;
 	}
@@ -908,13 +909,14 @@ std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSub
 
 	desc.SampleDesc.Count = 1;
 
-	if( !renderContext.m_secondaryDevice11 )
+	auto& context = renderContext.GetRenderContext();
+	if( !context.m_secondaryDevice11 )
 	{
 		return nullptr;
 	}
 
 	CComPtr<ID3D11Texture2D> stagingTexture;
-	CR_RETURN_VAL( renderContext.m_secondaryDevice11->CreateTexture2D( &desc, nullptr, &stagingTexture ), nullptr );
+	CR_RETURN_VAL( context.m_secondaryDevice11->CreateTexture2D( &desc, nullptr, &stagingTexture ), nullptr );
 	if( !stagingTexture )
 	{
 		return nullptr;
@@ -923,11 +925,11 @@ std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSub
 	if( region.HasBox() )
 	{
 		D3D11_BOX box = { region.m_box.left, region.m_box.top, region.m_box.front, region.m_box.right, region.m_box.bottom, region.m_box.back };
-		renderContext.m_context->CopySubresourceRegion( stagingTexture, 0, 0, 0, 0, m_texture, D3D10CalcSubresource( region.m_startMipLevel, region.m_startFace, m_desc.GetTrueMipCount() ), &box );
+		context.m_context->CopySubresourceRegion( stagingTexture, 0, 0, 0, 0, m_texture, D3D10CalcSubresource( region.m_startMipLevel, region.m_startFace, m_desc.GetTrueMipCount() ), &box );
 	}
 	else
 	{
-		renderContext.m_context->CopySubresourceRegion( stagingTexture, 0, 0, 0, 0, m_texture, D3D10CalcSubresource( region.m_startMipLevel, region.m_startFace, m_desc.GetTrueMipCount() ), nullptr );
+		context.m_context->CopySubresourceRegion( stagingTexture, 0, 0, 0, 0, m_texture, D3D10CalcSubresource( region.m_startMipLevel, region.m_startFace, m_desc.GetTrueMipCount() ), nullptr );
 	}
 
 	return std::make_shared<Tr2ReadbackAL>( stagingTexture, renderContext.GetRecordingFrameNumber() );

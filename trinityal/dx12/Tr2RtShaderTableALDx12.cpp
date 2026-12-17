@@ -101,7 +101,7 @@ ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, c
 		samplerDescriptorCount = std::max( samplerDescriptorCount, signature->m_samplerParameterCount );
 	}
 
-	auto& descriptorCache = *renderContext.m_descriptorCache[renderContext.GetCurrentFrameIndex()];
+	auto& descriptorCache = *renderContext.GetRenderContext().m_descriptorCache[renderContext.GetCurrentFrameIndex()];
 
 	const size_t entrySize = Align( D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES + signatureSize, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT );
 	const size_t size = ( desc.m_rayGenNames.size() + desc.m_missNames.size() + desc.m_hitGroupNames.size() ) * entrySize;

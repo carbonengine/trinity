@@ -320,6 +320,7 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 	}
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 
 	const uint32_t vertexStride = static_cast<uint32_t>( sizeof( EllipseVertex ) );
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetSize() < vertexStride * vertexCount )
@@ -328,9 +329,9 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 	}
 	{
 		void* dst = nullptr;
-		CR_RETURN( m_vertexBuffer.MapForWriting( dst, renderContext ) );
+		CR_RETURN( m_vertexBuffer.MapForWriting( dst, context ) );
 		memcpy( dst, vertices, static_cast<size_t>( vertexStride ) * vertexCount );
-		m_vertexBuffer.UnmapForWriting( renderContext );
+		m_vertexBuffer.UnmapForWriting( context );
 	}
 
 	if( !m_indexBuffer.IsValid() || m_indexBuffer.GetSize() < sizeof( uint32_t ) * indexCount )
@@ -339,9 +340,9 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 	}
 	{
 		void* dst = nullptr;
-		CR_RETURN( m_indexBuffer.MapForWriting( dst, renderContext ) );
+		CR_RETURN( m_indexBuffer.MapForWriting( dst, context ) );
 		memcpy( dst, indices, sizeof( uint32_t ) * indexCount );
-		m_indexBuffer.UnmapForWriting( renderContext );
+		m_indexBuffer.UnmapForWriting( context );
 	}
 
 	m_indexCount = indexCount;

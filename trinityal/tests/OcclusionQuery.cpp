@@ -20,7 +20,7 @@ TEST_F( OcclusionQuery, OcclusionQueryIsInvalidBeforeCreation )
 TEST_F( WithRenderContext, CreatingOcclusionQueryWithoutRenderContextFails )
 {
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_FAILED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_FAILED( query.Create( *primaryContext ) );
 	EXPECT_FALSE( query.IsValid() );
 }
 
@@ -28,7 +28,7 @@ TEST_F( OcclusionQuery, OcclusionQueryIsValidAfterCreation )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_SUCCEEDED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query.Create( *primaryContext ) );
 	EXPECT_TRUE( query.IsValid() );
 }
 
@@ -46,7 +46,7 @@ TEST_F( OcclusionQuery, CanRunOcclusionQuery )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_SUCCEEDED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query.Create( *primaryContext ) );
 	ASSERT_TRUE( query.IsValid() );
 
 	ASSERT_HRESULT_SUCCEEDED( query.Begin( *renderContext ) );
@@ -57,7 +57,7 @@ TEST_F( OcclusionQuery, CanGetOcclusionQueryResultSynchronously )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_SUCCEEDED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query.Create( *primaryContext ) );
 	ASSERT_TRUE( query.IsValid() );
 
 	ASSERT_HRESULT_SUCCEEDED( query.Begin( *renderContext ) );
@@ -72,7 +72,7 @@ TEST_F( OcclusionQuery, OcclusionQueryEqualsItself )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_SUCCEEDED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query.Create( *primaryContext ) );
 	EXPECT_TRUE( query == query );
 }
 
@@ -80,9 +80,9 @@ TEST_F( OcclusionQuery, DifferentOcclusionQueriesAreNotEqual )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query1;
-	ASSERT_HRESULT_SUCCEEDED( query1.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query1.Create( *primaryContext ) );
 	Tr2OcclusionQueryAL query2;
-	ASSERT_HRESULT_SUCCEEDED( query2.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query2.Create( *primaryContext ) );
 	EXPECT_FALSE( query1 == query2 );
 }
 
@@ -90,7 +90,7 @@ TEST_F( OcclusionQuery, OcclusionQueryHasMemoryClass )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2OcclusionQueryAL query;
-	ASSERT_HRESULT_SUCCEEDED( query.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( query.Create( *primaryContext ) );
 	auto memoryClass = query.GetMemoryClass();
 	EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );
 }

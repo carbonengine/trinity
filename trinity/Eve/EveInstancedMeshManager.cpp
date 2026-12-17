@@ -109,6 +109,7 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& context = renderContext.GetRenderContext();
 	auto renderedFrame = renderContext.GetRenderedFrameNumber();
 	m_staticInstanceBuffer.TrimRegions( renderedFrame );
 	m_dynamicInstanceBuffer.TrimRegions( renderedFrame );
@@ -132,13 +133,13 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 		}
 
 		uint8_t* mappedData = nullptr;
-		m_perObjectDataBuffer->GetGpuBuffer( 0 )->MapForWriting( mappedData, renderContext );
+		m_perObjectDataBuffer->GetGpuBuffer( 0 )->MapForWriting( mappedData, context );
 		for( auto& pod : m_perObjectData )
 		{
 			memcpy( mappedData, pod.first, sizeof( EveSpacePerObjectData ) );
 			mappedData += sizeof( EveSpacePerObjectData );
 		}
-		m_perObjectDataBuffer->GetGpuBuffer( 0 )->UnmapForWriting( renderContext );
+		m_perObjectDataBuffer->GetGpuBuffer( 0 )->UnmapForWriting( context );
 
 		CCP_STATS_ADD( eimmPerInstanceSize, sizeof( EveSpacePerObjectData ) * m_perObjectData.size() );
 	}
@@ -456,7 +457,7 @@ EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::Ins
 		offset = 0;
 	}
 
-	buffer->MapForWriting( mappedData, renderContext );
+	buffer->MapForWriting( mappedData, renderContext.GetRenderContext() );
 
 	if( !regions.empty() && regions.back().recordedFrame == frameNumber && regions.back().offset + regions.back().length == offset )
 	{
@@ -513,13 +514,13 @@ void EveInstancedMeshManager::InstanceBuffer::DoneCopying()
 	if( mappedData )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		buffer->UnmapForWriting( renderContext );
+		buffer->UnmapForWriting( renderContext.GetRenderContext() );
 		mappedData = nullptr;
 	}
 	for( auto& buf : mappedRetiredBuffers )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		buf->UnmapForWriting( renderContext );
+		buf->UnmapForWriting( renderContext.GetRenderContext() );
 	}
 	mappedRetiredBuffers.clear();
 }
