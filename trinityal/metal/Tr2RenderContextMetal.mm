@@ -263,7 +263,7 @@ ALResult Tr2RenderContextAL::ClearUav( const Tr2TextureAL& texture, uint32_t mip
 	{
 		return E_INVALIDARG;
 	}
-	m_workQueue->ClearTexture( texture.m_texture->GetMetalTexture(), mipLevel, values );
+	m_workQueue->ClearTexture( texture.m_texture->GetUAVMetalTexture( mipLevel ), values );
 
 	return S_OK;
 }
@@ -275,7 +275,7 @@ ALResult
 	{
 		return E_INVALIDARG;
 	}
-	m_workQueue->ClearTexture( texture.m_texture->GetMetalTexture(), mipLevel, values );
+	m_workQueue->ClearTexture( texture.m_texture->GetUAVMetalTexture( mipLevel ), values );
 
 	return S_OK;
 }

@@ -90,29 +90,69 @@ static const char* sClearShaderSource = R"(
 		}
 	}
 
-	kernel void ClearFloatTexture(
+	kernel void ClearFloatTexture2D(
 		constant float* values [[ buffer(0) ]],
 		texture2d<float, access::write> texture [[ texture(0) ]],
 		uint3 globalIdx [[ thread_position_in_grid ]])
 	{
-		float4 color(values[0], values[1], values[2], values[3]);
-
 		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height())
 		{
-			texture.write(color, globalIdx.xy, 0);
+			texture.write(float4(values[0], values[1], values[2], values[3]), globalIdx.xy);
 		}
 	}
 
-	kernel void ClearUIntTexture(
+	kernel void ClearFloatTexture2DArray(
+		constant float* values [[ buffer(0) ]],
+		texture2d_array<float, access::write> texture [[ texture(0) ]],
+		uint3 globalIdx [[ thread_position_in_grid ]])
+	{
+		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height() && globalIdx.z < texture.get_array_size())
+		{
+			texture.write(float4(values[0], values[1], values[2], values[3]), globalIdx.xy, globalIdx.z);
+		}
+	}
+
+	kernel void ClearFloatTexture3D(
+		constant float* values [[ buffer(0) ]],
+		texture3d<float, access::write> texture [[ texture(0) ]],
+		uint3 globalIdx [[ thread_position_in_grid ]])
+	{
+		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height() && globalIdx.z < texture.get_depth())
+		{
+			texture.write(float4(values[0], values[1], values[2], values[3]), globalIdx);
+		}
+	}
+
+	kernel void ClearUIntTexture2D(
 		constant uint* values [[ buffer(0) ]],
 		texture2d<uint, access::write> texture [[ texture(0) ]],
 		uint3 globalIdx [[ thread_position_in_grid ]])
 	{
-		uint4 color(values[0], values[1], values[2], values[3]);
-
 		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height())
 		{
-			texture.write(color, globalIdx.xy, 0);
+			texture.write(uint4(values[0], values[1], values[2], values[3]), globalIdx.xy);
+		}
+	}
+
+	kernel void ClearUIntTexture2DArray(
+		constant uint* values [[ buffer(0) ]],
+		texture2d_array<uint, access::write> texture [[ texture(0) ]],
+		uint3 globalIdx [[ thread_position_in_grid ]])
+	{
+		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height() && globalIdx.z < texture.get_array_size())
+		{
+			texture.write(uint4(values[0], values[1], values[2], values[3]), globalIdx.xy, globalIdx.z);
+		}
+	}
+
+	kernel void ClearUIntTexture3D(
+		constant uint* values [[ buffer(0) ]],
+		texture3d<uint, access::write> texture [[ texture(0) ]],
+		uint3 globalIdx [[ thread_position_in_grid ]])
+	{
+		if (globalIdx.x < texture.get_width() && globalIdx.y < texture.get_height() && globalIdx.z < texture.get_depth())
+		{
+			texture.write(uint4(values[0], values[1], values[2], values[3]), globalIdx);
 		}
 	}
 )";

@@ -106,8 +106,10 @@ MetalWorkQueue::MetalWorkQueue() :
 
 	m_clearBufferPipelineStates[0] = nil;
 	m_clearBufferPipelineStates[1] = nil;
-	m_clearTexturePipelineStates[0] = nil;
-	m_clearTexturePipelineStates[1] = nil;
+	for( auto& pipelineStates : m_clearTexturePipelineStates )
+	{
+		std::fill( std::begin( pipelineStates ), std::end( pipelineStates ), nil );
+	}
 
 	m_visibilityBuffer = nil;
 	m_maxVisibilityQueries = 0;
@@ -225,8 +227,12 @@ void MetalWorkQueue::CreateClearPipelineStates()
 	};
 	m_clearBufferPipelineStates[0] = createPipelineState( @"ClearFloatBuffer" );
 	m_clearBufferPipelineStates[1] = createPipelineState( @"ClearUIntBuffer" );
-	m_clearTexturePipelineStates[0] = createPipelineState( @"ClearFloatTexture" );
-	m_clearTexturePipelineStates[1] = createPipelineState( @"ClearUIntTexture" );
+	m_clearTexturePipelineStates[0][0] = createPipelineState( @"ClearFloatTexture2D" );
+	m_clearTexturePipelineStates[0][1] = createPipelineState( @"ClearFloatTexture2DArray" );
+	m_clearTexturePipelineStates[0][2] = createPipelineState( @"ClearFloatTexture3D" );
+	m_clearTexturePipelineStates[1][0] = createPipelineState( @"ClearUIntTexture2D" );
+	m_clearTexturePipelineStates[1][1] = createPipelineState( @"ClearUIntTexture2DArray" );
+	m_clearTexturePipelineStates[1][2] = createPipelineState( @"ClearUIntTexture3D" );
 }
 
 void MetalWorkQueue::SetCommandQueue( id<MTLCommandQueue> commandQueue )
@@ -1104,64 +1110,55 @@ void MetalWorkQueue::ClearBuffer( id<MTLBuffer> buffer, const uint32_t values[4]
 	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
 }
 
-void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const float values[4] )
+void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, const float values[4] )
 {
-	// Only 2D textures are supported right now.
-	CCP_ASSERT( texture.textureType == MTLTextureType2D );
-	// Only writing to mip level 0 supported on macOS.
-	CCP_ASSERT( mipLevel == 0 );
-	// CCP_ASSERT( texture.mipmapLevelCount > mipLevel );
-
-	// Proper thread group size is a multiple of threadExecutionWidth and less than maxTotalThreadsPerThreadgroup
-	// (both are preperties of MTLComputePipelineState).
-	MTLSize threadGroupSize = MTLSizeMake( 32, 32, 1 );
-
-	NSUInteger width = std::max<NSUInteger>( texture.width >> mipLevel, 1 );
-	NSUInteger height = std::max<NSUInteger>( texture.height >> mipLevel, 1 );
-	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
-	NSUInteger groupDimY = ( height + threadGroupSize.height - 1 ) / threadGroupSize.height;
-
-	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
-	[computeEncoder setComputePipelineState:m_clearTexturePipelineStates[0]];
-	// The next dispatch sets its own pipeline state again.
-	m_currentComputePipelineState = m_clearTexturePipelineStates[0];
-
-	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
-	[computeEncoder setTexture:texture atIndex:0];
-
-	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
-				   threadsPerThreadgroup:threadGroupSize];
-	ReleaseEncoder( false );
-
-	// TODO: Insert a resource barrier here, so the following render stage knows when clear is complete.
+	ClearTexture( texture, values, m_clearTexturePipelineStates[0] );
 }
 
-void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const uint32_t values[4] )
+void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, const uint32_t values[4] )
 {
-	// Only 2D textures are supported right now.
-	CCP_ASSERT( texture.textureType == MTLTextureType2D );
-	// Only writing to mip level 0 supported on macOS.
-	CCP_ASSERT( mipLevel == 0 );
-	// CCP_ASSERT( texture.mipmapLevelCount > mipLevel );
+	ClearTexture( texture, values, m_clearTexturePipelineStates[1] );
+}
+
+void MetalWorkQueue::ClearTexture( id<MTLTexture> texture, const void* values, __strong const id<MTLComputePipelineState> pipelineStates[3] )
+{
+	id<MTLComputePipelineState> pipelineState;
+	NSUInteger depth;
+	switch( texture.textureType )
+	{
+	case MTLTextureType2D:
+		pipelineState = pipelineStates[0];
+		depth = 1;
+		break;
+	case MTLTextureType2DArray:
+		pipelineState = pipelineStates[1];
+		depth = texture.arrayLength;
+		break;
+	case MTLTextureType3D:
+		pipelineState = pipelineStates[2];
+		depth = texture.depth;
+		break;
+	default:
+		CCP_ASSERT_M( false, "Only 2D, 2D array and 3D textures can be cleared." );
+		return;
+	}
 
 	// Proper thread group size is a multiple of threadExecutionWidth and less than maxTotalThreadsPerThreadgroup
 	// (both are preperties of MTLComputePipelineState).
 	MTLSize threadGroupSize = MTLSizeMake( 32, 32, 1 );
 
-	NSUInteger width = std::max<NSUInteger>( texture.width >> mipLevel, 1 );
-	NSUInteger height = std::max<NSUInteger>( texture.height >> mipLevel, 1 );
-	NSUInteger groupDimX = ( width + threadGroupSize.width - 1 ) / threadGroupSize.width;
-	NSUInteger groupDimY = ( height + threadGroupSize.height - 1 ) / threadGroupSize.height;
+	NSUInteger groupDimX = ( texture.width + threadGroupSize.width - 1 ) / threadGroupSize.width;
+	NSUInteger groupDimY = ( texture.height + threadGroupSize.height - 1 ) / threadGroupSize.height;
 
 	id<MTLComputeCommandEncoder> computeEncoder = GetComputeEncoder();
-	[computeEncoder setComputePipelineState:m_clearTexturePipelineStates[1]];
+	[computeEncoder setComputePipelineState:pipelineState];
 	// The next dispatch sets its own pipeline state again.
-	m_currentComputePipelineState = m_clearTexturePipelineStates[1];
+	m_currentComputePipelineState = pipelineState;
 
-	[computeEncoder setBytes:values length:4 * sizeof( *values ) atIndex:0];
+	[computeEncoder setBytes:values length:4 * sizeof( uint32_t ) atIndex:0];
 	[computeEncoder setTexture:texture atIndex:0];
 
-	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, 1 )
+	[computeEncoder dispatchThreadgroups:MTLSizeMake( groupDimX, groupDimY, depth )
 				   threadsPerThreadgroup:threadGroupSize];
 	ReleaseEncoder( false );
 

@@ -222,8 +222,9 @@ public:
 
 	void ClearBuffer( id<MTLBuffer> buffer, const float values[4] );
 	void ClearBuffer( id<MTLBuffer> buffer, const uint32_t values[4] );
-	void ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const float values[4] );
-	void ClearTexture( id<MTLTexture> texture, uint32_t mipLevel, const uint32_t values[4] );
+	// Clears every slice of a 2D, 2D array or 3D texture's first mip level; pass a mip level's view to clear another.
+	void ClearTexture( id<MTLTexture> texture, const float values[4] );
+	void ClearTexture( id<MTLTexture> texture, const uint32_t values[4] );
 
 	void ResolveMsaa( id<MTLTexture> source, id<MTLTexture> destination );
 
@@ -340,6 +341,7 @@ public:
 
 private:
 	void CreateClearPipelineStates();
+	void ClearTexture( id<MTLTexture> texture, const void* values, __strong const id<MTLComputePipelineState> pipelineStates[3] );
 	void ResetWorkQueue();
 	void ResetFrame();
 	void ResetClearState();
@@ -423,9 +425,9 @@ private:
 	id<MTLRenderPipelineState> m_currentRenderPipelineState;
 	id<MTLComputePipelineState> m_currentComputePipelineState;
 
-	// The clear kernels (float and uint).
+	// The clear kernels (float and uint); for textures, each for 2D, 2D array and 3D textures.
 	id<MTLComputePipelineState> m_clearBufferPipelineStates[2];
-	id<MTLComputePipelineState> m_clearTexturePipelineStates[2];
+	id<MTLComputePipelineState> m_clearTexturePipelineStates[2][3];
 	MTLSize m_threadGroupSize;
 	const ShaderResourceMask* m_shaderResourceMasks;
 
