@@ -13,7 +13,7 @@
 #include "TriFrustumOrtho.h"
 
 #include <ITr2AudEmitter.h>
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include "Eve/EveTransform.h"
 #include "EveSpaceObject2.h"
 #include "Eve/EveSpaceScene.h"
@@ -4551,12 +4551,12 @@ void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 	rtManager.GetGeometry().AddBindlessResources( *opaqueAreas, *rtMesh );
 }
 
-ITr2AudGeometryPtr EveSpaceObject2::GetAudioGeometry() const
+ITr2AudGeometry2Ptr EveSpaceObject2::GetAudioGeometry() const
 {
 	return m_audioGeometry;
 }
 
-void EveSpaceObject2::SetAudioGeometry( ITr2AudGeometry* audioGeometry )
+void EveSpaceObject2::SetAudioGeometry( ITr2AudGeometry2* audioGeometry )
 {
 	UnregisterAudioGeometry();
 	m_audioGeometry = audioGeometry;
@@ -4582,5 +4582,5 @@ void EveSpaceObject2::UpdateAudioGeometry()
 	{
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
-	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform );
+	m_audioOccluder.Update( m_audioGeometry, m_geometryResFromMesh, m_mesh->GetMeshIndex(), m_worldTransform, GetEveAudioTransmissionLoss( this ) );
 }

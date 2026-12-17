@@ -14,9 +14,9 @@
 #include "Utilities/BoundingBox.h"
 #include "Resources/TriGeometryRes.h"
 #include "Eve/SpaceObject/Utils/EveLocatorSets.h"
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include "Tr2GpuStructuredBuffer.h"
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include <IBlueObjectMetadata.h>
 
 namespace
@@ -70,6 +70,7 @@ EveChildMesh::EveChildMesh( IRoot* lockobj ) :
 	m_origin( SPACE ),
 	m_reflectionMode( EntityComponents::REFLECT_NEVER ),
 	m_audioGeometryRequested( false ),
+	m_parentAudioTransmissionLoss( TR2_AUD_DEFAULT_TRANSMISSION_LOSS ),
 	m_instanceCount( 0 ),
 	m_morphAnimationOffsets( {} ),
 	EveChildTransform(),
@@ -1183,6 +1184,7 @@ void EveChildMesh::UpdateSyncronous( const EveUpdateContext& updateContext, cons
 	}
 
 	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
+	m_parentAudioTransmissionLoss = GetEveAudioTransmissionLoss( params.spaceObjectParent );
 }
 
 void EveChildMesh::GetLocalToWorldTransform( Matrix& transform ) const
@@ -1268,7 +1270,7 @@ void EveChildMesh::UpdateAudioGeometry()
 	{
 		m_audioInstanceOccluders.clear();
 		m_audioInstancesDirty = true;
-		m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform );
+		m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform, m_parentAudioTransmissionLoss );
 		return;
 	}
 
@@ -1277,7 +1279,7 @@ void EveChildMesh::UpdateAudioGeometry()
 	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
 	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
-	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize || m_audioInstancesTransmissionLoss != m_parentAudioTransmissionLoss;
 	if( !changed )
 	{
 		UpdateAudioGeometryTransforms();
@@ -1287,13 +1289,14 @@ void EveChildMesh::UpdateAudioGeometry()
 	m_audioInstancesDirty = false;
 	m_audioInstancesGeometryId = geometryId;
 	m_audioInstancesMinSize = minSize;
+	m_audioInstancesTransmissionLoss = m_parentAudioTransmissionLoss;
 
 	m_audioInstanceOccluders.resize( m_instanceTransforms.size() );
 	for( size_t i = 0; i < m_audioInstanceOccluders.size(); ++i )
 	{
 		if( IsAffineTransform( m_instanceTransforms[i] ) )
 		{
-			m_audioInstanceOccluders[i].Update( m_audioGeometry, geometry, m_mesh->GetMeshIndex(), m_instanceTransforms[i] * m_worldTransform );
+			m_audioInstanceOccluders[i].Update( m_audioGeometry, geometry, m_mesh->GetMeshIndex(), m_instanceTransforms[i] * m_worldTransform, m_parentAudioTransmissionLoss );
 		}
 		else
 		{

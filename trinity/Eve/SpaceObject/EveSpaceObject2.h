@@ -39,7 +39,7 @@
 #include "Tr2GrannyAnimation.h"
 #include "Raytracing/Tr2RaytracingManager.h"
 #include "Tr2RingBuffer.h"
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include "Eve/SpaceObject/Utils/EveAudioOccluder.h"
 
 #include <ITriFunction.h>
@@ -776,13 +776,14 @@ protected:
 	// Observer position
 	virtual Matrix GetObserverTransform();
 
-	ITr2AudGeometryPtr m_audioGeometry;
+	ITr2AudGeometry2Ptr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
 	bool m_isAudioOccluder = true;
+	float m_audioTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry.
 	bool m_audioGeometryRequested;
 
-	ITr2AudGeometryPtr GetAudioGeometry() const;
+	ITr2AudGeometry2Ptr GetAudioGeometry() const;
 
 public:
 	virtual bool IsAudioOccluder() const override
@@ -790,12 +791,17 @@ public:
 		return m_isAudioOccluder;
 	}
 
+	virtual float GetAudioTransmissionLoss() const override
+	{
+		return m_audioTransmissionLoss;
+	}
+
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IEveAudioOccluderOwner
 	void UpdateAudioGeometry() override;
 
 protected:
-	void SetAudioGeometry( ITr2AudGeometry* audioGeometry );
+	void SetAudioGeometry( ITr2AudGeometry2* audioGeometry );
 	void UnregisterAudioGeometry();
 
 private:

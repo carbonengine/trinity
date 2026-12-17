@@ -303,12 +303,13 @@ protected:
 	PIEveSpaceObjectAttachmentVector m_attachments;
 	PTr2LightVector m_lights;
 
-	ITr2AudGeometryPtr m_audioGeometry;
+	ITr2AudGeometry2Ptr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
 	// One per instance transform, in the same order
 	std::vector<EveAudioOccluder> m_audioInstanceOccluders;
 	uint64_t m_audioInstancesGeometryId = 0;
 	float m_audioInstancesMinSize = 0.0f;
+	float m_audioInstancesTransmissionLoss = TR2_AUD_DEFAULT_TRANSMISSION_LOSS;
 	bool m_audioInstancesDirty = true;
 
 	// An instanced mesh gets one occluder per affine instance transform and none without instances. Its occluders are
@@ -318,6 +319,7 @@ protected:
 	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry and the space object parent,
 	/// if any, is an audio occluder.
 	bool m_audioGeometryRequested;
+	float m_parentAudioTransmissionLoss;
 
 	void UnregisterAudioGeometry();
 

@@ -9,7 +9,7 @@
 #include "include/ITr2GpuBuffer.h"
 
 #include "Tr2CmfContent.h"
-#include <ITr2AudGeometry.h>
+#include <ITr2AudGeometry2.h>
 #include "Tr2SuballocatedBuffer.h"
 #include "../Utilities/BVH.h"
 
