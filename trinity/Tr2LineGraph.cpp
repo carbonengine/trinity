@@ -299,8 +299,8 @@ void Tr2LineGraph::Render( float scale, Tr2RenderContext& renderContext )
 	effectRes->ApplyAllStateForPass( 0, 0, renderContext );
 	s_lineGraphEffect->ApplyMaterialDataForPass( 0, 0, renderContext );
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_vertexDeclaration );
-	renderContext.m_esm.ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( LineGraphVertex ) );
+	GetEffectStateManager( renderContext ).ApplyVertexDeclaration( m_vertexDeclaration );
+	GetEffectStateManager( renderContext ).ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( LineGraphVertex ) );
 	renderContext.SetTopology( Tr2RenderContextEnum::TOP_LINES );
 	renderContext.DrawPrimitive( 0, m_primitiveCount );
 }

@@ -80,7 +80,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 			ReleaseDeviceResources( TRISTORAGE_ALL );
 
 			mDeviceLost = true;
-			Tr2RenderContext::DestroyMainThreadRenderContext();
+			Tr2RenderContext_DestroyMainThreadRenderContext();
 
 			LogAllLiveResources();
 			return;
@@ -94,7 +94,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		ReleaseDeviceResources( TRISTORAGE_ALL );
 
 		mDeviceLost = true;
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		Tr2RenderContext_DestroyMainThreadRenderContext();
 
 		LogAllLiveResources();
 		return;

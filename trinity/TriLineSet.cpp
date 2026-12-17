@@ -410,7 +410,7 @@ void TriLineSet::Render( Tr2RenderContext& renderContext )
 		return;
 	}
 
-	renderContext.m_esm.ApplyVertexDeclaration( g_debugResourceHelper.GetVertexPosColorDecl() );
+	GetEffectStateManager( renderContext ).ApplyVertexDeclaration( g_debugResourceHelper.GetVertexPosColorDecl() );
 
 	Tr2Renderer::SetWorldTransform( m_transform );
 

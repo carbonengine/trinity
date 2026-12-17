@@ -159,7 +159,7 @@ void EveOccluder::RunQuery( Tr2RenderContext& renderContext, const EveUpdateCont
 	GlobalStore().RegisterVariable( "OcclusionFogWeight", fogWeight );
 
 	// prepare batches for rendering
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 	// collect renderables from sprite, so we can pass the parent transform and EveTransform handles
 	// all of the view update for us
 	std::vector<ITr2Renderable*> renderables;
@@ -179,7 +179,7 @@ void EveOccluder::RunQuery( Tr2RenderContext& renderContext, const EveUpdateCont
 	}
 	m_batches->Finalize();
 
-	renderContext.RenderBatches( m_batches.get() );
+	RenderBatches( renderContext, m_batches.get() );
 	// cleanup
 	m_batches->Clear();
 }

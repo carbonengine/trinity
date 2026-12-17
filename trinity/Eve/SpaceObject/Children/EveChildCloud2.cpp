@@ -330,7 +330,7 @@ bool EveChildCloud2::UpdateVolumetricLightmap( Tr2RenderContext& renderContext )
 
 		EveChildCloudPerObjectData perObjectData;
 		PopulatePerObjectData( perObjectData.m_data, 1 );
-		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { renderContext.GetConstantBuffer( 0 ) };
+		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { GetPerObjectConstantBuffer( renderContext, 0 ) };
 		perObjectData.SetPerObjectDataToDevice( cbs, 1 << COMPUTE_SHADER, renderContext );
 
 		const uint32_t VOXELS_PER_UPDATE = uint32_t( 6400000 * m_lightmapSizeScale * m_lightmapSizeScale * m_lightmapSizeScale );
@@ -507,7 +507,7 @@ bool EveChildCloud2::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_3, s_decl.POSITION );
 		}
 
-		m_declaration = renderContext.m_esm.GetVertexDeclarationHandle( s_decl );
+		m_declaration = GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( s_decl );
 	}
 
 	return true;
@@ -790,19 +790,20 @@ bool EveChildCloud2::PrepareCloudShadowMap( Tr2RenderContext& renderContext )
 		m_shadowMapDS->Create( m_shadowMapSize, m_shadowMapSize, Tr2RenderContextEnum::DSFMT_D32F, 1, 0, Tr2RenderContextEnum::EX_NONE );
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// Using depth stencil as shadow map
-	renderContext.m_esm.PushViewport();
-	renderContext.m_esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
-	renderContext.m_esm.PushDepthStencilBuffer( *m_shadowMapDS->GetTexture() );
+	esm.PushViewport();
+	esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
+	esm.PushDepthStencilBuffer( *m_shadowMapDS->GetTexture() );
 
-	renderContext.m_esm.UpdateRenderTargetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight() );
+	esm.UpdateRenderTargetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight() );
 
 	renderContext.SetReadOnlyDepth( false );
 
 	// we want a clean depth buffer for this
 	CR( renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0xffffffff, 1, 0 ) );
 
-	renderContext.m_esm.SetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight(), 0, 0, 0, 1 );
+	esm.SetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight(), 0, 0, 0, 1 );
 
 	return true;
 }

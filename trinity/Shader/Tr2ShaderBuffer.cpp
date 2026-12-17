@@ -24,7 +24,7 @@ Tr2ShaderBuffer::~Tr2ShaderBuffer()
 
 void Tr2ShaderBuffer::ApplyBuffer( Tr2RenderContext& renderContext )
 {
-	FillAndSetConstants( *renderContext.GetConstantBuffer( m_shaderType ), m_data, m_size, m_shaderType, Tr2Renderer::GetPerObjectStartRegister( m_shaderType ), renderContext );
+	FillAndSetConstants( *GetPerObjectConstantBuffer( renderContext, m_shaderType ), m_data, m_size, m_shaderType, Tr2Renderer::GetPerObjectStartRegister( m_shaderType ), renderContext );
 }
 
 void Tr2ShaderBuffer::SetData( void* data, int size )

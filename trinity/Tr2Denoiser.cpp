@@ -93,18 +93,19 @@ Tr2GpuResourcePool::Texture Tr2Denoiser::Apply( Tr2GpuResourcePool::Texture src,
 		effect->SetParameter( SOURCE_DIMENSIONS, sourceSize );
 	};
 
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopDepthStencilBuffer(); } );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	ON_BLOCK_EXIT( [&] { esm.PopDepthStencilBuffer(); } );
 
-	renderContext.m_esm.PushRenderTarget();
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopRenderTarget(); } );
+	esm.PushRenderTarget();
+	ON_BLOCK_EXIT( [&] { esm.PopRenderTarget(); } );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 	auto noiseEstimate = gpuResourcePool.GetTempTexture( "Tr2Denoiser Noise Estimate", width, height, ImageIO::PIXEL_FORMAT_R8_UNORM, Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::RENDER_TARGET );
 	{
 		GPU_REGION( renderContext, "Estimate noise" );
-		renderContext.m_esm.SetRenderTarget( 0, noiseEstimate );
+		esm.SetRenderTarget( 0, noiseEstimate );
 		renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
 		m_estimateNoise->SetParameter( SOURCE, src );
 		Tr2Renderer::DrawScreenQuad( renderContext, m_estimateNoise );
@@ -115,7 +116,7 @@ Tr2GpuResourcePool::Texture Tr2Denoiser::Apply( Tr2GpuResourcePool::Texture src,
 	{
 		GPU_REGION( renderContext, "Estimate denoising" );
 		m_denoiseEstimate->SetParameter( SOURCE, noiseEstimate );
-		renderContext.m_esm.SetRenderTarget( 0, denoiseEstimate );
+		esm.SetRenderTarget( 0, denoiseEstimate );
 		renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
 		Tr2Renderer::DrawScreenQuad( renderContext, m_denoiseEstimate );
 	}
@@ -128,7 +129,7 @@ Tr2GpuResourcePool::Texture Tr2Denoiser::Apply( Tr2GpuResourcePool::Texture src,
 		m_denoiseHoriz->SetParameter( SOURCE, src );
 		m_denoiseHoriz->SetParameter( NOISE_ESTIMATE, denoiseEstimate );
 
-		renderContext.m_esm.SetRenderTarget( 0, tempTexture );
+		esm.SetRenderTarget( 0, tempTexture );
 		renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
 		Tr2Renderer::DrawScreenQuad( renderContext, m_denoiseHoriz );
 
@@ -144,7 +145,7 @@ Tr2GpuResourcePool::Texture Tr2Denoiser::Apply( Tr2GpuResourcePool::Texture src,
 		m_denoiseVert->SetParameter( SOURCE, tempTexture );
 		m_denoiseVert->SetParameter( NOISE_ESTIMATE, denoiseEstimate );
 
-		renderContext.m_esm.SetRenderTarget( 0, result, true, index );
+		esm.SetRenderTarget( 0, result, true, index );
 		renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
 		Tr2Renderer::DrawScreenQuad( renderContext, m_denoiseVert );
 

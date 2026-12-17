@@ -269,8 +269,8 @@ void AdjustTextureCoordsToViewport( Tr2RenderContext& renderContext, Vector2& to
 {
 	Vector2 tlTexCoordAdjusted = topLeft;
 
-	auto& viewportOnDevice = renderContext.m_esm.GetDeviceViewport();
-	auto& viewport = renderContext.m_esm.GetViewport();
+	auto& viewportOnDevice = GetEffectStateManager( renderContext ).GetDeviceViewport();
+	auto& viewport = GetEffectStateManager( renderContext ).GetViewport();
 
 	int deltaX = (int)viewportOnDevice.m_x - viewport.x;
 	int deltaY = (int)viewportOnDevice.m_y - viewport.y;
@@ -348,7 +348,7 @@ bool Tr2Renderer::Initialize()
 	s_poolAllocator = CCP_NEW( "Tr2Renderer/s_poolAllocator" ) TriPoolAllocator();
 
 	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	renderContext.m_esm.Initialize();
+	GetEffectStateManager( renderContext ).Initialize();
 
 	s_viewport2projectionAdjustment = IdentityMatrix();
 
@@ -359,7 +359,7 @@ void Tr2Renderer::Shutdown()
 {
 	GlobalStore().UnregisterVariable( "Time" );
 	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	renderContext.m_esm.Shutdown();
+	GetEffectStateManager( renderContext ).Shutdown();
 
 	CCP_DELETE s_blitter;
 	CCP_DELETE s_debugTextRenderer;
@@ -1392,7 +1392,7 @@ void Tr2Renderer::RenderDebugInfo( Tr2RenderContext& renderContext )
 const TriViewport& Tr2Renderer::GetViewport()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.m_esm.GetViewport();
+	return GetEffectStateManager( renderContext ).GetViewport();
 }
 
 TriSettings& Tr2Renderer::GetSettings()

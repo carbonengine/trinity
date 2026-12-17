@@ -95,8 +95,9 @@ void WodBakingScene::Render( Tr2RenderContext& renderContext )
 	Tr2PerObjectData* perObjectData = m_skinnedObject->GetPerObjectData( m_opaqueRenderBatches );
 	m_skinnedObject->GetBatches( m_opaqueRenderBatches, TRIBATCHTYPE_OPAQUE, perObjectData );
 
-	renderContext.m_esm.BeginManagedRendering();
-	renderContext.m_esm.SetInvertedCullMode( false );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.BeginManagedRendering();
+	esm.SetInvertedCullMode( false );
 	using namespace Tr2RenderContextEnum;
 
 	// Actual rendering code goes in here
@@ -111,17 +112,17 @@ void WodBakingScene::Render( Tr2RenderContext& renderContext )
 	FillAndSetConstants( m_PSBuffer, psData, PIXEL_SHADER, Tr2Renderer::GetPerFramePSStartRegister(), renderContext );
 
 	m_opaqueRenderBatches->Finalize();
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
 	// Render!
-	renderContext.RenderBatches( m_opaqueRenderBatches );
+	RenderBatches( renderContext, m_opaqueRenderBatches );
 
 	// Clear the batches
 	m_opaqueRenderBatches->Clear();
 
 	//m_transparentBatchStore->Clear();
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 }
 
 void WodBakingScene::RenderDebugInfo( Tr2RenderContext& renderContext )

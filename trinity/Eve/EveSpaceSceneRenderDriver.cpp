@@ -27,18 +27,19 @@ namespace
 void BeginRenderPass( Tr2RenderContext& renderContext, const std::initializer_list<std::pair<Tr2TextureAL, uint32_t>>& colorAttachments, const Tr2TextureAL& depthAttachment )
 {
 	uint32_t index = 0;
+	auto& esm = GetEffectStateManager( renderContext );
 	for( auto& [colorAttachment, slice] : colorAttachments )
 	{
-		renderContext.m_esm.SetRenderTarget( index++, colorAttachment, true, slice );
+		esm.SetRenderTarget( index++, colorAttachment, true, slice );
 	}
 	// clear out remaining slots, generously assuming max 4 render targets
 	const uint32_t maxRenderTargets = 4;
 	for( ; index < maxRenderTargets; ++index )
 	{
-		renderContext.m_esm.SetRenderTarget( index, Tr2TextureAL{} );
+		esm.SetRenderTarget( index, Tr2TextureAL{} );
 	}
-	renderContext.m_esm.SetDepthStencilBuffer( depthAttachment );
-	renderContext.m_esm.SetFullScreenViewport();
+	esm.SetDepthStencilBuffer( depthAttachment );
+	esm.SetFullScreenViewport();
 }
 
 Tr2GpuResourcePool::Texture GetEmptySSAO( Tr2GpuResourcePool& gpuResourcePool )
@@ -65,7 +66,7 @@ void ApplyDistortion( const Tr2TextureAL& destination, const Tr2TextureAL& disto
 	backBufferCopy->CopySubresourceRegion( {}, destination, {}, renderContext );
 
 	BeginRenderPass( renderContext, { { destination, 0 } }, {} );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	effect->SetParameter( BlueSharedString( "BlitCurrent" ), backBufferCopy );
 	effect->SetParameter( BlueSharedString( "TexDistortion" ), distortion );
 	Tr2Renderer::DrawFullScreenWithShader( renderContext, effect );
@@ -532,16 +533,17 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 
 	GlobalStore().RegisterVariable( "SSAOMap", GetEmptySSAO( m_gpuResourcePool ) );
 
-	renderContext.m_esm.SetInvertedDepthTest( true );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.SetInvertedDepthTest( true );
+	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 
-	renderContext.m_esm.PushRenderTarget( 0 );
-	renderContext.m_esm.PushRenderTarget( 1 );
-	renderContext.m_esm.PushDepthStencilBuffer();
+	esm.PushRenderTarget( 0 );
+	esm.PushRenderTarget( 1 );
+	esm.PushDepthStencilBuffer();
 	ON_BLOCK_EXIT( [&] {
-		renderContext.m_esm.PopDepthStencilBuffer();
-		renderContext.m_esm.PopRenderTarget( 1 );
-		renderContext.m_esm.PopRenderTarget( 0 );
+		esm.PopDepthStencilBuffer();
+		esm.PopRenderTarget( 1 );
+		esm.PopRenderTarget( 0 );
 	} );
 
 	Tr2Renderer::SetUpscalingContextID( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
@@ -589,8 +591,8 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 	m_viewLast = m_scene->m_viewLast;
 	m_projectionLast = m_scene->m_projectionLast;
 
-	renderContext.m_esm.SetRenderTarget( 0, *destinations.data );
-	renderContext.m_esm.SetDepthStencilBuffer( {} );
+	esm.SetRenderTarget( 0, *destinations.data );
+	esm.SetDepthStencilBuffer( {} );
 	GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", targets.customStencil );
 	ON_BLOCK_EXIT( [&] { GlobalStore().RegisterVariable( "SpaceSceneCustomStencil", Tr2TextureAL{} ); } );
 
@@ -727,11 +729,12 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		TimeSection backgroundSection( timers.background, "BackgroundPass", rootTimer, renderContext );
 		hasBackgroundDistortionBatches = m_scene->RenderBackgroundPass( depthBuffer, distortionMap, velocityMap, view.scene, renderContext );
 	}
+	auto& esm = GetEffectStateManager( renderContext );
 	if( view.scene.distortion && hasBackgroundDistortionBatches )
 	{
 		ApplyDistortion( backBuffer, distortionMap, m_gpuResourcePool, m_distortionEffect, renderContext );
 
-		renderContext.m_esm.SetDepthStencilBuffer( depthBuffer );
+		esm.SetDepthStencilBuffer( depthBuffer );
 	}
 	distortionMap = {};
 
@@ -782,7 +785,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		if( view.scene.distortion && hasDistortionBatches )
 		{
 			ApplyDistortion( backBuffer, distortionMap, m_gpuResourcePool, m_distortionEffect, renderContext );
-			renderContext.m_esm.SetDepthStencilBuffer( depthBuffer );
+			esm.SetDepthStencilBuffer( depthBuffer );
 		}
 		distortionMap = {};
 		GlobalStore().RegisterVariable( "SSAOMap", Tr2TextureAL{} );
@@ -795,7 +798,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		{
 			renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
 			BeginRenderPass( renderContext, { { targets.opaqueColor.Get(), 0 } }, {} );
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 			Tr2Renderer::DrawTexture( renderContext, backBuffer );
 		}
 	}
@@ -895,9 +898,10 @@ void EveSpaceSceneRenderDriver::RenderReflectionFaces( const ReflectionFaces& fa
 
 	GPU_REGION( renderContext, "Reflection" );
 
-	const bool prevCullInversion = renderContext.m_esm.IsCullModeInverted();
-	renderContext.m_esm.SetInvertedCullMode( true );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedCullMode( prevCullInversion ); } );
+	auto& esm = GetEffectStateManager( renderContext );
+	const bool prevCullInversion = esm.IsCullModeInverted();
+	esm.SetInvertedCullMode( true );
+	ON_BLOCK_EXIT( [&] { esm.SetInvertedCullMode( prevCullInversion ); } );
 
 	const Tr2TextureAL& faceTarget = probe->GetCubeTarget();
 	unsigned face = faces.startFace;
@@ -913,7 +917,7 @@ void EveSpaceSceneRenderDriver::RenderReflectionFaces( const ReflectionFaces& fa
 	}
 
 	// unbind the probe cube so it can be used as a shader resource in the main view
-	renderContext.m_esm.SetRenderTarget( 0, Tr2TextureAL{} );
+	esm.SetRenderTarget( 0, Tr2TextureAL{} );
 	probe->FinishFaces( faces.viewDirection, renderContext );
 	SetCameraToRenderer( renderContext );
 }
@@ -1023,7 +1027,7 @@ Tr2GpuResourcePool::Texture EveSpaceSceneRenderDriver::GetOpaqueColorMapIfNeeded
 		// If there are SSSSS batches, we need an opaque back buffer
 		auto batches = m_scene->m_primaryBatches[TRIBATCHTYPE_OPAQUE];
 		static const auto SSSSS = BlueSharedString( "SSSSS" );
-		needsOpaqueBackBuffer = Tr2RenderContext::TechniqueInBatch( batches->GetGdprBatches(), SSSSS ) || Tr2RenderContext::TechniqueInBatch( batches->GetBatches(), SSSSS );
+		needsOpaqueBackBuffer = TechniqueInBatch( batches->GetGdprBatches(), SSSSS ) || TechniqueInBatch( batches->GetBatches(), SSSSS );
 	}
 	if( needsOpaqueBackBuffer )
 	{

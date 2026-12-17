@@ -6,7 +6,6 @@
 #define Tr2ShaderBuffer_H
 
 BLUE_DECLARE( Tr2ShaderBuffer );
-BLUE_DECLARE( Tr2RenderContext );
 
 BLUE_CLASS( Tr2ShaderBuffer ) :
 	public IRoot

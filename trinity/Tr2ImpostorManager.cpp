@@ -386,20 +386,21 @@ void Tr2ImpostorManager::BeginUpdateAtlas( Tr2RenderContext& renderContext )
 		return;
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	if( m_atlasDirty )
 	{
-		renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
-		renderContext.m_esm.PushRenderTarget( *m_rt );
+		esm.PushDepthStencilBuffer( Tr2TextureAL() );
+		esm.PushRenderTarget( *m_rt );
 
 		renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0 );
 
-		renderContext.m_esm.PopRenderTarget();
-		renderContext.m_esm.PopDepthStencilBuffer();
+		esm.PopRenderTarget();
+		esm.PopDepthStencilBuffer();
 		m_atlasDirty = false;
 	}
 
-	renderContext.m_esm.PushRenderTarget( *m_itemRt );
-	renderContext.m_esm.PushDepthStencilBuffer( *m_ds );
+	esm.PushRenderTarget( *m_itemRt );
+	esm.PushDepthStencilBuffer( *m_ds );
 
 	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET | Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0, 0.f );
 }
@@ -418,8 +419,8 @@ void Tr2ImpostorManager::EndUpdateAtlas( Tr2RenderContext& renderContext )
 		return;
 	}
 
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 
 	for( size_t i = 0; i < m_renderQueue.size(); ++i )
 	{
@@ -453,7 +454,7 @@ ITr2ImpostorSource* Tr2ImpostorManager::BeginImpostorUpdate( size_t index, Tr2Re
 	{
 		return nullptr;
 	}
-	renderContext.m_esm.SetViewport( m_itemWidth, m_itemHeight, uint32_t( index ) * m_itemWidth, 0, 0.f, 1.f );
+	GetEffectStateManager( renderContext ).SetViewport( m_itemWidth, m_itemHeight, uint32_t( index ) * m_itemWidth, 0, 0.f, 1.f );
 	return m_renderQueue[index];
 }
 

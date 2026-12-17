@@ -22,11 +22,11 @@ TriStepResult TriStepSetViewport::Execute( Be::Time realTime, Be::Time simTime, 
 {
 	if( m_viewport )
 	{
-		renderContext.m_esm.SetViewport( *m_viewport );
+		GetEffectStateManager( renderContext ).SetViewport( *m_viewport );
 	}
 	else
 	{
-		renderContext.m_esm.SetFullScreenViewport();
+		GetEffectStateManager( renderContext ).SetFullScreenViewport();
 	}
 	return RS_OK;
 }

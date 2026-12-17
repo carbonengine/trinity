@@ -32,9 +32,10 @@ void Tr2RenderNodeSprite2dScene::Execute( const Span<const Tr2TextureAL>& destin
 	{
 		m_background->Execute( destinations, {}, realTime, simTime, rootTimer, renderContext );
 	}
-	renderContext.m_esm.SetRenderTarget( 0, destinations[0] );
-	renderContext.m_esm.SetDepthStencilBuffer( {} );
-	renderContext.m_esm.SetFullScreenViewport();
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.SetRenderTarget( 0, destinations[0] );
+	esm.SetDepthStencilBuffer( {} );
+	esm.SetFullScreenViewport();
 	m_scene->Update( realTime, simTime );
 	m_scene->Render( renderContext );
 }

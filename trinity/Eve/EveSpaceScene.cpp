@@ -780,6 +780,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 		}
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	{
 		GPU_REGION( renderContext, "Cascaded shadow maps" );
 
@@ -816,10 +817,10 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 				{
 					TRINITY_STATS_ZONE( "ShadowRendering" );
 
-					renderContext.m_esm.SetInvertedDepthTest( false );
-					ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( true ); } );
-					renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-					renderContext.RenderBatches( m_shadowBatches[i].get(), BlueSharedString( "Shadow" ) );
+					esm.SetInvertedDepthTest( false );
+					ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( true ); } );
+					esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+					RenderBatches( renderContext, m_shadowBatches[i].get(), BlueSharedString( "Shadow" ) );
 				}
 
 				m_shadowBatches[i]->Clear();
@@ -1174,14 +1175,14 @@ void EveSpaceScene::RenderBatch( ITriRenderBatchAccumulator* batch,
 	auto& visualizerEffect = m_visualizerEffects[m_visualizeMethod];
 
 	batch->Finalize();
-	renderContext.m_esm.ApplyStandardStates( rm );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( rm );
 	switch( visualizerEffect.type )
 	{
 	case VisualizerEffect::PIXEL_SHADER_REPLACEMENT:
-		renderContext.RenderBatchesWithOverride( batch, visualizerEffect.effect );
+		RenderBatchesWithOverride( renderContext, batch, visualizerEffect.effect );
 		break;
 	case VisualizerEffect::FULL_SCREEN_QUAD_OVERLAY:
-		renderContext.RenderBatches( batch );
+		RenderBatches( renderContext, batch );
 		break;
 	default:
 		break;
@@ -1202,19 +1203,20 @@ void EveSpaceScene::RenderOpaqueBatches( BatchMap& batches, Tr2RenderContext& re
 
 	auto& visualizerEffect = m_visualizerEffects[m_visualizeMethod];
 
+	auto& esm = GetEffectStateManager( renderContext );
 	switch( visualizerEffect.type )
 	{
 	case VisualizerEffect::PIXEL_SHADER_REPLACEMENT:
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_OPAQUE], visualizerEffect.effect );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
-		renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_DECAL], visualizerEffect.effect );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_OPAQUE], visualizerEffect.effect );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
+		RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_DECAL], visualizerEffect.effect );
 		break;
 	case VisualizerEffect::FULL_SCREEN_QUAD_OVERLAY:
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( batches[TRIBATCHTYPE_OPAQUE] );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
-		renderContext.RenderBatches( batches[TRIBATCHTYPE_DECAL] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatches( renderContext, batches[TRIBATCHTYPE_OPAQUE] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_DECAL );
+		RenderBatches( renderContext, batches[TRIBATCHTYPE_DECAL] );
 		break;
 	default:
 		break;
@@ -1234,19 +1236,20 @@ void EveSpaceScene::RenderTransparentBatches( BatchMap& batches, Tr2RenderContex
 
 	auto& visualizerEffect = m_visualizerEffects[m_visualizeMethod];
 
+	auto& esm = GetEffectStateManager( renderContext );
 	switch( visualizerEffect.type )
 	{
 	case VisualizerEffect::PIXEL_SHADER_REPLACEMENT:
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_TRANSPARENT], visualizerEffect.effect );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-		renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_ADDITIVE], visualizerEffect.effect );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_TRANSPARENT], visualizerEffect.effect );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+		RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_ADDITIVE], visualizerEffect.effect );
 		break;
 	case VisualizerEffect::FULL_SCREEN_QUAD_OVERLAY:
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatches( batches[TRIBATCHTYPE_TRANSPARENT] );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-		renderContext.RenderBatches( batches[TRIBATCHTYPE_ADDITIVE] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		RenderBatches( renderContext, batches[TRIBATCHTYPE_TRANSPARENT] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+		RenderBatches( renderContext, batches[TRIBATCHTYPE_ADDITIVE] );
 		break;
 	default:
 		break;
@@ -1258,30 +1261,31 @@ void EveSpaceScene::RenderTransparentBatches2( BatchMap& batches, Tr2RenderConte
 
 	auto& visualizerEffect = m_visualizerEffects[m_visualizeMethod];
 
+	auto& esm = GetEffectStateManager( renderContext );
 	switch( visualizerEffect.type )
 	{
 	case VisualizerEffect::PIXEL_SHADER_REPLACEMENT:
 		if( !pass )
 		{
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-			renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_TRANSPARENT], visualizerEffect.effect );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+			RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_TRANSPARENT], visualizerEffect.effect );
 		}
 		else
 		{
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-			renderContext.RenderBatchesWithOverride( batches[TRIBATCHTYPE_ADDITIVE], visualizerEffect.effect );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+			RenderBatchesWithOverride( renderContext, batches[TRIBATCHTYPE_ADDITIVE], visualizerEffect.effect );
 		}
 		break;
 	case VisualizerEffect::FULL_SCREEN_QUAD_OVERLAY:
 		if( !pass )
 		{
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-			renderContext.RenderBatches( batches[TRIBATCHTYPE_TRANSPARENT] );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+			RenderBatches( renderContext, batches[TRIBATCHTYPE_TRANSPARENT] );
 		}
 		else
 		{
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-			renderContext.RenderBatches( batches[TRIBATCHTYPE_ADDITIVE] );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+			RenderBatches( renderContext, batches[TRIBATCHTYPE_ADDITIVE] );
 		}
 		break;
 	default:
@@ -1311,7 +1315,7 @@ bool EveSpaceScene::RenderDistortionBatches( BatchMap& batches, const Tr2Texture
 
 	if( depthMap.IsValid() )
 	{
-		renderContext.m_esm.SetDepthStencilBuffer( depthMap );
+		GetEffectStateManager( renderContext ).SetDepthStencilBuffer( depthMap );
 	}
 
 
@@ -1320,8 +1324,8 @@ bool EveSpaceScene::RenderDistortionBatches( BatchMap& batches, const Tr2Texture
 	// Do the actual rendering
 	ApplyPerFrameData( renderContext );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-	renderContext.RenderBatches( batches[TRIBATCHTYPE_DISTORTION] );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+	RenderBatches( renderContext, batches[TRIBATCHTYPE_DISTORTION] );
 	return true;
 }
 
@@ -1413,8 +1417,8 @@ void EveSpaceScene::BeginView( const EveSceneView::ViewInfo& view, Tr2RenderCont
 		m_volumetricsRenderer->SetIsReflectionProbe( view.IsReflection() );
 	}
 
-	renderContext.m_esm.BeginManagedRendering( view.cullMode );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	GetEffectStateManager( renderContext ).BeginManagedRendering( view.cullMode );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
 	GatherBatches( view, renderContext );
 
@@ -1738,10 +1742,11 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 
 	Tr2Renderer::PushViewTransform();
 	Tr2Renderer::PushProjection();
-	renderContext.m_esm.PushViewport();
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushViewport();
 
 	ON_BLOCK_EXIT( [&] {
-		renderContext.m_esm.PopViewport();
+		esm.PopViewport();
 		Tr2Renderer::PopProjection();
 		Tr2Renderer::PopViewTransform();
 	} );
@@ -1812,16 +1817,16 @@ void EveSpaceScene::UpdateImpostors( Tr2RenderContext& renderContext )
 		spaceObject->GetImpostorBatches( frustum, m_primaryBatches );
 		FinalizeBatches( m_primaryBatches );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_OPAQUE] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_OPAQUE] );
 
 		renderContext.SetReadOnlyDepth( true );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_TRANSPARENT] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_TRANSPARENT] );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_ADDITIVE] );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_ADDITIVE] );
 
 		renderContext.SetReadOnlyDepth( false );
 
@@ -1944,7 +1949,7 @@ bool EveSpaceScene::RenderBackgroundPass( const Tr2TextureAL& depthMap, const Tr
 	// Update planet LODs and render planets
 	TriFrustum frustum;
 	Matrix planetProjection = EveCamera::ModifyClipPlanes( Tr2Renderer::GetProjectionTransform(), 0.01f, 1e5f );
-	frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &planetProjection, renderContext.m_esm.GetViewport() );
+	frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &planetProjection, GetEffectStateManager( renderContext ).GetViewport() );
 
 	auto normalFrustum = m_updateContext.GetFrustum();
 
@@ -1987,7 +1992,7 @@ bool EveSpaceScene::RenderBackgroundPass( const Tr2TextureAL& depthMap, const Tr
 		}
 	}
 
-	renderContext.m_esm.EndManagedRendering();
+	GetEffectStateManager( renderContext ).EndManagedRendering();
 	return hasBackgroundDistortionBatches;
 }
 
@@ -2007,6 +2012,7 @@ bool EveSpaceScene::RenderBackgroundPassObjects( const Tr2TextureAL& depthMap, c
 	bool hasBackgroundDistortionBatches = false;
 
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// nebula
 	if( m_backgroundEffect )
 	{
@@ -2017,7 +2023,7 @@ bool EveSpaceScene::RenderBackgroundPassObjects( const Tr2TextureAL& depthMap, c
 			m_nebulaIntensityVar = m_backgroundReflectionIntensity;
 		}
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 		Tr2Renderer::DrawCameraSpaceScreenQuad( renderContext, m_backgroundEffect->GetShaderStateInterface(), m_backgroundEffect );
 
 		if( reason == BACKGROUND_RENDER_REFLECTION )
@@ -2051,8 +2057,8 @@ bool EveSpaceScene::RenderBackgroundPassObjects( const Tr2TextureAL& depthMap, c
 			PrepareTransparentBatch( transparentObjects, m_secondaryBatches );
 			FinalizeBatches( m_secondaryBatches );
 
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DEPTH_ONLY );
-			renderContext.RenderBatches( m_secondaryBatches[TRIBATCHTYPE_DEPTH], BlueSharedString( "Depth" ) );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_DEPTH_ONLY );
+			RenderBatches( renderContext, m_secondaryBatches[TRIBATCHTYPE_DEPTH], BlueSharedString( "Depth" ) );
 
 			RenderOpaqueBatches( m_secondaryBatches, renderContext );
 			RenderTransparentBatches( m_secondaryBatches, renderContext );
@@ -2108,7 +2114,7 @@ bool EveSpaceScene::RenderBackgroundPassObjects( const Tr2TextureAL& depthMap, c
 		ClearBatches( m_secondaryBatches );
 	}
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 	return hasBackgroundDistortionBatches;
 }
 
@@ -2125,7 +2131,8 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 		return;
 	}
 
-	renderContext.m_esm.BeginManagedRendering( view.cullMode );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.BeginManagedRendering( view.cullMode );
 
 	{ // Update mesh morphs
 		auto& meshMorphs = m_componentRegistry->GetComponents<ITr2MeshMorph>();
@@ -2151,13 +2158,13 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 		renderContext.AddGpuMarker( __FUNCTION__ );
 		GPU_REGION( renderContext, "Depth Pass" );
 
-		renderContext.m_esm.SetRenderTarget( 1, customStencil );
+		esm.SetRenderTarget( 1, customStencil );
 
 		Tr2EffectStateManager::RenderingMode renderingMode;
 		if( normalMap.IsValid() )
 		{
-			renderContext.m_esm.PushRenderTarget();
-			renderContext.m_esm.SetRenderTarget( 0, normalMap );
+			esm.PushRenderTarget();
+			esm.SetRenderTarget( 0, normalMap );
 			if( customStencil.IsValid() )
 			{
 				renderContext.RenderPassHint( { Tr2LoadAction::CLEAR, Tr2StoreAction::STORE }, { Tr2LoadAction::CLEAR, Tr2StoreAction::STORE }, { Tr2LoadAction::CLEAR, Tr2StoreAction::STORE } );
@@ -2173,7 +2180,7 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 		else
 		{
 #if TRINITY_PLATFORM == TRINITY_METAL
-			renderContext.m_esm.PushRenderTarget();
+			esm.PushRenderTarget();
 			Tr2TextureAL nullTex;
 			renderContext.SetRenderTarget( nullTex, 0 );
 #endif
@@ -2194,12 +2201,12 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 
 		ApplyPerFrameData( renderContext );
 
-		renderContext.m_esm.ApplyStandardStates( renderingMode );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_OPAQUE], techniqueName );
-		renderContext.m_esm.ApplyStandardStates( renderingMode );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_DECAL], techniqueName );
-		renderContext.m_esm.ApplyStandardStates( renderingMode );
-		renderContext.RenderBatches( m_primaryBatches[TRIBATCHTYPE_DEPTH], techniqueName );
+		esm.ApplyStandardStates( renderingMode );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_OPAQUE], techniqueName );
+		esm.ApplyStandardStates( renderingMode );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_DECAL], techniqueName );
+		esm.ApplyStandardStates( renderingMode );
+		RenderBatches( renderContext, m_primaryBatches[TRIBATCHTYPE_DEPTH], techniqueName );
 
 		// Planet z areas need special treatment
 		std::vector<ITr2Renderable*> visible;
@@ -2216,12 +2223,12 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 			GetDepthBatchesFromRenderables( visible, m_secondaryBatches );
 
 			FinalizeBatches( m_secondaryBatches );
-			renderContext.m_esm.ApplyStandardStates( renderingMode );
-			renderContext.RenderBatches( m_secondaryBatches[TRIBATCHTYPE_OPAQUE], techniqueName );
-			renderContext.m_esm.ApplyStandardStates( renderingMode );
-			renderContext.RenderBatches( m_secondaryBatches[TRIBATCHTYPE_DECAL], techniqueName );
-			renderContext.m_esm.ApplyStandardStates( renderingMode );
-			renderContext.RenderBatches( m_secondaryBatches[TRIBATCHTYPE_DEPTH], techniqueName );
+			esm.ApplyStandardStates( renderingMode );
+			RenderBatches( renderContext, m_secondaryBatches[TRIBATCHTYPE_OPAQUE], techniqueName );
+			esm.ApplyStandardStates( renderingMode );
+			RenderBatches( renderContext, m_secondaryBatches[TRIBATCHTYPE_DECAL], techniqueName );
+			esm.ApplyStandardStates( renderingMode );
+			RenderBatches( renderContext, m_secondaryBatches[TRIBATCHTYPE_DEPTH], techniqueName );
 			ClearBatches( m_secondaryBatches );
 		}
 
@@ -2230,18 +2237,18 @@ void EveSpaceScene::RenderDepthPass( const Tr2TextureAL& depthMap, const Tr2Text
 #if TRINITY_PLATFORM_SUPPORTS_RENDER_PASS_HINTS
 			renderContext.EndRenderPassHint();
 #endif
-			renderContext.m_esm.PopRenderTarget();
+			esm.PopRenderTarget();
 		}
 		else
 		{
 #if TRINITY_PLATFORM == TRINITY_METAL
-			renderContext.m_esm.PopRenderTarget();
+			esm.PopRenderTarget();
 #endif
 		}
-		renderContext.m_esm.SetRenderTarget( 1, Tr2TextureAL() );
+		esm.SetRenderTarget( 1, Tr2TextureAL() );
 	}
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 
 	if( m_volumetricsRenderer )
 	{
@@ -2335,21 +2342,22 @@ void EveSpaceScene::RenderIntoCloudShadowMap( Tr2RenderContext& renderContext, c
 		SHADER_TYPE_EXISTS( DOMAIN_SHADER );
 	FillAndSetConstants( m_shadowPerFrameVSBuffer, &data, sizeof( data ), perFrameVsMask, Tr2Renderer::GetPerFrameVSStartRegister(), renderContext );
 
+	auto& esm = GetEffectStateManager( renderContext );
 	if( m_shadowBatches[0]->GetBatchCount() )
 	{
-		renderContext.m_esm.SetInvertedDepthTest( false );
-		ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( true ); } );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( m_shadowBatches[0].get(), BlueSharedString( "Shadow" ) );
+		esm.SetInvertedDepthTest( false );
+		ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( true ); } );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatches( renderContext, m_shadowBatches[0].get(), BlueSharedString( "Shadow" ) );
 	}
 
 	m_shadowBatches[0]->Clear();
 
 	renderContext.SetReadOnlyDepth( false );
 
-	renderContext.m_esm.PopRenderTarget();
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopViewport();
+	esm.PopRenderTarget();
+	esm.PopDepthStencilBuffer();
+	esm.PopViewport();
 }
 
 std::pair<Tr2GpuResourcePool::Texture, Tr2GpuResourcePool::Texture> EveSpaceScene::RenderVolumetrics( const Tr2TextureAL& depthMap, const Tr2LightManager::View* lightView, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext )
@@ -2400,8 +2408,8 @@ bool EveSpaceScene::PrepareShadowMapForLights( Tr2RenderContext& renderContext, 
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	// Using depth stencil as shadow map
-	renderContext.m_esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
-	renderContext.m_esm.PushDepthStencilBuffer( shadowMap );
+	GetEffectStateManager( renderContext ).PushRenderTarget( Tr2TextureAL() ); //empty texture
+	GetEffectStateManager( renderContext ).PushDepthStencilBuffer( shadowMap );
 
 	// we want a clean depth buffer for this
 	renderContext.SetReadOnlyDepth( false );
@@ -2423,9 +2431,10 @@ void EveSpaceScene::RenderShadowMapForSpotLight(
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	renderContext.m_esm.PushViewport();
-	renderContext.m_esm.UpdateRenderTargetViewport( shadowMap.GetWidth(), shadowMap.GetHeight() );
-	renderContext.m_esm.SetViewport( shadowMapScale, shadowMapScale, shadowMapOffsetX, shadowMapOffsetY, 0, 1 );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushViewport();
+	esm.UpdateRenderTargetViewport( shadowMap.GetWidth(), shadowMap.GetHeight() );
+	esm.SetViewport( shadowMapScale, shadowMapScale, shadowMapOffsetX, shadowMapOffsetY, 0, 1 );
 
 	const float margin = 16.f;
 	const float marginScale = 1.f - ( margin / shadowMapScale );
@@ -2433,7 +2442,7 @@ void EveSpaceScene::RenderShadowMapForSpotLight(
 	const Matrix viewProj = view * projection * marginMatrix;
 
 	TriFrustum shadowFrustum;
-	shadowFrustum.DeriveFrustum( &view, &lightPosition, &projection, renderContext.m_esm.GetViewport() );
+	shadowFrustum.DeriveFrustum( &view, &lightPosition, &projection, esm.GetViewport() );
 	{
 		TRINITY_STATS_ZONE( "get shadowbatches for light" );
 		for( auto& caster : shadowCasters )
@@ -2465,18 +2474,18 @@ void EveSpaceScene::RenderShadowMapForSpotLight(
 
 	if( m_shadowBatches[0]->GetBatchCount() )
 	{
-		if( !renderContext.m_esm.IsDepthTestInverted() )
+		if( !esm.IsDepthTestInverted() )
 		{
-			renderContext.m_esm.SetInvertedDepthTest( true );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
+			esm.SetInvertedDepthTest( true );
+			ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 		}
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( m_shadowBatches[0].get(), BlueSharedString( "DynamicLightShadow" ) );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatches( renderContext, m_shadowBatches[0].get(), BlueSharedString( "DynamicLightShadow" ) );
 	}
 
 	m_shadowBatches[0]->Clear();
-	renderContext.m_esm.PopViewport();
+	esm.PopViewport();
 }
 
 void EveSpaceScene::RenderShadowMapForLight( Tr2RenderContext& renderContext, const std::vector<IEveShadowCaster*>& shadowCasters, const Tr2LightManager::PerLightData& lightData, const Tr2TextureAL& shadowMap )
@@ -2529,8 +2538,8 @@ void EveSpaceScene::FinishRenderingShadowMapForLights( Tr2RenderContext& renderC
 {
 	renderContext.SetReadOnlyDepth( true );
 
-	renderContext.m_esm.PopRenderTarget();
-	renderContext.m_esm.PopDepthStencilBuffer();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
 	ApplyPerFrameData( renderContext );
 }
 
@@ -2548,11 +2557,12 @@ EveSpaceScene::ShadowResources EveSpaceScene::RenderReflectionShadows( const Tr2
 		return {};
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// the shadow map is not rendered into the cubemap, so it must not use the inverted cull mode
-	bool prevCullInversion = renderContext.m_esm.IsCullModeInverted();
-	renderContext.m_esm.SetInvertedCullMode( false );
+	bool prevCullInversion = esm.IsCullModeInverted();
+	esm.SetInvertedCullMode( false );
 	ShadowResources result = SetupCascadedShadows( TR2RENDERREASON_REFLECTION, *m_reflectionShadowMap, m_updateContext.GetFrustum(), depthMap, gpuResourcePool, renderContext );
-	renderContext.m_esm.SetInvertedCullMode( prevCullInversion );
+	esm.SetInvertedCullMode( prevCullInversion );
 	return result;
 }
 
@@ -2647,7 +2657,8 @@ bool EveSpaceScene::RenderMainPass(
 
 	bool hasForegroundDistortionBatches = false;
 
-	renderContext.m_esm.BeginManagedRendering( view.cullMode );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.BeginManagedRendering( view.cullMode );
 
 	if( !m_display )
 	{
@@ -2687,12 +2698,12 @@ bool EveSpaceScene::RenderMainPass(
 	if( opaqueColorMap.IsValid() )
 	{
 		renderContext.RenderPassHint( { Tr2LoadAction::DONT_CARE, Tr2StoreAction::STORE }, {} );
-		renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
-		renderContext.m_esm.PushRenderTarget( opaqueColorMap );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+		esm.PushDepthStencilBuffer( Tr2TextureAL() );
+		esm.PushRenderTarget( opaqueColorMap );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 		Tr2Renderer::DrawTexture( renderContext, colorMap );
-		renderContext.m_esm.PopRenderTarget();
-		renderContext.m_esm.PopDepthStencilBuffer();
+		esm.PopRenderTarget();
+		esm.PopDepthStencilBuffer();
 
 		GlobalStore().RegisterVariable( "EveSpaceSceneOpaqueMap", opaqueColorMap );
 	}
@@ -2737,7 +2748,7 @@ bool EveSpaceScene::RenderMainPass(
 
 	renderContext.SetReadOnlyDepth( false );
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 	return hasForegroundDistortionBatches;
 }
 
@@ -2787,8 +2798,9 @@ void EveSpaceScene::EndView( const EveSceneView::ViewInfo& view, Tr2RenderContex
 
 	Tr2QuadRenderer::Instance()->DoneRendering( renderContext );
 
-	renderContext.m_esm.BeginManagedRendering( view.cullMode );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.BeginManagedRendering( view.cullMode );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
 	PopulatePerFramePSData( m_perFramePS, renderContext );
 	PopulatePerFrameVSData( m_perFrameVS, renderContext );
@@ -2841,7 +2853,7 @@ void EveSpaceScene::EndView( const EveSceneView::ViewInfo& view, Tr2RenderContex
 		}
 	}
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 
 	// Clear primary batches
 	ClearBatches( m_primaryBatches );
@@ -2881,10 +2893,11 @@ void EveSpaceScene::Render3DUI( Tr2RenderContext& renderContext )
 	Tr2RenderableSortList transparentObjects;
 
 	TriFrustum frustum;
-	frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &Tr2Renderer::GetProjectionTransform(), renderContext.m_esm.GetViewport() );
+	auto& esm = GetEffectStateManager( renderContext );
+	frustum.DeriveFrustum( &Tr2Renderer::GetViewTransform(), &Tr2Renderer::GetViewPosition(), &Tr2Renderer::GetProjectionTransform(), esm.GetViewport() );
 
-	renderContext.m_esm.BeginManagedRendering();
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	esm.BeginManagedRendering();
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
 	PopulatePerFramePSData( m_perFramePS, renderContext );
 	PopulatePerFrameVSData( m_perFrameVS, renderContext );
@@ -2920,8 +2933,8 @@ void EveSpaceScene::Render3DUI( Tr2RenderContext& renderContext )
 
 	RenderDebugInfo( renderContext );
 
-	renderContext.m_esm.EndManagedRendering();
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	esm.EndManagedRendering();
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
 
 	ClearBatches( m_secondaryBatches );
 }
@@ -3027,9 +3040,10 @@ void EveSpaceScene::PopulatePerFrameVSData( PerFrameVSData& data, Tr2RenderConte
 	// make sure whatever direction we get in here, it is normalized! And inverted: Shaders work with direction to light...
 	data.Sun.DirWorld = -Normalize( data.Sun.DirWorld );
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// resolution of rendertarget
-	data.TargetResolution.x = (float)renderContext.m_esm.GetRenderTargetWidth();
-	data.TargetResolution.y = (float)renderContext.m_esm.GetRenderTargetHeight();
+	data.TargetResolution.x = (float)esm.GetRenderTargetWidth();
+	data.TargetResolution.y = (float)esm.GetRenderTargetHeight();
 
 	// fov in both ways: width (x) and (height (y)
 	data.FovXY.y = EveCamera::CalculateFovFromProjection( Tr2Renderer::GetProjectionTransform() );
@@ -3043,17 +3057,17 @@ void EveSpaceScene::PopulatePerFrameVSData( PerFrameVSData& data, Tr2RenderConte
 	data.FogFactors = Vector3( m_fogEnd / distance, 1.f / distance, m_fogMax );
 
 	// Derived from SetupViewport in Tr2Renderer.cpp
-	const Tr2Viewport& deviceViewport = renderContext.m_esm.GetDeviceViewport();
-	const TriViewport& viewport = renderContext.m_esm.GetViewport();
+	const Tr2Viewport& deviceViewport = esm.GetDeviceViewport();
+	const TriViewport& viewport = esm.GetViewport();
 	data.ViewportAdjustment.x = viewport.x < 0 ? -1.0f : 1.0f;
-	data.ViewportAdjustment.y = viewport.y + viewport.height > (int)renderContext.m_esm.GetRenderTargetHeight() ? -1.0f : 1.0f;
+	data.ViewportAdjustment.y = viewport.y + viewport.height > (int)esm.GetRenderTargetHeight() ? -1.0f : 1.0f;
 	data.ViewportAdjustment.z = deviceViewport.m_width / viewport.width;
 	data.ViewportAdjustment.w = deviceViewport.m_height / viewport.height;
 	data.Time = Tr2Renderer::GetAnimationTime();
 	data.Upscaling = m_upscalingAmount;
 
-	data.ViewportSize.x = renderContext.m_esm.GetDeviceViewport().m_width;
-	data.ViewportSize.y = renderContext.m_esm.GetDeviceViewport().m_height;
+	data.ViewportSize.x = esm.GetDeviceViewport().m_width;
+	data.ViewportSize.y = esm.GetDeviceViewport().m_height;
 }
 
 void EveSpaceScene::PopulatePerFramePSData( PerFramePSData& data, Tr2RenderContext& renderContext )
@@ -3084,9 +3098,10 @@ void EveSpaceScene::PopulatePerFramePSData( PerFramePSData& data, Tr2ShadowMap* 
 	// ps gamma brightness
 	data.GammaBrightness = g_eveSpaceSceneGammaBrightness;
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// resolution of rendertarget
-	data.TargetResolution.x = (float)renderContext.m_esm.GetRenderTargetWidth();
-	data.TargetResolution.y = (float)renderContext.m_esm.GetRenderTargetHeight();
+	data.TargetResolution.x = (float)esm.GetRenderTargetWidth();
+	data.TargetResolution.y = (float)esm.GetRenderTargetHeight();
 
 	// fov in both ways: width (x) and (height (y)
 	data.FovXY.y = EveCamera::CalculateFovFromProjection( Tr2Renderer::GetProjectionTransform() );
@@ -3095,11 +3110,11 @@ void EveSpaceScene::PopulatePerFramePSData( PerFramePSData& data, Tr2ShadowMap* 
 	// disable shadows per default
 	data.ShadowCameraRange = Vector2( 1.f, 0.f );
 
-	data.ViewportOffset.x = (float)renderContext.m_esm.GetViewport().x;
-	data.ViewportOffset.y = (float)renderContext.m_esm.GetViewport().y;
+	data.ViewportOffset.x = (float)esm.GetViewport().x;
+	data.ViewportOffset.y = (float)esm.GetViewport().y;
 
-	data.ViewportSize.x = renderContext.m_esm.GetDeviceViewport().m_width;
-	data.ViewportSize.y = renderContext.m_esm.GetDeviceViewport().m_height;
+	data.ViewportSize.x = esm.GetDeviceViewport().m_width;
+	data.ViewportSize.y = esm.GetDeviceViewport().m_height;
 
 	data.Time = Tr2Renderer::GetAnimationTime();
 	data.Upscaling = m_upscalingAmount;
@@ -3590,8 +3605,9 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 	ON_BLOCK_EXIT( Tr2Renderer::PopProjection );
 	Tr2Renderer::PushViewTransform();
 	ON_BLOCK_EXIT( Tr2Renderer::PopViewTransform );
-	renderContext.m_esm.PushViewport();
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopViewport(); } );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushViewport();
+	ON_BLOCK_EXIT( [&] { esm.PopViewport(); } );
 
 	// Render for picking, limit our view to the pick ray
 	SetupTransformsForPicking( fx, fy, proj, view, viewport, renderContext );
@@ -3628,24 +3644,24 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 	if( m_pickBuffer.IsValid() && m_pickDepthBuffer.IsValid() )
 	{
 		{
-			renderContext.m_esm.SetInvertedDepthTest( true );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
+			esm.SetInvertedDepthTest( true );
+			ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 
-			renderContext.m_esm.BeginManagedRendering();
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.EndManagedRendering(); } );
+			esm.BeginManagedRendering();
+			ON_BLOCK_EXIT( [&] { esm.EndManagedRendering(); } );
 
 			Tr2Renderer::BeginRenderContext();
 			ON_BLOCK_EXIT( [&] { Tr2Renderer::EndRenderContext(); } );
 
-			renderContext.m_esm.PushRenderTarget( m_pickBuffer );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopRenderTarget(); } );
+			esm.PushRenderTarget( m_pickBuffer );
+			ON_BLOCK_EXIT( [&] { esm.PopRenderTarget(); } );
 
-			renderContext.m_esm.PushDepthStencilBuffer( m_pickDepthBuffer );
-			ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopDepthStencilBuffer(); } );
+			esm.PushDepthStencilBuffer( m_pickDepthBuffer );
+			ON_BLOCK_EXIT( [&] { esm.PopDepthStencilBuffer(); } );
 
 			renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0, 0.0f );
 
-			renderContext.m_esm.SetFullScreenViewport();
+			esm.SetFullScreenViewport();
 			{
 
 
@@ -3687,8 +3703,8 @@ std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePicki
 
 				m_pickingBatches->Finalize();
 
-				renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-				renderContext.RenderBatchesForPicking( m_pickingBatches, BlueSharedString( "Picking" ) );
+				esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
+				RenderBatchesForPicking( renderContext, m_pickingBatches, BlueSharedString( "Picking" ) );
 
 
 				//clear depth for debug rendering
@@ -3889,17 +3905,18 @@ void EveSpaceScene::RenderPlanets( Tr2RenderContext& renderContext )
 	PrepareTransparentBatch( renderablesWithTransparencies, m_secondaryBatches );
 	FinalizeBatches( m_secondaryBatches );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_DEPTH_ONLY );
-	renderContext.RenderBatches( m_secondaryBatches[TRIBATCHTYPE_DEPTH], BlueSharedString( "Depth" ) );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_DEPTH_ONLY );
+	RenderBatches( renderContext, m_secondaryBatches[TRIBATCHTYPE_DEPTH], BlueSharedString( "Depth" ) );
 	RenderOpaqueBatches( m_secondaryBatches, renderContext );
 
 	auto oldReadOnlyDepth = renderContext.GetReadOnlyDepth();
 	renderContext.SetReadOnlyDepth( true );
-	renderContext.m_esm.PushRenderTarget( 1 );
-	renderContext.m_esm.SetRenderTarget( 1, {} );
+	esm.PushRenderTarget( 1 );
+	esm.SetRenderTarget( 1, {} );
 	RenderTransparentBatches( m_secondaryBatches, renderContext );
 	renderContext.SetReadOnlyDepth( oldReadOnlyDepth );
-	renderContext.m_esm.PopRenderTarget( 1 );
+	esm.PopRenderTarget( 1 );
 	ClearBatches( m_secondaryBatches );
 
 	// Put view/projection back to normal
@@ -4211,7 +4228,7 @@ void EveSpaceScene::ProcessOutdatedRTAnimations( const Tr2LightManager::View* li
 				GetLightMatrices( *lightData, projection, view );
 
 				TriFrustum shadowFrustum;
-				shadowFrustum.DeriveFrustum( &view, &lightData->position, &projection, renderContext.m_esm.GetViewport() );
+				shadowFrustum.DeriveFrustum( &view, &lightData->position, &projection, GetEffectStateManager( renderContext ).GetViewport() );
 				spotLightFrustums.push_back( shadowFrustum );
 			}
 		}

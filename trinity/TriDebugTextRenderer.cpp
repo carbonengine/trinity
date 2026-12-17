@@ -359,10 +359,11 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		y = rect.top;
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// Render texture
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
-	renderContext.m_esm.PushViewport();
-	renderContext.m_esm.SetViewport( size.right, size.bottom, x, y, 0.f, 1.f );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
+	esm.PushViewport();
+	esm.SetViewport( size.right, size.bottom, x, y, 0.f, 1.f );
 	Tr2Renderer::DrawTexture( renderContext, m_texture, Vector2( 0.f, 0.f ), Vector2( float( size.right ) / m_texture.GetWidth(), float( size.bottom ) / m_texture.GetHeight() ) );
-	renderContext.m_esm.PopViewport();
+	esm.PopViewport();
 }

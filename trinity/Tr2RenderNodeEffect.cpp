@@ -86,17 +86,18 @@ void Tr2RenderNodeEffect::Execute( const Span<const Tr2TextureAL>& destinations,
 		}
 		tempTextures.push_back( sourceTarget );
 	}
+	auto& esm = GetEffectStateManager( renderContext );
 	for( size_t i = 0; i < destinations.size; ++i )
 	{
-		renderContext.m_esm.SetRenderTarget( uint32_t( i ), destinations[i] );
+		esm.SetRenderTarget( uint32_t( i ), destinations[i] );
 	}
-	renderContext.m_esm.SetDepthStencilBuffer( {} );
-	renderContext.m_esm.SetFullScreenViewport();
+	esm.SetDepthStencilBuffer( {} );
+	esm.SetFullScreenViewport();
 	if( m_viewport )
 	{
-		renderContext.m_esm.SetViewport( *m_viewport );
+		esm.SetViewport( *m_viewport );
 	}
-	renderContext.m_esm.ApplyStandardStates( m_renderingMode );
+	esm.ApplyStandardStates( m_renderingMode );
 	Tr2Renderer::DrawTexture( renderContext, m_effect, { 0, 0 }, { 1, 1 } );
 	for( auto& source : m_sources )
 	{

@@ -381,7 +381,7 @@ bool EveBannerSet::OnPrepareResources()
 	item.m_instanceStepRate = 0;
 	def.m_items.push_back( item );
 
-	m_vertexDeclaration = renderContext.m_esm.GetVertexDeclarationHandle( def );
+	m_vertexDeclaration = GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( def );
 	if( !m_vertexBuffer.IsValid() || !m_indexBuffer.IsValid() )
 	{
 		Rebuild();

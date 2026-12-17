@@ -56,12 +56,13 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 		return false;
 	}
 
-	renderContext.m_esm.PushRenderTarget( m_pickTarget );
-	renderContext.m_esm.PushDepthStencilBuffer( m_depthBuffer );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushRenderTarget( m_pickTarget );
+	esm.PushDepthStencilBuffer( m_depthBuffer );
 
 	CR( renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, m_clearColor, initialDepth ) );
 
-	renderContext.m_esm.SetFullScreenViewport();
+	esm.SetFullScreenViewport();
 
 	return true;
 }
@@ -69,8 +70,8 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 // ------------------------------------------------------------------------------------------------------
 bool Tr2PickBuffer::EndRendering( Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 
 	return true;
 }

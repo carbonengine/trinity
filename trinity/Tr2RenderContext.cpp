@@ -11,6 +11,8 @@
 #include "Tr2Renderer.h"
 #include "TriSettingsRegistrar.h"
 #include "Tr2RingBuffer.h"
+#include "Tr2SwapChain.h"
+#include "TriDevice.h"
 
 #include "Shader/Tr2Effect.h"
 #include <atomic>
@@ -83,19 +85,20 @@ void UseTextures( ITriRenderBatchAccumulator* batches, const BlueSharedString& t
 
 void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
 {
+	auto& esm = GetEffectStateManager( renderContext );
 	renderContext.SetTopology( batch.m_topology );
-	renderContext.m_esm.ApplyVertexDeclaration( batch.m_vertexDeclaration );
+	esm.ApplyVertexDeclaration( batch.m_vertexDeclaration );
 	if( batch.m_vertexStreams[0] )
 	{
-		renderContext.m_esm.ApplyStreamSource( 0, *batch.m_vertexStreams[0], 0, batch.m_stride[0] );
+		esm.ApplyStreamSource( 0, *batch.m_vertexStreams[0], 0, batch.m_stride[0] );
 	}
 	if( batch.m_vertexStreams[1] )
 	{
-		renderContext.m_esm.ApplyStreamSource( 1, *batch.m_vertexStreams[1], 0, batch.m_stride[1] );
+		esm.ApplyStreamSource( 1, *batch.m_vertexStreams[1], 0, batch.m_stride[1] );
 	}
 	if( batch.m_indexBuffer )
 	{
-		renderContext.m_esm.ApplyIndexBuffer( *batch.m_indexBuffer, batch.m_indexStride );
+		esm.ApplyIndexBuffer( *batch.m_indexBuffer, batch.m_indexStride );
 		renderContext.DrawIndexedInstanced( batch.m_indexCountPerInstance, batch.m_instanceCount, batch.m_startIndexLocation, batch.m_baseVertexLocation, batch.m_startInstanceLocation );
 	}
 	else
@@ -106,113 +109,77 @@ void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContex
 
 }
 
-Tr2RenderContextBase::Tr2RenderContextBase( Tr2RenderContext& renderContext ) :
-	m_esm( renderContext )
-{
-	m_esm.Initialize();
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	m_backBuffer.CreateInstance();
-	m_backBuffer->SetName( "backbuffer" );
-#endif
-	m_pickingObjectLowBitsVariable = GlobalStore().RegisterVariable( "pickingObjectLowBits", 0 );
-	m_pickingObjectHighBitsVariable = GlobalStore().RegisterVariable( "pickingObjectHighBits", 0 );
-	m_areaIdVariable = GlobalStore().RegisterVariable( "areaId", 0 );
-}
-
 using namespace Tr2RenderContextEnum;
-
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-// --------------------------------------------------------------------------------------
-// Description:
-//   Returns back buffer render target as Blue-exposed Tr2RenderTarget. Exposed to
-//   script.
-// Return Value:
-//   Back buffer render target
-// --------------------------------------------------------------------------------------
-Tr2RenderTargetPtr Tr2RenderContextBase::GetBackBuffer()
-{
-	return m_backBuffer;
-}
-
-Tr2RenderTargetPtr Tr2RenderContextBase::GetDefaultBackBufferDeprecated()
-{
-	auto backBuffer = GetBackBuffer();
-	if( backBuffer && backBuffer->IsAttached() && backBuffer->GetRenderTarget().IsValid() )
-	{
-		return backBuffer;
-	}
-	return Tr2RenderTargetPtr();
-}
-
-Tr2RenderContextEnum::PixelFormat Tr2RenderContextBase::GetBackBufferFormatDeprecated()
-{
-	auto backBuffer = GetDefaultBackBufferDeprecated();
-	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
-}
-#endif
-
-
-Tr2RenderContext::Tr2RenderContext() :
-	Tr2RenderContextBase( *this )
-{
-}
-
-
-#if TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-Tr2PrimaryRenderContext::Tr2PrimaryRenderContext() :
-	Tr2RenderContextBase( *reinterpret_cast<Tr2RenderContext*>( this ) )
-{
-	m_backBuffer.CreateInstance();
-	m_backBuffer->SetName( "backbuffer" );
-}
-
-Tr2PrimaryRenderContext::operator Tr2RenderContext&()
-{
-	return *reinterpret_cast<Tr2RenderContext*>( this );
-}
-
-Tr2RenderTargetPtr Tr2PrimaryRenderContext::GetBackBuffer()
-{
-	return m_backBuffer;
-}
-
-Tr2RenderTargetPtr Tr2PrimaryRenderContext::GetDefaultBackBufferDeprecated()
-{
-	auto backBuffer = GetBackBuffer();
-	if( backBuffer && backBuffer->IsAttached() && backBuffer->GetRenderTarget().IsValid() )
-	{
-		return backBuffer;
-	}
-	return Tr2RenderTargetPtr();
-}
-
-Tr2RenderContextEnum::PixelFormat Tr2PrimaryRenderContext::GetBackBufferFormatDeprecated()
-{
-	auto backBuffer = GetDefaultBackBufferDeprecated();
-	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
-}
-
-#endif
-
 
 bool g_renderContextIsBeingDestroyed = false;
 
 namespace
 {
-#if TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-Tr2PrimaryRenderContextPtr s_mainThreadRenderContext;
-#else
-Tr2RenderContextPtr s_mainThreadRenderContext;
-#endif
+
+// Engine-side state of the main thread render context
+struct MainThreadRenderContext
+{
+	MainThreadRenderContext() :
+		esm( renderContext )
+	{
+		esm.Initialize();
+		pickingObjectLowBitsVariable = GlobalStore().RegisterVariable( "pickingObjectLowBits", 0 );
+		pickingObjectHighBitsVariable = GlobalStore().RegisterVariable( "pickingObjectHighBits", 0 );
+		areaIdVariable = GlobalStore().RegisterVariable( "areaId", 0 );
+	}
+
+	Tr2PrimaryRenderContext renderContext;
+	Tr2EffectStateManager esm;
+	Tr2ConstantBufferAL perObjectConstantBuffers[CBUFFER_COUNT];
+	TriVariable* pickingObjectLowBitsVariable;
+	TriVariable* pickingObjectHighBitsVariable;
+	TriVariable* areaIdVariable;
+};
+
+std::unique_ptr<MainThreadRenderContext> s_mainThreadRenderContext;
+
+MainThreadRenderContext& GetMainThreadState( Tr2RenderContext& renderContext )
+{
+	CCP_ASSERT( s_mainThreadRenderContext && &renderContext == &static_cast<Tr2RenderContext&>( s_mainThreadRenderContext->renderContext ) );
+	return *s_mainThreadRenderContext;
 }
 
-void Tr2RenderContext::DestroyMainThreadRenderContext()
+}
+
+Tr2EffectStateManager& GetEffectStateManager( Tr2RenderContext& renderContext )
+{
+	return GetMainThreadState( renderContext ).esm;
+}
+
+Tr2ConstantBufferAL* GetPerObjectConstantBuffer( Tr2RenderContext& renderContext, int buffer )
+{
+	return &GetMainThreadState( renderContext ).perObjectConstantBuffers[buffer];
+}
+
+Tr2RenderTargetPtr Tr2PythonRenderContext::GetDefaultBackBufferDeprecated()
+{
+	auto swapChain = gTriDev ? gTriDev->GetMainSwapChain() : nullptr;
+	auto backBuffer = swapChain ? swapChain->GetBackBuffer() : nullptr;
+	if( backBuffer && backBuffer->IsAttached() && backBuffer->GetRenderTarget().IsValid() )
+	{
+		return backBuffer;
+	}
+	return Tr2RenderTargetPtr();
+}
+
+Tr2RenderContextEnum::PixelFormat Tr2PythonRenderContext::GetBackBufferFormatDeprecated()
+{
+	auto backBuffer = GetDefaultBackBufferDeprecated();
+	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
+}
+
+void Tr2RenderContext_DestroyMainThreadRenderContext()
 {
 	if( s_mainThreadRenderContext )
 	{
 		g_renderContextIsBeingDestroyed = true;
 		Tr2RenderContextAL::SetPrimaryRenderContext( nullptr );
-		s_mainThreadRenderContext.Unlock();
+		s_mainThreadRenderContext.reset();
 		g_renderContextIsBeingDestroyed = false;
 	}
 }
@@ -221,11 +188,11 @@ Tr2PrimaryRenderContext& Tr2RenderContext_GetMainThreadRenderContext()
 {
 	if( !s_mainThreadRenderContext )
 	{
-		s_mainThreadRenderContext.CreateInstance();
-		Tr2RenderContextAL::SetPrimaryRenderContext( s_mainThreadRenderContext );
+		s_mainThreadRenderContext = std::make_unique<MainThreadRenderContext>();
+		Tr2RenderContextAL::SetPrimaryRenderContext( &s_mainThreadRenderContext->renderContext );
 	}
 
-	return *s_mainThreadRenderContext;
+	return s_mainThreadRenderContext->renderContext;
 }
 
 namespace
@@ -249,30 +216,28 @@ const char* GetPassName( size_t passIndex )
 
 }
 
-void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
+void RenderBatchesInOrder( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
 {
-	Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
-	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( *primaryContext );
+	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( renderContext );
 
 	D3DPERF_EVENT( L"Tr2RenderContext::RenderBatchesInOrder" );
 
-	Tr2RenderContext* renderContext = reinterpret_cast<Tr2RenderContext*>( this );
-
 	TRINITY_STATS_ZONE( "Direct drawing (sorted)" );
 #if TRINITY_PLATFORM != TRINITY_METAL
-	GPU_REGION( *renderContext, "Direct drawing (sorted)" );
+	GPU_REGION( renderContext, "Direct drawing (sorted)" );
 #endif
 
-	UseTextures( batches, techniqueName, *renderContext );
+	UseTextures( batches, techniqueName, renderContext );
 
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = &m_perObjectConstantBuffers[i];
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
 	}
 
+	auto& esm = GetEffectStateManager( renderContext );
 	const Tr2PerObjectData* curPerObjectData = nullptr;
 	Tr2Shader* lastShader = nullptr;
 	uint32_t technique = 0;
@@ -283,7 +248,7 @@ void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* bat
 	{
 		if( batch.m_renderingMode != Tr2EffectStateManager::RM_ANY )
 		{
-			m_esm.ApplyStandardStates( batch.m_renderingMode );
+			esm.ApplyStandardStates( batch.m_renderingMode );
 		}
 
 		if( batch.m_shader != lastShader )
@@ -305,12 +270,12 @@ void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* bat
 		TRINITY_STATS_ZONE( effectPath );
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-		GPU_REGION( *renderContext, effectPath );
+		GPU_REGION( renderContext, effectPath );
 #endif
 
 		if( batch.m_objectData && ( batch.m_objectData != curPerObjectData ) )
 		{
-			batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, shaderMask, *renderContext );
+			batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, shaderMask, renderContext );
 			curPerObjectData = batch.m_objectData;
 		}
 
@@ -318,12 +283,12 @@ void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* bat
 		{
 			D3DPERF_EVENT1( L"Pass %i", passIx );
 
-			batch.m_shader->ApplyAllStateForPass( technique, passIx, *renderContext );
-			batch.m_material->ApplyMaterialDataForPass( technique, passIx, *renderContext );
+			batch.m_shader->ApplyAllStateForPass( technique, passIx, renderContext );
+			batch.m_material->ApplyMaterialDataForPass( technique, passIx, renderContext );
 
-			Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, GetPassName( passIx ), *renderContext );
-			SubmitGeometry( batch, *renderContext );
-			Tr2GpuProfiler::GetProfiler().End( *renderContext );
+			Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, GetPassName( passIx ), renderContext );
+			SubmitGeometry( batch, renderContext );
+			Tr2GpuProfiler::GetProfiler().End( renderContext );
 
 			CCP_STATS_INC( batchCount );
 			CCP_STATS_INC( batchNormalDraws );
@@ -331,7 +296,7 @@ void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* bat
 	}
 }
 
-bool Tr2RenderContextBase::TechniqueInBatch( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName )
+bool TechniqueInBatch( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName )
 {
 	Tr2Shader* prevShader = nullptr;
 	for( auto& batch : batches )
@@ -356,15 +321,16 @@ bool Tr2RenderContextBase::TechniqueInBatch( const std::vector<Tr2RenderBatch>& 
 	return false;
 }
 
-void Tr2RenderContextBase::RenderBatchGroup( std::vector<Tr2RenderBatch>::const_iterator startBatch, const BlueSharedString& techniqueName, Tr2ConstantBufferAL** buffers, Tr2RenderContext& renderContext )
+static void RenderBatchGroup( std::vector<Tr2RenderBatch>::const_iterator startBatch, const BlueSharedString& techniqueName, Tr2ConstantBufferAL** buffers, Tr2RenderContext& renderContext )
 {
+	auto& esm = GetEffectStateManager( renderContext );
 
 	auto& firstBatch = *startBatch;
 	auto endBatch = startBatch + firstBatch.m_groupCount;
 
 	if( firstBatch.m_renderingMode != Tr2EffectStateManager::RM_ANY )
 	{
-		m_esm.ApplyStandardStates( firstBatch.m_renderingMode );
+		esm.ApplyStandardStates( firstBatch.m_renderingMode );
 	}
 
 	auto currentShader = firstBatch.m_material->GetShaderStateInterface();
@@ -387,18 +353,18 @@ void Tr2RenderContextBase::RenderBatchGroup( std::vector<Tr2RenderBatch>::const_
 
 	const auto currentShaderMask = currentShader->GetShaderTypeMask( technique );
 
-	m_esm.ApplyVertexDeclaration( firstBatch.m_vertexDeclaration );
+	esm.ApplyVertexDeclaration( firstBatch.m_vertexDeclaration );
 	if( firstBatch.m_vertexStreams[0] )
 	{
-		m_esm.ApplyStreamSource( 0, *firstBatch.m_vertexStreams[0], 0, firstBatch.m_stride[0] );
+		esm.ApplyStreamSource( 0, *firstBatch.m_vertexStreams[0], 0, firstBatch.m_stride[0] );
 	}
 	if( firstBatch.m_vertexStreams[1] )
 	{
-		m_esm.ApplyStreamSource( 1, *firstBatch.m_vertexStreams[1], 0, firstBatch.m_stride[1] );
+		esm.ApplyStreamSource( 1, *firstBatch.m_vertexStreams[1], 0, firstBatch.m_stride[1] );
 	}
 	if( firstBatch.m_indexBuffer )
 	{
-		m_esm.ApplyIndexBuffer( *firstBatch.m_indexBuffer, firstBatch.m_indexStride );
+		esm.ApplyIndexBuffer( *firstBatch.m_indexBuffer, firstBatch.m_indexStride );
 	}
 
 	for( uint32_t passIx = 0; passIx < passCount; ++passIx )
@@ -433,7 +399,7 @@ void Tr2RenderContextBase::RenderBatchGroup( std::vector<Tr2RenderBatch>::const_
 	}
 }
 
-void Tr2RenderContextBase::RenderSortedBatches( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName, Tr2RenderContext& renderContext )
+static void RenderSortedBatches( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName, Tr2RenderContext& renderContext )
 {
 	if( batches.empty() )
 	{
@@ -448,7 +414,7 @@ void Tr2RenderContextBase::RenderSortedBatches( const std::vector<Tr2RenderBatch
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = renderContext.GetConstantBuffer( i );
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
 	}
 
 	for( auto firstBatch = batches.begin(); firstBatch != batches.end(); )
@@ -458,14 +424,12 @@ void Tr2RenderContextBase::RenderSortedBatches( const std::vector<Tr2RenderBatch
 	}
 }
 
-void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
+static void RenderGdprBatches( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
 {
 
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	Tr2RenderContext* renderContext = reinterpret_cast<Tr2RenderContext*>( this );
-
-	renderContext->SetTopology( Tr2RenderContextEnum::TOP_TRIANGLES );
+	renderContext.SetTopology( Tr2RenderContextEnum::TOP_TRIANGLES );
 
 	auto& gdprBatches = batches->GetGdprBatches();
 
@@ -474,10 +438,8 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 	{
 		TRINITY_STATS_ZONE( "Indirect drawing" );
 #if TRINITY_PLATFORM != TRINITY_METAL
-		GPU_REGION( *renderContext, "Indirect drawing" );
+		GPU_REGION( renderContext, "Indirect drawing" );
 #endif
-
-		Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
 
 		static Tr2IndirectDrawBuffer s_buffer;
 		if( !s_buffer.IsValid() )
@@ -489,7 +451,7 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 			}
 		}
 
-		s_buffer.SetFrameNumbers( primaryContext->GetPrimaryRenderContext().GetRecordingFrameNumber(), primaryContext->GetPrimaryRenderContext().GetRenderedFrameNumber() );
+		s_buffer.SetFrameNumbers( renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber(), renderContext.GetPrimaryRenderContext().GetRenderedFrameNumber() );
 
 		struct Bin
 		{
@@ -531,7 +493,7 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 					const uint32_t MAX_BATCHES = 64;
 					for( auto batch = firstIndex; batch < endIndex; batch += MAX_BATCHES )
 					{
-						Tr2IndirectDrawBufferWriter writer( s_buffer, passDesc.indirectLayout, std::min( MAX_BATCHES, uint32_t( endIndex - batch ) ), *renderContext );
+						Tr2IndirectDrawBufferWriter writer( s_buffer, passDesc.indirectLayout, std::min( MAX_BATCHES, uint32_t( endIndex - batch ) ), renderContext );
 						writers.push_back( { writer, batch, std::min( endIndex, batch + MAX_BATCHES ), technique, passIx, batch == firstIndex } );
 					}
 				}
@@ -546,10 +508,10 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 				for( uint32_t k = bin.firstIndex; k < bin.endIndex; ++k )
 				{
 					auto& batch = gdprBatches[k];
-					batch.m_material->ApplyConstantBuffers( bin.technique, bin.pass, bin.writer, *primaryContext );
+					batch.m_material->ApplyConstantBuffers( bin.technique, bin.pass, bin.writer, renderContext );
 					if( batch.m_objectData )
 					{
-						batch.m_objectData->ApplyConstantBuffers( bin.writer, *primaryContext );
+						batch.m_objectData->ApplyConstantBuffers( bin.writer, renderContext );
 					}
 					else if( bin.writer.HasPerObjectData( Tr2RenderContextEnum::VERTEX_SHADER ) || bin.writer.HasPerObjectData( Tr2RenderContextEnum::PIXEL_SHADER ) )
 					{
@@ -577,38 +539,38 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 		{
 			TRINITY_STATS_ZONE( "Submit" );
 
+			auto& esm = GetEffectStateManager( renderContext );
 			uint32_t drawCalls = 0;
 			for( auto& bin : writers )
 			{
-
 				auto& firstBatch = gdprBatches[bin.firstIndex];
 
 				const char* effectPath = dynamic_cast<Tr2Effect*>( firstBatch.m_material )->GetEffectPathName();
 				TRINITY_STATS_ZONE( effectPath );
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-				GPU_REGION( *renderContext, effectPath );
+				GPU_REGION( renderContext, effectPath );
 #endif
 
 				if( bin.binStart )
 				{
-					m_esm.ApplyVertexDeclaration( firstBatch.m_vertexDeclaration );
+					esm.ApplyVertexDeclaration( firstBatch.m_vertexDeclaration );
 					if( firstBatch.m_vertexStreams[0] )
 					{
-						m_esm.ApplyStreamSource( 0, *firstBatch.m_vertexStreams[0], 0, firstBatch.m_stride[0] );
+						esm.ApplyStreamSource( 0, *firstBatch.m_vertexStreams[0], 0, firstBatch.m_stride[0] );
 					}
 					if( firstBatch.m_vertexStreams[1] )
 					{
-						m_esm.ApplyStreamSource( 1, *firstBatch.m_vertexStreams[1], 0, firstBatch.m_stride[1] );
+						esm.ApplyStreamSource( 1, *firstBatch.m_vertexStreams[1], 0, firstBatch.m_stride[1] );
 					}
-					m_esm.ApplyIndexBuffer( *firstBatch.m_indexBuffer, firstBatch.m_indexStride );
+					esm.ApplyIndexBuffer( *firstBatch.m_indexBuffer, firstBatch.m_indexStride );
 
-					firstBatch.m_shader->ApplyAllStateForPass( bin.technique, bin.pass, *renderContext );
-					firstBatch.m_material->ApplyMaterialDataForPass( bin.technique, bin.pass, *renderContext );
+					firstBatch.m_shader->ApplyAllStateForPass( bin.technique, bin.pass, renderContext );
+					firstBatch.m_material->ApplyMaterialDataForPass( bin.technique, bin.pass, renderContext );
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-					renderContext->SetAllState();
-					renderContext->FlushGraphicsBarriersDx12();
+					renderContext.SetAllState();
+					renderContext.FlushGraphicsBarriersDx12();
 #elif TRINITY_PLATFORM == TRINITY_METAL
-					renderContext->CheckDrawResources();
+					renderContext.CheckDrawResources();
 #endif
 				}
 				s_buffer.Submit( bin.writer );
@@ -622,59 +584,55 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 	}
 #endif
 
-	RenderSortedBatches( gdprBatches, techniqueName, *renderContext );
+	RenderSortedBatches( gdprBatches, techniqueName, renderContext );
 }
 
-void Tr2RenderContextBase::RenderBatchesSortedByEffect( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
+void RenderBatchesSortedByEffect( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	D3DPERF_EVENT( L"Tr2EffectStateManager::RenderBatchesSortedByEffect" );
 
-	Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
-	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( *primaryContext );
+	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( renderContext );
 
-	UseTextures( batches, techniqueName, *primaryContext );
+	UseTextures( batches, techniqueName, renderContext );
 
-
-	RenderGdprBatches( batches, techniqueName );
-	RenderSortedBatches( batches->GetBatches(), techniqueName, *primaryContext );
+	RenderGdprBatches( renderContext, batches, techniqueName );
+	RenderSortedBatches( batches->GetBatches(), techniqueName, renderContext );
 }
 
-void Tr2RenderContextBase::RenderBatches( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
+void RenderBatches( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
 {
-	Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
-	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( *primaryContext );
+	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( renderContext );
 
 	if( batches->IsChainedByEffect() )
 	{
-		RenderBatchesSortedByEffect( batches, techniqueName );
+		RenderBatchesSortedByEffect( renderContext, batches, techniqueName );
 	}
 	else
 	{
-		RenderBatchesInOrder( batches, techniqueName );
+		RenderBatchesInOrder( renderContext, batches, techniqueName );
 	}
 }
 
-void Tr2RenderContextBase::RenderBatchesWithOverride( ITriRenderBatchAccumulator* batches, Tr2Material* overrideEffect, const BlueSharedString& techniqueName )
+void RenderBatchesWithOverride( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, Tr2Material* overrideEffect, const BlueSharedString& techniqueName )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	if( !overrideEffect )
 	{
-		RenderBatches( batches, techniqueName );
+		RenderBatches( renderContext, batches, techniqueName );
 		return;
 	}
 
-	Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
-	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( *primaryContext );
+	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( renderContext );
 
-	D3DPERF_EVENT( L"Tr2RenderContextBase::RenderBatchesWithOverride" );
+	D3DPERF_EVENT( L"RenderBatchesWithOverride" );
 
 	auto overrideShader = overrideEffect->GetShaderStateInterface();
 	if( !overrideShader )
@@ -682,16 +640,16 @@ void Tr2RenderContextBase::RenderBatchesWithOverride( ITriRenderBatchAccumulator
 		return;
 	}
 
-	Tr2RenderContext* renderContext = reinterpret_cast<Tr2RenderContext*>( this );
-	UseTextures( batches, techniqueName, *renderContext );
+	UseTextures( batches, techniqueName, renderContext );
 
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = &m_perObjectConstantBuffers[i];
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
 	}
 
 	auto overrideMaterial = overrideEffect;
+	auto& esm = GetEffectStateManager( renderContext );
 
 	auto RenderBatch = [&]( auto& batch ) {
 		uint32_t technique;
@@ -700,27 +658,27 @@ void Tr2RenderContextBase::RenderBatchesWithOverride( ITriRenderBatchAccumulator
 			return;
 		}
 
-		m_esm.ApplyStandardStates( batch.m_renderingMode );
+		esm.ApplyStandardStates( batch.m_renderingMode );
 
 		uint32_t passCount = overrideShader->GetPassCount( technique );
 		for( uint32_t passIx = 0; passIx < passCount; ++passIx )
 		{
 			D3DPERF_EVENT1( L"Pass %i", passIx );
 
-			auto program = batch.m_shader->ApplyShaderOverride( technique, 0, *overrideShader, passIx, *renderContext );
-			batch.m_material->ApplyMaterialDataForPassWithOverride( technique, 0, program, *renderContext );
-			overrideShader->ApplyRenderStates( 0, passIx, *renderContext );
+			auto program = batch.m_shader->ApplyShaderOverride( technique, 0, *overrideShader, passIx, renderContext );
+			batch.m_material->ApplyMaterialDataForPassWithOverride( technique, 0, program, renderContext );
+			overrideShader->ApplyRenderStates( 0, passIx, renderContext );
 
 			if( batch.m_objectData )
 			{
-				batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, overrideShader->GetShaderTypeMask( 0 ), *renderContext );
+				batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, overrideShader->GetShaderTypeMask( 0 ), renderContext );
 			}
 
-			Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, GetPassName( passIx ), *renderContext );
+			Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, GetPassName( passIx ), renderContext );
 
-			SubmitGeometry( batch, *renderContext );
+			SubmitGeometry( batch, renderContext );
 
-			Tr2GpuProfiler::GetProfiler().End( *renderContext );
+			Tr2GpuProfiler::GetProfiler().End( renderContext );
 
 			CCP_STATS_INC( batchCount );
 		}
@@ -736,28 +694,26 @@ void Tr2RenderContextBase::RenderBatchesWithOverride( ITriRenderBatchAccumulator
 	}
 }
 
-void Tr2RenderContextBase::RenderBatchesForPicking( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
+void RenderBatchesForPicking( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	D3DPERF_EVENT( L"Tr2EffectStateManager::RenderBatchesForPicking" );
 
-	Tr2RenderContext* primaryContext = reinterpret_cast<Tr2RenderContext*>( this );
-	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( *primaryContext );
-	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( *primaryContext );
+	Tr2RingBuffer::GetInstance<Float4x3>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().PrepareBuffer( renderContext );
+	Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().PrepareBuffer( renderContext );
 
-
-	Tr2RenderContext* renderContext = reinterpret_cast<Tr2RenderContext*>( this );
-	UseTextures( batches, techniqueName, *renderContext );
+	UseTextures( batches, techniqueName, renderContext );
 
 	const Tr2PerObjectData* curPerObjectData = nullptr;
 
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = &m_perObjectConstantBuffers[i];
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
 	}
 
+	auto& state = GetMainThreadState( renderContext );
 	for( auto& batch : batches->GetBatches() )
 	{
 		uint32_t technique;
@@ -771,7 +727,7 @@ void Tr2RenderContextBase::RenderBatchesForPicking( ITriRenderBatchAccumulator* 
 			if( batch.m_objectData != curPerObjectData )
 			{
 				D3DPERF_EVENT( L"Set per-object data to device" );
-				batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, batch.m_shader->GetShaderTypeMask( technique ), *renderContext );
+				batch.m_objectData->SetPerObjectDataToDevice( perObjectConstantBuffers, batch.m_shader->GetShaderTypeMask( technique ), renderContext );
 				curPerObjectData = batch.m_objectData;
 			}
 
@@ -780,30 +736,30 @@ void Tr2RenderContextBase::RenderBatchesForPicking( ITriRenderBatchAccumulator* 
 			uint32_t lowBits = (uint32_t)( ( pickingPointer >> 0 ) & 0xFFFFFFFFL );
 			uint32_t highBits = (uint32_t)( ( pickingPointer >> 32 ) & 0xFFFFFFFFL );
 
-			if( m_pickingObjectLowBitsVariable )
+			if( state.pickingObjectLowBitsVariable )
 			{
-				m_pickingObjectLowBitsVariable->SetValue( (int)lowBits );
+				state.pickingObjectLowBitsVariable->SetValue( (int)lowBits );
 			}
-			if( m_pickingObjectHighBitsVariable )
+			if( state.pickingObjectHighBitsVariable )
 			{
-				m_pickingObjectHighBitsVariable->SetValue( (int)highBits );
+				state.pickingObjectHighBitsVariable->SetValue( (int)highBits );
 			}
 
 			uint32_t areaID = batch.m_pickingData;
-			if( m_areaIdVariable )
+			if( state.areaIdVariable )
 			{
-				m_areaIdVariable->SetValue( (int)areaID );
+				state.areaIdVariable->SetValue( (int)areaID );
 			}
 		}
 
 		uint32_t passCount = batch.m_shader->GetPassCount( technique );
 		CCP_ASSERT( passCount == 1 );
 
-		batch.m_shader->ApplyAllStateForPass( technique, 0, *renderContext );
-		batch.m_material->ApplyMaterialDataForPass( technique, 0, *renderContext );
-		Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, "", *renderContext );
-		SubmitGeometry( batch, *renderContext );
-		Tr2GpuProfiler::GetProfiler().End( *renderContext );
+		batch.m_shader->ApplyAllStateForPass( technique, 0, renderContext );
+		batch.m_material->ApplyMaterialDataForPass( technique, 0, renderContext );
+		Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, "", renderContext );
+		SubmitGeometry( batch, renderContext );
+		Tr2GpuProfiler::GetProfiler().End( renderContext );
 
 		CCP_STATS_INC( batchCount );
 	}

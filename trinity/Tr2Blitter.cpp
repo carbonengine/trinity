@@ -134,8 +134,8 @@ bool Tr2Blitter::DrawHelper( Tr2RenderContext& renderContext, Tr2Shader* shader,
 
 	m_vertexBuffer.UnmapForWriting( renderContext );
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_screenVertexDecl );
-	renderContext.m_esm.ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( Tr2ScreenVertex ) );
+	GetEffectStateManager( renderContext ).ApplyVertexDeclaration( m_screenVertexDecl );
+	GetEffectStateManager( renderContext ).ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( Tr2ScreenVertex ) );
 
 	static CTr2TransientTextureReference textureReference;
 	Tr2TextureAL texCopy;

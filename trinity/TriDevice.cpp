@@ -367,7 +367,7 @@ bool TriDevice::ChangeDevice(
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL );
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		Tr2RenderContext_DestroyMainThreadRenderContext();
 	}
 
 	Tr2SyncToGpu::GetInstance().Flush();
@@ -483,7 +483,7 @@ void TriDevice::DestroyRenderContext()
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL ); //we are about to release device.
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		Tr2RenderContext_DestroyMainThreadRenderContext();
 	}
 }
 
@@ -526,7 +526,7 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// Same goes for the effect state manager
-	renderContext.m_esm.ReleaseDeviceResources( s );
+	GetEffectStateManager( renderContext ).ReleaseDeviceResources( s );
 	Tr2Renderer::ReleaseDeviceResources( s );
 
 #if BLUE_WITH_PYTHON
@@ -1081,25 +1081,11 @@ Tr2SwapChain* TriDevice::GetMainSwapChain() const
 
 bool TriDevice::PrepareMainSwapChain()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto backBuffer = renderContext.GetBackBuffer();
 	if( !m_mainSwapChain )
 	{
-		if( backBuffer )
-		{
-			backBuffer->Detach();
-		}
 		return true;
 	}
-	if( !m_mainSwapChain->PrepareResources() || !m_mainSwapChain->GetSwapChainAL().IsValid() )
-	{
-		return false;
-	}
-	if( backBuffer )
-	{
-		backBuffer->Attach( m_mainSwapChain->GetSwapChainAL().GetBackBuffer(), m_mainSwapChain );
-	}
-	return true;
+	return m_mainSwapChain->PrepareResources() && m_mainSwapChain->GetSwapChainAL().IsValid();
 }
 
 ALResult TriDevice::EndFrame()
@@ -1114,7 +1100,7 @@ ALResult TriDevice::EndFrame()
 
 void TriDevice::PrepareDeviceResources()
 {
-	// The main swap chain first, so that the render context's back buffer is valid for the other resources
+	// The main swap chain first, so that its back buffer is valid for the other resources
 	PrepareMainSwapChain();
 
 	// Rebuild C++ device resources
@@ -1185,10 +1171,13 @@ void TriDevice::UnregisterResource( Tr2DeviceResource* resource )
 	}
 }
 
-Tr2RenderContext* TriDevice::GetRenderContext()
+Tr2PythonRenderContext* TriDevice::GetRenderContext()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return &static_cast<Tr2RenderContext&>( renderContext );
+	if( !m_pythonRenderContext )
+	{
+		m_pythonRenderContext.CreateInstance();
+	}
+	return m_pythonRenderContext;
 }
 
 unsigned TriDevice::GetRenderingPlatformID()

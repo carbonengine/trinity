@@ -10,6 +10,7 @@
 #include "include/TriPresentParameters.h"
 
 BLUE_DECLARE( Tr2SwapChain );
+BLUE_DECLARE( Tr2PythonRenderContext );
 #include <upscaling/Tr2UpscalingAL.h>
 
 BLUE_DECLARE_INTERFACE( ITr2Scene );
@@ -222,6 +223,9 @@ public:
 
 	int GetMinimumModelLOD();
 
+	/** The swap chain of the device window, NULL for a windowless device */
+	Tr2SwapChain* GetMainSwapChain() const;
+
 private:
 	bool InitD3DDevice(); //call when a new device has been set
 	void DestroyRenderContext();
@@ -247,8 +251,6 @@ private:
 
 	bool SetPresentParameters( unsigned adapter, const TriPresentParameters& pp );
 
-	/** The swap chain of the device window, NULL for a windowless device */
-	Tr2SwapChain* GetMainSwapChain() const;
 	/** Presents the main swap chain and ends the frame on the main thread render context */
 	ALResult EndFrame();
 
@@ -268,6 +270,7 @@ private:
 	int mAdapter;
 	TriPresentParameters mPresentParam;
 	Tr2SwapChainPtr m_mainSwapChain;
+	Tr2PythonRenderContextPtr m_pythonRenderContext;
 
 	bool PrepareMainSwapChain();
 
@@ -345,7 +348,7 @@ public:
 #endif
 
 	//--bpe stupid hack until I can figure out how to export trinity.renderContext similar to trinity.device
-	Tr2RenderContext* GetRenderContext();
+	Tr2PythonRenderContext* GetRenderContext();
 
 	unsigned GetRenderingPlatformID();
 };

@@ -39,25 +39,25 @@ static Tr2UpscalingAL::Result s_lastUpscalingResult;
 void DrawInto( const Tr2TextureAL& dest, Tr2LoadAction::Type loadAction, const Tr2TextureAL& src, Tr2RenderContext& renderContext )
 {
 	renderContext.RenderPassHint( { loadAction, Tr2StoreAction::STORE }, {} );
-	renderContext.m_esm.PushRenderTarget( dest );
+	GetEffectStateManager( renderContext ).PushRenderTarget( dest );
 	Tr2Renderer::DrawTexture( renderContext, src );
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 }
 
 void DrawPartiallyInto( const Tr2TextureAL& dest, Tr2LoadAction::Type loadAction, const Tr2TextureAL& src, Tr2RenderContext& renderContext, const Vector2 tlTextureCoords = Vector2( 0, 0 ), const Vector2 brTextureCoords = Vector2( 1, 1 ) )
 {
 	renderContext.RenderPassHint( { loadAction, Tr2StoreAction::STORE }, {} );
-	renderContext.m_esm.PushRenderTarget( dest );
+	GetEffectStateManager( renderContext ).PushRenderTarget( dest );
 	Tr2Renderer::DrawTexture( renderContext, src, tlTextureCoords, brTextureCoords, Tr2Blitter::FILTER_LINEAR );
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 }
 
 void DrawInto( const Tr2TextureAL& dest, Tr2LoadAction::Type loadAction, Tr2Effect* effect, Tr2RenderContext& renderContext )
 {
 	renderContext.RenderPassHint( { loadAction, Tr2StoreAction::STORE }, {} );
-	renderContext.m_esm.PushRenderTarget( dest );
+	GetEffectStateManager( renderContext ).PushRenderTarget( dest );
 	Tr2Renderer::DrawScreenQuad( renderContext, effect );
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 }
 
 ImageIO::PixelFormat GetUavCompatibleFormat( ImageIO::PixelFormat format )
@@ -681,10 +681,11 @@ void Tr2PostProcessRenderer::Execute(
 
 	Tr2PostProcess2Ptr postProcess = scene->GetPostProcess();
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
-	renderContext.m_esm.PushRenderTarget();
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	esm.PushRenderTarget();
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 
 	const auto upscalingInfo = renderContext.GetPrimaryRenderContext().GetUpscalingInfo( upscalingContext ? upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 
@@ -848,7 +849,7 @@ void Tr2PostProcessRenderer::Execute(
 			}
 		}
 
-		renderContext.m_esm.SetRenderTarget( 0, destination );
+		esm.SetRenderTarget( 0, destination );
 		if( filmGrain != nullptr )
 		{
 			RenderFilmGrain( output, renderContext, filmGrain );
@@ -898,8 +899,8 @@ void Tr2PostProcessRenderer::Execute(
 
 	RenderDynamicExposureDebug( gpuResourcePool, renderContext, dynamicExposure, histogramBuffer );
 
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopRenderTarget();
+	esm.PopDepthStencilBuffer();
+	esm.PopRenderTarget();
 }
 
 void Tr2PostProcessRenderer::SetupExposureConversion( bool enable, float middleValue )
@@ -1003,7 +1004,7 @@ Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::DownSampleDepth( const Tr2Te
 Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::RenderBloom( Tr2GpuResourcePool::Texture& dest, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext, Tr2PPBloomEffect* bloom, Tr2PPDynamicExposureEffect* dynamicExposure )
 {
 	GPU_REGION( renderContext, "Bloom" );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 	bool hasDynamicExposure = dynamicExposure != nullptr;
 	bool exposureDependant = bloom->m_exposureDependency && hasDynamicExposure;
@@ -1192,14 +1193,15 @@ Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::RenderBloomDebug(
 void Tr2PostProcessRenderer::RenderGodRays( const Tr2TextureAL& dest, const Tr2TextureAL& depth, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext, Tr2PPGodRaysEffect* godrays )
 {
 	GPU_REGION( renderContext, "Godrays" );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 	// Downsample depth
 	auto rt1 = DownSampleDepth( depth, gpuResourcePool, renderContext );
 
 	// God rays
 	auto rt2 = gpuResourcePool.GetTempTexture( "God rays", TextureSize2D( dest.GetDesc() ) * 0.5f, dest.GetFormat(), RENDER_TARGET );
-	renderContext.m_esm.PushRenderTarget( rt2 );
+	esm.PushRenderTarget( rt2 );
 	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0 ); // clear is needed because godray vertex shader can opt out of rendering
 
 	m_godrayEffect->SetParameter( MEMOIZED_STRING( "Color" ), Vector4( godrays->m_godRayColor ) );
@@ -1209,10 +1211,10 @@ void Tr2PostProcessRenderer::RenderGodRays( const Tr2TextureAL& dest, const Tr2T
 	TEMP_PARAM( m_godrayEffect, "DepthMap", rt1 );
 
 	Tr2Renderer::DrawScreenQuad( renderContext, m_godrayEffect );
-	renderContext.m_esm.PopRenderTarget();
+	esm.PopRenderTarget();
 
 	// Blit
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
 	DrawInto( dest, Tr2LoadAction::LOAD, rt2, renderContext );
 }
 
@@ -1293,7 +1295,7 @@ void Tr2PostProcessRenderer::RenderDynamicExposureDebug( Tr2GpuResourcePool& gpu
 		GPU_REGION( renderContext, "Dynamic Exposure Debug" );
 
 		Tr2Rect rect;
-		const TriViewport& vp = renderContext.m_esm.GetViewport();
+		const TriViewport& vp = GetEffectStateManager( renderContext ).GetViewport();
 		rect.left = vp.x;
 		rect.top = vp.y + int32_t( 0.7f * vp.height );
 		rect.right = vp.x + vp.width;
@@ -1343,7 +1345,7 @@ Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::RenderUpscaling(
 {
 	GPU_REGION( renderContext, "Upscaling" );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	uint32_t w, h;
 	upscalingContext->GetDisplayDimensions( w, h );
 
@@ -1438,7 +1440,7 @@ Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::RenderUpscaling(
 void Tr2PostProcessRenderer::RenderFilmGrain( const Tr2TextureAL& dest, Tr2RenderContext& renderContext, Tr2PPFilmGrainEffect* filmGrain )
 {
 	GPU_REGION( renderContext, "Film grain" );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	m_grainShader->SetParameter( MEMOIZED_STRING( "GrainColorAmount" ), filmGrain->m_colored ? filmGrain->m_colorAmount : 0.0f );
 	m_grainShader->SetParameter( MEMOIZED_STRING( "GrainSize" ), filmGrain->m_grainSize );
 	m_grainShader->SetParameter( MEMOIZED_STRING( "GrainIntensity" ), filmGrain->m_intensity );
@@ -1452,7 +1454,7 @@ void Tr2PostProcessRenderer::RenderFilmGrain( const Tr2TextureAL& dest, Tr2Rende
 void Tr2PostProcessRenderer::RenderFog( const Tr2TextureAL& dest, const Tr2TextureAL& source, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext, Tr2PPFogEffect* fog )
 {
 	GPU_REGION( renderContext, "Fog" );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 
 	// render fog color
@@ -1481,7 +1483,7 @@ void Tr2PostProcessRenderer::RenderFog( const Tr2TextureAL& dest, const Tr2Textu
 void Tr2PostProcessRenderer::RenderTaa( const Tr2TextureAL& dest, const Tr2TextureAL& velocity, const Tr2TextureAL& opaqueColor, Tr2GpuResourcePool& gpuResourcePool, Tr2RenderContext& renderContext, Tr2PPTaaEffect* taa, Tr2PPDynamicExposureEffect* dynamicExposure )
 {
 	GPU_REGION( renderContext, "TAA" );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 	auto Clear = []( const Tr2TextureAL& tex, Tr2RenderContextAL& renderContext ) {
 		renderContext.SetRenderTarget( tex, 0 );
@@ -1624,7 +1626,7 @@ void Tr2PostProcessRenderer::RenderTonemapping(
 		Tonemapping::ApplyNoTonemappingMethod( m_tonemappingEffect );
 	}
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	DrawInto( dest, Tr2LoadAction::DONT_CARE, m_tonemappingEffect, renderContext );
 }
 
@@ -1632,7 +1634,7 @@ void Tr2PostProcessRenderer::RenderDepthOfField( const Tr2TextureAL& dest, Tr2Gp
 {
 	GPU_REGION( renderContext, "DepthOfField" );
 	{
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+		GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 
 		BlueSharedString shape = depthOfField->GetBokehShapeString();
@@ -1757,7 +1759,7 @@ Tr2GpuResourcePool::Texture Tr2PostProcessRenderer::RenderGenericEffects( std::v
 		}
 
 		GPU_REGION( renderContext, "GenericEffect" );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+		GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 
 		genericEffect.SetParameters();
 		if( genericEffect.effect->RequiresSourceTexture() )

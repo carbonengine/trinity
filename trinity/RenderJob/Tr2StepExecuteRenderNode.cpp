@@ -53,9 +53,10 @@ TriStepResult Tr2StepExecuteRenderNode::Execute( Be::Time realTime, Be::Time sim
 
 void Tr2StepExecuteRenderNode::ClearOnFailure( Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.SetRenderTarget( 0, *m_destinationTarget );
-	renderContext.m_esm.SetDepthStencilBuffer( {} );
-	renderContext.m_esm.SetFullScreenViewport();
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.SetRenderTarget( 0, *m_destinationTarget );
+	esm.SetDepthStencilBuffer( {} );
+	esm.SetFullScreenViewport();
 
 	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, Color( 0.f, 0.f, 0.f, 1.f ), 0 );
 }

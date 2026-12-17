@@ -73,21 +73,22 @@ void Tr2SSSSS::SetupScreenSpaceSubSurfaceScattering( Tr2RenderContext& renderCon
 	}
 
 	static const auto SSSSS = BlueSharedString( "SSSSS" );
-	m_hasSSSSSInScene = renderContext.TechniqueInBatch( batches->GetGdprBatches(), SSSSS ) || renderContext.TechniqueInBatch( batches->GetBatches(), SSSSS );
+	m_hasSSSSSInScene = TechniqueInBatch( batches->GetGdprBatches(), SSSSS ) || TechniqueInBatch( batches->GetBatches(), SSSSS );
 	if( !m_hasSSSSSInScene )
 	{
 		return;
 	}
 
 	auto seprableSpecularColorMap = gpuResourcePool.GetTempTexture( "SeprableSpecularColorMap", colorMap.GetWidth(), colorMap.GetHeight(), ImageIO::PIXEL_FORMAT_R16G16B16A16_FLOAT, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
+	auto& esm = GetEffectStateManager( renderContext );
 	// Update RT
 	{
 		// Using depth stencil as shadow map
-		renderContext.m_esm.PushViewport();
-		renderContext.m_esm.PushRenderTarget( seprableSpecularColorMap );
+		esm.PushViewport();
+		esm.PushRenderTarget( seprableSpecularColorMap );
 
 
-		renderContext.m_esm.UpdateRenderTargetViewport( seprableSpecularColorMap->GetWidth(), seprableSpecularColorMap->GetHeight() );
+		esm.UpdateRenderTargetViewport( seprableSpecularColorMap->GetWidth(), seprableSpecularColorMap->GetHeight() );
 
 		renderContext.Clear( CLEARFLAGS_TARGET, 0, 0, 0 );
 	}
@@ -96,15 +97,15 @@ void Tr2SSSSS::SetupScreenSpaceSubSurfaceScattering( Tr2RenderContext& renderCon
 	{
 		TRINITY_STATS_ZONE( "SeprableSpecularRendering" );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatches( batches, SSSSS );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatches( renderContext, batches, SSSSS );
 	}
 
 
 	// Reset render target back to OG
 	{
-		renderContext.m_esm.PopRenderTarget();
-		renderContext.m_esm.PopViewport();
+		esm.PopRenderTarget();
+		esm.PopViewport();
 	}
 
 
@@ -143,10 +144,10 @@ void Tr2SSSSS::SetupScreenSpaceSubSurfaceScattering( Tr2RenderContext& renderCon
 	{
 		// Update RT
 		{
-			renderContext.m_esm.PushViewport();
-			renderContext.m_esm.PushRenderTarget( opaqueColorMap );
+			esm.PushViewport();
+			esm.PushRenderTarget( opaqueColorMap );
 
-			renderContext.m_esm.UpdateRenderTargetViewport( opaqueColorMap.GetWidth(), opaqueColorMap.GetHeight() );
+			esm.UpdateRenderTargetViewport( opaqueColorMap.GetWidth(), opaqueColorMap.GetHeight() );
 		}
 
 		m_screenSpaceSubSurfaceScatteringEffect->SetParameter( BlueSharedString( "SSSWidth" ), m_subSurfaceScatteringWidth );
@@ -158,8 +159,8 @@ void Tr2SSSSS::SetupScreenSpaceSubSurfaceScattering( Tr2RenderContext& renderCon
 
 		// Reset render target back to OG
 		{
-			renderContext.m_esm.PopRenderTarget();
-			renderContext.m_esm.PopViewport();
+			esm.PopRenderTarget();
+			esm.PopViewport();
 		}
 	}
 

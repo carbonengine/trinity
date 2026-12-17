@@ -1949,6 +1949,7 @@ bool TriGeometryRes::RenderAreas( float screenSize, unsigned int meshIx, unsigne
 
 	unsigned int primCount = GetPrimitiveCount( *lod, areaIx, areaCount );
 
+	auto& esm = GetEffectStateManager( renderContext );
 	if( primCount )
 	{
 		auto indexRange = GetAreaIndexRange( *lod, areaIx, primCount, reversed );
@@ -1957,9 +1958,9 @@ bool TriGeometryRes::RenderAreas( float screenSize, unsigned int meshIx, unsigne
 			return false;
 		}
 
-		renderContext.m_esm.ApplyVertexDeclaration( mesh->m_vertexDeclarationHandle );
-		renderContext.m_esm.ApplyStreamSource( 0, lod->m_vertexAllocation );
-		renderContext.m_esm.ApplyIndexBuffer( *indexRange.indices );
+		esm.ApplyVertexDeclaration( mesh->m_vertexDeclarationHandle );
+		esm.ApplyStreamSource( 0, lod->m_vertexAllocation );
+		esm.ApplyIndexBuffer( *indexRange.indices );
 
 		renderContext.SetTopology( TOP_TRIANGLES );
 		renderContext.DrawIndexedPrimitive( lod->m_vertexCount, indexRange.startIndex, primCount );

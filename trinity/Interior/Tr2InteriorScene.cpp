@@ -524,7 +524,7 @@ void Tr2InteriorScene::VisibilityQuery( Tr2VisibilityResults* results, Tr2Render
 		&Tr2Renderer::GetViewTransform(),
 		&Tr2Renderer::GetViewPosition(),
 		&Tr2Renderer::GetProjectionTransform(),
-		renderContext.m_esm.GetViewport() );
+		GetEffectStateManager( renderContext ).GetViewport() );
 
 	//this is to assist in tracking down the crash that's been popping up in this function.
 	//The bools are here just in case logging breaks during the crash
@@ -725,12 +725,13 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 	Tr2Renderer::PushViewTransform();
 	ON_BLOCK_EXIT( Tr2Renderer::PopViewTransform );
 
-	renderContext.m_esm.PushViewport();
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopViewport(); } );
-	renderContext.m_esm.PushRenderTarget();
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopRenderTarget(); } );
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.PopDepthStencilBuffer(); } );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.PushViewport();
+	ON_BLOCK_EXIT( [&] { esm.PopViewport(); } );
+	esm.PushRenderTarget();
+	ON_BLOCK_EXIT( [&] { esm.PopRenderTarget(); } );
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	ON_BLOCK_EXIT( [&] { esm.PopDepthStencilBuffer(); } );
 
 	TriViewPtr lightView = CreateInstance<TriView>();
 	TriProjectionPtr lightProjection = CreateInstance<TriProjection>();
@@ -741,7 +742,7 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 		&Tr2Renderer::GetViewTransform(),
 		&Tr2Renderer::GetViewPosition(),
 		&Tr2Renderer::GetProjectionTransform(),
-		renderContext.m_esm.GetViewport() );
+		esm.GetViewport() );
 
 	// Reset the testures to white
 	m_shadowMap0Var = m_whiteTexture;
@@ -775,8 +776,8 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 		}
 
 		auto rt = m_lightRenderTargets[i];
-		renderContext.m_esm.SetRenderTarget( 0, rt->GetRenderTarget() );
-		renderContext.m_esm.SetDepthStencilBuffer( *m_lightDepthStencil );
+		esm.SetRenderTarget( 0, rt->GetRenderTarget() );
+		esm.SetDepthStencilBuffer( *m_lightDepthStencil );
 		renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0xffffffff, 1.f, 0, 0 );
 
 		Tr2Renderer::SetProjectionTransform( lightProjection->GetTransform() );
@@ -814,8 +815,8 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 		{
 			D3DPERF_EVENT( L"Primary render batches for Shadows" );
 			m_primaryRenderBatches->Finalize();
-			renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-			renderContext.RenderBatches( m_primaryRenderBatches, BlueSharedString( "Shadow" ) );
+			esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+			RenderBatches( renderContext, m_primaryRenderBatches, BlueSharedString( "Shadow" ) );
 		}
 
 		if( i == 0 )
@@ -836,20 +837,21 @@ void Tr2InteriorScene::RenderGeometry( Tr2Material* overrideEffect, Tr2RenderCon
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
+	auto& esm = GetEffectStateManager( renderContext );
 	// From now on its managed!
-	renderContext.m_esm.BeginManagedRendering();
+	esm.BeginManagedRendering();
 
 	// Render primary batches - includes opaques, decals, transparents & special batches
 	{
 		D3DPERF_EVENT( L"Primary render batches" );
 		m_primaryRenderBatches->Finalize();
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-		renderContext.RenderBatchesWithOverride( m_primaryRenderBatches, overrideEffect );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+		RenderBatchesWithOverride( renderContext, m_primaryRenderBatches, overrideEffect );
 	}
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-	renderContext.m_esm.EndManagedRendering();
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+	esm.EndManagedRendering();
 }
 
 void Tr2InteriorScene::RenderDebugInfo( Tr2RenderContext& renderContext )
@@ -899,7 +901,7 @@ void Tr2InteriorScene::RenderDebugInfo( Tr2RenderContext& renderContext )
 			renderable->RenderDebugInfo( *m_debugRenderer );
 		}
 	}
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	RenderDebugInfo( *m_debugRenderer );
 
 	m_debugRenderer->EndRender( renderContext );
@@ -1306,13 +1308,14 @@ void Tr2InteriorScene::PopulatePerFramePSData( Tr2PerFramePSData& data, Tr2Rende
 	// attention: need the transposed, but shader also needs column_major, so it is transpose(transpose(m)) == m
 	data.ViewInverseTransposeMat = Tr2Renderer::GetInverseViewTransform();
 
-	unsigned int width = renderContext.m_esm.GetRenderTargetWidth();
-	unsigned int height = renderContext.m_esm.GetRenderTargetHeight();
+	auto& esm = GetEffectStateManager( renderContext );
+	unsigned int width = esm.GetRenderTargetWidth();
+	unsigned int height = esm.GetRenderTargetHeight();
 
-	data.viewPort.x = float( renderContext.m_esm.GetViewport().width ) / float( width );
-	data.viewPort.y = float( renderContext.m_esm.GetViewport().height ) / float( height );
-	data.viewPort.z = float( renderContext.m_esm.GetViewport().x ) / float( width ) + 0.5f / float( width );
-	data.viewPort.w = float( renderContext.m_esm.GetViewport().y ) / float( height ) + 0.5f / float( height );
+	data.viewPort.x = float( esm.GetViewport().width ) / float( width );
+	data.viewPort.y = float( esm.GetViewport().height ) / float( height );
+	data.viewPort.z = float( esm.GetViewport().x ) / float( width ) + 0.5f / float( width );
+	data.viewPort.w = float( esm.GetViewport().y ) / float( height ) + 0.5f / float( height );
 
 	XMVECTOR det;
 	data.ViewProjInverse = XMMatrixTranspose(
@@ -1459,15 +1462,16 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 	if( renderer.HasOption( GetRawRoot(), "Shadow Maps" ) || m_debugRenderShadowMaps )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		renderContext.m_esm.PushViewport();
+		auto& esm = GetEffectStateManager( renderContext );
+		esm.PushViewport();
 		int i = 0;
 		for( auto it = m_lightRenderTargets.begin(); it != m_lightRenderTargets.end(); ++it )
 		{
-			renderContext.m_esm.SetViewport( 200, 200, 10, 10 + i * 210, 0.0, 1.0 );
+			esm.SetViewport( 200, 200, 10, 10 + i * 210, 0.0, 1.0 );
 			auto tex = dynamic_cast<Tr2RenderTarget*>( *it )->GetTexture();
 			Tr2Renderer::DrawTexture( renderContext, *tex );
 			i++;
 		}
-		renderContext.m_esm.PopViewport();
+		esm.PopViewport();
 	}
 }

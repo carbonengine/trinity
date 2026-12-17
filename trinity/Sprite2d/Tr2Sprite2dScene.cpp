@@ -253,7 +253,7 @@ void Tr2Sprite2dScene::Render( Tr2RenderContext& renderContext )
 	DetermineWorldTransform();
 	DetermineViewportSize();
 
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	GetEffectStateManager( renderContext ).PushDepthStencilBuffer( Tr2TextureAL() );
 
 	PrepareRenderContextForRendering( renderContext );
 
@@ -281,7 +281,7 @@ void Tr2Sprite2dScene::Render( Tr2RenderContext& renderContext )
 
 	CleanUpStacksAfterRender();
 
-	renderContext.m_esm.PopDepthStencilBuffer();
+	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
 
 	m_is2dRenderContext = m_is2dRender;
 
@@ -1063,8 +1063,9 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
-	renderContext.m_esm.ApplyIndexBuffer( indices );
-	renderContext.m_esm.ApplyStreamSource( 0, verticesSrc, 0, sizeof( Tr2Sprite2dD3DVertex ) );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.ApplyIndexBuffer( indices );
+	esm.ApplyStreamSource( 0, verticesSrc, 0, sizeof( Tr2Sprite2dD3DVertex ) );
 
 	m_indexCount = indexCount;
 	m_vertexCount = vertexCount;
@@ -1076,7 +1077,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 	m_vertexCount = 0;
 
-	renderContext.m_esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+	esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 }
 
 void Tr2Sprite2dScene::IssueDrawCall()
@@ -1162,8 +1163,8 @@ void Tr2Sprite2dScene::IssueDrawCall()
 			else
 			{
 				m_drawCallStartIndex /= sizeof( uint32_t );
-				renderContext.m_esm.ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), vertexBufferOffset, sizeof( Tr2Sprite2dD3DVertex ) );
-				renderContext.m_esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+				GetEffectStateManager( renderContext ).ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), vertexBufferOffset, sizeof( Tr2Sprite2dD3DVertex ) );
+				GetEffectStateManager( renderContext ).ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 				m_effect->Render( this, renderContext );
 				m_indexBuffer.DoneUsingData( renderContext );
 			}
@@ -1641,7 +1642,7 @@ void Tr2Sprite2dScene::StartLayer( Tr2TextureAL& rt )
 	m_is2dRenderContext = true;
 
 	// Set the render target to the top level surface of the given texture
-	renderContext.m_esm.PushRenderTarget( rt );
+	GetEffectStateManager( renderContext ).PushRenderTarget( rt );
 
 	Vector4 vpSize;
 	vpSize.x = (float)rt.GetWidth();
@@ -1683,7 +1684,7 @@ void Tr2Sprite2dScene::EndLayer( float x, float y, float width, float height, IT
 	// Finish outstanding rendering before resetting render target
 	IssueDrawCall();
 
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager( renderContext ).PopRenderTarget();
 
 	// Set the coordinate transformations and clipping to what it was before we started
 	// this layer.
@@ -1834,7 +1835,7 @@ void Tr2Sprite2dScene::RunJob( TriRenderJob* job )
 			m_texture[i] = nullptr;
 		}
 
-		renderContext.m_esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+		GetEffectStateManager( renderContext ).ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 	}
 }
 
@@ -2132,8 +2133,9 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 
 	CCP_STATS_INC( spriteSceneDisplayListsUsed );
 
-	renderContext.m_esm.ApplyIndexBuffer( dl->indexBuffer );
-	renderContext.m_esm.ApplyStreamSource( 0, dl->vertexBuffer, 0, sizeof( Tr2Sprite2dD3DVertex ) );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.ApplyIndexBuffer( dl->indexBuffer );
+	esm.ApplyStreamSource( 0, dl->vertexBuffer, 0, sizeof( Tr2Sprite2dD3DVertex ) );
 
 	for( auto it = dl->entries.begin(); it != dl->entries.end(); ++it )
 	{
@@ -2151,8 +2153,8 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 		{
 			RunJobHelper( entry.job );
 
-			renderContext.m_esm.ApplyIndexBuffer( dl->indexBuffer );
-			renderContext.m_esm.ApplyStreamSource( 0, dl->vertexBuffer, 0, sizeof( Tr2Sprite2dD3DVertex ) );
+			esm.ApplyIndexBuffer( dl->indexBuffer );
+			esm.ApplyStreamSource( 0, dl->vertexBuffer, 0, sizeof( Tr2Sprite2dD3DVertex ) );
 		}
 		else
 		{
@@ -2174,7 +2176,7 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 		m_texture[i] = nullptr;
 	}
 
-	renderContext.m_esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+	esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 }
 
 bool Tr2Sprite2dScene::IsCapturing() const
@@ -2186,7 +2188,8 @@ void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
-	renderContext.m_esm.EndManagedRendering();
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.EndManagedRendering();
 
 	if( m_useLinearColorSpace )
 	{
@@ -2197,27 +2200,27 @@ void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 	// for depth/stencil buffer. Pop it here, to get whatever was
 	// in use before back. The null value is pushed again after
 	// the job has finished.
-	renderContext.m_esm.PopDepthStencilBuffer();
+	esm.PopDepthStencilBuffer();
 
-	renderContext.m_esm.PushRenderTarget( Tr2TextureAL(), 1 );
+	esm.PushRenderTarget( Tr2TextureAL(), 1 );
 
-	renderContext.m_esm.PushViewport();
+	esm.PushViewport();
 	job->Run( m_realTime, m_simTime );
-	renderContext.m_esm.PopViewport();
+	esm.PopViewport();
 
-	renderContext.m_esm.PopRenderTarget( 1 );
+	esm.PopRenderTarget( 1 );
 
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 
-	renderContext.m_esm.BeginManagedRendering();
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
+	esm.BeginManagedRendering();
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
 
 	if( m_useLinearColorSpace )
 	{
 		renderContext.SetRenderState( Tr2RenderContextEnum::RS_SRGBWRITEENABLE, 1 );
 	}
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_vertexDecl );
+	esm.ApplyVertexDeclaration( m_vertexDecl );
 }
 
 void Tr2Sprite2dScene::ResetBufferPointers()
@@ -2399,24 +2402,25 @@ void Tr2Sprite2dScene::DetermineWorldTransform()
 
 void Tr2Sprite2dScene::PrepareRenderContextForRendering( Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.BeginManagedRendering();
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
+	auto& esm = GetEffectStateManager( renderContext );
+	esm.BeginManagedRendering();
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
 
 	if( m_clearBackground )
 	{
 		renderContext.Clear( CLEARFLAGS_TARGET, m_backgroundColor, 0, 0 );
 	}
 
-	renderContext.m_esm.SetWireframeRendering( m_drawWireFrame );
+	esm.SetWireframeRendering( m_drawWireFrame );
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_vertexDecl );
-	renderContext.m_esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+	esm.ApplyVertexDeclaration( m_vertexDecl );
+	esm.ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 }
 
 void Tr2Sprite2dScene::PrepareRenderContextAfterRendering( Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.EndManagedRendering();
-	renderContext.m_esm.SetWireframeRendering( false );
+	GetEffectStateManager( renderContext ).EndManagedRendering();
+	GetEffectStateManager( renderContext ).SetWireframeRendering( false );
 
 	// EndManagedRendering clears textures set on device
 	for( unsigned int i = 0; i < s_textureMax; ++i )

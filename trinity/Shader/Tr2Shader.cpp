@@ -164,9 +164,9 @@ void Tr2Shader::ApplyAllStateForPass( uint32_t techniqueIndex, uint32_t passInde
 
 	const Tr2Pass& pass = technique.passes[passIndex];
 
-	renderContext.m_esm.ApplyShaderProgram( pass.shaderProgram );
+	GetEffectStateManager( renderContext ).ApplyShaderProgram( pass.shaderProgram );
 
-	renderContext.m_esm.ApplyRenderStates( pass.renderStates );
+	GetEffectStateManager( renderContext ).ApplyRenderStates( pass.renderStates );
 }
 
 // --------------------------------------------------------------------------------------
@@ -176,7 +176,7 @@ uint32_t Tr2Shader::ApplyShaderOverride( uint32_t techniqueIndex, uint32_t passI
 	auto overrideProgram = overrideShader.m_effect.techniques[0].passes[overridePassIndex].shaderProgram;
 
 	auto combined = Tr2EffectStateManager::RegisterShaderProgramOverride( program, overrideProgram );
-	renderContext.m_esm.ApplyShaderProgram( combined );
+	GetEffectStateManager( renderContext ).ApplyShaderProgram( combined );
 	return combined;
 }
 
@@ -186,7 +186,7 @@ void Tr2Shader::ApplyRenderStates( uint32_t techniqueIndex, uint32_t passIndex, 
 	auto& technique = m_effect.techniques[techniqueIndex];
 	auto& pass = technique.passes[passIndex];
 
-	renderContext.m_esm.ApplyRenderStates( pass.renderStates );
+	GetEffectStateManager( renderContext ).ApplyRenderStates( pass.renderStates );
 }
 
 // --------------------------------------------------------------------------------------
@@ -247,7 +247,7 @@ void Tr2Shader::ProcessEffect()
 	{
 		for( auto& pass : t.passes )
 		{
-			if( auto program = renderContext.m_esm.GetShaderProgram( pass.shaderProgram ) )
+			if( auto program = GetEffectStateManager( renderContext ).GetShaderProgram( pass.shaderProgram ) )
 			{
 				pass.indirectLayout = Tr2IndirectDrawBufferLayout( *program, renderContext );
 			}

@@ -4,134 +4,63 @@
 #ifndef Tr2RenderContext_H
 #define Tr2RenderContext_H
 
-BLUE_DECLARE( Tr2RenderContext );
+// The engine uses the AL render context classes directly. These are macros rather than
+// type aliases because external headers (e.g. Blue's ITr2DebugRenderer2.h) forward
+// declare "class Tr2RenderContext;", which would conflict with an alias.
+#define Tr2RenderContext Tr2RenderContextAL
+#define Tr2PrimaryRenderContext Tr2PrimaryRenderContextAL
 
 #include "Shader/Tr2EffectStateManager.h"
 #include "Shader/Tr2EffectDescription.h"
 
 BLUE_DECLARE( Tr2VariableStore );
-BLUE_DECLARE( Tr2RenderContext );
 BLUE_DECLARE( Tr2RenderTarget );
 struct Tr2RenderBatch;
 
+
+// --------------------------------------------------------------------------------------
+// Engine-side state of the main thread render context. There is only one render context,
+// so the state is global; the render context parameters are there to keep the call sites
+// in the shape they will have once the state is gone.
+// --------------------------------------------------------------------------------------
+
+Tr2EffectStateManager& GetEffectStateManager( Tr2RenderContext& renderContext );
+Tr2ConstantBufferAL* GetPerObjectConstantBuffer( Tr2RenderContext& renderContext, int buffer );
+
+void RenderBatches( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
+void RenderBatchesWithOverride( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, Tr2Material* overrideEffect, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
+void RenderBatchesForPicking( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName );
+
+// Render batches from an accumulator that was not set up for sorting by effect,
+// so they are rendered in whatever order they were added to the accumulator.
+// This is usually used for rendering transparent objects where the application
+// sorted by object.
+void RenderBatchesInOrder( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
+
+// Render batches from an accumulator that was set up for sorting by effect.
+// This is normally used for opaque or additive batches. State settings can
+// be minimized by taking advantage of sorting that has been done.
+void RenderBatchesSortedByEffect( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
+
+bool TechniqueInBatch( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
+
+
 // --------------------------------------------------------------------------------------
 // Description:
-//   Common part of Tr2RenderContext and Tr2PrimaryRenderContext. Contains
-//   Tr2EffectStateManager instance and local variable store.
-// See Also:
-//   Tr2RenderContext, Tr2PrimaryRenderContext
+//   What scripts get from TriDevice.GetRenderContext(): the deprecated back buffer
+//   queries that used to be exposed on the render context.
 // --------------------------------------------------------------------------------------
-struct Tr2RenderContextBase : public IRoot
+BLUE_CLASS( Tr2PythonRenderContext ) :
+	public IRoot
 {
-	Tr2RenderContextBase( Tr2RenderContext& renderContext );
+public:
+	EXPOSE_TO_BLUE();
 
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	Tr2RenderTargetPtr GetBackBuffer();
 	/** Deprecated script shims: the back buffer of TriDevice.mainSwapChain, None/UNKNOWN when there is none */
 	Tr2RenderTargetPtr GetDefaultBackBufferDeprecated();
 	Tr2RenderContextEnum::PixelFormat GetBackBufferFormatDeprecated();
-#endif
-
-	Tr2EffectStateManager m_esm;
-
-	void RenderBatches( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
-	void RenderBatchesWithOverride( ITriRenderBatchAccumulator* batches, Tr2Material* overrideEffect, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
-	void RenderBatchesForPicking( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName );
-
-	// Render batches from an accumulator that was not set up for sorting by effect,
-	// so they are rendered in whatever order they were added to the accumulator.
-	// This is usually used for rendering transparent objects where the application
-	// sorted by object.
-	void RenderBatchesInOrder( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
-
-	// Render batches from an accumulator that was set up for sorting by effect.
-	// This is normally used for opaque or additive batches. State settings can
-	// be minimized by taking advantage of sorting that has been done.
-	void RenderBatchesSortedByEffect( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
-
-	static bool TechniqueInBatch( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
-
-	Tr2ConstantBufferAL* GetConstantBuffer( int buffer )
-	{
-		return &m_perObjectConstantBuffers[buffer];
-	}
-
-protected:
-	Tr2ConstantBufferAL m_perObjectConstantBuffers[Tr2RenderContextEnum::CBUFFER_COUNT];
-
-private:
-	void RenderGdprBatches( ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName );
-	void RenderBatchGroup( std::vector<Tr2RenderBatch>::const_iterator startBatch, const BlueSharedString& techniqueName, Tr2ConstantBufferAL** buffers, Tr2RenderContext& renderContext );
-	void RenderSortedBatches( const std::vector<Tr2RenderBatch>& batches, const BlueSharedString& techniqueName, Tr2RenderContext& renderContext );
-
-
-#if !TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	Tr2RenderTargetPtr m_backBuffer;
-#endif
-	TriVariable* m_pickingObjectLowBitsVariable;
-	TriVariable* m_pickingObjectHighBitsVariable;
-	TriVariable* m_areaIdVariable;
 };
-
-// --------------------------------------------------------------------------------------
-// Description:
-//   Blue-exposed render context. Usually it is passed as a parameter.
-// See Also:
-//   Tr2RenderContextAL
-// --------------------------------------------------------------------------------------
-BLUE_CLASS( Tr2RenderContext ) :
-	public Tr2RenderContextBase,
-	public Tr2RenderContextAL
-{
-public:
-	Tr2RenderContext();
-
-	EXPOSE_TO_BLUE();
-
-	static void DestroyMainThreadRenderContext();
-};
-
-TYPEDEF_BLUECLASS( Tr2RenderContext );
-
-#if TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-
-// --------------------------------------------------------------------------------------
-// Description:
-//   DX11-only blue-exposed primary render context. Primary render context is used for
-//   creating GPU resources. There is only one primary render context. The way to get it
-//   is through USE_MAIN_THREAD_RENDER_CONTEXT() macro.
-//   This class contains a casting operator to Tr2RenderContext (which does a plain
-//   C-style cast). In order for it to work Tr2PrimaryRenderContext and Tr2RenderContext
-//   should be identical except for the last base class.
-// See Also:
-//   Tr2RenderContext, Tr2PrimaryRenderContextAL
-// --------------------------------------------------------------------------------------
-BLUE_CLASS( Tr2PrimaryRenderContext ) :
-	public Tr2RenderContextBase,
-	public Tr2PrimaryRenderContextAL
-{
-public:
-	Tr2PrimaryRenderContext();
-
-	EXPOSE_TO_BLUE();
-
-	operator Tr2RenderContext&();
-
-	Tr2RenderTargetPtr GetBackBuffer();
-	/** Deprecated script shims: the back buffer of TriDevice.mainSwapChain, None/UNKNOWN when there is none */
-	Tr2RenderTargetPtr GetDefaultBackBufferDeprecated();
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormatDeprecated();
-
-private:
-	Tr2RenderTargetPtr m_backBuffer;
-};
-TYPEDEF_BLUECLASS( Tr2PrimaryRenderContext );
-
-#else
-
-#define Tr2PrimaryRenderContext Tr2RenderContext
-
-#endif
+TYPEDEF_BLUECLASS( Tr2PythonRenderContext );
 
 
 // Helper function to access the main thread primary rendering context from anywhere in the code.
@@ -142,11 +71,15 @@ TYPEDEF_BLUECLASS( Tr2PrimaryRenderContext );
 //   the fact that your code will not be multi-threaded-rendering-ready;
 Tr2PrimaryRenderContext& Tr2RenderContext_GetMainThreadRenderContext();
 
+// Destroys the main thread render context together with its engine-side state
+void Tr2RenderContext_DestroyMainThreadRenderContext();
+
 // This macro defines a renderContext variable that points to GetMainThreadRenderContext; see that
 // function for details.
 // The name 'renderContext' is intentionally looking like a local, not the global that it really points at,
 // to make it easy to upgrade the code later on to take a Tr2RenderContext& renderContext by parameter.
 #define USE_MAIN_THREAD_RENDER_CONTEXT() Tr2PrimaryRenderContext& renderContext = Tr2RenderContext_GetMainThreadRenderContext();
+
 
 extern const Be::VarChooser Tr2RenderContextEnum_ConstantType_Chooser[];
 extern const Be::VarChooser Tr2RenderContextEnum_ClearFlags_Chooser[];
