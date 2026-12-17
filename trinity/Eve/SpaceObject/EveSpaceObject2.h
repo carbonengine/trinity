@@ -9,6 +9,7 @@
 #include "include/ITriTargetable.h"
 #include "TriRenderBatch.h"
 
+#include "Eve/IEveAudioOccluderOwner.h"
 #include "Eve/IEveShadowCaster.h"
 #include "Tr2PerObjectData.h"
 #include "ITr2Renderable.h"
@@ -244,7 +245,8 @@ BLUE_CLASS( EveSpaceObject2 ) :
 	public IEveSpaceObjectDecalOwner,
 	public IEveSpaceObjectAttachmentOwner,
 	public ITr2LightOwner,
-	public EveEntity
+	public EveEntity,
+	public IEveAudioOccluderOwner
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -777,6 +779,8 @@ protected:
 	ITr2AudGeometryPtr m_audioGeometry;
 	EveAudioOccluder m_audioOccluder;
 	bool m_isAudioOccluder = true;
+	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry.
+	bool m_audioGeometryRequested;
 
 	ITr2AudGeometryPtr GetAudioGeometry() const;
 
@@ -786,10 +790,13 @@ public:
 		return m_isAudioOccluder;
 	}
 
+	/////////////////////////////////////////////////////////////////////////////////////
+	// IEveAudioOccluderOwner
+	void UpdateAudioGeometry() override;
+
 protected:
 	void SetAudioGeometry( ITr2AudGeometry* audioGeometry );
 	void UnregisterAudioGeometry();
-	void UpdateAudioGeometry();
 
 private:
 #if BLUE_WITH_PYTHON
