@@ -186,7 +186,7 @@ void MetalWorkQueue::InitRenderPassDescriptor()
 	m_blitAndPresentRenderPassDescriptor.colorAttachments[0].clearColor = MTLClearColorMake( 0.0, 0.0, 0.0, 1.0 );
 }
 
-void MetalWorkQueue::CreateClearFunctions()
+void MetalWorkQueue::CreateClearPipelineStates()
 {
 	NSError* error;
 	NSString* sClearShaderSourceString = [[NSString alloc] initWithUTF8String:sClearShaderSource];
@@ -241,7 +241,7 @@ void MetalWorkQueue::SetCommandQueue( id<MTLCommandQueue> commandQueue )
 	}
 
 	SetupPresentBlitResources();
-	CreateClearFunctions();
+	CreateClearPipelineStates();
 }
 
 void MetalWorkQueue::ResetWorkQueue()
@@ -1649,7 +1649,7 @@ void MetalWorkQueue::SetDepthStencilAttachment( id<MTLTexture> texture )
 	SetRenderTargetSizedScissorRect();
 }
 
-void MetalWorkQueue::SetShaders( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks )
+void MetalWorkQueue::SetProgramResources( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks )
 {
 	m_threadGroupSize = threadGroupSize;
 	m_shaderResourceMasks = resourceMasks;

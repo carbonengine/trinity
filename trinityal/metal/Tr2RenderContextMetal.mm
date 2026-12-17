@@ -1048,7 +1048,7 @@ ALResult Tr2RenderContextAL::SetShaderProgram( const Tr2ShaderProgramAL& shaderP
 	m_pipelineState.SetShaderProgram( shaderProgram );
 	m_usedVertexStreamsOutdated = true;
 
-	m_workQueue->SetShaders( shaderProgram.m_program->GetThreadGroupSize(), shaderProgram.m_program->GetResourceMasks() );
+	m_workQueue->SetProgramResources( shaderProgram.m_program->GetThreadGroupSize(), shaderProgram.m_program->GetResourceMasks() );
 
 	m_bindings.SetProgram( shaderProgram.IsValid() ? shaderProgram.TrinityALImpl_GetObject() : nullptr );
 

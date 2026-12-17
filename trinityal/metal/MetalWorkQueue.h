@@ -228,7 +228,7 @@ public:
 	void ResolveMsaa( id<MTLTexture> source, id<MTLTexture> destination );
 
 	void SetVertexDescriptor( MTLVertexDescriptor& vertexDescriptor );
-	void SetShaders( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks );
+	void SetProgramResources( MTLSize threadGroupSize, const ShaderResourceMask* resourceMasks );
 	// The pipeline states and depth-stencil state of the next draws and dispatches. A nil pipeline state skips them.
 	void SetRenderPipelineState( id<MTLRenderPipelineState> pipelineState );
 	void SetComputePipelineState( id<MTLComputePipelineState> pipelineState );
@@ -339,7 +339,7 @@ public:
 	bool IsSilicon() const;
 
 private:
-	void CreateClearFunctions();
+	void CreateClearPipelineStates();
 	void ResetWorkQueue();
 	void ResetFrame();
 	void ResetClearState();
