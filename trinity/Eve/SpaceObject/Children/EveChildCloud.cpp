@@ -393,7 +393,7 @@ Tr2PerObjectData* EveChildCloud::GetPerObjectData( ITriRenderBatchAccumulator* a
 	unsigned w, h;
 	Tr2Renderer::GetBackBufferDimensions( w, h );
 	float x = ( box.m_max.x - box.m_min.x ) * w;
-	float y = ( box.m_max.y - box.m_min.y ) * w;
+	float y = ( box.m_max.y - box.m_min.y ) * h;
 	float size = std::max( x, y ) / m_preTesselationLevel;
 	size /= m_lastLodFactor;
 
