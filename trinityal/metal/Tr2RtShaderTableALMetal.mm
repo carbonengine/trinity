@@ -187,7 +187,7 @@ ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc,
 
 ALResult Tr2RtShaderTableAL::Update( const Tr2RtShaderTableDescriptionAL& desc,
 									 const ::Tr2RtPipelineStateAL& pipeline,
-									 Tr2PrimaryRenderContextAL& renderContext )
+									 Tr2RenderContextAL& renderContext )
 {
 	return E_NOTIMPL;
 }

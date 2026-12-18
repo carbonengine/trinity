@@ -64,9 +64,7 @@ public:
 	~Tr2RenderContextAL() throw();
 	void Destroy() throw();
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* );
-	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
+	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene()
@@ -262,6 +260,7 @@ private:
 	Tr2VertexLayoutAL m_vertexLayout;
 	Tr2VertexLayoutAL m_lastSetVertexLayout;
 	uint32_t m_lastSetVertexLayoutVSHash;
+	Tr2PrimaryRenderContextAL* m_owner = nullptr;
 
 	// Current shaders
 	Tr2ShaderProgramAL m_shaderProgram;

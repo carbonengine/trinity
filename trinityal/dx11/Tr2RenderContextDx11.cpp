@@ -31,12 +31,6 @@ using namespace Tr2RenderContextEnum;
 namespace
 {
 
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
-
 const D3D11_RENDER_TARGET_BLEND_DESC defaultBlend = {
 	FALSE,
 	D3D11_BLEND_ONE,
@@ -797,20 +791,9 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 	Destroy();
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
-{
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
 Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy() throw()

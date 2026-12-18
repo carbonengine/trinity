@@ -208,7 +208,7 @@ void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize
 
 			m_upscalingContext = renderContext.CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 			// m_upscalingContext may not have been successfully created, so we need to check it before calling GetUpscalingInfo
-			m_upscalingInfo = context.GetPrimaryRenderContext().GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingInfo = renderContext.GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 		}
 	}
 	else if( m_upscalingContext )
@@ -552,7 +552,7 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 	PrepareLightManager();
 
 	RenderInfo mainView = {
-		GetMainCamera( renderSize, GetJitterMatrix( renderSize.width, renderSize.height, renderContext ), GetMipLodBias() ),
+		GetMainCamera( renderSize, GetJitterMatrix( renderSize.width, renderSize.height ), GetMipLodBias() ),
 		EveSceneView::ViewInfo::Main( m_settings.enableDistortion ),
 		Features::Main()
 	};
@@ -625,7 +625,7 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 	}
 }
 
-Matrix EveSpaceSceneRenderDriver::GetJitterMatrix( uint32_t renderWidth, uint32_t renderHeight, Tr2RenderContext& renderContext ) const
+Matrix EveSpaceSceneRenderDriver::GetJitterMatrix( uint32_t renderWidth, uint32_t renderHeight ) const
 {
 	Matrix jitterMatrix;
 
@@ -641,7 +641,7 @@ Matrix EveSpaceSceneRenderDriver::GetJitterMatrix( uint32_t renderWidth, uint32_
 	}
 	else if( m_scene && m_scene->GetDefaultPostProcess() && m_scene->GetDefaultPostProcess()->GetTaaIfAvailable() != nullptr )
 	{
-		auto frameIndex = renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber();
+		auto frameIndex = Tr2RenderContext_GetMainThreadRenderContext().GetRecordingFrameNumber();
 		jitterMatrix = Tr2PostProcessRenderer::GetJitter( frameIndex, renderWidth, renderHeight );
 	}
 	else

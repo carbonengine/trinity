@@ -29,7 +29,7 @@ public:
 					 Tr2PrimaryRenderContextAL& renderContext );
 	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc,
 					 const ::Tr2RtPipelineStateAL& pipeline,
-					 Tr2PrimaryRenderContextAL& renderContext );
+					 Tr2RenderContextAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 

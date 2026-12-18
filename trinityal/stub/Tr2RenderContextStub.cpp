@@ -17,17 +17,6 @@ using namespace Tr2RenderContextEnum;
 
 bool g_gatherPipelineStatistics = false;
 
-namespace
-{
-
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
-
-}
-
 
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
@@ -39,20 +28,9 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 {
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
-{
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
 Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy()

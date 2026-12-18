@@ -707,7 +707,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 				BlueSharedStringW missName;
 				m_pipelineManager.AddLibrary( rayGenName, missName, resources.rtCalculateFroxels, MEMOIZED_STRING( "RtShadow" ) );
 
-				Tr2RtPipelineStateAL pipelineState = m_pipelineManager.GetPipelineState( renderContext );
+				Tr2RtPipelineStateAL pipelineState = m_pipelineManager.GetPipelineState();
 
 				if( !pipelineState.IsValid() )
 				{
@@ -722,7 +722,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 					TRINITY_STATS_ZONE( "Create shader table" );
 					m_shaderTableDesc.AddRayGenShader( rayGenName.c_str(), material );
 					m_shaderTableDesc.AddMissShader( missName.c_str(), material );
-					if( !m_rtShadowShaderTable.IsValid() || FAILED( m_rtShadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() ) ) )
+					if( !m_rtShadowShaderTable.IsValid() || FAILED( m_rtShadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext ) ) )
 					{
 						m_rtShadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
 					}

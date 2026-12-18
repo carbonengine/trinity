@@ -47,11 +47,6 @@ bool g_enableMetalCounters = false;
 
 namespace
 {
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
 
 MTLClearColor MakeClearColor( uint32_t color )
 {
@@ -105,24 +100,9 @@ void Tr2RenderContextAL::AttachToMetalContext( TrinityALImpl::MetalContext* meta
 	m_boundDepthStencil.m_texture = nullptr;
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
-{
-	if( renderContext )
-	{
-		renderContext->SetAsPrimary();
-	}
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
 Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy()

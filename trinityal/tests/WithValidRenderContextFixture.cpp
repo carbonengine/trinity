@@ -21,7 +21,6 @@ void WithValidRenderContext::SetUpTestCase()
 
 	primaryContext = new Tr2PrimaryRenderContextAL();
 	renderContext = &primaryContext->GetRenderContext();
-	Tr2RenderContextAL::SetPrimaryRenderContext( primaryContext );
 
 	Tr2DisplayModeInfo mode;
 	CR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
@@ -51,7 +50,6 @@ void WithValidRenderContext::TearDownTestCase()
 	renderContext = nullptr;
 	delete primaryContext;
 	primaryContext = nullptr;
-	Tr2RenderContextAL::SetPrimaryRenderContext( nullptr );
 
 	WithWindow::TearDownTestCase();
 }

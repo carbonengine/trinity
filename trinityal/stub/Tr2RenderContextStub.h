@@ -55,9 +55,7 @@ public:
 	~Tr2RenderContextAL();
 	void Destroy();
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* );
-	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
+	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene();
 	ALResult EndScene();
@@ -258,6 +256,7 @@ private:
 	bool m_isValid;
 	Tr2Viewport m_viewport;
 	TrackableStdStack<Tr2TextureAL> m_stackRT[MAX_RENDER_TARGET];
+	Tr2PrimaryRenderContextAL* m_owner = nullptr;
 
 	friend class Tr2PrimaryRenderContextAL;
 };

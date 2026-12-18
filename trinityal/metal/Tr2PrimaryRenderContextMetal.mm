@@ -14,10 +14,12 @@
 
 
 Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
-	m_metalContext( nullptr ),
+	m_metalContext( new TrinityALImpl::MetalContext ),
 	m_caps(),
 	m_upscalingTechnique( nullptr )
 {
+	m_renderContext.m_owner = this;
+	m_renderContext.AttachToMetalContext( m_metalContext );
 }
 
 Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
@@ -34,12 +36,6 @@ Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
 
 	delete m_metalContext;
 	m_metalContext = nullptr;
-}
-
-void Tr2PrimaryRenderContextAL::SetAsPrimary()
-{
-	m_metalContext = new TrinityALImpl::MetalContext;
-	m_renderContext.AttachToMetalContext( m_metalContext );
 }
 
 void Tr2PrimaryRenderContextAL::Destroy()

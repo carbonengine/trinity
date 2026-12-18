@@ -47,6 +47,7 @@ Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_deviceStatisticsQueryEmpty( false ),
 	m_upscalingTechnique( nullptr )
 {
+	m_renderContext.m_owner = this;
 	m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 }
 

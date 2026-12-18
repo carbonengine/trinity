@@ -107,16 +107,9 @@ public:
 	void SetPerObjectDataToDevice(
 		Owner& owner,
 		Tr2RenderContextEnum::ShaderType shaderType,
-		Tr2ConstantBufferAL** buffers,
+		Tr2ConstantBufferAL**,
 		Tr2RenderContext& renderContext )
 	{
-#if TRINITY_PLATFORM == TRINITY_METAL
-		auto primaryContext = Tr2RenderContext::GetPrimaryRenderContextPointer();
-		bool isPrimary = primaryContext && &renderContext == &primaryContext->GetRenderContext();
-#else
-		bool isPrimary = true;
-#endif
-
 		if( !m_bufferDirty )
 		{
 			renderContext.SetConstants( m_constantBuffer,
@@ -127,7 +120,7 @@ public:
 		uint32_t size = owner.GetPerObjectDataSize( shaderType );
 		if( size > 0 )
 		{
-			auto& buffer = isPrimary ? m_constantBuffer : *buffers[shaderType];
+			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
 				CR_RETURN( buffer.Create( size, renderContext.GetPrimaryRenderContext() ) );
@@ -141,10 +134,7 @@ public:
 				renderContext.SetConstants( buffer, shaderType, Tr2Renderer::GetPerObjectStartRegister( shaderType ) );
 			}
 		}
-		if( isPrimary )
-		{
-			m_bufferDirty = false;
-		}
+		m_bufferDirty = false;
 	}
 
 	virtual void ReleaseResources( TriStorage s )

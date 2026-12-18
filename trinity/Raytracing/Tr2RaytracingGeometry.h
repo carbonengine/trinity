@@ -29,7 +29,7 @@ public:
 	bool AddLibrary( BlueSharedStringW& rayGenName, BlueSharedStringW& missName, Tr2Material* material, const BlueSharedString& techniqueName );
 	void AddLibrary( BlueSharedStringW& rayGenName, BlueSharedStringW& missName, const Tr2EffectLibrary& library );
 	BlueSharedStringW AddHitGroup( const Tr2EffectLibrary& library );
-	Tr2RtPipelineStateAL GetPipelineState( Tr2RenderContext& renderContext );
+	Tr2RtPipelineStateAL GetPipelineState();
 
 private:
 	std::wstring GetUniqueName();

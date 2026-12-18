@@ -64,10 +64,6 @@ public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
 
 private:
-	friend class Tr2RenderContextAL;
-	/** Creates the Metal context; called when this becomes the primary render context */
-	void SetAsPrimary();
-
 	TrinityALImpl::MetalContext* m_metalContext;
 	Tr2CapsAL m_caps;
 	Tr2UpscalingTechniqueAL* m_upscalingTechnique;

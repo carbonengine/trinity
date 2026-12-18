@@ -10,7 +10,7 @@
 Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_frameNumber( 0 )
 {
-	Tr2RenderContextAL::SetPrimaryRenderContext( this );
+	m_renderContext.m_owner = this;
 }
 
 Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()

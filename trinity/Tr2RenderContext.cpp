@@ -178,7 +178,6 @@ void Tr2RenderContext_DestroyMainThreadRenderContext()
 	if( s_mainThreadRenderContext )
 	{
 		g_renderContextIsBeingDestroyed = true;
-		Tr2RenderContextAL::SetPrimaryRenderContext( nullptr );
 		s_mainThreadRenderContext.reset();
 		g_renderContextIsBeingDestroyed = false;
 	}
@@ -189,7 +188,6 @@ Tr2PrimaryRenderContext& Tr2RenderContext_GetMainThreadRenderContext()
 	if( !s_mainThreadRenderContext )
 	{
 		s_mainThreadRenderContext = std::make_unique<MainThreadRenderContext>();
-		Tr2RenderContextAL::SetPrimaryRenderContext( &s_mainThreadRenderContext->renderContext );
 	}
 
 	return s_mainThreadRenderContext->renderContext;

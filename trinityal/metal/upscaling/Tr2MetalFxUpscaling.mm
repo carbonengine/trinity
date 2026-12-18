@@ -401,7 +401,7 @@ Tr2UpscalingAL::Result Tr2MetalFxUpscalingContext::Dispatch( Tr2UpscalingAL::Dis
 			}
 
 			auto scaler = m_temporalScaler->temporalScaler;
-			auto queue = renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
+			auto queue = renderContext.GetMetalWorkQueue();
 			queue->EndEncoder();
 
 			scaler.reset = reset;
@@ -420,7 +420,7 @@ Tr2UpscalingAL::Result Tr2MetalFxUpscalingContext::Dispatch( Tr2UpscalingAL::Dis
 
 		if( m_mfxSpatialScaler != nil )
 		{
-			auto queue = renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
+			auto queue = renderContext.GetMetalWorkQueue();
 			queue->EndEncoder();
 
 			m_mfxSpatialScaler.colorTexture = MetalUpscalingUtils::GetMetalTexture( dispatchParameters.input );

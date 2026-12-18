@@ -120,7 +120,7 @@ Tr2GpuResourcePool::Texture Tr2RaytracingManager::RenderShadows(
 	BlueSharedStringW rayGenName, missName;
 	m_pipelineManager.AddLibrary( rayGenName, missName, m_shadowEffect, RtShadowTechniqueName );
 
-	auto pipelineState = m_pipelineManager.GetPipelineState( renderContext );
+	auto pipelineState = m_pipelineManager.GetPipelineState();
 
 	if( !pipelineState.IsValid() )
 	{
@@ -131,7 +131,7 @@ Tr2GpuResourcePool::Texture Tr2RaytracingManager::RenderShadows(
 		TRINITY_STATS_ZONE( "Create shader table" );
 		m_shaderTableDesc.AddRayGenShader( rayGenName.c_str() );
 		m_shaderTableDesc.AddMissShader( missName.c_str() );
-		if( !m_shadowShaderTable.IsValid() || FAILED( m_shadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() ) ) )
+		if( !m_shadowShaderTable.IsValid() || FAILED( m_shadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext ) ) )
 		{
 			m_shadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
 		}

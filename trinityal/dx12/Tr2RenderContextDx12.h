@@ -57,11 +57,7 @@ public:
 
 	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2PrimaryRenderContextAL& renderContext );
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* )
-	{
-	}
 	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene();

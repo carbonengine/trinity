@@ -13,14 +13,12 @@ public:
 	{
 		primaryContext = new Tr2PrimaryRenderContextAL();
 		renderContext = &primaryContext->GetRenderContext();
-		Tr2RenderContextAL::SetPrimaryRenderContext( primaryContext );
 	}
 
 	void TearDown()
 	{
 		renderContext = nullptr;
 		delete primaryContext;
-		Tr2RenderContextAL::SetPrimaryRenderContext( nullptr );
 	}
 
 	static bool MachineHasGfxAdapter()

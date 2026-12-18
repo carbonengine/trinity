@@ -1501,7 +1501,7 @@ void EveSpaceScene::GatherDynamicLights( Tr2RenderContext& renderContext )
 
 	TRINITY_STATS_SCOPED_TIME( gatherDynamicLights );
 
-	lightManager->SetShadowQuality( m_shadowQuality, renderContext.GetPrimaryRenderContextPointer()->GetRecordingFrameNumber() );
+	lightManager->SetShadowQuality( m_shadowQuality, renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber() );
 	lightManager->Clear( renderContext );
 	lightManager->AdjustLightCutoff( m_updateContext.GetLodFactor() );
 

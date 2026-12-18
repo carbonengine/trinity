@@ -63,7 +63,7 @@ public:
 
 	ALResult Create( const Tr2RtShaderTableDescriptionAL& desc, const Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
 	// Rebuilds a created table in place, reusing its buffers. Fails before Create and on platforms without in-place updates
-	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc, const Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc, const Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext );
 	bool IsValid() const;
 
 	TrinityALImpl::Tr2RtShaderTableAL* TrinityALImpl_GetObject() const;

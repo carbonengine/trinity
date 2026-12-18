@@ -1043,13 +1043,13 @@ TEST_F( Raytracing, CanUpdateShaderTable )
 
 		if( frame == 0 )
 		{
-			ASSERT_HRESULT_FAILED( shaderTable.Update( shaderTableDesc, state, *primaryContext ) );
+			ASSERT_HRESULT_FAILED( shaderTable.Update( shaderTableDesc, state, *renderContext ) );
 			ASSERT_FALSE( shaderTable.IsValid() );
 			ASSERT_HRESULT_SUCCEEDED( shaderTable.Create( shaderTableDesc, state, *primaryContext ) );
 		}
 		else
 		{
-			ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *primaryContext ) );
+			ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *renderContext ) );
 		}
 		ASSERT_TRUE( shaderTable.IsValid() );
 
@@ -1232,12 +1232,12 @@ TEST_F( Raytracing, CanRebuildShaderTableWithinFrame )
 		}
 		else
 		{
-			ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *primaryContext ) );
+			ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *renderContext ) );
 		}
 		trace( first );
 
 		describe( cbYellow, cbMagenta );
-		ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *primaryContext ) );
+		ASSERT_HRESULT_SUCCEEDED( shaderTable.Update( shaderTableDesc, state, *renderContext ) );
 		trace( second );
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );

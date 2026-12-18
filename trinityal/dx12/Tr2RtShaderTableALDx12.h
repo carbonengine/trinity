@@ -17,7 +17,7 @@ public:
 	~Tr2RtShaderTableAL();
 
 	ALResult Create( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 
@@ -40,7 +40,7 @@ private:
 		size_t used = 0;
 		uint64_t frame = 0;
 	};
-	ALResult Write( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Write( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext );
 	void ReleaseBuffer( TableBuffer& buffer );
 
 	D3D12_GPU_VIRTUAL_ADDRESS m_tableAddress = 0;
