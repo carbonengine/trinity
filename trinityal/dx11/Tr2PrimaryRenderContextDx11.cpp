@@ -75,7 +75,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	// of them while the cache still exists.
 	m_pipelineState.Reset();
 	m_boundPipelineState = Tr2PipelineStateDx11();
-	m_pipelineStates.Clear();
+	m_pipelineStates.Destroy();
 
 	// People say we need to switch to windowed mode before destroying a device
 	if( m_swapChain )
@@ -400,6 +400,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 	Tr2RenderContextAL::m_boundDepthStencil = Tr2TextureAL();
 
 	m_frameTimer.Create( *this );
+
+	// No worker threads: every pipeline state is created on the thread that needs it.
+	m_pipelineStates.Create( 0 );
 
 	if( m_events )
 	{

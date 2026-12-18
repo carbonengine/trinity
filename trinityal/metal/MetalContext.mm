@@ -58,12 +58,15 @@ MetalContext::MetalContext() :
 	{
 		alloc.Initialize( m_device );
 	}
+
+	// No worker threads: every pipeline state is created on the thread that needs it.
+	m_pipelineStates.Create( 0 );
 }
 
 MetalContext::~MetalContext()
 {
-	// Cleared first: dropping an entry can destroy its program or vertex layout, which erases its entries.
-	m_pipelineStates.Clear();
+	// Destroyed first: dropping an entry can destroy its program or vertex layout, which erases its entries.
+	m_pipelineStates.Destroy();
 
 	m_pendingRelease.clear();
 

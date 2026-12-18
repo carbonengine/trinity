@@ -543,6 +543,9 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice(
 		}
 	}
 
+	// No worker threads: every pipeline state is created on the thread that needs it.
+	m_pipelineStates.Create( 0 );
+
 	if( m_events )
 	{
 		m_events->OnContextCreated( *this );
@@ -691,7 +694,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_drawIndexedInstancedIndirect = nullptr;
 	m_dispatchIndirect = nullptr;
 
-	m_pipelineStates.Clear();
+	m_pipelineStates.Destroy();
 	m_defaultBackBuffer.m_texture->Destroy();
 
 	m_presentFence = nullptr;
