@@ -132,6 +132,11 @@ public:
 	ALResult DrawIndexedInstancedIndirect( Tr2BufferAL& params, uint32_t offset ) throw();
 	ALResult DrawInstancedIndirect( Tr2BufferAL& params, uint32_t offset ) throw();
 
+	// Whether the graphics pipeline state for the current state is ready, for draws that can be skipped until it is.
+	// Call it after setting all the state the draw uses. If it is ready, it is bound, so the draw doesn't look it up
+	// again. If not, its creation is queued for the pipeline state workers, and drawing anyway would wait for it.
+	bool IsPipelineStateLoaded();
+
 	ALResult DrawIndexedPrimitiveUP(
 		uint32_t numVertices,
 		uint32_t primitiveCount,
@@ -253,6 +258,8 @@ protected:
 	const TrinityALImpl::Tr2RootSignatureAL* GetProgramRootSignatureDx12() const;
 
 	ID3D12PipelineState* GetPipelineState();
+	// Sets the pipeline state and the program's root signature on the command list.
+	void BindPipelineState( ID3D12PipelineState* pipelineState );
 
 	/** Forcibly reset and dirty all descriptor caches (used for explicit synchronization) */
 	void ResetDescriptorCaches();

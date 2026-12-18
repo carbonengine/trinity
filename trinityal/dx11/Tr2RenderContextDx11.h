@@ -144,6 +144,11 @@ public:
 	ALResult DrawIndexedInstancedIndirect( Tr2BufferAL& params, uint32_t offset ) throw();
 	ALResult DrawInstancedIndirect( Tr2BufferAL& params, uint32_t offset ) throw();
 
+	// Whether the graphics pipeline state for the current state is ready, for draws that can be skipped until it is.
+	// Call it after setting all the state the draw uses. If it is ready, it is bound, so the draw doesn't look it up
+	// again. If not, its creation is queued for the pipeline state workers, and drawing anyway would wait for it.
+	bool IsPipelineStateLoaded();
+
 	ALResult DrawIndexedPrimitiveUP(
 		uint32_t numVertices,
 		uint32_t primitiveCount,
@@ -310,6 +315,7 @@ private:
 	Tr2TextureAL m_boundDepthStencil;
 
 	bool ApplyShadowRenderStates() throw();
+	void BindPipelineState( const Tr2PipelineStateDx11& pipelineState );
 	void ApplyReadOnlyDepth() throw();
 
 	Tr2ConstantBufferAL m_fragmentOpBuffer;

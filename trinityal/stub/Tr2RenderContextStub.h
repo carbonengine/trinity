@@ -176,6 +176,11 @@ public:
 		return E_FAIL;
 	}
 
+	bool IsPipelineStateLoaded()
+	{
+		return true;
+	}
+
 	ALResult RunComputeShader( unsigned, unsigned, unsigned )
 	{
 		return E_FAIL;

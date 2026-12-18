@@ -81,7 +81,7 @@ void UseTextures( ITriRenderBatchAccumulator* batches, const BlueSharedString& t
 #endif
 }
 
-void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
+void ApplyGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
 {
 	renderContext.SetTopology( batch.m_topology );
 	renderContext.m_esm.ApplyVertexDeclaration( batch.m_vertexDeclaration );
@@ -96,12 +96,26 @@ void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContex
 	if( batch.m_indexBuffer )
 	{
 		renderContext.m_esm.ApplyIndexBuffer( *batch.m_indexBuffer, batch.m_indexStride );
+	}
+}
+
+// Draws the batch's geometry, which ApplyGeometry has applied.
+void DrawGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
+{
+	if( batch.m_indexBuffer )
+	{
 		renderContext.DrawIndexedInstanced( batch.m_indexCountPerInstance, batch.m_instanceCount, batch.m_startIndexLocation, batch.m_baseVertexLocation, batch.m_startInstanceLocation );
 	}
 	else
 	{
 		renderContext.DrawInstanced( batch.m_indexCountPerInstance, batch.m_instanceCount, batch.m_startIndexLocation, batch.m_startInstanceLocation );
 	}
+}
+
+void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
+{
+	ApplyGeometry( batch, renderContext );
+	DrawGeometry( batch, renderContext );
 }
 
 }
@@ -313,9 +327,14 @@ void Tr2RenderContextBase::RenderBatchesInOrder( ITriRenderBatchAccumulator* bat
 
 			batch.m_shader->ApplyAllStateForPass( technique, passIx, *renderContext );
 			batch.m_material->ApplyMaterialDataForPass( technique, passIx, *renderContext );
+			ApplyGeometry( batch, *renderContext );
+			if( !renderContext->IsPipelineStateLoaded() )
+			{
+				continue;
+			}
 
 			Tr2GpuProfiler::GetProfiler().Begin( batch.m_material, GetPassName( passIx ), *renderContext );
-			SubmitGeometry( batch, *renderContext );
+			DrawGeometry( batch, *renderContext );
 			Tr2GpuProfiler::GetProfiler().End( *renderContext );
 
 			CCP_STATS_INC( batchCount );
@@ -410,6 +429,10 @@ void Tr2RenderContextBase::RenderBatchGroup( std::vector<Tr2RenderBatch>::const_
 				batch->m_objectData->SetPerObjectDataToDevice( buffers, currentShaderMask, renderContext );
 			}
 			renderContext.SetTopology( batch->m_topology );
+			if( !renderContext.IsPipelineStateLoaded() )
+			{
+				continue;
+			}
 			Tr2GpuProfiler::GetProfiler().Begin( batch->m_material, GetPassName( passIx ), renderContext );
 			if( firstBatch.m_indexBuffer )
 			{
@@ -571,6 +594,8 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 			TRINITY_STATS_ZONE( "Submit" );
 
 			uint32_t drawCalls = 0;
+			// Set at each bin start; the bins after it in the same group and pass use its state.
+			bool pipelineStateLoaded = false;
 			for( auto& bin : writers )
 			{
 
@@ -597,12 +622,21 @@ void Tr2RenderContextBase::RenderGdprBatches( ITriRenderBatchAccumulator* batche
 
 					firstBatch.m_shader->ApplyAllStateForPass( bin.technique, bin.pass, *renderContext );
 					firstBatch.m_material->ApplyMaterialDataForPass( bin.technique, bin.pass, *renderContext );
+					pipelineStateLoaded = renderContext->IsPipelineStateLoaded();
+					if( pipelineStateLoaded )
+					{
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-					renderContext->SetAllState();
-					renderContext->FlushGraphicsBarriersDx12();
+						renderContext->SetAllState();
+						renderContext->FlushGraphicsBarriersDx12();
 #elif TRINITY_PLATFORM == TRINITY_METAL
-					renderContext->CheckDrawResources();
+						renderContext->CheckDrawResources();
 #endif
+					}
+				}
+				// The indirect arguments are only read by Submit, so a skipped bin leaves nothing behind.
+				if( !pipelineStateLoaded )
+				{
+					continue;
 				}
 				s_buffer.Submit( bin.writer );
 				drawCalls += bin.endIndex - bin.firstIndex;

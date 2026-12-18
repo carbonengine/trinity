@@ -689,6 +689,50 @@ ID3D12PipelineState* Tr2RenderContextAL::GetPipelineState()
 	return pipelineState;
 }
 
+void Tr2RenderContextAL::BindPipelineState( ID3D12PipelineState* pipelineState )
+{
+	m_commandList->SetPipelineState( pipelineState );
+	const auto& program = m_pipelineState.GetShaderProgram();
+	if( program.IsValid() )
+	{
+		if( program.m_program->IsComputeProgramDx12() )
+		{
+			m_commandList->SetComputeRootSignature( program.m_program->m_rootSignature.m_rootSignature );
+		}
+		else
+		{
+			m_commandList->SetGraphicsRootSignature( program.m_program->m_rootSignature.m_rootSignature );
+		}
+	}
+	else
+	{
+		m_commandList->SetComputeRootSignature( nullptr );
+		m_commandList->SetGraphicsRootSignature( nullptr );
+	}
+	m_dirtyPso = false;
+}
+
+bool Tr2RenderContextAL::IsPipelineStateLoaded()
+{
+	CCP_ASSERT_M( !m_pipelineState.GetShaderProgram().m_program->IsComputeProgramDx12(), "IsPipelineStateLoaded is for graphics pipeline states" );
+	auto& cache = m_ownerDevice->m_pipelineStates;
+	if( m_pipelineState.TakeChanges() & cache.GetGraphicsDependencies() )
+	{
+		m_dirtyPso = true;
+	}
+	if( !m_dirtyPso )
+	{
+		return true;
+	}
+	CComPtr<ID3D12PipelineState> pipelineState;
+	if( !cache.RequestGraphics( m_pipelineState.GetDescription(), pipelineState ) )
+	{
+		return false;
+	}
+	BindPipelineState( pipelineState );
+	return true;
+}
+
 const TrinityALImpl::Tr2RootSignatureAL* Tr2RenderContextAL::GetProgramRootSignatureDx12() const
 {
 	const auto& program = m_pipelineState.GetShaderProgram();
@@ -756,25 +800,7 @@ ALResult Tr2RenderContextAL::SetAllState()
 		{
 			return E_FAIL;
 		}
-
-		m_commandList->SetPipelineState( pso );
-		if( program.IsValid() )
-		{
-			if( program.m_program->IsComputeProgramDx12() )
-			{
-				m_commandList->SetComputeRootSignature( program.m_program->m_rootSignature.m_rootSignature );
-			}
-			else
-			{
-				m_commandList->SetGraphicsRootSignature( program.m_program->m_rootSignature.m_rootSignature );
-			}
-		}
-		else
-		{
-			m_commandList->SetComputeRootSignature( nullptr );
-			m_commandList->SetGraphicsRootSignature( nullptr );
-		}
-		m_dirtyPso = false;
+		BindPipelineState( pso );
 	}
 
 	if( program.IsValid() )

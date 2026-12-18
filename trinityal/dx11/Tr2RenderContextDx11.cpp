@@ -1557,6 +1557,43 @@ ALResult Tr2RenderContextAL::SetRenderStatesImpl( const uint32_t* stateValuePair
 	return S_OK;
 }
 
+void Tr2RenderContextAL::BindPipelineState( const Tr2PipelineStateDx11& pipelineState )
+{
+	m_context->IASetInputLayout( pipelineState.inputLayout );
+	// Trinity sets no blend factor.
+	static const float blendFactor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	m_context->OMSetBlendState( pipelineState.blendState, blendFactor, 0xFFffFFff );
+	m_context->OMSetDepthStencilState( pipelineState.depthStencilState, m_stencilRef );
+	m_context->RSSetState( pipelineState.rasterizerState );
+	m_boundPipelineState = pipelineState;
+	m_pipelineStateOutdated = false;
+}
+
+bool Tr2RenderContextAL::IsPipelineStateLoaded()
+{
+	if( !m_secondaryDevice11 )
+	{
+		// Without a device the draw fails anyway.
+		return true;
+	}
+	auto& pipelineStates = GetPrimaryRenderContext().m_pipelineStates;
+	if( m_pipelineState.TakeChanges() & pipelineStates.GetGraphicsDependencies() )
+	{
+		m_pipelineStateOutdated = true;
+	}
+	if( !m_pipelineStateOutdated )
+	{
+		return true;
+	}
+	Tr2PipelineStateDx11 pipelineState;
+	if( !pipelineStates.RequestGraphics( m_pipelineState.GetDescription(), pipelineState ) )
+	{
+		return false;
+	}
+	BindPipelineState( pipelineState );
+	return true;
+}
+
 bool Tr2RenderContextAL::ApplyShadowRenderStates() throw()
 {
 	if( !m_secondaryDevice11 )
@@ -1576,14 +1613,7 @@ bool Tr2RenderContextAL::ApplyShadowRenderStates() throw()
 		{
 			return false;
 		}
-		m_context->IASetInputLayout( pipelineState.inputLayout );
-		// Trinity sets no blend factor.
-		static const float blendFactor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-		m_context->OMSetBlendState( pipelineState.blendState, blendFactor, 0xFFffFFff );
-		m_context->OMSetDepthStencilState( pipelineState.depthStencilState, m_stencilRef );
-		m_context->RSSetState( pipelineState.rasterizerState );
-		m_boundPipelineState = pipelineState;
-		m_pipelineStateOutdated = false;
+		BindPipelineState( pipelineState );
 	}
 
 	auto hasHullShader = m_pipelineState.GetShaderProgram().m_program->m_shaders.hullShader != nullptr;

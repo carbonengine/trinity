@@ -522,10 +522,8 @@ ALResult Tr2RenderContextAL::DrawInstancedIndirect( Tr2BufferAL& params, uint32_
 	return S_OK;
 }
 
-void Tr2RenderContextAL::CheckDrawResources()
+void Tr2RenderContextAL::UpdatePipelineStateChanges()
 {
-	UseResourceBindings();
-
 	if( m_usedVertexStreamsOutdated )
 	{
 		m_usedVertexStreams = 0;
@@ -537,10 +535,6 @@ void Tr2RenderContextAL::CheckDrawResources()
 			m_usesDummyVertexStream = vertexDescriptor.needsDummyStream;
 		}
 		m_usedVertexStreamsOutdated = false;
-	}
-	if( m_usesDummyVertexStream )
-	{
-		m_workQueue->SetVertexStream( METAL_VERTEX_STREAM_DUMMY, m_metalContext->GetDummyBuffer(), 0 );
 	}
 	// Only the strides of the streams the program reads are part of the pipeline state.
 	for( uint32_t stream = 0; stream < VERTEX_STREAM_COUNT; ++stream )
@@ -554,19 +548,53 @@ void Tr2RenderContextAL::CheckDrawResources()
 	}
 
 	m_pipelineStateChanges |= m_pipelineState.TakeChanges();
-	if( !m_pipelineStateChanges )
-	{
-		return;
-	}
-	const auto& description = m_pipelineState.GetDescription();
-	TrinityALImpl::MetalUtils& utils = *m_metalContext->m_utils;
-
 	if( m_pipelineStateChanges & m_metalContext->m_pipelineStates.GetGraphicsDependencies() )
+	{
+		m_renderPipelineStateOutdated = true;
+	}
+}
+
+bool Tr2RenderContextAL::IsPipelineStateLoaded()
+{
+	UpdatePipelineStateChanges();
+	if( !m_renderPipelineStateOutdated )
+	{
+		return true;
+	}
+	Tr2PipelineStateMetal pipelineState;
+	if( !m_metalContext->m_pipelineStates.RequestGraphics( m_pipelineState.GetDescription(), pipelineState ) )
+	{
+		return false;
+	}
+	m_workQueue->SetRenderPipelineState( pipelineState.render );
+	m_renderPipelineStateOutdated = false;
+	return true;
+}
+
+void Tr2RenderContextAL::CheckDrawResources()
+{
+	UseResourceBindings();
+
+	UpdatePipelineStateChanges();
+	if( m_usesDummyVertexStream )
+	{
+		m_workQueue->SetVertexStream( METAL_VERTEX_STREAM_DUMMY, m_metalContext->GetDummyBuffer(), 0 );
+	}
+
+	const auto& description = m_pipelineState.GetDescription();
+	if( m_renderPipelineStateOutdated )
 	{
 		Tr2PipelineStateMetal pipelineState;
 		m_metalContext->m_pipelineStates.GetOrCreateGraphics( description, pipelineState );
 		m_workQueue->SetRenderPipelineState( pipelineState.render );
+		m_renderPipelineStateOutdated = false;
 	}
+
+	if( !m_pipelineStateChanges )
+	{
+		return;
+	}
+	TrinityALImpl::MetalUtils& utils = *m_metalContext->m_utils;
 
 	if( m_pipelineStateChanges & ( Tr2PipelineStateDescriptionAL::DEPTH_STENCIL | Tr2PipelineStateDescriptionAL::ATTACHMENTS ) )
 	{

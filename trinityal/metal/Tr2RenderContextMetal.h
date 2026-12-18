@@ -339,6 +339,9 @@ protected:
 	Tr2PipelineStateTrackerAL m_pipelineState;
 	// The tracker's changes not yet applied to the work queue.
 	uint32_t m_pipelineStateChanges = 0;
+	// The render pipeline state must be looked up and set again. Kept apart from m_pipelineStateChanges, whose
+	// ATTACHMENTS change also updates the depth-stencil state.
+	bool m_renderPipelineStateOutdated = false;
 	// The vertex streams the vertex layout feeds the program, one of which may be the dummy stream. Updated at the next
 	// draw after a program or vertex layout change.
 	uint8_t m_usedVertexStreams = 0;
@@ -352,7 +355,14 @@ protected:
 	void SetAsPrimary();
 	Tr2UpscalingTechniqueAL* m_upscalingTechnique;
 
+	// Updates the vertex streams and strides the pipeline state depends on, and takes the tracker's changes.
+	void UpdatePipelineStateChanges();
+
 public:
+	// Whether the graphics pipeline state for the current state is ready, for draws that can be skipped until it is.
+	// Call it after setting all the state the draw uses. If it is ready, it is set, so the draw doesn't look it up
+	// again. If not, its creation is queued for the pipeline state workers, and drawing anyway would wait for it.
+	bool IsPipelineStateLoaded();
 	void CheckDrawResources();
 	void ApplyComputePipelineState();
 	void TrackSampleDesc();
