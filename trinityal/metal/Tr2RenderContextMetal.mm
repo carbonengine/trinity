@@ -1595,7 +1595,9 @@ ALResult Tr2RenderContextAL::UseResources( Tr2UseResourceDestination dest,
 				useResources:mtlResources.data()
 					   count:NSUInteger( mtlResources.size() )
 					   usage:usage == Tr2GpuUsage::UNORDERED_ACCESS ? MTLResourceUsageRead | MTLResourceUsageWrite :
-																	  MTLResourceUsageRead];
+																	  MTLResourceUsageRead
+                      stages:MTLRenderStageVertex | MTLRenderStageFragment
+            ];
 		}
 		else
 		{

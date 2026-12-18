@@ -1638,7 +1638,6 @@ bool MetalWorkQueue::EmitRenderPipelineState()
 
 		// Sample count can be derived from multiple sources - they should all be the same however (validation layer will complain if not).
 		renderPipelineStateDescriptor.rasterSampleCount = sampleCount;
-		renderPipelineStateDescriptor.sampleCount = sampleCount;
 
 		NSError* error = nil;
 
