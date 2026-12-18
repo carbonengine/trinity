@@ -96,8 +96,8 @@ class TestVoxelData(unittest.TestCase):
             self.assertEqual(data.width, data1.width)
             self.assertEqual(data.height, data1.height)
             self.assertEqual(data.depth, data1.depth)
-            self.assertEqual(data.GetPayloadData(0, (1, 1, 1)), 7)
-            self.assertAlmostEqual(data.GetPayloadData(1, (1, 1, 1)), (0.5, 0.2), places=2)
+            self.assertEqual(data1.GetPayloadData(0, (1, 1, 1)), 7)
+            self.assertAlmostEqual(data1.GetPayloadData(1, (1, 1, 1)), (0.5, 0.2), places=2)
 
     def test_asyncAccess(self):
         data = trinity.Tr2VoxelData((2, 2, 2), [{"type": trinity.Tr2VoxelDataType.UInt8, "elementCount": 1, "normalized": False}])

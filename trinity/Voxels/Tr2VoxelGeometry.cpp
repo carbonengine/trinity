@@ -35,6 +35,10 @@ public:
 
 bool Tr2VoxelGeometry::Initialize()
 {
+	if( m_voxelData )
+	{
+		m_voxelData->m_onDataChanged.RegisterListener<Tr2VoxelGeometry, &Tr2VoxelGeometry::DataModified>( this );
+	}
 	Rebuild();
 	return true;
 }

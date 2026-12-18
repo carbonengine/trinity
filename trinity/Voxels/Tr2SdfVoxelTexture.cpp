@@ -39,6 +39,10 @@ Tr2SdfVoxelTexture::~Tr2SdfVoxelTexture()
 
 bool Tr2SdfVoxelTexture::Initialize()
 {
+	if( m_voxelData )
+	{
+		m_voxelData->m_onDataChanged.RegisterListener<Tr2SdfVoxelTexture, &Tr2SdfVoxelTexture::OnVoxelDataChanged>( this );
+	}
 	RebuildTexture();
 	return true;
 }
@@ -299,6 +303,7 @@ void Tr2SdfVoxelTexture::RebuildTexture()
 		return;
 	}
 	auto invalidateTexture = [this]() {
+		CancelBuild();
 		if( m_texture.IsValid() )
 		{
 			m_texture = {};

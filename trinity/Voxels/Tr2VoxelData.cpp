@@ -192,9 +192,9 @@ size_t Tr2VoxelData::PayloadType::GetStoreSize( const Dimensions& dimensions ) c
 {
 	if( type == Tr2VoxelDataType::Boolean )
 	{
-		return ( dimensions.width * dimensions.height * dimensions.depth * elementCount + 7 ) / 8;
+		return ( size_t( dimensions.width ) * size_t( dimensions.height ) * size_t( dimensions.depth ) * elementCount + 7 ) / 8;
 	}
-	return dimensions.width * dimensions.height * dimensions.depth * GetBytesPerValue();
+	return size_t( dimensions.width ) * size_t( dimensions.height ) * size_t( dimensions.depth ) * GetBytesPerValue();
 }
 
 
@@ -242,6 +242,8 @@ Tr2VoxelData::PayloadSnapshot& Tr2VoxelData::PayloadSnapshot::operator=( Payload
 {
 	if( this != &other )
 	{
+		PayloadSnapshot previous( std::move( *this ) );
+
 		m_voxelData = other.m_voxelData;
 		m_type = other.m_type;
 		m_channel = other.m_channel;
@@ -304,6 +306,10 @@ BlueStdResult Tr2VoxelData::Create( const Dimensions& dimensions, std::vector<Pa
 	if( payload.empty() )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Payload cannot be empty" );
+	}
+	if( payload.size() > 64 )
+	{
+		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Payload cannot have more than 64 channels" );
 	}
 	for( auto& format : payload )
 	{
