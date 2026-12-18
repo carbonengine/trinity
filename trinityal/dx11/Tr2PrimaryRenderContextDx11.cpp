@@ -401,8 +401,8 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter,
 
 	m_frameTimer.Create( *this );
 
-	// No worker threads: every pipeline state is created on the thread that needs it.
-	m_pipelineStates.Create( 0 );
+	// Two worker threads, hard-coded for testing until the count is a setting.
+	m_pipelineStates.Create( 2 );
 
 	if( m_events )
 	{
