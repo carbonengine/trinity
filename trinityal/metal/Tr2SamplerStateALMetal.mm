@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2SamplerStateALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2PrimaryRenderContextMetal.h"
 #include "MetalContext.h"
 #include "ALLog.h"
 
@@ -172,7 +172,7 @@ Tr2SamplerStateAL::Tr2SamplerStateAL() :
 {
 }
 
-ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& desc, Tr2RenderContextAL& renderContext )
+ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& desc, Tr2PrimaryRenderContextAL& renderContext )
 {
 	Destroy();
 

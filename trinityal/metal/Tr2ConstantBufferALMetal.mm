@@ -6,7 +6,7 @@
 
 #include "Tr2ConstantBufferALMetal.h"
 #include "ALLog.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2PrimaryRenderContextMetal.h"
 
 namespace TrinityALImpl
 {
@@ -22,7 +22,7 @@ Tr2ConstantBufferAL::~Tr2ConstantBufferAL()
 ALResult Tr2ConstantBufferAL::Create( uint32_t size,
 									  Tr2ConstantUsageAL::Type usage,
 									  const void* initialData,
-									  Tr2RenderContextAL& renderContext )
+									  Tr2PrimaryRenderContextAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

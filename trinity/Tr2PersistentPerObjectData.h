@@ -111,7 +111,8 @@ public:
 		Tr2RenderContext& renderContext )
 	{
 #if TRINITY_PLATFORM == TRINITY_METAL
-		bool isPrimary = &renderContext == Tr2RenderContext::GetPrimaryRenderContextPointer();
+		auto primaryContext = Tr2RenderContext::GetPrimaryRenderContextPointer();
+		bool isPrimary = primaryContext && &renderContext == &primaryContext->GetRenderContext();
 #else
 		bool isPrimary = true;
 #endif

@@ -52,7 +52,7 @@ public:
 
 private:
 	Tr2BufferDescriptionAL m_desc;
-	Tr2RenderContextAL* m_owner;
+	Tr2PrimaryRenderContextAL* m_owner;
 	MetalContext* m_metalContext;
 	MTLResourceOptions m_resourceMode;
 	id<MTLBuffer> m_mtlBuffer;

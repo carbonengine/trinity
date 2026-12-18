@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2FenceALStub.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2PrimaryRenderContextStub.h"
 
 namespace TrinityALImpl
 {

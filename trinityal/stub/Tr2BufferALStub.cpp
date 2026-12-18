@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_STUB
 
 #include "Tr2BufferALStub.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2PrimaryRenderContextStub.h"
 
 namespace
 {

@@ -52,25 +52,12 @@ class Tr2RenderContextAL
 {
 public:
 	Tr2RenderContextAL();
-	/** On this platform the primary render context is the render context itself (see TrinityALForward.h) */
-	Tr2RenderContextAL& GetRenderContext()
-	{
-		return *this;
-	}
-
 	~Tr2RenderContextAL();
 	void Destroy();
 
 	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* );
 	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
 	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
-
-	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
-	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
-	/** Executes the presents recorded by swap chains and advances to the next frame */
-	ALResult EndFrame();
-
-	const Tr2CapsAL& GetCaps() const;
 
 	ALResult BeginScene();
 	ALResult EndScene();
@@ -254,9 +241,6 @@ public:
 		return 0;
 	}
 
-	Tr2CapsAL m_caps;
-
-
 	void AddGpuMarker( const char* marker );
 	void PushGpuMarker( const char* marker );
 	void PopGpuMarker();
@@ -264,21 +248,6 @@ public:
 
 	ALResult UseResources( Tr2UseResourceDestination dest, Tr2GpuUsage::Type usage, const Tr2BindlessResourcesAL& resources );
 	ALResult UseAccelerationStructure( Tr2RtTopLevelAccelerationStructureAL tlas );
-
-	bool SupportsBindlessTextures() const;
-
-	uint64_t GetRecordingFrameNumber() const;
-	uint64_t GetRenderedFrameNumber() const;
-
-
-	Tr2UpscalingAL::Result EnableUpscaling( Tr2UpscalingAL::Technique tech, Tr2UpscalingAL::Setting setting, bool framegeneration, uint32_t adapter );
-	Tr2UpscalingContextAL* GetUpscalingContext( uint32_t upscalingContextID );
-	Tr2UpscalingContextAL* CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params, uint32_t existingContext = Tr2UpscalingAL::INVALID_CONTEXT_ID );
-	void DeleteUpscalingContext( uint32_t contextID );
-	Tr2UpscalingAL::UpscalingInfo GetUpscalingInfo( uint32_t upscalingContextID );
-	std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> GetSupportedUpscalingTechniques( uint32_t adapter );
-	void GetUpscalingSetup( Tr2UpscalingAL::Technique& technique, Tr2UpscalingAL::Setting& setting, bool& framegeneration, bool& temporal );
-	void MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent );
 
 private:
 	enum
@@ -289,10 +258,8 @@ private:
 	bool m_isValid;
 	Tr2Viewport m_viewport;
 	TrackableStdStack<Tr2TextureAL> m_stackRT[MAX_RENDER_TARGET];
-	uint64_t m_frameNumber;
 
-public:
-	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
+	friend class Tr2PrimaryRenderContextAL;
 };
 
 #endif // #if( TRINITY_PLATFORM==TRINITY_STUB )

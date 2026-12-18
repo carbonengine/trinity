@@ -297,6 +297,7 @@ set(_SOURCES
     stub/Tr2OcclusionQueryALStub.h
     stub/Tr2PipelineStatsQueryALStub.cpp
     stub/Tr2PipelineStatsQueryALStub.h
+    stub/Tr2PrimaryRenderContextStub.cpp
     stub/Tr2PrimaryRenderContextStub.h
     stub/Tr2RenderContextStub.cpp
     stub/Tr2RenderContextStub.h

@@ -15,7 +15,7 @@ public:
 	Tr2ConstantBufferAL();
 	~Tr2ConstantBufferAL();
 
-	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2RenderContextAL& renderContext );
+	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext );
 	void Destroy();
 
 	ALResult Lock( void** data, Tr2RenderContextAL& renderContext );

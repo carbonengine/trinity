@@ -358,7 +358,8 @@ public:
 					   uint32_t height,
 					   uint32_t depth );
 
-	void CreateVisibilityQueryBuffer( uint64_t maxNumQueries );
+	/** Starts using the visibility query buffer the Metal context has just created */
+	void OnVisibilityQueryBufferCreated();
 	uint64_t StartVisibilityQuery();
 	void EndVisibilityQuery( uint64_t queryNumber );
 	bool GetVisibilityQueryPixelCount( uint64_t queryNumber, uint64_t* pixelCount, bool finishOutstandingWork );
@@ -534,8 +535,6 @@ private:
 	bool m_pendingClear;
 	bool m_visibilityQueryInProgress;
 	MetalClearState m_clearState;
-	id<MTLBuffer> m_visibilityBuffer;
-	uint64_t m_maxVisibilityQueries;
 	uint64_t m_currentVisibilityQueryIndex;
 	uint64_t m_numCompletedVisibilityQueries;
 	uint64_t m_visibilityQueriesInThisEncoder;

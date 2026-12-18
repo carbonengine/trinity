@@ -31,10 +31,8 @@ Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
 
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
-	m_isValid( false ),
-	m_frameNumber( 0 )
+	m_isValid( false )
 {
-	::GetPrimaryRenderContextPointer() = this;
 }
 
 Tr2RenderContextAL::~Tr2RenderContextAL()
@@ -234,18 +232,6 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& )
-{
-	m_isValid = true;
-	return S_OK;
-}
-
-
-const Tr2CapsAL& Tr2RenderContextAL::GetCaps() const
-{
-	return m_caps;
-}
-
 ALResult Tr2RenderContextAL::BeginScene()
 {
 	return S_OK;
@@ -253,12 +239,6 @@ ALResult Tr2RenderContextAL::BeginScene()
 
 ALResult Tr2RenderContextAL::EndScene()
 {
-	return S_OK;
-}
-
-ALResult Tr2RenderContextAL::EndFrame()
-{
-	++m_frameNumber;
 	return S_OK;
 }
 
@@ -452,63 +432,5 @@ ALResult Tr2RenderContextAL::UseAccelerationStructure( Tr2RtTopLevelAcceleration
 {
 	return S_OK;
 }
-
-bool Tr2RenderContextAL::SupportsBindlessTextures() const
-{
-	return false;
-}
-
-uint64_t Tr2RenderContextAL::GetRecordingFrameNumber() const
-{
-	return m_frameNumber + 1;
-}
-
-
-Tr2UpscalingAL::Result Tr2RenderContextAL::EnableUpscaling( Tr2UpscalingAL::Technique tech, Tr2UpscalingAL::Setting setting, bool frameGeneration, uint32_t adapter )
-{
-	return Tr2UpscalingAL::Result::OK;
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::GetUpscalingContext( uint32_t upscalingContextID )
-{
-	return nullptr;
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params, uint32_t existingContext )
-{
-	return nullptr;
-}
-
-void Tr2RenderContextAL::DeleteUpscalingContext( uint32_t contextID )
-{
-}
-
-Tr2UpscalingAL::UpscalingInfo Tr2RenderContextAL::GetUpscalingInfo( uint32_t upscalingContextID )
-{
-	return Tr2UpscalingAL::UpscalingInfo();
-}
-
-void Tr2PrimaryRenderContextAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& technique, Tr2UpscalingAL::Setting& setting, bool& framegeneration, bool& temporal )
-{
-	technique = Tr2UpscalingAL::Technique::NONE;
-	setting = Tr2UpscalingAL::Setting::NATIVE;
-	framegeneration = false;
-	temporal = false;
-}
-
-std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2RenderContextAL::GetSupportedUpscalingTechniques( uint32_t adapter )
-{
-	return std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>>();
-}
-
-
-void Tr2RenderContextAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent )
-{
-}
-uint64_t Tr2RenderContextAL::GetRenderedFrameNumber() const
-{
-	return m_frameNumber;
-}
-
 
 #endif

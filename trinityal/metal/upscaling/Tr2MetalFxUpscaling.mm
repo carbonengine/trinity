@@ -7,7 +7,7 @@
 
 #include "Tr2MetalFxUpscaling.h"
 #include "include/upscaling/Tr2UpscalingAL.h"
-#include "../Tr2RenderContextMetal.h"
+#include "../Tr2PrimaryRenderContextMetal.h"
 #include "../MetalContext.h"
 #include "../Tr2TextureALMetal.h"
 
@@ -150,7 +150,7 @@ Tr2MetalFxUpscalingContext::Tr2MetalFxUpscalingContext( Tr2UpscalingAL::Setting 
 		m_jitterXScale = 1.0f;
 		m_jitterYScale = -1.0f;
 		m_temporal = temporal;
-		auto queue = m_renderContext.GetPrimaryRenderContext().GetMetalWorkQueue();
+		auto queue = m_renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
 		if( queue->IsSilicon() )
 		{
 			SetSiliconUpscalingAmount();
@@ -401,7 +401,7 @@ Tr2UpscalingAL::Result Tr2MetalFxUpscalingContext::Dispatch( Tr2UpscalingAL::Dis
 			}
 
 			auto scaler = m_temporalScaler->temporalScaler;
-			auto queue = renderContext.GetPrimaryRenderContext().GetMetalWorkQueue();
+			auto queue = renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
 			queue->EndEncoder();
 
 			scaler.reset = reset;
@@ -420,7 +420,7 @@ Tr2UpscalingAL::Result Tr2MetalFxUpscalingContext::Dispatch( Tr2UpscalingAL::Dis
 
 		if( m_mfxSpatialScaler != nil )
 		{
-			auto queue = renderContext.GetPrimaryRenderContext().GetMetalWorkQueue();
+			auto queue = renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
 			queue->EndEncoder();
 
 			m_mfxSpatialScaler.colorTexture = MetalUpscalingUtils::GetMetalTexture( dispatchParameters.input );

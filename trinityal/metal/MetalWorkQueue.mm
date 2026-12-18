@@ -150,8 +150,6 @@ MetalWorkQueue::MetalWorkQueue() :
 	m_clearTextureComputeFunctions[0] = nil;
 	m_clearTextureComputeFunctions[1] = nil;
 
-	m_visibilityBuffer = nil;
-	m_maxVisibilityQueries = 0;
 	m_currentVisibilityQueryIndex = 0;
 	m_numCompletedVisibilityQueries = 0;
 	m_visibilityQueryInProgress = false;
@@ -226,7 +224,8 @@ void MetalWorkQueue::InitRenderPassDescriptor()
 	m_drawRenderPassDescriptor.stencilAttachment.storeAction = MTLStoreActionDontCare;
 	m_drawRenderPassDescriptor.stencilAttachment.texture = nil;
 
-	m_drawRenderPassDescriptor.visibilityResultBuffer = m_visibilityBuffer;
+	// The Metal context is not set yet when the work queue is constructed
+	m_drawRenderPassDescriptor.visibilityResultBuffer = m_context ? m_context->GetVisibilityQueryBuffer() : nil;
 
 	m_numRenderAttachments = 0;
 	m_numCommands = 0;
@@ -2939,31 +2938,27 @@ void MetalWorkQueue::DrawIndexedPrimitives( MTLPrimitiveType primitiveType,
 	ReleaseEncoder( false );
 }
 
-void MetalWorkQueue::CreateVisibilityQueryBuffer( uint64_t maxNumQueries )
+void MetalWorkQueue::OnVisibilityQueryBufferCreated()
 {
-	if( m_visibilityBuffer == nil )
-	{
-		// We'll create a circular buffer to store all queries that is 3 (likely max number of back buffers) times the same of the max query number.
-		m_maxVisibilityQueries = maxNumQueries * 3;
-		uint64_t bufferSizeInBytes = m_maxVisibilityQueries * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
-		m_visibilityBuffer = [m_device newBufferWithLength:bufferSizeInBytes options:MTLResourceStorageModeShared];
-		m_currentVisibilityQueryIndex = 0;
-		m_drawRenderPassDescriptor.visibilityResultBuffer = m_visibilityBuffer;
-	}
+	m_currentVisibilityQueryIndex = 0;
+	m_drawRenderPassDescriptor.visibilityResultBuffer = m_context->GetVisibilityQueryBuffer();
 }
 
 uint64_t MetalWorkQueue::StartVisibilityQuery()
 {
 	// METAL_LOG( @"Begin query %llu", m_currentVisibilityQueryIndex );
 
+	id<MTLBuffer> visibilityBuffer = m_context->GetVisibilityQueryBuffer();
+	uint64_t maxVisibilityQueries = m_context->GetMaxVisibilityQueries();
+
 	// Wrap buffer index.
-	uint64_t bufferIndex = m_currentVisibilityQueryIndex % m_maxVisibilityQueries;
+	uint64_t bufferIndex = m_currentVisibilityQueryIndex % maxVisibilityQueries;
 	uint64_t bufferOffset = bufferIndex * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
 
-	CCP_ASSERT( m_visibilityBuffer != nil );
-	CCP_ASSERT( bufferOffset < m_visibilityBuffer.length );
+	CCP_ASSERT( visibilityBuffer != nil );
+	CCP_ASSERT( bufferOffset < visibilityBuffer.length );
 
-	uint64_t* data = (uint64_t*)m_visibilityBuffer.contents;
+	uint64_t* data = (uint64_t*)visibilityBuffer.contents;
 	data[bufferIndex] = 0;
 
 	id<MTLRenderCommandEncoder> encoder = GetRenderEncoder();
@@ -2972,7 +2967,7 @@ uint64_t MetalWorkQueue::StartVisibilityQuery()
 	ReleaseEncoder( false );
 
 	++m_visibilityQueriesInThisEncoder;
-	CCP_ASSERT( m_visibilityQueriesInThisEncoder < m_maxVisibilityQueries );
+	CCP_ASSERT( m_visibilityQueriesInThisEncoder < maxVisibilityQueries );
 
 	return m_currentVisibilityQueryIndex++;
 }
@@ -2981,11 +2976,12 @@ void MetalWorkQueue::EndVisibilityQuery( uint64_t queryNumber )
 {
 	// METAL_LOG( @"End query %llu", queryNumber );
 
-	uint64_t bufferIndex = queryNumber % m_maxVisibilityQueries;
+	id<MTLBuffer> visibilityBuffer = m_context->GetVisibilityQueryBuffer();
+	uint64_t bufferIndex = queryNumber % m_context->GetMaxVisibilityQueries();
 	uint64_t bufferOffset = bufferIndex * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
 
-	CCP_ASSERT( m_visibilityBuffer != nil );
-	CCP_ASSERT( bufferOffset < m_visibilityBuffer.length );
+	CCP_ASSERT( visibilityBuffer != nil );
+	CCP_ASSERT( bufferOffset < visibilityBuffer.length );
 
 	id<MTLRenderCommandEncoder> encoder = GetRenderEncoder();
 	[encoder setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:bufferOffset];
@@ -3015,13 +3011,14 @@ bool MetalWorkQueue::GetVisibilityQueryPixelCount( uint64_t queryNumber,
 	// result for that frame but given this will only happen once every 1.8*10^19 queries we should be... OK.
 	if( queryNumber < m_numCompletedVisibilityQueries )
 	{
-		uint64_t bufferIndex = queryNumber % m_maxVisibilityQueries;
+		id<MTLBuffer> visibilityBuffer = m_context->GetVisibilityQueryBuffer();
+		uint64_t bufferIndex = queryNumber % m_context->GetMaxVisibilityQueries();
 		uint64_t bufferOffset = bufferIndex * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
 
-		CCP_ASSERT( m_visibilityBuffer != nil );
-		CCP_ASSERT( bufferOffset < m_visibilityBuffer.length );
+		CCP_ASSERT( visibilityBuffer != nil );
+		CCP_ASSERT( bufferOffset < visibilityBuffer.length );
 
-		uint64_t* data = (uint64_t*)m_visibilityBuffer.contents;
+		uint64_t* data = (uint64_t*)visibilityBuffer.contents;
 
 		// METAL_LOG(@"Get Query count %llu (%llu)", queryNumber, data[bufferIndex]);
 		*pixelCount = data[bufferIndex];

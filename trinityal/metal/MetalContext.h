@@ -72,6 +72,18 @@ public:
 	void DeallocateHeapIndex( uint32_t index );
 	id<MTLBuffer> GetHeapViewBuffer() const;
 
+	/** Creates the circular buffer for occlusion query results, unless it already exists */
+	void CreateVisibilityQueryBuffer( uint64_t maxNumQueries );
+	id<MTLBuffer> GetVisibilityQueryBuffer() const
+	{
+		return m_visibilityBuffer;
+	}
+	/** Number of query results the visibility query buffer holds */
+	uint64_t GetMaxVisibilityQueries() const
+	{
+		return m_maxVisibilityQueries;
+	}
+
 	MTLVertexDescriptor* CreateVertexLayout();
 	void DestroyVertexLayout( MTLVertexDescriptor* vertexDescriptor );
 
@@ -125,6 +137,9 @@ private:
 	id<MTLTexture> m_dummyTexture[METAL_NUM_DUMMY_TEXTURES];
 	id<MTLSamplerState> m_dummySampler;
 	id<MTLBuffer> m_dummyBuffer;
+
+	id<MTLBuffer> m_visibilityBuffer;
+	uint64_t m_maxVisibilityQueries;
 
 	ResourceArrayArgumentBuffer m_resourceHeap;
 

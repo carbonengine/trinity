@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2FenceALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2PrimaryRenderContextMetal.h"
 
 namespace TrinityALImpl
 {

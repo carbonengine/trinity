@@ -4,7 +4,7 @@
 
 #if TRINITY_PLATFORM == TRINITY_METAL
 #include "Tr2PipelineStatsQueryALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2PrimaryRenderContextMetal.h"
 
 
 extern bool g_enableMetalCounters;

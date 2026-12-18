@@ -22,7 +22,9 @@ MetalContext::MetalContext() :
 	m_gpuTimerRate( 1 ),
 	m_beginCpuTime( 0 ),
 	m_beginGpuTime( 0 ),
-	m_gpuTimerRateMeasured( false )
+	m_gpuTimerRateMeasured( false ),
+	m_visibilityBuffer( nil ),
+	m_maxVisibilityQueries( 0 )
 {
 	m_utils = new MetalUtils;
 	m_device = MTLCreateSystemDefaultDevice();
@@ -434,6 +436,18 @@ id<MTLBuffer> MetalContext::GetHeapViewBuffer() const
 bool MetalContext::IsResourceInUse( uint64_t resourceLastAccessedFrame ) const
 {
 	return GetRenderedFrameNumber() < resourceLastAccessedFrame;
+}
+
+void MetalContext::CreateVisibilityQueryBuffer( uint64_t maxNumQueries )
+{
+	if( m_visibilityBuffer == nil )
+	{
+		// We'll create a circular buffer to store all queries that is 3 (likely max number of back buffers) times the same of the max query number.
+		m_maxVisibilityQueries = maxNumQueries * 3;
+		uint64_t bufferSizeInBytes = m_maxVisibilityQueries * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
+		m_visibilityBuffer = [m_device newBufferWithLength:bufferSizeInBytes options:MTLResourceStorageModeShared];
+		m_primaryWorkQueue.OnVisibilityQueryBufferCreated();
+	}
 }
 
 uint64_t MetalContext::GetRecordingFrameNumber() const

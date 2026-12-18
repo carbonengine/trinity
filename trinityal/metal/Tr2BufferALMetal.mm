@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "Tr2BufferALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2PrimaryRenderContextMetal.h"
 #include "MetalContext.h"
 
 namespace
@@ -78,7 +78,7 @@ ALResult Tr2BufferAL::Create( const Tr2BufferDescriptionAL& desc,
 
 	m_owner = &renderContext;
 	m_mtlBuffer = m_metalContext->CreateMetalBuffer(
-		renderContext.GetMetalWorkQueue(), bufferSizeInBytes, m_resourceMode, initialData );
+		renderContext.GetRenderContext().GetMetalWorkQueue(), bufferSizeInBytes, m_resourceMode, initialData );
 	m_desc = desc;
 	if( HasFlag( desc.gpuUsage, Tr2GpuUsage::SHADER_RESOURCE ) ||
 		HasFlag( desc.gpuUsage, Tr2GpuUsage::UNORDERED_ACCESS ) )
@@ -261,7 +261,7 @@ void Tr2BufferAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 		}
 		else
 		{
-			m_owner->BufferRewritten( m_mtlBuffer, m_mappedBuffer );
+			m_owner->GetRenderContext().BufferRewritten( m_mtlBuffer, m_mappedBuffer );
 			m_mtlBuffer = m_mappedBuffer;
 		}
 	}
