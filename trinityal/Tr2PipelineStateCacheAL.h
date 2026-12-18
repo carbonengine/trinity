@@ -19,7 +19,7 @@ CCP_STATS_DECLARED_ELSEWHERE( pipelineStateCreateTime );
 
 // Pipeline states created on first use, shared by every thread that records draws.
 // Each API derives from this with its own pipeline state type as the value, and implements
-// CreatePipelineState. Each key is created once.
+// CreatePipelineState. Each key is created once; a key whose creation failed stays failed until Destroy.
 // GetOrCreate* creates on the calling thread, or waits for the thread that is already creating the key.
 // With worker threads (Create), RequestGraphics doesn't wait for creations: it queues the key for the workers and
 // returns false until one of them has created it. Without worker threads, it works like GetOrCreateGraphics.
@@ -83,7 +83,7 @@ public:
 			size_t inCreation = 0;
 			for( const auto& entry : m_entries )
 			{
-				inCreation += entry.second.m_ready ? 0 : 1;
+				inCreation += entry.second.m_state == State::CREATING ? 1 : 0;
 			}
 			// The entries of the dropped queue are the only ones left in creation.
 			CCP_ASSERT_M( inCreation == queued, "Pipeline state cache destroyed while another thread creates a pipeline state" );
@@ -99,15 +99,14 @@ public:
 	}
 
 	// Creates the pipeline state on the calling thread, unless it is queued for the workers or another thread is
-	// creating it; then waits for that. Returns false if creation failed; failures aren't cached, so the next call retries.
+	// creating it; then waits for that. Returns false if creation failed, now or earlier.
 	bool GetOrCreateGraphics( const Tr2PipelineStateDescriptionAL& description, Value& value )
 	{
 		return GetOrCreate( description.MakeKey( m_graphicsDependencies ), value );
 	}
 
 	// With worker threads (Create): returns true and the pipeline state if it is ready. Otherwise returns false, and
-	// queues its creation for the workers unless it is already queued or being created. A failed creation isn't
-	// cached, so the next request queues it again.
+	// queues its creation for the workers if it is new. A key whose creation failed returns false without queueing.
 	// Without worker threads: the same as GetOrCreateGraphics.
 	bool RequestGraphics( const Tr2PipelineStateDescriptionAL& description, Value& value )
 	{
@@ -156,7 +155,7 @@ private:
 				if( shouldErase( it->first ) )
 				{
 					// A key in creation holds its program and vertex layout, so neither can be destroyed meanwhile.
-					CCP_ASSERT_M( it->second.m_ready, "Pipeline state erased while it is being created" );
+					CCP_ASSERT_M( it->second.m_state != State::CREATING, "Pipeline state erased while it is being created" );
 					ReleasePipelineState( it->second.m_value );
 					erased.push_back( m_entries.extract( it++ ) );
 				}
@@ -180,13 +179,17 @@ private:
 				{
 					break;
 				}
-				if( found->second.m_ready )
+				if( found->second.m_state == State::READY )
 				{
 					value = found->second.m_value;
 					return true;
 				}
-				// Another thread is creating it. It may fail and remove the
-				// entry, so look the key up again after every wake-up.
+				if( found->second.m_state == State::FAILED )
+				{
+					return false;
+				}
+				// Another thread is creating it, or it is queued for the workers. Every finished creation wakes all
+				// waiters, so look the key up again after every wake-up.
 				m_created.wait( lock );
 			}
 			// The entry's key stays in place until the creation finishes:
@@ -210,11 +213,12 @@ private:
 					m_queueChanged.notify_one();
 					return false;
 				}
-				if( found.first->second.m_ready )
+				if( found.first->second.m_state != State::READY )
 				{
-					value = found.first->second.m_value;
+					return false;
 				}
-				return found.first->second.m_ready;
+				value = found.first->second.m_value;
+				return true;
 			}
 		}
 		// Without workers, the calling thread creates it.
@@ -242,8 +246,8 @@ private:
 		}
 	}
 
-	// Creates the pipeline state for an entry in creation, then stores it, or removes
-	// the entry if creation failed, and wakes the threads waiting for it.
+	// Creates the pipeline state for an entry in creation, stores it or marks the entry failed, and wakes the
+	// threads waiting for it.
 	bool Create( const Tr2PipelineStateDescriptionAL::Key& storedKey, Value& value )
 	{
 		Value created;
@@ -254,20 +258,18 @@ private:
 			succeeded = CreatePipelineState( storedKey, created );
 		}
 
-		// Dropped after unlocking: see Entries.
-		typename Entries::node_type failed;
 		{
 			std::lock_guard<std::mutex> lock( m_mutex );
 			auto entry = m_entries.find( storedKey );
-			CCP_ASSERT_M( entry != m_entries.end() && !entry->second.m_ready, "Pipeline state entry removed or completed while it was being created" );
+			CCP_ASSERT_M( entry != m_entries.end() && entry->second.m_state == State::CREATING, "Pipeline state entry removed or completed while it was being created" );
 			if( succeeded )
 			{
 				entry->second.m_value = created;
-				entry->second.m_ready = true;
+				entry->second.m_state = State::READY;
 			}
 			else
 			{
-				failed = m_entries.extract( entry );
+				entry->second.m_state = State::FAILED;
 			}
 		}
 		m_created.notify_all();
@@ -279,16 +281,25 @@ private:
 		return succeeded;
 	}
 
+	enum class State
+	{
+		// Queued for the workers, or being created.
+		CREATING,
+		READY,
+		FAILED,
+	};
+
 	struct Entry
 	{
-		// False while a thread is creating the pipeline state.
-		bool m_ready = false;
+		State m_state = State::CREATING;
+		// Set when READY.
 		Value m_value{};
 	};
 
 	// A key may hold the last reference to its program or vertex layout, whose destruction erases its pipeline
 	// states from this cache. So entries are never dropped while the lock is held: they are taken out under the
-	// lock and dropped after unlocking.
+	// lock and dropped after unlocking. Only Destroy and EraseIf drop entries, never a creation, so a worker never
+	// destroys a program or vertex layout.
 	using Entries = std::unordered_map<Tr2PipelineStateDescriptionAL::Key, Entry>;
 
 	const uint32_t m_graphicsDependencies;
