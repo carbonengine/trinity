@@ -240,9 +240,9 @@ class TestPainter(PainterTestCase):
 
     def test_brushWithoutImpactKeepsNoImpact(self):
         painter = make_painter()
-        for brush in (make_brush(radius=0.0), make_brush(time=0.0)):
-            self.impact(painter, brick_centre(2), brush)
-        self.assertEqual((painter.impactCount, painter.strokeCount, painter.brickCount), (0, 2, 1))
+        for brick, brush in ((2, make_brush(radius=0.0)), (5, make_brush(time=0.0))):
+            self.impact(painter, brick_centre(brick), brush)
+        self.assertEqual((painter.impactCount, painter.strokeCount, painter.brickCount), (0, 2, 2))
 
     def test_impactEndsAfterItsTime(self):
         painter = make_painter()
@@ -452,21 +452,21 @@ class TestPainterVisibility(PainterTestCase):
 
     def test_hiddenPainterKeepsItsStrokesWaiting(self):
         painter = make_painter()
-        painter.ReportVisibility(False)
+        painter.TestReportVisibility(False)
         self.impact(painter, brick_centre(2))
         self.assertEqual((painter.strokeCount, painter.brickCount), (1, 0))
         self.assertEqual(self.used("StrokesWaiting"), 1)
-        painter.ReportVisibility(True)
+        painter.TestReportVisibility(True)
         self.pool.Update(NOW)
         self.assertEqual(painter.brickCount, 1)
         self.assertEqual(self.used("StrokesWaiting"), 0)
 
     def test_waitingStrokeThatExpiresIsNeverPainted(self):
         painter = make_painter()
-        painter.ReportVisibility(False)
+        painter.TestReportVisibility(False)
         self.impact(painter, brick_centre(2))
         self.pool.Update(NOW + 61.0)
-        painter.ReportVisibility(True)
+        painter.TestReportVisibility(True)
         self.pool.Update(NOW + 62.0)
         self.assertEqual((painter.strokeCount, painter.brickCount, self.used("Segments")), (0, 0, 0))
 
@@ -474,7 +474,7 @@ class TestPainterVisibility(PainterTestCase):
         painter = make_painter()
         self.paint(painter, brick_centre(1), brick_centre(2))
         self.assertEqual(painter.brickCount, 2)
-        painter.ReportVisibility(False)
+        painter.TestReportVisibility(False)
         self.pool.Update(NOW)
         self.assertEqual((painter.brickCount, painter.bufferIndex), (0, 0))
         for name in ("StainBricks", "Nodes", "TableWords"):
@@ -485,10 +485,10 @@ class TestPainterVisibility(PainterTestCase):
     def test_hiddenPainterPaintsItsStrokesAgainOnceShown(self):
         painter = make_painter()
         self.paint(painter, brick_centre(1), brick_centre(5))
-        painter.ReportVisibility(False)
+        painter.TestReportVisibility(False)
         self.pool.Update(NOW)
         self.assertEqual(painter.brickCount, 0)
-        painter.ReportVisibility(True)
+        painter.TestReportVisibility(True)
         self.pool.Update(NOW)
         self.assertEqual(painter.brickCount, 5)
 
@@ -507,7 +507,7 @@ class TestPainterVisibility(PainterTestCase):
         # Under a metre a pixel: all at level 0
         near, far, further = (make_painter((i * APART, 0.0, 0.0)) for i in range(3))
         for painter, metresPerPixel, pixels in ((near, 0.25, 400.0), (far, 0.5, 200.0), (further, 0.75, 100.0)):
-            painter.ReportVisibility(True, metresPerPixel, pixels)
+            painter.TestReportVisibility(True, metresPerPixel, pixels)
         self.impact(further, brick_centre(1))
         self.impact(far, brick_centre(1))
         # Four bricks and their two pages: two units more than are free
@@ -524,13 +524,13 @@ class TestPainterVisibility(PainterTestCase):
         self.setCapacities(2, 4096, 16)
         first = make_painter()
         second = make_painter((APART, 0.0, 0.0))
-        first.ReportVisibility(True, 0.5, 200.0)
-        second.ReportVisibility(True, 0.75, 100.0)
+        first.TestReportVisibility(True, 0.5, 200.0)
+        second.TestReportVisibility(True, 0.75, 100.0)
         self.impact(first, brick_centre(1))
         self.impact(second, brick_centre(1))
         self.assertEqual((first.brickCount, second.brickCount, second.strokeCount), (1, 0, 1))
         # Twice as big on screen as the first: it gets the room, and the first's stroke waits in turn
-        second.ReportVisibility(True, 0.25, 400.0)
+        second.TestReportVisibility(True, 0.25, 400.0)
         self.pool.Update(NOW + 0.5)
         self.assertEqual((first.brickCount, second.brickCount, first.strokeCount), (0, 1, 1))
 
@@ -538,8 +538,8 @@ class TestPainterVisibility(PainterTestCase):
         self.setCapacities(6, 4096, 16)
         far = make_painter()
         near = make_painter((APART, 0.0, 0.0))
-        far.ReportVisibility(True, 0.6, 100.0)
-        near.ReportVisibility(True, 0.5, 120.0)
+        far.TestReportVisibility(True, 0.6, 100.0)
+        near.TestReportVisibility(True, 0.5, 120.0)
         self.impact(far, brick_centre(1))
         # Under 1.5 times as big on screen: the bigger one waits with its fourth brick, as that needs a page too and the
         # four free units went to three bricks and their page
@@ -551,8 +551,8 @@ class TestPainterVisibility(PainterTestCase):
         self.setCapacities(2, 4096, 16)
         near = make_painter()
         far = make_painter((APART, 0.0, 0.0))
-        near.ReportVisibility(True, 0.25, 400.0)
-        far.ReportVisibility(True, 0.5, 200.0)
+        near.TestReportVisibility(True, 0.25, 400.0)
+        far.TestReportVisibility(True, 0.5, 200.0)
         self.impact(near, brick_centre(1))
         self.impact(far, brick_centre(1))
         self.assertEqual((near.brickCount, far.brickCount, far.strokeCount), (1, 0, 1))
@@ -655,8 +655,8 @@ class TestPainterPoolCapacities(PainterTestCase):
         # Made first, but smaller on screen
         small = make_painter()
         big = make_painter((APART, 0.0, 0.0))
-        small.ReportVisibility(True, 0.5, 100.0)
-        big.ReportVisibility(True, 0.5, 400.0)
+        small.TestReportVisibility(True, 0.5, 100.0)
+        big.TestReportVisibility(True, 0.5, 400.0)
         point = on_bottom(small, brick_centre(2))
         small.PaintSegment(point, point, self.brush)
         # The frame's 4096 strokes. Of two types, so none continues the last.
@@ -758,7 +758,7 @@ class TestPainterLod(PainterTestCase):
 
     def report(self, painter, metresPerPixel, now):
         """Reports metresPerPixel, then updates at now."""
-        painter.ReportVisibility(True, metresPerPixel)
+        painter.TestReportVisibility(True, metresPerPixel)
         self.pool.Update(now)
 
     def test_levelFollowsTheMetresPerPixel(self):
@@ -772,8 +772,8 @@ class TestPainterLod(PainterTestCase):
         # At most level 8
         self.report(painter, 1e6, NOW + 2.0)
         self.assertEqual((painter.level, painter.texel), (8, 256.0))
-        # Without a metres per pixel, level 0
-        painter.ReportVisibility(True)
+        # Under a metre a pixel, level 0
+        painter.TestReportVisibility(True, 0.5)
         self.pool.Update(NOW + 4.0)
         self.assertEqual((painter.level, painter.texel), (0, 1.0))
 
@@ -809,7 +809,7 @@ class TestPainterLod(PainterTestCase):
                     "TableWords": HEADER_WORDS + 1 + MESH_ENTRY_WORDS}
         for name, used in expected.items():
             self.assertEqual(self.used(name), used, name)
-        painter.ReportVisibility(True)
+        painter.TestReportVisibility(True, 0.5)
         self.pool.Update(NOW + 2.0)
         self.assertEqual((painter.level, painter.brickCount, painter.strokeCount), (0, 5, 1))
         self.assertEqual(self.used("TableWords"), TABLE_WORDS)
@@ -828,11 +828,11 @@ class TestPainterLod(PainterTestCase):
         self.impact(painter, brick_centre(2))
         self.report(painter, 5.0, NOW)
         self.assertEqual(painter.level, 2)
-        painter.ReportVisibility(False, 1.0)
+        painter.TestReportVisibility(False, 1.0)
         self.pool.Update(NOW + 2.0)
         self.assertEqual(painter.level, 0)
         # Without a measure, the last one
-        painter.ReportVisibility(False)
+        painter.TestReportVisibility(False)
         self.pool.Update(NOW + 2.5)
         self.assertEqual(painter.level, 0)
 
@@ -867,7 +867,7 @@ class TestPainterFadeOut(PainterTestCase):
 
     def test_noFadeOutWhileThePaintFits(self):
         painter = make_painter()
-        painter.ReportVisibility(True, 0.5, 100.0)
+        painter.TestReportVisibility(True, 0.5, 100.0)
         self.impact(painter, brick_centre(2))
         self.pool.Update(NOW)
         self.assertEqual(self.pool.fadeOutPixels, 0.0)
@@ -877,7 +877,7 @@ class TestPainterFadeOut(PainterTestCase):
         self.setCapacities(8, 4096, 16)
         painters = [make_painter((i * APART, 0.0, 0.0)) for i in range(4)]
         for painter, pixels in zip(painters, (400.0, 300.0, 200.0, 100.0)):
-            painter.ReportVisibility(True, 0.5, pixels)
+            painter.TestReportVisibility(True, 0.5, pixels)
             self.impact(painter, brick_centre(1))
         self.pool.Update(NOW)
         # The three biggest want six units, 3/4 of the pool; the smallest would take them past it
@@ -887,13 +887,13 @@ class TestPainterFadeOut(PainterTestCase):
         # Eight units: five bricks and their two pages take seven, past 3/4 of the pool
         self.setCapacities(8, 4096, 16)
         painter = make_painter()
-        painter.ReportVisibility(True, 0.5, 100.0)
+        painter.TestReportVisibility(True, 0.5, 100.0)
         self.paint(painter, brick_centre(1), brick_centre(5))
         self.assertEqual(painter.brickCount, 5)
-        painter.ReportVisibility(False, 0.5, 100.0)
+        painter.TestReportVisibility(False, 0.5, 100.0)
         self.pool.Update(NOW + 0.1)
         self.assertEqual((painter.level, self.pool.fadeOutPixels), (1, 0.0))
-        painter.ReportVisibility(False, 5.0, 100.0)
+        painter.TestReportVisibility(False, 5.0, 100.0)
         self.pool.Update(NOW + 0.2)
         self.pool.Update(NOW + 0.3)
         self.assertEqual(painter.level, 2)
@@ -903,7 +903,7 @@ class TestPainterFadeOut(PainterTestCase):
         # As above, shown: at level 1 the stroke, from 7.5 to 41.5 along x, reaches three bricks of 14 units in a page
         self.setCapacities(8, 4096, 16)
         painter = make_painter()
-        painter.ReportVisibility(True, 0.5, 100.0)
+        painter.TestReportVisibility(True, 0.5, 100.0)
         self.paint(painter, brick_centre(1), brick_centre(5))
         for _ in range(4):
             self.pool.Update(NOW)
@@ -915,7 +915,7 @@ class TestPainterFadeOut(PainterTestCase):
         # The stain takes 299 units at level 0 and 57 at level 1. 3/4 of the pool is 255: under 299, but over 4 x 57.
         self.setCapacities(340, 4096, 16)
         painter = make_painter()
-        painter.ReportVisibility(True, 0.5, 100.0)
+        painter.TestReportVisibility(True, 0.5, 100.0)
         self.impact(painter, (32.0, 32.0), make_brush(stainRadius=31.0))
         self.assertEqual(painter.level, 0)
         for _ in range(4):
@@ -930,7 +930,7 @@ class TestPainterFadeOut(PainterTestCase):
         painters = [make_painter((i * APART, 0.0, 0.0)) for i in range(2)]
         for painter in painters:
             # As from inside the owner's bounding sphere
-            painter.ReportVisibility(True, 0.5, 3.4e38)
+            painter.TestReportVisibility(True, 0.5, 3.4e38)
             self.paint(painter, brick_centre(1), brick_centre(5))
         for _ in range(4):
             self.pool.Update(NOW)
@@ -939,16 +939,16 @@ class TestPainterFadeOut(PainterTestCase):
 
     def test_jumpToAFineLevelKeepsASmallStain(self):
         painter = make_painter()
-        painter.ReportVisibility(True, 1000.0, 10.0)
+        painter.TestReportVisibility(True, 1000.0, 10.0)
         self.impact(painter, brick_centre(2))
         self.assertEqual((painter.level, painter.brickCount), (8, 1))
         # Hidden, what it wants at level 0 is only an estimate, far too high: it takes a coarser level, and doesn't fade out
-        painter.ReportVisibility(False, 0.5, 3.4e38)
+        painter.TestReportVisibility(False, 0.5, 3.4e38)
         for _ in range(3):
             self.pool.Update(NOW)
             self.assertEqual((painter.level, self.pool.fadeOutPixels), (4, 0.0))
         # Once shown and painted, it wants the two units it holds, and goes on to level 0
-        painter.ReportVisibility(True, 0.5, 3.4e38)
+        painter.TestReportVisibility(True, 0.5, 3.4e38)
         for level in (4, 0, 0):
             self.pool.Update(NOW)
             self.assertEqual((painter.level, painter.brickCount, self.pool.fadeOutPixels), (level, 1, 0.0))

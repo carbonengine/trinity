@@ -38,10 +38,10 @@ const Be::ClassInfo* Tr2Painter::ExposeToBlue()
 			":param age: seconds since the segment was painted (default 0); negative ages count as 0" )
 		MAP_METHOD_AND_WRAP( "Clear", Clear, "Removes all paint, segments waiting for the bounds included, and frees all bricks" )
 		MAP_METHOD_AND_WRAP_OPTIONAL_ARGS(
-			"ReportVisibility",
+			"TestReportVisibility",
 			ReportVisibility,
-			1,
-			"Reports whether the paint is shown, as the pool does at each update for a painter with an owner, from the owner's views. While the last report says hidden, the painter frees its table and bricks, strokes wait to go into the bricks, and impacts aren't drawn; the level still follows metresPerPixel. A painter nothing reports on counts as shown.\n"
+			2,
+			"For tests only: the pool calls this itself at each update for a painter with an owner. Reports whether the paint is shown, as the pool does at each update for a painter with an owner, from the owner's views. While the last report says hidden, the painter frees its table and bricks, strokes wait to go into the bricks, and impacts aren't drawn; the level still follows metresPerPixel. A painter nothing reports on counts as shown.\n"
 			":param shown: whether a view shows the paint\n"
 			":param metresPerPixel: the metres a pixel spans at the nearest point of the owner, in the views it is visible in, shown or not, the smallest of them (default 0); 0 when no view measured, which keeps the last measure (level 0 until there is one)\n"
 			":param pixelDiameter: the owner's diameter on screen in pixels, in the views it is visible in, the largest of them, shown or not (default 0); 0 for none. The pool sets its fadeOutPixels from these, and gives room to the painters biggest on screen first" )
