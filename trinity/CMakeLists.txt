@@ -2087,6 +2087,13 @@ elseif(APPLE)
                 "-framework QuartzCore"
         )
 
+        if(WITH_GRANNY)
+            # Granny and gstate are built with 4-byte struct packing, which leaves pointers in their static
+            # type tables unaligned on arm64. Chained fixups can't represent unaligned pointers and the linker
+            # fails with "pointer not aligned", so fall back to classic rebase/bind opcodes.
+            target_link_options(${TRINITY_METAL_TARGET_NAME} PRIVATE "LINKER:-no_fixup_chains")
+        endif()
+        
         #[[
             FIXME because we're mixing objective-c++ and c++ headers in our precompiled headers then we need to force
             one specific language for macOS. This can be fixed once we revisit our usage of precompiled headers, which is
