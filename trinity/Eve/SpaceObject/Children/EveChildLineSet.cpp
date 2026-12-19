@@ -199,7 +199,7 @@ void EveChildLineSet::UpdateVisibility( const EveUpdateContext& updateContext, c
 	auto& frustum = updateContext.GetFrustum();
 	if( frustum.IsSphereVisible( &( sphere ) ) )
 	{
-		m_currentScreenSize = frustum.GetPixelSizeAccross( &m_boundingSphere );
+		m_currentScreenSize = frustum.GetPixelSizeAccross( &sphere );
 
 		if( m_currentScreenSize >= m_minScreenSize )
 		{
