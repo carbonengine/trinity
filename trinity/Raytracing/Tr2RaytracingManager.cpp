@@ -149,7 +149,7 @@ Tr2GpuResourcePool::Texture Tr2RaytracingManager::RenderShadows(
 	{
 		ShadowPerFrameData* data;
 		m_shadowPerFrameData.Lock( reinterpret_cast<void**>( &data ), renderContext );
-		data->projectionInverse = Transpose( Inverse( Tr2Renderer::GetReversedDepthProjectionTransform() ) );
+		data->projectionInverse = Transpose( Inverse( Tr2Renderer::GetProjectionTransform() ) );
 		data->viewInverse = Transpose( Tr2Renderer::GetInverseViewTransform() );
 
 		data->sunDirection = Normalize( sunDirection );
@@ -189,7 +189,7 @@ Tr2GpuResourcePool::Texture Tr2RaytracingManager::RenderShadows(
 	}
 	if( m_denoiser && m_applyDenoiser )
 	{
-		return m_denoiser->Apply( std::move( destination ), depth, {}, Tr2Renderer::GetReversedDepthProjectionTransform(), upscaling, gpuResourcePool, renderContext );
+		return m_denoiser->Apply( std::move( destination ), depth, {}, Tr2Renderer::GetProjectionTransform(), upscaling, gpuResourcePool, renderContext );
 	}
 	else
 	{

@@ -25,19 +25,27 @@ float3 ExtractEyeDirFromViewMatrix(float4x4 mat)
 }
 
 // ----------------------------------------------------------------------------------------------
-// extract z_near from projection matrix
+// extract z_near from a reversed-depth projection matrix
 // ----------------------------------------------------------------------------------------------
 float ExtractZnearFromProjectionMatrix(float4x4 mat)
+{
+    return mat[3][2] / ( mat[2][2] + 1.0 );
+}
+
+// ----------------------------------------------------------------------------------------------
+// extract z_far from a reversed-depth projection matrix
+// ----------------------------------------------------------------------------------------------
+float ExtractZfarFromProjectionMatrix(float4x4 mat)
 {
     return mat[3][2] / mat[2][2];
 }
 
 // ----------------------------------------------------------------------------------------------
-// extract z_far from projection matrix
+// view-space distance from a reversed-depth buffer value (1 at zNear, 0 at zFar)
 // ----------------------------------------------------------------------------------------------
-float ExtractZfarFromProjectionMatrix(float4x4 mat)
+float LinearDepthFromReversedDepth( float d, float zNear, float zFar )
 {
-    return mat[3][2] / (mat[2][2] + 1.0);
+    return zNear * zFar / ( zNear + d * ( zFar - zNear ) );
 }
 
 // ----------------------------------------------------------------------------------------------

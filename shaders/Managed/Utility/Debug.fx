@@ -46,7 +46,7 @@ technique Main
     {
 		ZEnable = FALSE;
         ZWriteEnable = TRUE;
-        ZFunc = LESSEQUAL;
+        ZFunc = GREATEREQUAL;
         CullMode = NONE;
         AlphaBlendEnable = TRUE;
         AlphaTestEnable = FALSE;

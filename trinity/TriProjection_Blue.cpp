@@ -41,8 +41,9 @@ const Be::ClassInfo* TriProjection::ExposeToBlue()
 		MAP_METHOD_AND_WRAP( "GetProjectionType", GetProjectionType, "1=Fov, 2=OffCenter, 3=Ortho, 4=Custom" )
 		MAP_METHOD_AND_WRAP(
 			"CustomProjection",
-			CustomProjection,
-			"Set a transform directly from a matrix\n"
+			CustomProjectionFromPython,
+			"Set a transform directly from a matrix. Raises ValueError if the matrix doesn't use\n"
+			"reversed depth (near plane at 1, far plane at 0).\n"
 			":param proj: projection transform matrix" )
 
 		MAP_PROPERTY_READONLY( "transform", GetTransform, "Gets the transformation matrix according to current settings." )

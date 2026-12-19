@@ -286,13 +286,10 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 
 	GlobalStore().RegisterVariable( "PickingComponents", componentsParam );
 
-	float initialDepth = ( HUGE_NUMBER - Tr2Renderer::GetFrontClip() ) / ( Tr2Renderer::GetBackClip() - Tr2Renderer::GetFrontClip() );
-	initialDepth = std::max( 0.0f, std::min( 1.0f, initialDepth ) );
-
 	// Get the pick buffer
 	Tr2PickBuffer& pickBuffer = GetPickBuffer();
 
-	if( !pickBuffer.BeginRendering( initialDepth, renderContext ) )
+	if( !pickBuffer.BeginRendering( renderContext ) )
 	{
 		return false;
 	}

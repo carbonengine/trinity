@@ -526,7 +526,7 @@ Tr2PerObjectData* EveChildCloud2::GetPerObjectData( ITriRenderBatchAccumulator* 
 void EveChildCloud2::PopulatePerObjectData( PerObjectData& data, float screenSize ) const
 {
 	data.world = Transpose( m_worldTransform );
-	data.projectionInv = Transpose( Inverse( Tr2Renderer::GetReversedDepthProjectionTransform() ) );
+	data.projectionInv = Transpose( Inverse( Tr2Renderer::GetProjectionTransform() ) );
 	auto worldViewInv = Inverse( m_worldTransform * Tr2Renderer::GetViewTransform() );
 	data.worldViewInv = Transpose( worldViewInv );
 	data.viewPosition = TransformCoord( Tr2Renderer::GetViewPosition(), Inverse( m_worldTransform ) );
@@ -800,7 +800,7 @@ bool EveChildCloud2::PrepareCloudShadowMap( Tr2RenderContext& renderContext )
 	renderContext.SetReadOnlyDepth( false );
 
 	// we want a clean depth buffer for this
-	CR( renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0xffffffff, 1, 0 ) );
+	CR( renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0xffffffff, 0, 0 ) );
 
 	renderContext.m_esm.SetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight(), 0, 0, 0, 1 );
 
@@ -876,7 +876,8 @@ void EveChildCloud2::SetupShadowFrustum( ShadowInfo& shadowInfo, Vector3 sunDir 
 
 	aabb.m_max.z += 2500000.f;
 
-	m_lightViewProj = lightView * OrthoOffCenterMatrix( aabb.m_max.x, aabb.m_min.x, aabb.m_max.y, aabb.m_min.y, -aabb.m_max.z, -aabb.m_min.z );
+	// near and far swapped: reversed depth
+	m_lightViewProj = lightView * OrthoOffCenterMatrix( aabb.m_max.x, aabb.m_min.x, aabb.m_max.y, aabb.m_min.y, -aabb.m_min.z, -aabb.m_max.z );
 
 	// create shadow frustum out from lightView, aabb.min, aabb.max
 	TriFrustumOrtho shadowFrustum;
