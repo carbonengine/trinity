@@ -222,7 +222,7 @@ void EveHazeSet::UpdateLights( const Matrix& parentTransform, const Float4x3* bo
 {
 	for( auto& light : m_lights )
 	{
-		if( light.lightData.boneIndex > 0 && light.lightData.boneIndex < boneCount )
+		if( light.lightData.boneIndex >= 0 && static_cast<size_t>( light.lightData.boneIndex ) < boneCount )
 		{
 			TriMatrixCopyFrom3x4( &( light.boneMatrix ), &bones[light.lightData.boneIndex] );
 			light.boneMatrix._14 = 0.f;
