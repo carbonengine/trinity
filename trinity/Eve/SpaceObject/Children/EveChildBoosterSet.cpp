@@ -38,6 +38,7 @@ EveChildBoosterSet::EveChildBoosterSet( IRoot* lockobj ) :
 	m_haloScaleY( 1.f ),
 	m_flareLodEnabled( true ),
 	m_glowsVisible( true ),
+	m_lodFromParent( false ),
 	m_lightOffset( 0.f ),
 	m_lightRadius( 0.f ),
 	m_lightWarpRadius( 0.f ),
@@ -307,6 +308,14 @@ void EveChildBoosterSet::UpdateVisibility( const EveUpdateContext& updateContext
 		float boosterLOD = 2.f * frustum.GetPixelSizeAccross( &transformedBoundingSphere );
 		m_boosterHighLod = boosterLOD > updateContext.GetMediumDetailThreshold() * 1.5f;
 		m_boostersVisible = boosterLOD > updateContext.GetLowDetailThreshold();
+
+		// A set this much smaller than its object would otherwise drop out while
+		// the object itself still fills a good part of the screen. Only visibility
+		// follows the parent: the near effect stays on the set's own size.
+		if( m_lodFromParent )
+		{
+			m_boostersVisible = m_boostersVisible || parentLod >= TR2_LOD_MEDIUM;
+		}
 
 		m_isVisible = frustum.IsSphereVisible( &transformedBoundingSphere );
 
