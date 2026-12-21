@@ -120,7 +120,7 @@ namespace
 struct MainThreadRenderContext
 {
 	MainThreadRenderContext() :
-		esm( renderContext.GetRenderContext() )
+		esm( device.GetRenderContext() )
 	{
 		esm.Initialize();
 		pickingObjectLowBitsVariable = GlobalStore().RegisterVariable( "pickingObjectLowBits", 0 );
@@ -128,7 +128,7 @@ struct MainThreadRenderContext
 		areaIdVariable = GlobalStore().RegisterVariable( "areaId", 0 );
 	}
 
-	Tr2DeviceAL renderContext;
+	Tr2DeviceAL device;
 	Tr2EffectStateManager esm;
 	Tr2ConstantBufferAL perObjectConstantBuffers[CBUFFER_COUNT];
 	TriVariable* pickingObjectLowBitsVariable;
@@ -136,12 +136,23 @@ struct MainThreadRenderContext
 	TriVariable* areaIdVariable;
 };
 
-std::unique_ptr<MainThreadRenderContext> s_mainThreadRenderContext;
+// Set once by CreateGlobalTr2DeviceAL() and never changed or freed afterwards, so that any thread can
+// read it and hold on to the device. Freeing it at exit would only risk running device teardown after
+// the systems it depends on are gone.
+std::atomic<MainThreadRenderContext*> s_globalDevice{ nullptr };
+
+MainThreadRenderContext& GetGlobalDeviceState()
+{
+	MainThreadRenderContext* state = s_globalDevice.load( std::memory_order_acquire );
+	CCP_ASSERT_M( state, "The global device is created in InitializeTrinity(); it is used before that" );
+	return *state;
+}
 
 MainThreadRenderContext& GetMainThreadState( Tr2RenderContext& renderContext )
 {
-	CCP_ASSERT( s_mainThreadRenderContext && &renderContext == &s_mainThreadRenderContext->renderContext.GetRenderContext() );
-	return *s_mainThreadRenderContext;
+	MainThreadRenderContext& state = GetGlobalDeviceState();
+	CCP_ASSERT( &renderContext == &state.device.GetRenderContext() );
+	return state;
 }
 
 }
@@ -173,24 +184,33 @@ Tr2RenderContextEnum::PixelFormat Tr2PythonRenderContext::GetBackBufferFormatDep
 	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 }
 
+void CreateGlobalTr2DeviceAL()
+{
+	CCP_ASSERT_M( !s_globalDevice.load( std::memory_order_relaxed ), "The global device is created only once" );
+	s_globalDevice.store( new MainThreadRenderContext(), std::memory_order_release );
+}
+
 void DestroyGlobalTr2DeviceAL()
 {
-	if( s_mainThreadRenderContext )
+	MainThreadRenderContext& state = GetGlobalDeviceState();
+
+	g_renderContextIsBeingDestroyed = true;
+
+	// These would otherwise outlive the GPU device and look valid after it is recreated.
+	// The effect state manager needs nothing here: TriDevice::ReleaseDeviceResources( TRISTORAGE_ALL ),
+	// which runs before every call to this function, already resets it.
+	for( auto& buffer : state.perObjectConstantBuffers )
 	{
-		g_renderContextIsBeingDestroyed = true;
-		s_mainThreadRenderContext.reset();
-		g_renderContextIsBeingDestroyed = false;
+		buffer = Tr2ConstantBufferAL();
 	}
+	state.device.Destroy();
+
+	g_renderContextIsBeingDestroyed = false;
 }
 
 Tr2DeviceAL& GetGlobalTr2DeviceAL()
 {
-	if( !s_mainThreadRenderContext )
-	{
-		s_mainThreadRenderContext = std::make_unique<MainThreadRenderContext>();
-	}
-
-	return s_mainThreadRenderContext->renderContext;
+	return GetGlobalDeviceState().device;
 }
 
 namespace

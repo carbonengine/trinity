@@ -13,6 +13,7 @@ BLUE_DEFINE_INTERFACE( IBlueObjectProxy );
 #include "include/ITr2DebugRenderer.h"
 
 #include "Tr2Renderer.h"
+#include "Tr2RenderContext.h"
 
 #include "include/TriMath.h"
 
@@ -250,6 +251,9 @@ void InitializeTrinity()
 #if WITH_GRANNY
 	GrannySetAllocator( Tr2GrannyAllocate, Tr2GrannyDeallocate );
 #endif
+
+	// Before anything that may use the device, and before other threads may reach for it
+	CreateGlobalTr2DeviceAL();
 
 	Tr2FontManager::Initialize();
 

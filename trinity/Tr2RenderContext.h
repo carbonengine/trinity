@@ -62,7 +62,16 @@ public:
 TYPEDEF_BLUECLASS( Tr2PythonRenderContext );
 
 
-// Global accessor for the engine's device, created on first use.
+// Creates the global device object (without a GPU device; TriDevice creates that) together with its
+// engine-side state. Called once, from InitializeTrinity(), on the main thread before any other
+// thread can use the global. The object is never freed and never replaced.
+void CreateGlobalTr2DeviceAL();
+
+// Global accessor for the engine's device.
+// The returned object has a stable address for the lifetime of the process, so any thread may call
+// this and hold on to the reference. The GPU device inside it is destroyed and recreated in place
+// (DestroyGlobalTr2DeviceAL(), then Tr2DeviceAL::CreateDevice()) when TriDevice recreates or loses
+// the device; other threads must not use the device while that happens.
 // If you're tempted to use this, then...
 // - make sure you don't have access to a Tr2DeviceAL& (or a render context, via GetDevice()) from
 //   higher up the callstack, and if you do, pass it down and use that one;
@@ -71,7 +80,9 @@ TYPEDEF_BLUECLASS( Tr2PythonRenderContext );
 //   immediate render context, so it is not multi-threaded-rendering-ready.
 Tr2DeviceAL& GetGlobalTr2DeviceAL();
 
-// Destroys the global device together with its engine-side state
+// Destroys the GPU device inside the global device object, and the engine-side GPU resources that
+// belong to it. The object itself stays, so references to it remain valid; the device is recreated
+// in place with Tr2DeviceAL::CreateDevice().
 void DestroyGlobalTr2DeviceAL();
 
 // Defines a local 'device' variable that refers to GetGlobalTr2DeviceAL(); see that function for details.
