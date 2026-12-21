@@ -215,7 +215,7 @@ TEST_F( Raytracing, CanCreateStateObject )
 	stateDesc.AddGlobalSignature( signature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 }
 
 TEST_F( Raytracing, CanCreateShaderTable )
@@ -250,7 +250,7 @@ TEST_F( Raytracing, CanCreateShaderTable )
 	stateDesc.AddGlobalSignature( signature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	Tr2RtShaderTableDescriptionAL shaderTableDesc;
 	shaderTableDesc.AddRayGenShader( L"RayGen_12" );
@@ -294,7 +294,7 @@ TEST_F( Raytracing, ShaderTableCreationFailsWithInvalidShaderName )
 
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	Tr2RtShaderTableDescriptionAL shaderTableDesc;
 	shaderTableDesc.AddRayGenShader( L"Blah" );
@@ -497,7 +497,7 @@ TEST_F( Raytracing, TraceRays )
 	stateDesc.AddGlobalSignature( signature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	Tr2RtShaderTableDescriptionAL shaderTableDesc;
 	shaderTableDesc.AddRayGenShader( L"RayGen_12" );
@@ -620,7 +620,7 @@ TEST_F( Raytracing, CanUpdateBlas )
 	stateDesc.AddGlobalSignature( signature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	Tr2RtShaderTableDescriptionAL shaderTableDesc;
 	shaderTableDesc.AddRayGenShader( L"RayGen_12" );
@@ -765,7 +765,7 @@ TEST_F( Raytracing, CanUseLocalConstants )
 	stateDesc.AddGlobalSignature( globalSignature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	float* materialData;
 
@@ -955,7 +955,7 @@ TEST_F( Raytracing, CanUpdateShaderTable )
 	stateDesc.AddGlobalSignature( globalSignature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	const float magenta[] = { 1, 0, 1, 1 };
 	const float yellow[] = { 1, 1, 0, 1 };
@@ -1123,7 +1123,7 @@ TEST_F( Raytracing, CanRebuildShaderTableWithinFrame )
 	stateDesc.AddGlobalSignature( globalSignature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetPrimaryRenderContext() ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, renderContext->GetDevice() ) );
 
 	const float magenta[] = { 1, 0, 1, 1 };
 	const float yellow[] = { 1, 1, 0, 1 };

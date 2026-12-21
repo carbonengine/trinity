@@ -57,7 +57,7 @@ public:
 private:
 	void RunFilter();
 	void Filter( const Vector3& viewDirection, Tr2RenderContext& renderContext );
-	bool DoPrepareResources( ImageIO::PixelFormat targetFormat, Tr2PrimaryRenderContext& renderContext );
+	bool DoPrepareResources( ImageIO::PixelFormat targetFormat, Tr2DeviceAL& renderContext );
 	void DestroyRenderTargets();
 
 	bool m_initialized;

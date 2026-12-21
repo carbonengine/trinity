@@ -57,7 +57,7 @@ public:
 
 	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2DeviceAL& renderContext );
 
-	Tr2DeviceAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetDevice();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene();

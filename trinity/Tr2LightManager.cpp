@@ -972,7 +972,7 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 
 	if( !m_Raytracing.m_perFrameData.IsValid() )
 	{
-		m_Raytracing.m_perFrameData.Create( sizeof( RtShadowPerFrameData ), renderContext.GetPrimaryRenderContext() );
+		m_Raytracing.m_perFrameData.Create( sizeof( RtShadowPerFrameData ), renderContext.GetDevice() );
 	}
 
 	{
@@ -1011,7 +1011,7 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 		auto& shaderTable = m_Raytracing.m_shaderTable;
 		if( !shaderTable.IsValid() || FAILED( shaderTable.Update( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext ) ) )
 		{
-			shaderTable.Create( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
+			shaderTable.Create( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext.GetDevice() );
 		}
 		if( !shaderTable.IsValid() )
 		{

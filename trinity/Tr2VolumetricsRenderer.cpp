@@ -665,7 +665,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 
 	if( !m_fogConstantBuffer.IsValid() )
 	{
-		m_fogConstantBuffer.Create( uint32_t( sizeof( FogPerObjectData ) ), renderContext.GetPrimaryRenderContext() );
+		m_fogConstantBuffer.Create( uint32_t( sizeof( FogPerObjectData ) ), renderContext.GetDevice() );
 	}
 
 	FogPerObjectData* data;
@@ -724,7 +724,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 					m_shaderTableDesc.AddMissShader( missName.c_str(), material );
 					if( !m_rtShadowShaderTable.IsValid() || FAILED( m_rtShadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext ) ) )
 					{
-						m_rtShadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
+						m_rtShadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetDevice() );
 					}
 					if( !m_rtShadowShaderTable.IsValid() )
 					{

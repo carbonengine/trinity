@@ -159,7 +159,7 @@ ALResult Tr2RenderContextAL::CreateDx12( ID3D12CommandAllocator* commandAllocato
 	return S_OK;
 }
 
-Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
 	return *m_ownerDevice;
 }

@@ -460,7 +460,7 @@ void ReadInput( Tr2EffectStageInput& input, EffectStream& stream, unsigned versi
 			}
 		}
 
-		samplerSetup.sampler.Create( sampler, renderContext.GetPrimaryRenderContext() );
+		samplerSetup.sampler.Create( sampler, renderContext.GetDevice() );
 
 		input.samplers[registerIndex] = samplerSetup;
 	}

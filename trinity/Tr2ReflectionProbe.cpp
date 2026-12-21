@@ -181,7 +181,7 @@ bool Tr2ReflectionProbe::OnPrepareResources()
 	return DoPrepareResources( rtFormat, renderContext );
 }
 
-bool Tr2ReflectionProbe::DoPrepareResources( ImageIO::PixelFormat rtFormat, Tr2PrimaryRenderContext& renderContext )
+bool Tr2ReflectionProbe::DoPrepareResources( ImageIO::PixelFormat rtFormat, Tr2DeviceAL& renderContext )
 {
 	if( !m_renderTargetCube->IsValid() )
 	{

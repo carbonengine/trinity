@@ -58,7 +58,7 @@ void Tr2RingBuffer::PrepareBuffer( Tr2RenderContext& renderContext )
 {
 	if( m_gpuBufferStale )
 	{
-		CreateGpuBuffer( renderContext.GetPrimaryRenderContext() );
+		CreateGpuBuffer( renderContext.GetDevice() );
 	}
 	for( auto& region : m_dirtyRegions )
 	{

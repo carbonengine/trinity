@@ -88,7 +88,7 @@ Tr2MetalFxUpscalingTechnique::Tr2MetalFxUpscalingTechnique( Tr2RenderContextAL& 
 {
 	if( @available( macOS 13.0, * ) )
 	{
-		TrinityALImpl::MetalContext* metalContext = m_renderContext.GetPrimaryRenderContext().GetMetalContext();
+		TrinityALImpl::MetalContext* metalContext = m_renderContext.GetDevice().GetMetalContext();
 		auto device = metalContext->GetDevice();
 
 		// need to check if system supports temporal upscalers
@@ -150,7 +150,7 @@ Tr2MetalFxUpscalingContext::Tr2MetalFxUpscalingContext( Tr2UpscalingAL::Setting 
 		m_jitterXScale = 1.0f;
 		m_jitterYScale = -1.0f;
 		m_temporal = temporal;
-		auto queue = m_renderContext.GetPrimaryRenderContext().GetRenderContext().GetMetalWorkQueue();
+		auto queue = m_renderContext.GetDevice().GetRenderContext().GetMetalWorkQueue();
 		if( queue->IsSilicon() )
 		{
 			SetSiliconUpscalingAmount();
@@ -291,7 +291,7 @@ void Tr2MetalFxUpscalingContext::CreateTemporalScaler()
 
 		auto& renderContext = m_params.renderContext;
 
-		TrinityALImpl::MetalContext* metalContext = renderContext.GetPrimaryRenderContext().GetMetalContext();
+		TrinityALImpl::MetalContext* metalContext = renderContext.GetDevice().GetMetalContext();
 		auto pixelFormat = metalContext->m_utils->GetMTLPixelFormat( m_params.sourceFormat );
 		auto depthPixelFormat = metalContext->m_utils->GetMTLPixelFormat(
 			Tr2RenderContextEnum::ConvertDepthStencilFormat( m_params.depthFormat ) );
@@ -325,7 +325,7 @@ void Tr2MetalFxUpscalingContext::CreateSpatialScaler()
 	{
 		auto& renderContext = m_params.renderContext;
 
-		TrinityALImpl::MetalContext* metalContext = renderContext.GetPrimaryRenderContext().GetMetalContext();
+		TrinityALImpl::MetalContext* metalContext = renderContext.GetDevice().GetMetalContext();
 		auto pixelFormat = metalContext->m_utils->GetMTLPixelFormat( m_params.sourceFormat );
 		auto device = metalContext->GetDevice();
 

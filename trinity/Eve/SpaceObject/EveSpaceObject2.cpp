@@ -4475,7 +4475,7 @@ void EveSpaceObject2::SetMute( bool isMute )
 	}
 }
 
-void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* instanceTransform, Tr2PrimaryRenderContext& renderContext, Tr2ConstantBufferAL& perObjectData )
+void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* instanceTransform, Tr2DeviceAL& renderContext, Tr2ConstantBufferAL& perObjectData )
 {
 	auto size = sizeof( EveSpaceObjectPSData ) + ( instanceTransform ? sizeof( Matrix ) : 0 );
 

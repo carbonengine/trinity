@@ -128,7 +128,7 @@ struct MainThreadRenderContext
 		areaIdVariable = GlobalStore().RegisterVariable( "areaId", 0 );
 	}
 
-	Tr2PrimaryRenderContext renderContext;
+	Tr2DeviceAL renderContext;
 	Tr2EffectStateManager esm;
 	Tr2ConstantBufferAL perObjectConstantBuffers[CBUFFER_COUNT];
 	TriVariable* pickingObjectLowBitsVariable;
@@ -183,7 +183,7 @@ void Tr2RenderContext_DestroyMainThreadRenderContext()
 	}
 }
 
-Tr2PrimaryRenderContext& Tr2RenderContext_GetMainThreadRenderContext()
+Tr2DeviceAL& Tr2RenderContext_GetMainThreadRenderContext()
 {
 	if( !s_mainThreadRenderContext )
 	{
@@ -449,7 +449,7 @@ static void RenderGdprBatches( Tr2RenderContext& renderContext, ITriRenderBatchA
 			}
 		}
 
-		s_buffer.SetFrameNumbers( renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber(), renderContext.GetPrimaryRenderContext().GetRenderedFrameNumber() );
+		s_buffer.SetFrameNumbers( renderContext.GetDevice().GetRecordingFrameNumber(), renderContext.GetDevice().GetRenderedFrameNumber() );
 
 		struct Bin
 		{

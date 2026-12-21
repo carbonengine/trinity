@@ -13,14 +13,14 @@ bool CreateTexture(
 	ImageIO::HostBitmap& ih,
 	Tr2TextureAL& out,
 	uint32_t& memoryUse,
-	Tr2PrimaryRenderContext& renderContext,
+	Tr2DeviceAL& renderContext,
 	Tr2RenderContextEnum::BufferUsage usage = Tr2RenderContextEnum::USAGE_CPU_READ );
 
 bool Create2DTexture(
 	ImageIO::HostBitmap& ih,
 	Tr2TextureAL& out,
 	uint32_t& memoryUse,
-	Tr2PrimaryRenderContext& renderContext,
+	Tr2DeviceAL& renderContext,
 	Tr2RenderContextEnum::BufferUsage usage = Tr2RenderContextEnum::USAGE_CPU_READ );
 
 bool CopyToTexture(

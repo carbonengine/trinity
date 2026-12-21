@@ -791,7 +791,7 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 	Destroy();
 }
 
-Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
 	return *m_owner;
 }
@@ -1067,7 +1067,7 @@ ALResult Tr2RenderContextAL::DrawPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawPrimitiveUP( m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawPrimitiveUP( m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
@@ -1077,7 +1077,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
@@ -1087,7 +1087,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 // --------------------------------------------------------------------------------------
@@ -1165,7 +1165,7 @@ ALResult Tr2RenderContextAL::SetConstants(
 		cb.size = buffer.GetSize();
 		if( !cb.constantBuffer.IsValid() || cb.constantBuffer.GetSize() < constantDataSize )
 		{
-			auto& renderContext = Tr2RenderContextAL::GetPrimaryRenderContext();
+			auto& renderContext = Tr2RenderContextAL::GetDevice();
 			CR_RETURN_HR( cb.constantBuffer.Create( ( constantDataSize + 15 ) / 16 * 16, renderContext ) );
 			alreadySet = false;
 		}

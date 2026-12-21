@@ -687,7 +687,7 @@ void Tr2PostProcessRenderer::Execute(
 	esm.PushRenderTarget();
 	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 
-	const auto upscalingInfo = renderContext.GetPrimaryRenderContext().GetUpscalingInfo( upscalingContext ? upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+	const auto upscalingInfo = renderContext.GetDevice().GetUpscalingInfo( upscalingContext ? upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 
 	auto upscalingEnabled = upscalingInfo.technique != Tr2UpscalingAL::NONE;
 	bool sharpeningRequired = postProcess ? !upscalingInfo.hasSharpening && postProcess->m_sharpeningStrength > 0.f : false;

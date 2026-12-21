@@ -4,11 +4,10 @@
 #ifndef Tr2RenderContext_H
 #define Tr2RenderContext_H
 
-// The engine uses the AL render context classes directly. These are macros rather than
-// type aliases because external headers (e.g. Blue's ITr2DebugRenderer2.h) forward
+// The engine uses the AL render context class directly. This is a macro rather than a
+// type alias because external headers (e.g. Blue's ITr2DebugRenderer2.h) forward
 // declare "class Tr2RenderContext;", which would conflict with an alias.
 #define Tr2RenderContext Tr2RenderContextAL
-#define Tr2PrimaryRenderContext Tr2DeviceAL
 
 #include "Shader/Tr2EffectStateManager.h"
 #include "Shader/Tr2EffectDescription.h"
@@ -69,7 +68,7 @@ TYPEDEF_BLUECLASS( Tr2PythonRenderContext );
 //   do, pass it down until you can use that one;
 // - use the USE_MAIN_THREAD_RENDER_CONTEXT() macro instead, so it clearly indicates a problem spot and
 //   the fact that your code will not be multi-threaded-rendering-ready;
-Tr2PrimaryRenderContext& Tr2RenderContext_GetMainThreadRenderContext();
+Tr2DeviceAL& Tr2RenderContext_GetMainThreadRenderContext();
 
 // Destroys the main thread render context together with its engine-side state
 void Tr2RenderContext_DestroyMainThreadRenderContext();
@@ -78,7 +77,7 @@ void Tr2RenderContext_DestroyMainThreadRenderContext();
 // function for details.
 // The name 'renderContext' is intentionally looking like a local, not the global that it really points at,
 // to make it easy to upgrade the code later on to take a Tr2RenderContext& renderContext by parameter.
-#define USE_MAIN_THREAD_RENDER_CONTEXT() Tr2PrimaryRenderContext& renderContext = Tr2RenderContext_GetMainThreadRenderContext();
+#define USE_MAIN_THREAD_RENDER_CONTEXT() Tr2DeviceAL& renderContext = Tr2RenderContext_GetMainThreadRenderContext();
 
 
 extern const Be::VarChooser Tr2RenderContextEnum_ConstantType_Chooser[];

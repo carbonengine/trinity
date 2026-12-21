@@ -94,7 +94,7 @@ void Tr2PerObjectDataSkinned::SetPerObjectDataToDevice( Tr2ConstantBufferAL** bu
 		const uint32_t totalSize = ( TR2_MAX_BONES_PER_MESHAREA * 3 + 5 + 4 ) * 16;
 		if( !buffers[VERTEX_SHADER]->IsValid() || buffers[VERTEX_SHADER]->GetSize() < totalSize )
 		{
-			buffers[VERTEX_SHADER]->Create( totalSize, renderContext.GetPrimaryRenderContext() );
+			buffers[VERTEX_SHADER]->Create( totalSize, renderContext.GetDevice() );
 		}
 		char* VS = nullptr;
 		if( SUCCEEDED( buffers[VERTEX_SHADER]->Lock( reinterpret_cast<void**>( &VS ), renderContext ) ) && VS )
@@ -162,7 +162,7 @@ void Tr2PerAreaDataSkinned::SetPerObjectDataToDevice( Tr2ConstantBufferAL** buff
 
 		if( !buffer.IsValid() || buffer.GetSize() < totalSize )
 		{
-			buffer.Create( totalSize, renderContext.GetPrimaryRenderContext() );
+			buffer.Create( totalSize, renderContext.GetDevice() );
 		}
 		char* vs = nullptr;
 		if( SUCCEEDED( buffer.Lock( reinterpret_cast<void**>( &vs ), renderContext ) ) && vs )

@@ -55,7 +55,7 @@ public:
 	~Tr2RenderContextAL();
 	void Destroy();
 
-	Tr2DeviceAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetDevice();
 
 	ALResult BeginScene();
 	ALResult EndScene();

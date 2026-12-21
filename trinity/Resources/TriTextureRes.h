@@ -93,7 +93,7 @@ public:
 				 uint32_t mipCount,
 				 Tr2RenderContextEnum::PixelFormat format,
 				 Tr2RenderContextEnum::BufferUsageFlags usage,
-				 Tr2PrimaryRenderContext& renderContext );
+				 Tr2DeviceAL& renderContext );
 
 	ALResult OpenShared( uintptr_t handle );
 

@@ -21,7 +21,7 @@ struct EveChildBoosterVertex
 };
 
 template <typename Vertex>
-ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContext& renderContext )
+ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
 {
 	const uint32_t vertexCount = 4 * 6;
 	Vertex vertices[vertexCount];
@@ -59,7 +59,7 @@ ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContex
 	return g_sharedBuffer.Allocate( sizeof( Vertex ), vertexCount, &vertices[0], renderContext.GetRenderContext(), vb );
 }
 
-ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContext& renderContext )
+ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
 {
 	const uint32_t vertexCount = 4 * 4;
 	EveBoosterVertex vertices[vertexCount];

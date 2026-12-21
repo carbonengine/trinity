@@ -56,7 +56,7 @@ struct Vertex
 
 const uint32_t MAX_QUAD_COUNT = 128;
 
-ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContext& renderContext )
+ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
 {
 	std::vector<Vertex> data( MAX_QUAD_COUNT * 4 );
 	for( uint32_t i = 0; i < MAX_QUAD_COUNT; ++i )

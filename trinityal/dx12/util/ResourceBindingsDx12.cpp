@@ -264,7 +264,7 @@ ALResult ResourceBindings::Commit( Tr2RenderContextAL& context ) throw()
 		return S_OK;
 	}
 
-	Tr2DeviceAL& renderContext = context.GetPrimaryRenderContext();
+	Tr2DeviceAL& renderContext = context.GetDevice();
 	const TrinityALImpl::Tr2RootSignatureAL& rootSignature = *m_rootSignature;
 	auto& registerMap = rootSignature.m_registerMap;
 

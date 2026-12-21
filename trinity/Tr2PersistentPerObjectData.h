@@ -80,7 +80,7 @@ public:
 				auto& buffer = m_constantBuffer;
 				if( !buffer.IsValid() || size > buffer.GetSize() )
 				{
-					CR_RETURN_VAL( buffer.Create( size, renderContext.GetPrimaryRenderContext() ), m_constantBuffer );
+					CR_RETURN_VAL( buffer.Create( size, renderContext.GetDevice() ), m_constantBuffer );
 				}
 				void* data = nullptr;
 
@@ -123,7 +123,7 @@ public:
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, renderContext.GetPrimaryRenderContext() ) );
+				CR_RETURN( buffer.Create( size, renderContext.GetDevice() ) );
 			}
 			void* data = nullptr;
 

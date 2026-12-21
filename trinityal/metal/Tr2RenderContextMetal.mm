@@ -100,7 +100,7 @@ void Tr2RenderContextAL::AttachToMetalContext( TrinityALImpl::MetalContext* meta
 	m_boundDepthStencil.m_texture = nullptr;
 }
 
-Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
 	return *m_owner;
 }
@@ -523,7 +523,7 @@ ALResult Tr2RenderContextAL::DrawPrimitiveUP( uint32_t primitiveCount,
 	CheckDrawResources();
 
 	return m_drawUPHelper.DrawPrimitiveUP(
-		m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+		m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
@@ -545,7 +545,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
 												  vertexStreamZeroData,
 												  vertexStreamZeroStride,
 												  *this,
-												  GetPrimaryRenderContext() );
+												  GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
@@ -567,7 +567,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
 												  vertexStreamZeroData,
 												  vertexStreamZeroStride,
 												  *this,
-												  GetPrimaryRenderContext() );
+												  GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::RunComputeShader( unsigned groupDimX, unsigned groupDimY, unsigned groupDimZ )

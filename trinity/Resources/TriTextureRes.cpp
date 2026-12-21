@@ -1077,7 +1077,7 @@ bool TriTextureRes::Create( uint32_t width,
 							uint32_t mipCount,
 							PixelFormat format,
 							BufferUsageFlags usage,
-							Tr2PrimaryRenderContext& renderContext )
+							Tr2DeviceAL& renderContext )
 {
 	DestroyOwnTexture();
 

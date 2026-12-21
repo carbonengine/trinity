@@ -343,7 +343,7 @@ TEST( RenderContextEnum, CanConvertPixelFormatTosRgb )
 TEST_F( RenderContext, PrimaryRenderContextIsSetCorrectly )
 {
 	ENSURE_GPU_OR_SKIP
-	EXPECT_EQ( primaryContext, &renderContext->GetPrimaryRenderContext() );
+	EXPECT_EQ( primaryContext, &renderContext->GetDevice() );
 }
 
 TEST_F( RenderContext, CanBeginAndEndScene )

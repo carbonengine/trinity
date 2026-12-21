@@ -208,7 +208,7 @@ void SetProjectionDerivedValues()
 }
 
 
-void CreateFallbackTexturesWithColor( uint32_t color, Tr2TextureAL* outputTextures, Tr2PrimaryRenderContext& renderContext )
+void CreateFallbackTexturesWithColor( uint32_t color, Tr2TextureAL* outputTextures, Tr2DeviceAL& renderContext )
 {
 	bool tex0Valid = outputTextures[0].IsValid();
 	bool tex1Valid = outputTextures[1].IsValid();
@@ -249,7 +249,7 @@ void DestroyFallbackTextures( Tr2TextureAL* fallbackTextures )
 	fallbackTextures[2] = Tr2TextureAL();
 }
 
-void CreateFallbackTextures( Tr2PrimaryRenderContext& renderContext )
+void CreateFallbackTextures( Tr2DeviceAL& renderContext )
 {
 	if( s_debugFallbackTexture )
 	{

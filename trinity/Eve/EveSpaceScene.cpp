@@ -1501,7 +1501,7 @@ void EveSpaceScene::GatherDynamicLights( Tr2RenderContext& renderContext )
 
 	TRINITY_STATS_SCOPED_TIME( gatherDynamicLights );
 
-	lightManager->SetShadowQuality( m_shadowQuality, renderContext.GetPrimaryRenderContext().GetRecordingFrameNumber() );
+	lightManager->SetShadowQuality( m_shadowQuality, renderContext.GetDevice().GetRecordingFrameNumber() );
 	lightManager->Clear( renderContext );
 	lightManager->AdjustLightCutoff( m_updateContext.GetLodFactor() );
 
@@ -3577,7 +3577,7 @@ BluePy EveSpaceScene::PickAsyncObjectAndExtraData( EvePickingContext* listener, 
 	return BluePy( Py_None, true );
 }
 
-std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePickingContext* listener, bool immediate, int x, int y, TriProjection* proj, TriView* view, TriViewport* viewport, Tr2PickTypes pickTypes, Tr2PrimaryRenderContext& renderContext )
+std::tuple<IRootPtr, uint32_t, uint32_t> EveSpaceScene::PerformPicking( EvePickingContext* listener, bool immediate, int x, int y, TriProjection* proj, TriView* view, TriViewport* viewport, Tr2PickTypes pickTypes, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

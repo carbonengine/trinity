@@ -28,7 +28,7 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 {
 }
 
-Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
 	return *m_owner;
 }
