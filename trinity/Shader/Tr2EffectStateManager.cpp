@@ -1014,11 +1014,6 @@ void Tr2EffectStateManager::ReleaseDeviceResources( TriStorage s )
 
 		s_renderStateSetups.erase( s_renderStateSetups.begin() + RM_COUNT, s_renderStateSetups.end() );
 		m_renderStates.clear();
-
-		for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
-		{
-			m_perObjectConstantBuffers[i] = Tr2ConstantBufferAL();
-		}
 	}
 }
 

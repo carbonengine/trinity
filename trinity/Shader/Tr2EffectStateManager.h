@@ -163,9 +163,6 @@ private:
 
 	Tr2RenderContext& m_renderContext;
 
-	// used by SetPerObjectDataToDevice
-	Tr2ConstantBufferAL m_perObjectConstantBuffers[Tr2RenderContextEnum::CBUFFER_COUNT];
-
 	struct CurrentValues
 	{
 		void Reset();
