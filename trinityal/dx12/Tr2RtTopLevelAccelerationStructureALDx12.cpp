@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtTopLevelAccelerationStructureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2BufferALDx12.h"
 #include "Tr2RtBottomLevelAccelerationStructureALDx12.h"
 #include "Utilities.h"
@@ -58,7 +58,7 @@ Tr2RtTopLevelAccelerationStructureAL::~Tr2RtTopLevelAccelerationStructureAL()
 	Destroy();
 }
 
-ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const Tr2RtInstanceAL* instances, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const Tr2RtInstanceAL* instances, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() || !renderContext.GetCaps().SupportsRaytracing() )
 	{

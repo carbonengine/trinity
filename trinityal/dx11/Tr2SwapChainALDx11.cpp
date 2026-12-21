@@ -8,7 +8,7 @@
 #include "Tr2TextureALDx11.h"
 #include "Tr2VideoAdapterInfoALDx11.h"
 #include "ALLog.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 
 
 namespace
@@ -49,7 +49,7 @@ Tr2SwapChainAL::~Tr2SwapChainAL()
 // Return value:
 //   HRESULT value
 // --------------------------------------------------------------------------------------
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

@@ -12,7 +12,7 @@
 CCP_STATS_DECLARE( sceneExecuteIndirectCount, "Trinity/AL/sceneExecuteIndirectCount", true, CST_COUNTER_LOW, "Number of ExecuteIndirect calls." );
 CCP_STATS_DECLARE( sceneIndirectDrawCount, "Trinity/AL/sceneIndirectDrawCount", true, CST_COUNTER_LOW, "Number of indirect draw calls." );
 
-Tr2IndirectDrawBufferLayout::Tr2IndirectDrawBufferLayout( const Tr2ShaderProgramAL& program, Tr2PrimaryRenderContextAL& renderContext )
+Tr2IndirectDrawBufferLayout::Tr2IndirectDrawBufferLayout( const Tr2ShaderProgramAL& program, Tr2DeviceAL& renderContext )
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	:
 	m_shaderProgram( program )

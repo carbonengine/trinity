@@ -13,7 +13,7 @@ Tr2SamplerStateAL::Tr2SamplerStateAL()
 	m_isValid = false;
 }
 
-ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription&, Tr2PrimaryRenderContextAL& )
+ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription&, Tr2DeviceAL& )
 {
 	m_isValid = true;
 	return S_OK;

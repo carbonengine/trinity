@@ -6,7 +6,7 @@
 
 
 #include "Tr2ResourceHelper.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 
 namespace TrinityALImpl
@@ -21,7 +21,7 @@ Tr2ResourceHelper::Tr2ResourceHelper() :
 {
 }
 
-ALResult Tr2ResourceHelper::Create( Strategy strategy, size_t size, D3D12_RESOURCE_FLAGS resourceFlags, D3D12_RESOURCE_STATES state, bool requiresImmediateBarriers, uint32_t initialDataCount, const D3D12_SUBRESOURCE_DATA* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ResourceHelper::Create( Strategy strategy, size_t size, D3D12_RESOURCE_FLAGS resourceFlags, D3D12_RESOURCE_STATES state, bool requiresImmediateBarriers, uint32_t initialDataCount, const D3D12_SUBRESOURCE_DATA* initialData, Tr2DeviceAL& renderContext )
 {
 	auto& context = renderContext.GetRenderContext();
 	if( strategy != DYNAMIC )
@@ -114,7 +114,7 @@ ALResult Tr2ResourceHelper::Create( Strategy strategy, size_t size, D3D12_RESOUR
 	return S_OK;
 }
 
-void Tr2ResourceHelper::Destroy( Tr2PrimaryRenderContextAL& renderContext )
+void Tr2ResourceHelper::Destroy( Tr2DeviceAL& renderContext )
 {
 	if( m_gpuResource.resource )
 	{
@@ -133,7 +133,7 @@ void Tr2ResourceHelper::Destroy( Tr2PrimaryRenderContextAL& renderContext )
 	m_resources.clear();
 }
 
-ALResult Tr2ResourceHelper::CreateScratch( Resource& resource, Tr2PrimaryRenderContextAL& renderContext, size_t size )
+ALResult Tr2ResourceHelper::CreateScratch( Resource& resource, Tr2DeviceAL& renderContext, size_t size )
 {
 	CComPtr<ID3D12Resource> buffer;
 	auto scratchHeap = HeapDesc( D3D12_HEAP_TYPE_UPLOAD );
@@ -158,7 +158,7 @@ ALResult Tr2ResourceHelper::CreateScratch( Resource& resource, Tr2PrimaryRenderC
 	return S_OK;
 }
 
-ALResult Tr2ResourceHelper::MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ResourceHelper::MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2DeviceAL& renderContext )
 {
 	if( lockType == Tr2LockType::NON_SYNCHRONIZED )
 	{
@@ -216,7 +216,7 @@ ALResult Tr2ResourceHelper::MapForWriting( void*& data, Tr2LockType::Type lockTy
 	}
 }
 
-void Tr2ResourceHelper::UnmapForWriting( Tr2PrimaryRenderContextAL& renderContext )
+void Tr2ResourceHelper::UnmapForWriting( Tr2DeviceAL& renderContext )
 {
 	if( !m_mapped.resource )
 	{

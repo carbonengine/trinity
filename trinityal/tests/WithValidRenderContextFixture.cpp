@@ -19,7 +19,7 @@ void WithValidRenderContext::SetUpTestCase()
 {
 	WithWindow::SetUpTestCase();
 
-	primaryContext = new Tr2PrimaryRenderContextAL();
+	primaryContext = new Tr2DeviceAL();
 	renderContext = &primaryContext->GetRenderContext();
 
 	Tr2DisplayModeInfo mode;
@@ -228,7 +228,7 @@ void SaveReadableRenderTarget( Tr2TextureAL& rt, const char* outFilePath, Tr2Ren
 	return ::testing::AssertionSuccess();
 }
 
-Tr2TextureAL GetReadableBackBuffer( Tr2PrimaryRenderContextAL& primaryContext )
+Tr2TextureAL GetReadableBackBuffer( Tr2DeviceAL& primaryContext )
 {
 	auto rt = WithValidRenderContext::GetBackBuffer();
 	if( rt.GetMsaaDesc().samples > 1 )
@@ -356,5 +356,5 @@ Tr2TextureAL WithValidRenderContext::GetBackBuffer()
 
 Tr2SwapChainDescAL WithValidRenderContext::swapChainDesc;
 Tr2SwapChainAL WithValidRenderContext::swapChain;
-Tr2PrimaryRenderContextAL* WithValidRenderContext::primaryContext = nullptr;
+Tr2DeviceAL* WithValidRenderContext::primaryContext = nullptr;
 Tr2RenderContextAL* WithValidRenderContext::renderContext = nullptr;

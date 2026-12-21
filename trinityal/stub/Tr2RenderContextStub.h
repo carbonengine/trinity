@@ -55,7 +55,7 @@ public:
 	~Tr2RenderContextAL();
 	void Destroy();
 
-	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene();
 	ALResult EndScene();
@@ -256,9 +256,9 @@ private:
 	bool m_isValid;
 	Tr2Viewport m_viewport;
 	TrackableStdStack<Tr2TextureAL> m_stackRT[MAX_RENDER_TARGET];
-	Tr2PrimaryRenderContextAL* m_owner = nullptr;
+	Tr2DeviceAL* m_owner = nullptr;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 
 #endif // #if( TRINITY_PLATFORM==TRINITY_STUB )

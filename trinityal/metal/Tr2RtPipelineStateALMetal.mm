@@ -12,7 +12,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "Tr2RtPipelineStateALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "../ALLog.h"
 #include "MetalShaderStrings.h"
 
@@ -72,7 +72,7 @@ id<MTLFunction>
 }
 
 ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc,
-													  Tr2PrimaryRenderContextAL& renderContext )
+													  Tr2DeviceAL& renderContext )
 {
 	if( @available( macOS 11.0, * ) )
 	{

@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2SamplerStateALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 
 using namespace Tr2RenderContextEnum;
 
@@ -19,7 +19,7 @@ Tr2SamplerStateAL::Tr2SamplerStateAL() :
 {
 }
 
-ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

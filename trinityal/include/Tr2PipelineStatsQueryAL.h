@@ -5,7 +5,7 @@
 #include "../Tr2DeviceResourceAL.h"
 #include "../ALResult.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -21,7 +21,7 @@ class Tr2PipelineStatsQueryAL
 public:
 	Tr2PipelineStatsQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& );
+	ALResult Create( Tr2DeviceAL& );
 
 	ALResult Begin( Tr2RenderContextAL& renderContext );
 	ALResult End( Tr2RenderContextAL& renderContext );

@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "Tr2TextureALDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "../ALLog.h"
 
 namespace
@@ -39,7 +39,7 @@ DXGI_FORMAT GetSrvFormat( Tr2RenderContextEnum::PixelFormat format )
 	}
 }
 
-ALResult Create1D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc&, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Create1D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc&, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	D3D11_TEXTURE1D_DESC desc1D;
 	memset( &desc1D, 0, sizeof( desc1D ) );
@@ -101,7 +101,7 @@ ALResult Create1D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& 
 	return S_OK;
 }
 
-ALResult Create2D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Create2D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	D3D11_TEXTURE2D_DESC desc2D;
 	memset( &desc2D, 0, sizeof( desc2D ) );
@@ -171,7 +171,7 @@ ALResult Create2D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& 
 	return S_OK;
 }
 
-ALResult Create3D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Create3D( CComPtr<ID3D11Resource>& texture, const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	CCP_UNUSED( msaa );
 
@@ -340,12 +340,12 @@ Tr2ReadbackAL::~Tr2ReadbackAL()
 	Destroy();
 }
 
-bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext ) const
+bool Tr2ReadbackAL::IsReady( Tr2DeviceAL& renderContext ) const
 {
 	return renderContext.GetRenderedFrameNumber() >= m_frameNumber;
 }
 
-ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext )
 {
 	auto& context = renderContext.GetRenderContext();
 	if( !m_pointer )
@@ -408,7 +408,7 @@ Tr2TextureAL::Tr2TextureAL() :
 {
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -542,7 +542,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 	return S_OK;
 }
 
-ALResult Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -606,7 +606,7 @@ ALResult Tr2TextureAL::CreateViews(
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
 	bool createSrgb,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	CCP_UNUSED( cpuUsage );
 
@@ -871,7 +871,7 @@ Tr2CpuUsage::Type Tr2TextureAL::GetCpuUsage() const
 	return m_cpuUsage;
 }
 
-std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext )
+std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext )
 {
 	if( !HasFlag( m_cpuUsage, Tr2CpuUsage::READ ) )
 	{
@@ -1377,7 +1377,7 @@ uintptr_t Tr2TextureAL::GetSharedHandle() const
 	}
 }
 
-ALResult Tr2TextureAL::Attach( ID3D11Texture2D* texture, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Attach( ID3D11Texture2D* texture, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

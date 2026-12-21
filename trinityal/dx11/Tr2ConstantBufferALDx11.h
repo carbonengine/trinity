@@ -18,7 +18,7 @@ class Tr2ConstantBufferAL : public Tr2DeviceResourceAL<Tr2ConstantBufferAL>
 public:
 	Tr2ConstantBufferAL();
 
-	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	ALResult Lock( void** data, Tr2RenderContextAL& renderContext );

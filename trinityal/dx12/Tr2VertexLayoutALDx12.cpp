@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2VertexLayoutALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2VertexDefinition.h"
 #include "Tr2ShaderALDx12.h"
 
@@ -113,7 +113,7 @@ Tr2VertexLayoutAL::~Tr2VertexLayoutAL()
 	Destroy();
 }
 
-ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

@@ -17,7 +17,7 @@ Tr2GpuTimerAL::Tr2GpuTimerAL() :
 {
 }
 
-ALResult Tr2GpuTimerAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2GpuTimerAL::Create( Tr2DeviceAL& renderContext )
 {
 	if( !g_gpuTimersEnabled )
 	{

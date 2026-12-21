@@ -19,7 +19,7 @@ Tr2FenceAL::Tr2FenceAL() :
 {
 }
 
-ALResult Tr2FenceAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2FenceAL::Create( Tr2DeviceAL& renderContext )
 {
 	m_fence = std::make_shared<TrinityALImpl::Tr2FenceAL>();
 	auto result = m_fence->Create( renderContext );

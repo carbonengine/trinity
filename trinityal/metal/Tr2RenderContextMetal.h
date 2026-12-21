@@ -56,7 +56,7 @@ public:
 	~Tr2RenderContextAL();
 	void Destroy();
 
-	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene();
 	ALResult EndScene();
@@ -253,7 +253,7 @@ protected:
 	Tr2ShaderProgramAL m_shaderProgram;
 	Tr2VertexLayoutAL m_vertexLayout;
 
-	Tr2PrimaryRenderContextAL* m_owner = nullptr;
+	Tr2DeviceAL* m_owner = nullptr;
 
 private:
 	Tr2ResourceBindings m_bindings;
@@ -293,7 +293,7 @@ protected:
 
 	uint32_t m_queueIndex;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	/** Uses the primary render context's Metal context */
 	void AttachToMetalContext( TrinityALImpl::MetalContext* metalContext );
 	/** Releases the resources the render context holds on to, before the Metal context goes away */

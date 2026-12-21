@@ -1,8 +1,8 @@
 // Copyright © 2023 CCP ehf.
 
 #pragma once
-#ifndef Tr2PrimaryRenderContextDx11_h_
-#define Tr2PrimaryRenderContextDx11_h_
+#ifndef Tr2DeviceDx11_h_
+#define Tr2DeviceDx11_h_
 
 
 #include "../Tr2MemoryCounterAL.h"
@@ -19,11 +19,11 @@ struct Tr2DeviceDescAL;
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
-class Tr2PrimaryRenderContextAL
+class Tr2DeviceAL
 {
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 	void Destroy();
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
@@ -110,10 +110,10 @@ public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
 
 private:
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 };
 
 #endif // ( TRINITY_PLATFORM==TRINITY_DIRECTX11 )
 
-#endif //Tr2PrimaryRenderContextDx11_h_
+#endif //Tr2DeviceDx11_h_

@@ -20,7 +20,7 @@ Tr2OcclusionQueryAL::Tr2OcclusionQueryAL() :
 {
 }
 
-ALResult Tr2OcclusionQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2OcclusionQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	m_query = std::make_shared<TrinityALImpl::Tr2OcclusionQueryAL>();
 	auto result = m_query->Create( renderContext );

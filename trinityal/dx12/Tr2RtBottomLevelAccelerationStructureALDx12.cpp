@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtBottomLevelAccelerationStructureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2BufferALDx12.h"
 #include "Utilities.h"
 
@@ -90,7 +90,7 @@ Tr2RtBottomLevelAccelerationStructureAL::~Tr2RtBottomLevelAccelerationStructureA
 	Destroy();
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() || !renderContext.GetCaps().SupportsRaytracing() )
 	{
@@ -234,7 +234,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Update( const Tr2RtGeometryAL&
 	return S_OK;
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2DeviceAL& renderContext )
 {
 	/**************** COMPACTION ****************/
 

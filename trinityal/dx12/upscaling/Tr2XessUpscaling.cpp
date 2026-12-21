@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 #include "Tr2XessUpscaling.h"
 #include "Tr2RenderContextAL.h"
-#include "Tr2PrimaryRenderContextAL.h"
+#include "Tr2DeviceAL.h"
 #include "../Tr2TextureALDx12.h"
 #include "../Utilities.h"
 #include <xess/xess_d3d12.h>

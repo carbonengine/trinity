@@ -16,7 +16,7 @@ public:
 	Tr2RtShaderTableAL();
 	~Tr2RtShaderTableAL();
 
-	ALResult Create( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2DeviceAL& renderContext );
 	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
@@ -49,7 +49,7 @@ private:
 	std::vector<const wchar_t*> m_rayGenNames;
 	size_t m_missCount = 0;
 	size_t m_hitGroupCount = 0;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	uint64_t m_entrySize;
 };
 }

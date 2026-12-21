@@ -4,7 +4,7 @@
 
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "ALLog.h"
 #include "Tr2AdapterStructures.h"
 #include "Tr2BufferALMetal.h"
@@ -100,7 +100,7 @@ void Tr2RenderContextAL::AttachToMetalContext( TrinityALImpl::MetalContext* meta
 	m_boundDepthStencil.m_texture = nullptr;
 }
 
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
 	return *m_owner;
 }

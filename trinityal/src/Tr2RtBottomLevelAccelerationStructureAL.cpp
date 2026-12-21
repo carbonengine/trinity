@@ -22,7 +22,7 @@ Tr2RtBottomLevelAccelerationStructureAL::Tr2RtBottomLevelAccelerationStructureAL
 {
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	m_blas = std::make_shared<TrinityALImpl::Tr2RtBottomLevelAccelerationStructureAL>();
 	auto hr = m_blas->Create( geometry, geometry, geometryFlags, buildFlags, renderContext );
@@ -33,7 +33,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 	return hr;
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	m_blas = std::make_shared<TrinityALImpl::Tr2RtBottomLevelAccelerationStructureAL>();
 	auto hr = m_blas->Create( geometry, capacity, geometryFlags, buildFlags, renderContext );
@@ -63,7 +63,7 @@ TrinityALImpl::Tr2RtBottomLevelAccelerationStructureAL* Tr2RtBottomLevelAccelera
 	return m_blas.get();
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2DeviceAL& renderContext )
 {
 	if( !IsValid() )
 	{
@@ -78,12 +78,12 @@ Tr2RtBottomLevelAccelerationStructureAL::Tr2RtBottomLevelAccelerationStructureAL
 {
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	return E_FAIL;
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	return E_FAIL;
 }
@@ -98,7 +98,7 @@ bool Tr2RtBottomLevelAccelerationStructureAL::IsValid() const
 	return false;
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2DeviceAL& renderContext )
 {
 	return E_FAIL;
 }

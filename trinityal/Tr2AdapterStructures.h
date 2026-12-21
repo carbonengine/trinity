@@ -49,7 +49,7 @@ struct Tr2AdapterInfo
 	uint8_t luid[8];
 };
 
-/** Creation parameters of the device (Tr2PrimaryRenderContextAL::CreateDevice) */
+/** Creation parameters of the device (Tr2DeviceAL::CreateDevice) */
 struct Tr2DeviceDescAL
 {
 	/** Use a software rasterizer (WARP) */

@@ -79,7 +79,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 														  const Tr2RtGeometryAL&,
 														  Tr2RtBlasGeometryFlags::Type geometryFlags,
 														  Tr2RtBuildFlags::Type buildFlags,
-														  Tr2PrimaryRenderContextAL& renderContext )
+														  Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() || !renderContext.GetCaps().SupportsRaytracing() )
 	{
@@ -213,7 +213,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Update( const Tr2RtGeometryAL&
 	}
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2DeviceAL& renderContext )
 {
 	return S_OK;
 }

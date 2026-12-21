@@ -18,7 +18,7 @@ namespace
 {
 
 // Clears the back buffer of a swap chain, presents it and ends the frame
-void RenderFrame( Tr2SwapChainAL& swapChain, uint32_t color, Tr2PrimaryRenderContextAL& primaryContext )
+void RenderFrame( Tr2SwapChainAL& swapChain, uint32_t color, Tr2DeviceAL& primaryContext )
 {
 	auto& renderContext = primaryContext.GetRenderContext();
 	ASSERT_HRESULT_SUCCEEDED( renderContext.BeginScene() );

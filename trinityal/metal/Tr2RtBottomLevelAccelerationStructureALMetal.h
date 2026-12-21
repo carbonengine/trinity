@@ -16,7 +16,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "../include/Tr2RtBottomLevelAccelerationStructureAL.h"
-#include "Tr2PrimaryRenderContextAL.h"
+#include "Tr2DeviceAL.h"
 
 namespace TrinityALImpl
 {
@@ -30,9 +30,9 @@ public:
 					 const Tr2RtGeometryAL& capacity,
 					 Tr2RtBlasGeometryFlags::Type geometryFlags,
 					 Tr2RtBuildFlags::Type buildFlags,
-					 Tr2PrimaryRenderContextAL& renderContext );
+					 Tr2DeviceAL& renderContext );
 	ALResult Update( const Tr2RtGeometryAL& geometry, Tr2RenderContextAL& renderContext );
-	ALResult CompactBlas( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CompactBlas( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 
 	void Destroy();

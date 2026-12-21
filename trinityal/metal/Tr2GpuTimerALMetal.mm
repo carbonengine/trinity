@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2GpuTimerALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include <mach/mach_time.h>
 
 
@@ -22,7 +22,7 @@ Tr2GpuTimerAL::~Tr2GpuTimerAL()
 	Destroy();
 }
 
-ALResult Tr2GpuTimerAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2GpuTimerAL::Create( Tr2DeviceAL& renderContext )
 {
 	// GPU timers on metal are not stable enough (cause crashes on some machines).
 	// Disabling them for now.

@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2FenceALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 
 namespace TrinityALImpl
 {
@@ -16,7 +16,7 @@ Tr2FenceAL::~Tr2FenceAL()
 {
 }
 
-ALResult Tr2FenceAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2FenceAL::Create( Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

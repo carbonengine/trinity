@@ -7,15 +7,15 @@
 #include "Tr2RenderContextMetal.h"
 
 
-class Tr2PrimaryRenderContextAL
+class Tr2DeviceAL
 {
 private:
 	// Declared first: constructed before and destroyed after everything else
 	Tr2RenderContextAL m_renderContext;
 
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 
 	/** The render context that records the primary context's commands */
 	Tr2RenderContextAL& GetRenderContext()
@@ -68,8 +68,8 @@ private:
 	Tr2CapsAL m_caps;
 	Tr2UpscalingTechniqueAL* m_upscalingTechnique;
 
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 };
 
 #endif

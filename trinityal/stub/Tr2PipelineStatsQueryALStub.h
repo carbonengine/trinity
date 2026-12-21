@@ -18,7 +18,7 @@ class Tr2PipelineStatsQueryAL : public Tr2DeviceResourceAL<Tr2PipelineStatsQuery
 public:
 	Tr2PipelineStatsQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 

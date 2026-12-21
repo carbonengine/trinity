@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 #include "Tr2Fsr3Upscaling.h"
 #include "Tr2RenderContextAL.h"
-#include "Tr2PrimaryRenderContextAL.h"
+#include "Tr2DeviceAL.h"
 
 extern bool g_upscalingDebug;
 CCP_STATS_DECLARED_ELSEWHERE( generatedFrames );

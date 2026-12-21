@@ -46,7 +46,7 @@
 #endif
 
 class Tr2RenderContextAL;
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX11
 

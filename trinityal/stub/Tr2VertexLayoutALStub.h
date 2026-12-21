@@ -18,7 +18,7 @@ public:
 	}
 
 	ALResult Create( const Tr2VertexDefinition& definition,
-					 Tr2PrimaryRenderContextAL& renderContext );
+					 Tr2DeviceAL& renderContext );
 	bool IsValid() const
 	{
 		return m_definition.get() != nullptr;

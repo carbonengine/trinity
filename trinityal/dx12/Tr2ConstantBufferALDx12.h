@@ -30,7 +30,7 @@ public:
 	Tr2ConstantBufferAL();
 	~Tr2ConstantBufferAL();
 
-	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	ALResult Lock( void** data, Tr2RenderContextAL& renderContext );
@@ -52,7 +52,7 @@ private:
 	Tr2ConstantBufferAL( const Tr2ConstantBufferAL& ) /* = delete */;
 	Tr2ConstantBufferAL& operator=( const Tr2ConstantBufferAL& ) /* = delete */;
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	mutable GPUViewToken m_token;
 
 	CcpMallocBuffer m_data;

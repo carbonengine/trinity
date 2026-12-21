@@ -17,7 +17,7 @@ public:
 	Tr2SwapChainAL();
 	~Tr2SwapChainAL();
 
-	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -47,7 +47,7 @@ private:
 
 	ALResult AttachBackBuffer();
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	CComPtr<IDXGISwapChain> m_swapChain;
 	CComPtr<IDXGIOutput> m_fullscreenOutput;
 	Tr2SwapChainDescAL m_desc;

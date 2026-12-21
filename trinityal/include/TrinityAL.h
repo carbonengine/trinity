@@ -19,7 +19,7 @@
 #include "Tr2SamplerStateAL.h"
 #include "Tr2SwapChainAL.h"
 #include "Tr2RenderContextAL.h"
-#include "Tr2PrimaryRenderContextAL.h"
+#include "Tr2DeviceAL.h"
 #include "Tr2OcclusionQueryAL.h"
 #include "Tr2FenceAL.h"
 #include "Tr2GpuTimerAL.h"

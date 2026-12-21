@@ -9,7 +9,7 @@
 #include "Tr2TextureALDx12.h"
 #include "Tr2VertexLayoutALDx12.h"
 #include "Tr2ShaderProgramALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2SamplerStateALDx12.h"
 #include "Tr2RtPipelineStateALDx12.h"
 #include "Tr2RtShaderTableALDx12.h"
@@ -132,7 +132,7 @@ bool Tr2RenderContextAL::IsValid() const throw()
 	return m_commandList != nullptr;
 }
 
-ALResult Tr2RenderContextAL::CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RenderContextAL::CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2DeviceAL& renderContext )
 {
 	CR_RETURN_HR( renderContext.m_device->CreateCommandList(
 		0,
@@ -159,7 +159,7 @@ ALResult Tr2RenderContextAL::CreateDx12( ID3D12CommandAllocator* commandAllocato
 	return S_OK;
 }
 
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
 	return *m_ownerDevice;
 }

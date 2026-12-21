@@ -12,7 +12,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "Tr2RtShaderTableALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "Tr2RtPipelineStateALMetal.h"
 #include "Tr2BufferALMetal.h"
 #include "Tr2TextureALMetal.h"
@@ -33,7 +33,7 @@ Tr2RtShaderTableAL::~Tr2RtShaderTableAL()
 // Shader tables contain shader records. Shader records contain a shader identifier and root arguments used to look up resources
 ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc,
 									 const ::Tr2RtPipelineStateAL& pipeline,
-									 Tr2PrimaryRenderContextAL& renderContext )
+									 Tr2DeviceAL& renderContext )
 {
 	if( @available( macOS 13.0, * ) )
 	{

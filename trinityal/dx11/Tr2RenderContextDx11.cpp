@@ -7,7 +7,7 @@
 #include "Tr2RenderContextDx11.h"
 #include "ALLog.h"
 
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "Tr2VertexLayoutALDx11.h"
 #include "Tr2SamplerStateALDx11.h"
 #include "Tr2ShaderALDx11.h"
@@ -791,7 +791,7 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 	Destroy();
 }
 
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
+Tr2DeviceAL& Tr2RenderContextAL::GetPrimaryRenderContext()
 {
 	return *m_owner;
 }

@@ -6,7 +6,7 @@
 
 #include "Tr2SwapChainALDx12.h"
 #include "Tr2TextureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 #include "ALLog.h"
 
@@ -38,7 +38,7 @@ ALResult CreateSwapChain(
 	const Tr2SwapChainDescAL& desc,
 	ID3D12CommandQueue* commandQueue,
 	IDXGIOutput* output,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	CComPtr<IDXGIFactory4> factory;
 
@@ -91,7 +91,7 @@ Tr2SwapChainAL::~Tr2SwapChainAL()
 	Destroy();
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )
@@ -284,7 +284,7 @@ Tr2ALMemoryType Tr2SwapChainAL::GetMemoryClass() const
 
 /** Gather backbuffer textures and RTVs (JB: Make this public-static since it was duplicated) */
 ALResult Tr2SwapChainAL::GetBackBuffers(
-	Tr2PrimaryRenderContextAL* primaryContext,
+	Tr2DeviceAL* primaryContext,
 	std::vector<CComPtr<ID3D12Resource>>& backBuffers,
 	std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs,
 	IDXGISwapChain1* swapChain )

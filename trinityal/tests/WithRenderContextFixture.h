@@ -11,7 +11,7 @@ struct WithRenderContext : public WithWindow
 public:
 	void SetUp()
 	{
-		primaryContext = new Tr2PrimaryRenderContextAL();
+		primaryContext = new Tr2DeviceAL();
 		renderContext = &primaryContext->GetRenderContext();
 	}
 
@@ -28,7 +28,7 @@ public:
 		return count > 0;
 	}
 
-	Tr2PrimaryRenderContextAL* primaryContext;
+	Tr2DeviceAL* primaryContext;
 	/** The render context of primaryContext */
 	Tr2RenderContextAL* renderContext;
 };

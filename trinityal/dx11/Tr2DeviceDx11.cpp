@@ -4,7 +4,7 @@
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "Tr2AdapterStructures.h"
 #include "Tr2VideoAdapterInfoALDx11.h"
 #include "Tr2BufferALDx11.h"
@@ -38,7 +38,7 @@ extern NullContext s_nullContext;
 
 extern bool g_requestDebugMarkers;
 
-Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
+Tr2DeviceAL::Tr2DeviceAL() :
 	m_usingEXDevice( false ),
 	m_softwareAdapter( false ),
 	m_recodingFrame( 1 ),
@@ -51,7 +51,7 @@ Tr2PrimaryRenderContextAL::Tr2PrimaryRenderContextAL() :
 	m_renderContext.m_context.Attach( (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext );
 }
 
-Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
+Tr2DeviceAL::~Tr2DeviceAL()
 {
 	if( m_upscalingTechnique )
 	{
@@ -61,7 +61,7 @@ Tr2PrimaryRenderContextAL::~Tr2PrimaryRenderContextAL()
 	Destroy();
 }
 
-void Tr2PrimaryRenderContextAL::Destroy()
+void Tr2DeviceAL::Destroy()
 {
 	if( m_upscalingTechnique )
 	{
@@ -91,7 +91,7 @@ void Tr2PrimaryRenderContextAL::Destroy()
 	m_renderedFrame = 0;
 }
 
-ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc )
+ALResult Tr2DeviceAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc )
 {
 	Destroy();
 
@@ -256,7 +256,7 @@ ALResult Tr2PrimaryRenderContextAL::CreateDevice( uint32_t adapter, const Tr2Dev
 	return S_OK;
 }
 
-ALResult Tr2PrimaryRenderContextAL::EndFrame()
+ALResult Tr2DeviceAL::EndFrame()
 {
 	m_frameTimer.End( m_renderContext );
 	auto frameTime = m_frameTimer.GetTime( m_renderContext );
@@ -397,7 +397,7 @@ ALResult Tr2PrimaryRenderContextAL::EndFrame()
 	return S_OK;
 }
 
-void Tr2PrimaryRenderContextAL::ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval )
+void Tr2DeviceAL::ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval )
 {
 	for( auto& pending : m_pendingPresents )
 	{
@@ -410,12 +410,12 @@ void Tr2PrimaryRenderContextAL::ScheduleSwapChainPresentDx11( IDXGISwapChain* sw
 	m_pendingPresents.push_back( { swapChain, backBuffer, presentInterval } );
 }
 
-Tr2RenderContextAL& Tr2PrimaryRenderContextAL::GetRenderContext()
+Tr2RenderContextAL& Tr2DeviceAL::GetRenderContext()
 {
 	return m_renderContext;
 }
 
-void Tr2PrimaryRenderContextAL::ExecutePendingPresents()
+void Tr2DeviceAL::ExecutePendingPresents()
 {
 	for( auto& pending : m_pendingPresents )
 	{
@@ -433,18 +433,18 @@ void Tr2PrimaryRenderContextAL::ExecutePendingPresents()
 	m_pendingPresents.clear();
 }
 
-bool Tr2PrimaryRenderContextAL::IsValid()
+bool Tr2DeviceAL::IsValid()
 {
 	return m_d3dDevice11 != nullptr && m_renderContext.m_context.p != (ID3D11DeviceContext*)&Tr2RenderContextImpl::s_nullContext;
 }
 
-const Tr2CapsAL& Tr2PrimaryRenderContextAL::GetCaps() const
+const Tr2CapsAL& Tr2DeviceAL::GetCaps() const
 {
 	return m_caps;
 }
 
 
-Tr2UpscalingAL::Result Tr2PrimaryRenderContextAL::EnableUpscaling( Tr2UpscalingAL::Technique tech, Tr2UpscalingAL::Setting setting, bool frameGeneration, uint32_t adapter )
+Tr2UpscalingAL::Result Tr2DeviceAL::EnableUpscaling( Tr2UpscalingAL::Technique tech, Tr2UpscalingAL::Setting setting, bool frameGeneration, uint32_t adapter )
 {
 	if( m_upscalingTechnique )
 	{
@@ -473,7 +473,7 @@ Tr2UpscalingAL::Result Tr2PrimaryRenderContextAL::EnableUpscaling( Tr2UpscalingA
 	return Tr2UpscalingAL::Result::OK;
 }
 
-Tr2UpscalingContextAL* Tr2PrimaryRenderContextAL::GetUpscalingContext( uint32_t upscalingContextId ) const
+Tr2UpscalingContextAL* Tr2DeviceAL::GetUpscalingContext( uint32_t upscalingContextId ) const
 {
 	if( m_upscalingTechnique == nullptr )
 	{
@@ -483,7 +483,7 @@ Tr2UpscalingContextAL* Tr2PrimaryRenderContextAL::GetUpscalingContext( uint32_t 
 	return m_upscalingTechnique->GetContext( upscalingContextId );
 }
 
-Tr2UpscalingContextAL* Tr2PrimaryRenderContextAL::CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params, uint32_t existingContext )
+Tr2UpscalingContextAL* Tr2DeviceAL::CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params, uint32_t existingContext )
 {
 	if( m_upscalingTechnique == nullptr )
 	{
@@ -494,7 +494,7 @@ Tr2UpscalingContextAL* Tr2PrimaryRenderContextAL::CreateUpscalingContext( Tr2Ups
 }
 
 
-void Tr2PrimaryRenderContextAL::DeleteUpscalingContext( uint32_t contextID )
+void Tr2DeviceAL::DeleteUpscalingContext( uint32_t contextID )
 {
 	if( m_upscalingTechnique == nullptr )
 	{
@@ -505,7 +505,7 @@ void Tr2PrimaryRenderContextAL::DeleteUpscalingContext( uint32_t contextID )
 }
 
 
-void Tr2PrimaryRenderContextAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& technique, Tr2UpscalingAL::Setting& setting, bool& framegeneration, bool& temporal ) const
+void Tr2DeviceAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& technique, Tr2UpscalingAL::Setting& setting, bool& framegeneration, bool& temporal ) const
 {
 	if( m_upscalingTechnique )
 	{
@@ -519,7 +519,7 @@ void Tr2PrimaryRenderContextAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& te
 	temporal = false;
 }
 
-Tr2UpscalingAL::UpscalingInfo Tr2PrimaryRenderContextAL::GetUpscalingInfo( uint32_t upscalingContextID ) const
+Tr2UpscalingAL::UpscalingInfo Tr2DeviceAL::GetUpscalingInfo( uint32_t upscalingContextID ) const
 {
 	auto context = GetUpscalingContext( upscalingContextID );
 	Tr2UpscalingAL::UpscalingInfo info = Tr2UpscalingAL::UpscalingInfo();
@@ -538,7 +538,7 @@ Tr2UpscalingAL::UpscalingInfo Tr2PrimaryRenderContextAL::GetUpscalingInfo( uint3
 	return info;
 }
 
-void Tr2PrimaryRenderContextAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent )
+void Tr2DeviceAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent )
 {
 	if( m_upscalingTechnique )
 	{
@@ -546,7 +546,7 @@ void Tr2PrimaryRenderContextAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent
 	}
 }
 
-std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2PrimaryRenderContextAL::GetSupportedUpscalingTechniques( uint32_t adapter )
+std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2DeviceAL::GetSupportedUpscalingTechniques( uint32_t adapter )
 {
 
 	Tr2UpscalingAL::Technique activeTechnique = Tr2UpscalingAL::Technique::NONE;
@@ -594,17 +594,17 @@ std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2PrimaryRen
 	return supportedTechniques;
 }
 
-bool Tr2PrimaryRenderContextAL::SupportsBindlessTextures() const
+bool Tr2DeviceAL::SupportsBindlessTextures() const
 {
 	return false;
 }
 
-uint64_t Tr2PrimaryRenderContextAL::GetRecordingFrameNumber() const
+uint64_t Tr2DeviceAL::GetRecordingFrameNumber() const
 {
 	return m_recodingFrame;
 }
 
-uint64_t Tr2PrimaryRenderContextAL::GetRenderedFrameNumber() const
+uint64_t Tr2DeviceAL::GetRenderedFrameNumber() const
 {
 	return m_renderedFrame;
 }

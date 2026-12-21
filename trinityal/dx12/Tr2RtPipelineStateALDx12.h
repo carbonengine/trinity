@@ -23,7 +23,7 @@ public:
 	Tr2RtPipelineStateAL();
 	~Tr2RtPipelineStateAL();
 
-	ALResult CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 
@@ -37,14 +37,14 @@ public:
 	const ShaderInfo* GetShaderInfo( const wchar_t* name ) const;
 
 private:
-	ALResult CreateRootSignature( TrinityALImpl::Tr2RootSignatureAL& rootSignature, const Tr2ShaderSignatureAL& signature, D3D12_ROOT_SIGNATURE_FLAGS flags, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateRootSignature( TrinityALImpl::Tr2RootSignatureAL& rootSignature, const Tr2ShaderSignatureAL& signature, D3D12_ROOT_SIGNATURE_FLAGS flags, Tr2DeviceAL& renderContext );
 
 	CComPtr<ID3D12StateObject> m_state;
 	CComPtr<ID3D12StateObjectProperties> m_stateInfo;
 	TrinityALImpl::Tr2RootSignatureAL m_globalSignature;
 	std::vector<TrinityALImpl::Tr2RootSignatureAL*> m_localSignatures;
 	std::map<std::wstring, ShaderInfo, std::less<>> m_shaderInfoForName;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 };
 }
 

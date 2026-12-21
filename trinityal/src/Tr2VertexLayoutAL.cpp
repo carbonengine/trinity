@@ -18,7 +18,7 @@ Tr2VertexLayoutAL::Tr2VertexLayoutAL() :
 {
 }
 
-ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext )
 {
 	m_layout = std::make_shared<TrinityALImpl::Tr2VertexLayoutAL>();
 	auto result = m_layout->Create( definition, renderContext );

@@ -26,7 +26,7 @@ public:
 
 	ALResult Create( const Tr2RtShaderTableDescriptionAL& desc,
 					 const ::Tr2RtPipelineStateAL& pipeline,
-					 Tr2PrimaryRenderContextAL& renderContext );
+					 Tr2DeviceAL& renderContext );
 	ALResult Update( const Tr2RtShaderTableDescriptionAL& desc,
 					 const ::Tr2RtPipelineStateAL& pipeline,
 					 Tr2RenderContextAL& renderContext );

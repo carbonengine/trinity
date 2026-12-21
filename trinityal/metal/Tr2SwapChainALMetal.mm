@@ -6,7 +6,7 @@
 
 #include "Tr2SwapChainALMetal.h"
 #include "Tr2TextureALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "ALLog.h"
 
 namespace
@@ -48,7 +48,7 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 	m_backBuffer.m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

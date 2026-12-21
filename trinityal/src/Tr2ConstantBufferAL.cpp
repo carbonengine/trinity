@@ -20,12 +20,12 @@ Tr2ConstantBufferAL::Tr2ConstantBufferAL() :
 {
 }
 
-ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2DeviceAL& renderContext )
 {
 	return Create( size, Tr2ConstantUsageAL::REUSABLE, nullptr, renderContext );
 }
 
-ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext )
 {
 	if( size == 0 || size > TRINITY_PLATFORM_MAX_CONSTANT_BUFFER_SIZE )
 	{

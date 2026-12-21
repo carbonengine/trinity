@@ -20,7 +20,7 @@ struct PerObjectData
 };
 
 
-ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( PositionOnly.vs )
@@ -31,7 +31,7 @@ ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& r
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( ConstantColor.ps )
@@ -40,7 +40,7 @@ ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& 
 	return shader.Create( PIXEL_SHADER, bytecode, Tr2ShaderSignatureAL(), "", renderContext );
 }
 
-ALResult CreateTexCoordAndPositionVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateTexCoordAndPositionVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( TexCoordAndPosition.vs )
@@ -53,7 +53,7 @@ ALResult CreateTexCoordAndPositionVS( Tr2ShaderAL& shader, Tr2PrimaryRenderConte
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateSampleTextureFromTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateSampleTextureFromTexCoordPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( SampleTextureFromTexCoord.ps )
@@ -66,7 +66,7 @@ ALResult CreateSampleTextureFromTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRende
 	return shader.Create( PIXEL_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreatePositionOnlyWithPerObjectDataVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreatePositionOnlyWithPerObjectDataVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( PositionOnlyWithPerObjectData.vs )
@@ -79,7 +79,7 @@ ALResult CreatePositionOnlyWithPerObjectDataVS( Tr2ShaderAL& shader, Tr2PrimaryR
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateInstancedRenderingVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateInstancedRenderingVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( InstancedRendering.vs )
@@ -92,7 +92,7 @@ ALResult CreateInstancedRenderingVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContex
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateOutputTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateOutputTexCoordPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( OutputTexCoord.ps )
@@ -101,7 +101,7 @@ ALResult CreateOutputTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL&
 	return shader.Create( PIXEL_SHADER, bytecode, Tr2ShaderSignatureAL(), "", renderContext );
 }
 
-ALResult CreateSampleTextureMipFromTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateSampleTextureMipFromTexCoordPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( SampleTextureMipFromTexCoord.ps )
@@ -115,7 +115,7 @@ ALResult CreateSampleTextureMipFromTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRe
 	return shader.Create( PIXEL_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateSampleVolumeTexturePS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateSampleVolumeTexturePS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( SampleVolumeTexture.ps )
@@ -131,7 +131,7 @@ ALResult CreateSampleVolumeTexturePS( Tr2ShaderAL& shader, Tr2PrimaryRenderConte
 
 #if TRINITY_PLATFORM_SUPPORTS_UNORDERED_ACCESS
 
-ALResult CreateWriteToUavPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateWriteToUavPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( WriteToUav.ps )
@@ -147,7 +147,7 @@ ALResult CreateWriteToUavPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& ren
 
 #if TRINITY_PLATFORM_SUPPORTS_MSAA_SAMPLE
 
-ALResult CreateLoadMsaaTexturePS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateLoadMsaaTexturePS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( LoadMsaaTexture.ps )

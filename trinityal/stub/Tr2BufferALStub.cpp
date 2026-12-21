@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_STUB
 
 #include "Tr2BufferALStub.h"
-#include "Tr2PrimaryRenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 namespace
 {
@@ -22,7 +22,7 @@ namespace TrinityALImpl
 ALResult Tr2BufferAL::Create(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

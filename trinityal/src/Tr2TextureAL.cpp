@@ -27,7 +27,7 @@ Tr2ReadbackAL::Tr2ReadbackAL()
 {
 }
 
-bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext )
+bool Tr2ReadbackAL::IsReady( Tr2DeviceAL& renderContext )
 {
 	return m_readback && m_readback->IsReady( renderContext );
 }
@@ -37,7 +37,7 @@ bool Tr2ReadbackAL::IsValid()
 	return m_readback && m_readback->IsValid();
 }
 
-ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext )
 {
 	if( !IsValid() )
 	{
@@ -60,32 +60,32 @@ Tr2TextureAL::Tr2TextureAL() :
 {
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext )
 {
 	return Create( desc, Tr2MsaaDesc(), gpuUsage, Tr2CpuUsage::NONE, nullptr, renderContext );
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext )
 {
 	return Create( desc, msaa, gpuUsage, Tr2CpuUsage::NONE, nullptr, renderContext );
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	return Create( desc, Tr2MsaaDesc(), gpuUsage, Tr2CpuUsage::NONE, initialData, renderContext );
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext )
 {
 	return Create( desc, Tr2MsaaDesc(), gpuUsage, cpuUsage, nullptr, renderContext );
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	return Create( desc, Tr2MsaaDesc(), gpuUsage, cpuUsage, initialData, renderContext );
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 	auto hr = m_texture->Create( desc, msaa, gpuUsage, cpuUsage, initialData, renderContext );
@@ -96,7 +96,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 	return hr;
 }
 
-ALResult Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext )
 {
 	m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 	auto hr = m_texture->OpenShared( handle, gpuUsage, renderContext );
@@ -187,7 +187,7 @@ bool Tr2TextureAL::operator==( const Tr2TextureAL& other ) const
 	return m_texture == other.m_texture;
 }
 
-Tr2ReadbackAL Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext )
+Tr2ReadbackAL Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext )
 {
 	return Tr2ReadbackAL( m_texture->CreateReadback( region, renderContext ) );
 }

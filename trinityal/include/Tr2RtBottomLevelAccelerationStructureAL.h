@@ -6,7 +6,7 @@
 #include "Tr2BufferAL.h"
 #include "StdAfx.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 
 namespace TrinityALImpl
 {
@@ -112,11 +112,11 @@ class Tr2RtBottomLevelAccelerationStructureAL
 public:
 	Tr2RtBottomLevelAccelerationStructureAL();
 
-	ALResult Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2RtGeometryAL& geometry, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext );
 	ALResult Update( const Tr2RtGeometryAL& geometry, Tr2RenderContextAL& renderContext );
 	bool IsValid() const;
-	ALResult CompactBlas( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CompactBlas( Tr2DeviceAL& renderContext );
 
 	TrinityALImpl::Tr2RtBottomLevelAccelerationStructureAL* TrinityALImpl_GetObject() const;
 

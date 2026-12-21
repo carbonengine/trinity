@@ -21,7 +21,7 @@ ALResult Tr2ShaderAL::Create(
 	const Tr2ShaderBytecodeAL& bytecode,
 	const Tr2ShaderSignatureAL&,
 	const char*,
-	Tr2PrimaryRenderContextAL& )
+	Tr2DeviceAL& )
 {
 	m_bytecode.resize( "Tr2ShaderALStub::m_bytecode", bytecode.size );
 	if( m_bytecode.empty() )

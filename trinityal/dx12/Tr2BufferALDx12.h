@@ -23,7 +23,7 @@ public:
 	ALResult Create(
 		const Tr2BufferDescriptionAL& desc,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	void Destroy();
 	bool IsValid() const;
@@ -54,7 +54,7 @@ private:
 	Tr2BufferDescriptionAL m_desc;
 	Tr2ResourceHelper m_buffer;
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	D3D12_RESOURCE_STATES m_defaultState;
 	CComPtr<ID3D12Resource> m_lockedScratch;
 

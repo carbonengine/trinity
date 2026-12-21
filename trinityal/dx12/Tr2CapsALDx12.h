@@ -89,7 +89,7 @@ private:
 
 	bool m_supportsDxr;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 
 #endif

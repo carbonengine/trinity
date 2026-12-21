@@ -13,7 +13,7 @@ class Tr2SamplerStateAL : public Tr2DeviceResourceAL<Tr2SamplerStateAL>
 public:
 	Tr2SamplerStateAL();
 
-	ALResult Create( const Tr2SamplerDescription& description, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2SamplerDescription& description, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	uint32_t GetIndexInHeap() const;

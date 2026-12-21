@@ -45,11 +45,11 @@ class GenerateMipsResources;
 }
 
 
-class Tr2PrimaryRenderContextAL
+class Tr2DeviceAL
 {
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 
 	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
 	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
@@ -181,8 +181,8 @@ public:
 private:
 	void ResetRenderTargets();
 
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 
 	void PopPendingRelease( size_t backBufferIndex );
 

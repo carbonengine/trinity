@@ -4,7 +4,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 #include "Tr2ShaderProgramALMetal.h"
 #include "Tr2ShaderALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "ALLog.h"
 
 using namespace Tr2RenderContextEnum;
@@ -28,7 +28,7 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 }
 
 // Like the DX12 implementation we'll do everything here rather than in the shader abstraction.
-ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -143,7 +143,7 @@ ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2Pr
 
 id<MTLFunction> Tr2ShaderProgramAL::CompileShader( const ::Tr2ShaderAL& shader,
 												   NSString* entryFunction,
-												   Tr2PrimaryRenderContextAL& renderContext )
+												   Tr2DeviceAL& renderContext )
 {
 	id<MTLDevice> mtlDevice = m_metalContext->GetDevice();
 

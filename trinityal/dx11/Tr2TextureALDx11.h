@@ -25,9 +25,9 @@ public:
 
 	~Tr2ReadbackAL();
 
-	bool IsReady( Tr2PrimaryRenderContextAL& renderContext ) const;
+	bool IsReady( Tr2DeviceAL& renderContext ) const;
 
-	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext );
 
 	void Destroy();
 
@@ -51,8 +51,8 @@ class Tr2TextureAL : public Tr2DeviceResourceAL<Tr2TextureAL>
 public:
 	Tr2TextureAL();
 
-	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext );
+	ALResult OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -62,7 +62,7 @@ public:
 	Tr2GpuUsage::Type GetGpuUsage() const;
 	Tr2CpuUsage::Type GetCpuUsage() const;
 
-	std::shared_ptr<Tr2ReadbackAL> CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext );
+	std::shared_ptr<Tr2ReadbackAL> CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext );
 
 	ALResult MapForReading( const Tr2TextureSubresource& region, const void*& data, uint32_t& pitch, Tr2RenderContextAL& renderContext );
 	void UnmapForReading( Tr2RenderContextAL& renderContext );
@@ -75,7 +75,7 @@ public:
 	ALResult Resolve( Tr2TextureAL& destination, Tr2RenderContextAL& renderContext );
 	uintptr_t GetSharedHandle() const;
 
-	ALResult Attach( ID3D11Texture2D* texture, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Attach( ID3D11Texture2D* texture, Tr2DeviceAL& renderContext );
 	void Describe( Tr2DeviceResourceDescriptionAL& description ) const;
 	ALResult SetName( const char* name );
 	const char* GetName() const;
@@ -105,7 +105,7 @@ private:
 		Tr2GpuUsage::Type gpuUsage,
 		Tr2CpuUsage::Type cpuUsage,
 		bool createSrgb,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	CComPtr<ID3D11Resource> m_texture;
 	CComPtr<ID3D11ShaderResourceView> m_view[Tr2RenderContextEnum::_COLOR_SPACE_COUNT];
@@ -127,7 +127,7 @@ private:
 	uint32_t m_lockedSubresource;
 	std::string m_name;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	friend class Tr2RenderContextAL;
 	friend class Tr2ResourceBindings;
 };

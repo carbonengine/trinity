@@ -8,7 +8,7 @@
 // type aliases because external headers (e.g. Blue's ITr2DebugRenderer2.h) forward
 // declare "class Tr2RenderContext;", which would conflict with an alias.
 #define Tr2RenderContext Tr2RenderContextAL
-#define Tr2PrimaryRenderContext Tr2PrimaryRenderContextAL
+#define Tr2PrimaryRenderContext Tr2DeviceAL
 
 #include "Shader/Tr2EffectStateManager.h"
 #include "Shader/Tr2EffectDescription.h"

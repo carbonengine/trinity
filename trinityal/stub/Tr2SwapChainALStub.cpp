@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_STUB
 
 #include "Tr2SwapChainALStub.h"
-#include "Tr2PrimaryRenderContextStub.h"
+#include "Tr2DeviceStub.h"
 #include "ALLog.h"
 
 namespace TrinityALImpl
@@ -21,7 +21,7 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 {
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

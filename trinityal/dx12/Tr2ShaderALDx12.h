@@ -27,7 +27,7 @@ public:
 		const Tr2ShaderBytecodeAL& bytecode,
 		const Tr2ShaderSignatureAL& signature,
 		const char* shaderPath,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 

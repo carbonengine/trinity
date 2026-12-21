@@ -109,7 +109,7 @@ void Tr2RingBuffer::Resize( uint32_t size )
 	m_gpuBufferStale = true;
 }
 
-void Tr2RingBuffer::CreateGpuBuffer( Tr2PrimaryRenderContextAL& renderContext )
+void Tr2RingBuffer::CreateGpuBuffer( Tr2DeviceAL& renderContext )
 {
 	m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, renderContext );
 	m_buffer.SetName( m_name.c_str() );

@@ -6,7 +6,7 @@
 
 #include "Tr2ShaderALDx11.h"
 #include "ALLog.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 
 using namespace Tr2RenderContextEnum;
 
@@ -24,7 +24,7 @@ ALResult Tr2ShaderAL::Create(
 	const Tr2ShaderBytecodeAL& bytecode,
 	const Tr2ShaderSignatureAL& signature,
 	const char*,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	ReleaseShader();
 

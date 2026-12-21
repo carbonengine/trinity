@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2TextureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 #include "ALLog.h"
 
@@ -195,7 +195,7 @@ namespace TrinityALImpl
 {
 struct Tr2TextureAL::MipMapGenerator
 {
-	MipMapGenerator( Tr2PrimaryRenderContextAL& device ) :
+	MipMapGenerator( Tr2DeviceAL& device ) :
 		m_device( device )
 	{
 	}
@@ -587,7 +587,7 @@ struct Tr2TextureAL::MipMapGenerator
 	CComPtr<ID3D12Heap> m_bgrHeap;
 	CComPtr<ID3D12Resource> m_bgrResourceCopy;
 	CComPtr<ID3D12Resource> m_bgrAliasCopy;
-	Tr2PrimaryRenderContextAL& m_device;
+	Tr2DeviceAL& m_device;
 };
 
 void FlushBarriersMaybe( const Tr2TextureAL& tex1, const Tr2TextureAL& tex2, Tr2RenderContextAL& renderContext )
@@ -617,7 +617,7 @@ void FlushBarriersMaybe( const Tr2TextureAL& tex, Tr2RenderContextAL& renderCont
 
 
 
-Tr2ReadbackAL::Tr2ReadbackAL( CComPtr<ID3D12Resource> readScratch, uint32_t rowPitch, uint64_t frameNumber, Tr2PrimaryRenderContextAL* owner )
+Tr2ReadbackAL::Tr2ReadbackAL( CComPtr<ID3D12Resource> readScratch, uint32_t rowPitch, uint64_t frameNumber, Tr2DeviceAL* owner )
 {
 	m_readScratch = readScratch;
 	m_rowPitch = rowPitch;
@@ -630,12 +630,12 @@ Tr2ReadbackAL::~Tr2ReadbackAL()
 	Destroy();
 }
 
-bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext ) const
+bool Tr2ReadbackAL::IsReady( Tr2DeviceAL& renderContext ) const
 {
 	return renderContext.GetRenderedFrameNumber() >= m_frameNumber;
 }
 
-ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext )
 {
 	if( !m_pointer )
 	{
@@ -710,7 +710,7 @@ Tr2TextureAL::~Tr2TextureAL()
 	m_mipMapGenerator = nullptr;
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -1565,7 +1565,7 @@ void Tr2TextureAL::UnmapForWriting( Tr2RenderContextAL& renderContext )
 }
 
 
-std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext )
+std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext )
 {
 
 	if( !IsValid() )
@@ -1776,7 +1776,7 @@ const std::shared_ptr<RenderTargetViewDx12>& Tr2TextureAL::GetRtvDescriptorHandl
 	return m_rtv[index];
 }
 
-void Tr2TextureAL::AssignFromSwapChainDx12( const std::vector<CComPtr<ID3D12Resource>>& backBuffers, const std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs, Tr2PrimaryRenderContextAL& renderContext )
+void Tr2TextureAL::AssignFromSwapChainDx12( const std::vector<CComPtr<ID3D12Resource>>& backBuffers, const std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !backBuffers.empty() )

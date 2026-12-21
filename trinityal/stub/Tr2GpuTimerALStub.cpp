@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2GpuTimerALStub.h"
-#include "Tr2PrimaryRenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 namespace TrinityALImpl
 {
@@ -13,7 +13,7 @@ Tr2GpuTimerAL::Tr2GpuTimerAL() :
 {
 }
 
-ALResult Tr2GpuTimerAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2GpuTimerAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

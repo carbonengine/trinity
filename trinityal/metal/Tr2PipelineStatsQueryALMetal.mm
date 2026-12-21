@@ -4,7 +4,7 @@
 
 #if TRINITY_PLATFORM == TRINITY_METAL
 #include "Tr2PipelineStatsQueryALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 
 
 extern bool g_enableMetalCounters;
@@ -64,7 +64,7 @@ Tr2PipelineStatsQueryAL::~Tr2PipelineStatsQueryAL()
 	Destroy();
 }
 
-ALResult Tr2PipelineStatsQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2PipelineStatsQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	if( !g_enableMetalCounters )
 	{

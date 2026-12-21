@@ -6,7 +6,7 @@
 
 #include "Tr2VertexLayoutALStub.h"
 #include "Tr2VertexDefinition.h"
-#include "Tr2PrimaryRenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 
 using namespace Tr2RenderContextEnum;
@@ -14,7 +14,7 @@ using namespace Tr2RenderContextEnum;
 namespace TrinityALImpl
 {
 
-ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

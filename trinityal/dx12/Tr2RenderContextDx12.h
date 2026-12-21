@@ -55,9 +55,9 @@ public:
 
 	bool IsValid() const throw();
 
-	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2DeviceAL& renderContext );
 
-	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene();
@@ -287,7 +287,7 @@ public:
 	// extends the interface to support ray tracing and render passes
 	CComPtr<ID3D12GraphicsCommandList4> m_commandList4;
 
-	Tr2PrimaryRenderContextAL* m_ownerDevice;
+	Tr2DeviceAL* m_ownerDevice;
 	bool m_dirtyPso;
 
 protected:
@@ -317,7 +317,7 @@ private:
 	Tr2RenderContextAL( const Tr2RenderContextAL& ) /* = delete */;
 	Tr2RenderContextAL& operator=( const Tr2RenderContextAL& ) /* = delete */;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 
 #endif

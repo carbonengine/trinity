@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX11
 
 #include "Tr2BufferALDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "../ALLog.h"
 
 using namespace Tr2RenderContextEnum;
@@ -25,7 +25,7 @@ namespace TrinityALImpl
 ALResult Tr2BufferAL::Create(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

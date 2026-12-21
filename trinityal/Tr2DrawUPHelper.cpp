@@ -69,7 +69,7 @@ ALResult Tr2DrawUPHelper::FillUPVertexBuffer(
 	uint32_t vertexStreamZeroStride,
 	::Tr2BufferAL& buffer,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	const uint32_t totalSize = vertexCount * vertexStreamZeroStride;
 
@@ -102,7 +102,7 @@ ALResult Tr2DrawUPHelper::DrawPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	if( primitiveCount == 0 )
 	{
@@ -132,7 +132,7 @@ ALResult Tr2DrawUPHelper::FillUPIndexBuffer(
 	const uint16_t* indices,
 	::Tr2BufferAL& buffer,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	return FillUPIndexBuffer( indexCount,
 							  (const void*)indices,
@@ -147,7 +147,7 @@ ALResult Tr2DrawUPHelper::FillUPIndexBuffer(
 	const uint32_t* indices,
 	::Tr2BufferAL& buffer,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	return FillUPIndexBuffer( indexCount,
 							  (const void*)indices,
@@ -163,7 +163,7 @@ ALResult Tr2DrawUPHelper::FillUPIndexBuffer(
 	uint32_t bytesPerIndex,
 	::Tr2BufferAL& buffer,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	const uint32_t totalSize = indexCount * bytesPerIndex;
 
@@ -193,7 +193,7 @@ ALResult Tr2DrawUPHelper::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	if( primitiveCount == 0 )
 	{
@@ -237,7 +237,7 @@ ALResult Tr2DrawUPHelper::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride,
 	Tr2RenderContextAL& renderContext,
-	Tr2PrimaryRenderContextAL& device )
+	Tr2DeviceAL& device )
 {
 	if( primitiveCount == 0 )
 	{

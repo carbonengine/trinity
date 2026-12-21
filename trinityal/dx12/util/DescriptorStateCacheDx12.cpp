@@ -6,10 +6,10 @@
 
 #include "DescriptorStateCacheDx12.h"
 
-#include "../Tr2PrimaryRenderContextDx12.h"
+#include "../Tr2DeviceDx12.h"
 
 /** */
-DescriptorStateCache::DescriptorStateCache( CComPtr<ID3D12Device> device, Tr2PrimaryRenderContextAL* context ) :
+DescriptorStateCache::DescriptorStateCache( CComPtr<ID3D12Device> device, Tr2DeviceAL* context ) :
 	m_primaryContext( context ),
 	m_device( device )
 {

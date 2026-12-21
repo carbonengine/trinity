@@ -33,7 +33,7 @@ private:
 	Tr2CapsAL( const Tr2CapsAL& );
 	Tr2CapsAL& operator=( const Tr2CapsAL& );
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 
 #endif

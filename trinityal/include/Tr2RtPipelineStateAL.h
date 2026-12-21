@@ -64,7 +64,7 @@ class Tr2RtPipelineStateAL
 public:
 	Tr2RtPipelineStateAL();
 
-	ALResult CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 
 	TrinityALImpl::Tr2RtPipelineStateAL* TrinityALImpl_GetObject() const;

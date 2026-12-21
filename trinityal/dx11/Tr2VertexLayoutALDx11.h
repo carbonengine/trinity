@@ -29,7 +29,7 @@ public:
 	{
 	}
 
-	ALResult Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext );
 	bool IsValid() const
 	{
 		return !m_definition.empty();

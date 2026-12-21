@@ -16,7 +16,7 @@ class Tr2SwapChainAL : public Tr2DeviceResourceAL<Tr2SwapChainAL>
 public:
 	Tr2SwapChainAL();
 
-	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -43,7 +43,7 @@ public:
 private:
 	ALResult CreateBackBuffer();
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	Tr2WindowHandle m_windowHandle;
 	Tr2SwapChainDescAL m_desc;
 	std::string m_name;

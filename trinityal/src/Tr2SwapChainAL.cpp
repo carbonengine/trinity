@@ -18,12 +18,12 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 {
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, Tr2DeviceAL& renderContext )
 {
 	return Create( windowHandle, Tr2SwapChainDescAL(), renderContext );
 }
 
-ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	m_swapChain = std::make_shared<TrinityALImpl::Tr2SwapChainAL>();
 	auto hr = m_swapChain->Create( windowHandle, desc, renderContext );

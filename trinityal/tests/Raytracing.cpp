@@ -313,7 +313,7 @@ TEST_F( Raytracing, ShaderTableCreationFailsWithInvalidShaderName )
 
 struct QuadRenderer
 {
-	ALResult Create( const Tr2TextureAL& texture, Tr2PrimaryRenderContextAL* renderContext )
+	ALResult Create( const Tr2TextureAL& texture, Tr2DeviceAL* renderContext )
 	{
 		Tr2ShaderAL vs;
 		CR_RETURN_HR( CreateTexCoordAndPositionVS( vs, *renderContext ) );
@@ -395,7 +395,7 @@ struct QuadRenderer
 		return S_OK;
 	}
 
-	ALResult CreateTexCoordAndPositionVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+	ALResult CreateTexCoordAndPositionVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 	{
 		uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( TexCoordAndPosition.vs )
@@ -408,7 +408,7 @@ struct QuadRenderer
 		return shader.Create( Tr2RenderContextEnum::VERTEX_SHADER, bytecode, signature, "", renderContext );
 	}
 
-	ALResult CreateSampleTextureFromTexCoordPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+	ALResult CreateSampleTextureFromTexCoordPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 	{
 		uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( SampleTextureFromTexCoord.ps )

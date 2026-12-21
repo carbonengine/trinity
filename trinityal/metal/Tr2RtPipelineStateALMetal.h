@@ -26,7 +26,7 @@ public:
 	~Tr2RtPipelineStateAL();
 
 	ALResult CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc,
-									Tr2PrimaryRenderContextAL& renderContext );
+									Tr2DeviceAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 

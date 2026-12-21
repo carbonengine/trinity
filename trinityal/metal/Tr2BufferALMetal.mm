@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "Tr2BufferALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "MetalContext.h"
 
 namespace
@@ -30,7 +30,7 @@ Tr2BufferAL::~Tr2BufferAL()
 
 ALResult Tr2BufferAL::Create( const Tr2BufferDescriptionAL& desc,
 							  const void* initialData,
-							  Tr2PrimaryRenderContextAL& renderContext )
+							  Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

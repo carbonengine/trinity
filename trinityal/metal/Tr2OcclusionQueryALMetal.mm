@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2OcclusionQueryALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 
 namespace TrinityALImpl
 {
@@ -18,7 +18,7 @@ Tr2OcclusionQueryAL::~Tr2OcclusionQueryAL()
 	Destroy();
 }
 
-ALResult Tr2OcclusionQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2OcclusionQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

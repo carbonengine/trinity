@@ -27,7 +27,7 @@ ALResult CreateSwapChain(
 	const Tr2SwapChainDescAL& desc,
 	ID3D12CommandQueue* commandQueue,
 	IDXGIOutput* output,
-	Tr2PrimaryRenderContextAL& renderContext );
+	Tr2DeviceAL& renderContext );
 }
 
 namespace TrinityALImpl
@@ -38,7 +38,7 @@ public:
 	Tr2SwapChainAL();
 	~Tr2SwapChainAL();
 
-	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -58,7 +58,7 @@ public:
 	Tr2ALMemoryType GetMemoryClass() const;
 
 	static ALResult GetBackBuffers(
-		Tr2PrimaryRenderContextAL* primaryContext,
+		Tr2DeviceAL* primaryContext,
 		std::vector<CComPtr<ID3D12Resource>>& backBuffers,
 		std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs,
 		IDXGISwapChain1* swapChain );
@@ -73,12 +73,12 @@ private:
 	ALResult AttachBackBuffers();
 
 	CComPtr<IDXGISwapChain4> m_swapChain;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	Tr2SwapChainDescAL m_desc;
 	uint32_t m_swapChainFlags;
 	std::string m_name;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 }
 #endif

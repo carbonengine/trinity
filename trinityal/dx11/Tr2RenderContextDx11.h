@@ -64,7 +64,7 @@ public:
 	~Tr2RenderContextAL() throw();
 	void Destroy() throw();
 
-	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
+	Tr2DeviceAL& GetPrimaryRenderContext();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene()
@@ -260,7 +260,7 @@ private:
 	Tr2VertexLayoutAL m_vertexLayout;
 	Tr2VertexLayoutAL m_lastSetVertexLayout;
 	uint32_t m_lastSetVertexLayoutVSHash;
-	Tr2PrimaryRenderContextAL* m_owner = nullptr;
+	Tr2DeviceAL* m_owner = nullptr;
 
 	// Current shaders
 	Tr2ShaderProgramAL m_shaderProgram;
@@ -331,7 +331,7 @@ private:
 	ALResult SetRtDsToDevice( uint32_t changedSlot ) throw();
 
 private:
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	typedef TrackableStdStack<Tr2TextureAL> TextureStack;
 	TrackableStdStack<BoundRT> m_stackRT[MAX_RENDER_TARGET];
 	TextureStack m_stackDS;

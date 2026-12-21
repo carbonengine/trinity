@@ -6,7 +6,7 @@
 
 #include "Tr2VertexLayoutALMetal.h"
 #include "Tr2VertexDefinition.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "Tr2ShaderALMetal.h"
 #include "MetalContext.h"
 #include "ALLog.h"
@@ -25,7 +25,7 @@ Tr2VertexLayoutAL::~Tr2VertexLayoutAL()
 	Destroy();
 }
 
-ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

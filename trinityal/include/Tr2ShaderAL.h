@@ -160,7 +160,7 @@ class Tr2ShaderAL;
 class Tr2ShaderProgramAL;
 }
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 
 class Tr2ShaderAL
 {
@@ -172,7 +172,7 @@ public:
 		const Tr2ShaderBytecodeAL& bytecode,
 		const Tr2ShaderSignatureAL& signature,
 		const char* shaderPath,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	bool IsValid() const;
 

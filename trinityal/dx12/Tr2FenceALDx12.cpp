@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2FenceALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 
 namespace TrinityALImpl
 {
@@ -16,7 +16,7 @@ Tr2FenceAL::Tr2FenceAL() :
 {
 }
 
-ALResult Tr2FenceAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2FenceAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

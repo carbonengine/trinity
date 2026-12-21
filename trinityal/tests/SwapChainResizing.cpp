@@ -38,7 +38,7 @@ using namespace Tr2RenderContextEnum;
 namespace
 {
 
-ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( PositionOnly.vs )
@@ -49,7 +49,7 @@ ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& r
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( ConstantColor.ps )

@@ -20,7 +20,7 @@ class DescriptorStateCache
 {
 public:
 	/** */
-	DescriptorStateCache( CComPtr<ID3D12Device> device, class Tr2PrimaryRenderContextAL* context );
+	DescriptorStateCache( CComPtr<ID3D12Device> device, class Tr2DeviceAL* context );
 
 	/** Dirty all states and reset internal allocators */
 	void Reset();
@@ -121,7 +121,7 @@ private:
 
 	ConstantBufferAllocator m_allocatorUpload;
 
-	Tr2PrimaryRenderContextAL* m_primaryContext;
+	Tr2DeviceAL* m_primaryContext;
 	CComPtr<ID3D12Device> m_device;
 	std::shared_ptr<ShaderResourceViewDx12> m_nullSrv;
 	std::shared_ptr<UnorderedAccessViewDx12> m_nullUav;

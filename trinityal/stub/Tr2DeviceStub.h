@@ -1,23 +1,23 @@
 // Copyright © 2023 CCP ehf.
 
 #pragma once
-#ifndef Tr2PrimaryRenderContextStub_h_
-#define Tr2PrimaryRenderContextStub_h_
+#ifndef Tr2DeviceStub_h_
+#define Tr2DeviceStub_h_
 
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2RenderContextStub.h"
 
 
-class Tr2PrimaryRenderContextAL
+class Tr2DeviceAL
 {
 private:
 	// Declared first: constructed before and destroyed after everything else
 	Tr2RenderContextAL m_renderContext;
 
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 
 	/** The render context that records the primary context's commands */
 	Tr2RenderContextAL& GetRenderContext()
@@ -55,10 +55,10 @@ private:
 	Tr2CapsAL m_caps;
 	uint64_t m_frameNumber;
 
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 };
 
 #endif // #if( TRINITY_PLATFORM==TRINITY_STUB )
 
-#endif //Tr2PrimaryRenderContextStub_h_
+#endif //Tr2DeviceStub_h_

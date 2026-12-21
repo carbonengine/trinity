@@ -13,7 +13,7 @@ Tr2PipelineStatsQueryAL::Tr2PipelineStatsQueryAL()
 {
 }
 
-ALResult Tr2PipelineStatsQueryAL::Create( Tr2PrimaryRenderContextAL& )
+ALResult Tr2PipelineStatsQueryAL::Create( Tr2DeviceAL& )
 {
 	return S_OK;
 }

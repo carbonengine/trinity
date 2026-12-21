@@ -7,7 +7,7 @@
 #include "../ALResult.h"
 #include "../Tr2AdapterStructures.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 class Tr2TextureAL;
 namespace TrinityALImpl
@@ -22,9 +22,9 @@ public:
 	Tr2SwapChainAL();
 
 	/** Creates a swap chain for a window with default parameters (window size, B8G8R8A8_UNORM). */
-	ALResult Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, Tr2DeviceAL& renderContext );
 	/** Creates a swap chain for a window. */
-	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 
 	/** Resizes the back buffers. A width or height of 0 uses the window's client area size.
 		PIXEL_FORMAT_UNKNOWN keeps the current format. */

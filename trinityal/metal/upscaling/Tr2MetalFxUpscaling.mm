@@ -7,7 +7,7 @@
 
 #include "Tr2MetalFxUpscaling.h"
 #include "include/upscaling/Tr2UpscalingAL.h"
-#include "../Tr2PrimaryRenderContextMetal.h"
+#include "../Tr2DeviceMetal.h"
 #include "../MetalContext.h"
 #include "../Tr2TextureALMetal.h"
 

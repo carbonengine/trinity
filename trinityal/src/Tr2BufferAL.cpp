@@ -61,7 +61,7 @@ Tr2BufferAL::Tr2BufferAL() :
 ALResult Tr2BufferAL::Create(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	m_buffer = std::make_shared<TrinityALImpl::Tr2BufferAL>();
 	auto result = m_buffer->Create( desc, initialData, renderContext );
@@ -78,7 +78,7 @@ ALResult Tr2BufferAL::Create(
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	return Create( Tr2BufferDescriptionAL( format, count, gpuUsage, cpuUsage ), initialData, renderContext );
 }
@@ -89,7 +89,7 @@ ALResult Tr2BufferAL::Create(
 	Tr2GpuUsage::Type gpuUsage,
 	Tr2CpuUsage::Type cpuUsage,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	return Create( Tr2BufferDescriptionAL( stride, count, gpuUsage, cpuUsage ), initialData, renderContext );
 }

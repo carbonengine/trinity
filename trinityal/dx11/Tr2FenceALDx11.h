@@ -14,7 +14,7 @@ public:
 	Tr2FenceAL();
 	~Tr2FenceAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;

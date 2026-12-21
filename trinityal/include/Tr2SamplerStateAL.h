@@ -6,7 +6,7 @@
 #include "../Tr2DeviceResourceAL.h"
 #include "../Tr2ObjectFactory.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 struct Tr2SamplerDescription;
 namespace TrinityALImpl
 {
@@ -17,7 +17,7 @@ class Tr2SamplerStateAL
 {
 public:
 	Tr2SamplerStateAL();
-	ALResult Create( const Tr2SamplerDescription& description, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2SamplerDescription& description, Tr2DeviceAL& renderContext );
 
 	uint32_t GetIndexInHeap() const;
 

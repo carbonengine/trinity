@@ -13,7 +13,7 @@ class Tr2FenceAL : public Tr2DeviceResourceAL<Tr2FenceAL>
 public:
 	Tr2FenceAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	void Destroy();
 	bool IsValid() const;
 
@@ -30,7 +30,7 @@ private:
 	Tr2FenceAL& operator=( const Tr2FenceAL& ) /* = delete */;
 
 	uint64_t m_frameIndex;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	std::string m_name;
 };
 }

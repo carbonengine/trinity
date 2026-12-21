@@ -60,7 +60,7 @@ id<MTLAccelerationStructure>
 ALResult Tr2RtTopLevelAccelerationStructureAL::Create( size_t count,
 													   const Tr2RtInstanceAL* instances,
 													   Tr2RtBuildFlags::Type buildFlags,
-													   Tr2PrimaryRenderContextAL& renderContext )
+													   Tr2DeviceAL& renderContext )
 {
 	if( @available( macOS 11.0, * ) )
 	{
