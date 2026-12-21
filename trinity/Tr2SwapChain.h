@@ -57,6 +57,8 @@ private:
 	bool OnPrepareResources();
 	bool OnSwapChainChanged();
 	bool OnFullscreenChanged( ALResult hr );
+	/** Whether the AL swap chain's size or format differs from m_desc */
+	bool IsResizeNeeded() const;
 
 	Tr2WindowHandle m_windowHandle;
 	Tr2SwapChainDescAL m_desc;

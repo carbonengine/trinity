@@ -46,12 +46,17 @@ bool Tr2SwapChain::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescA
 		m_swapChain = Tr2SwapChainAL();
 		return PrepareResources();
 	}
-	if( m_desc.width != m_swapChain.GetWidth() || m_desc.height != m_swapChain.GetHeight() || ( m_desc.format != Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN && m_desc.format != m_swapChain.GetFormat() ) )
+	if( IsResizeNeeded() )
 	{
 		CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
 		return OnSwapChainChanged();
 	}
 	return true;
+}
+
+bool Tr2SwapChain::IsResizeNeeded() const
+{
+	return m_desc.width != m_swapChain.GetWidth() || m_desc.height != m_swapChain.GetHeight() || ( m_desc.format != Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN && m_desc.format != m_swapChain.GetFormat() );
 }
 
 bool Tr2SwapChain::EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode )
@@ -73,7 +78,19 @@ bool Tr2SwapChain::LeaveFullscreen()
 	{
 		return true;
 	}
-	return OnFullscreenChanged( m_swapChain.LeaveFullscreen() );
+	auto hr = m_swapChain.LeaveFullscreen();
+	if( HRESULT( hr ) == E_NOTIMPL )
+	{
+		return true;
+	}
+	CR_RETURN_VAL( HRESULT( hr ), false );
+	// Leaving fullscreen sizes the back buffers to the window's client area, which may not have its windowed size yet:
+	// go back to the size asked for in Create
+	if( IsResizeNeeded() )
+	{
+		CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
+	}
+	return OnSwapChainChanged();
 }
 
 bool Tr2SwapChain::OnFullscreenChanged( ALResult hr )
