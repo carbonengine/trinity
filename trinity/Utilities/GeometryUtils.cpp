@@ -228,32 +228,56 @@ granny_file* ProtectedGrannyReadEntireFileFromMemory( const wchar_t* path, uint3
 //////////////////////////////////////////////////////////////////////////
 //
 
-granny_data_type_definition BoundingBoxType[] = {
-	{ GrannyReal32Member, "min", 0, 3 },
-	{ GrannyReal32Member, "max", 0, 3 },
-	{ GrannyEndMember }
-};
+// granny.h packs its structs to 4 bytes, so the pointer members of
+// granny_data_type_definition are not 8-byte aligned on 64-bit targets. The
+// Apple linker refuses to emit fixups for unaligned pointers in static data
+// ("pointer not aligned"), so these tables are filled in at runtime instead of
+// being statically initialized.
+namespace
+{
+granny_data_type_definition BoundingBoxType[3];
+granny_data_type_definition AreaBoundsInfoType[3];
+granny_data_type_definition UvDensityInfoType[2];
+granny_data_type_definition MeshBoundsInfoType[7];
 
-granny_data_type_definition AreaBoundsInfoType[] = {
-	{ GrannyInlineMember, "bounds", BoundingBoxType },
-	{ GrannyInt32Member, "vertexCount" },
-	{ GrannyEndMember }
-};
+void SetMember( granny_data_type_definition& member, granny_member_type type, const char* name = nullptr, granny_data_type_definition* referenceType = nullptr, granny_int32 arrayWidth = 0 )
+{
+	member = {};
+	member.Type = type;
+	member.Name = name;
+	member.ReferenceType = referenceType;
+	member.ArrayWidth = arrayWidth;
+}
 
-granny_data_type_definition UvDensityInfoType[] = {
-	{ GrannyReal32Member, "density" },
-	{ GrannyEndMember }
-};
+void InitMeshBoundsInfoTypes()
+{
+	SetMember( BoundingBoxType[0], GrannyReal32Member, "min", nullptr, 3 );
+	SetMember( BoundingBoxType[1], GrannyReal32Member, "max", nullptr, 3 );
+	SetMember( BoundingBoxType[2], GrannyEndMember );
 
-granny_data_type_definition MeshBoundsInfoType[] = {
-	{ GrannyStringMember, "typeName" },
-	{ GrannyInlineMember, "bounds", BoundingBoxType },
-	{ GrannyReferenceToArrayMember, "areaInfo", AreaBoundsInfoType },
-	{ GrannyInt32Member, "sourceMeshIndex" },
-	{ GrannyInt32Member, "maxScreenSize" },
-	{ GrannyReferenceToArrayMember, "uvDensities", UvDensityInfoType },
-	{ GrannyEndMember }
-};
+	SetMember( AreaBoundsInfoType[0], GrannyInlineMember, "bounds", BoundingBoxType );
+	SetMember( AreaBoundsInfoType[1], GrannyInt32Member, "vertexCount" );
+	SetMember( AreaBoundsInfoType[2], GrannyEndMember );
+
+	SetMember( UvDensityInfoType[0], GrannyReal32Member, "density" );
+	SetMember( UvDensityInfoType[1], GrannyEndMember );
+
+	SetMember( MeshBoundsInfoType[0], GrannyStringMember, "typeName" );
+	SetMember( MeshBoundsInfoType[1], GrannyInlineMember, "bounds", BoundingBoxType );
+	SetMember( MeshBoundsInfoType[2], GrannyReferenceToArrayMember, "areaInfo", AreaBoundsInfoType );
+	SetMember( MeshBoundsInfoType[3], GrannyInt32Member, "sourceMeshIndex" );
+	SetMember( MeshBoundsInfoType[4], GrannyInt32Member, "maxScreenSize" );
+	SetMember( MeshBoundsInfoType[5], GrannyReferenceToArrayMember, "uvDensities", UvDensityInfoType );
+	SetMember( MeshBoundsInfoType[6], GrannyEndMember );
+}
+}
+
+granny_data_type_definition* GetMeshBoundsInfoType()
+{
+	static const bool initialized = ( InitMeshBoundsInfoTypes(), true );
+	(void)initialized;
+	return MeshBoundsInfoType;
+}
 
 //
 //////////////////////////////////////////////////////////////////////////
