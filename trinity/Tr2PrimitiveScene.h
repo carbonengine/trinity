@@ -54,10 +54,10 @@ private:
 	// This is a python only wrapper function for just picking an object
 	IRoot* PickObjectOnly( int x, int y, TriProjection* proj, TriView* view, TriViewport* vp, Be::Optional<int> )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		PickResults results;
 		results.components = PICK_OBJECT;
-		PickObject( renderContext.GetRenderContext(), x, y, proj, view, vp, results );
+		PickObject( device.GetRenderContext(), x, y, proj, view, vp, results );
 		return results.object;
 	}
 	void SetupTransformsForPicking( float fx, float fy, TriProjection* proj, TriView* view, TriViewport* viewport );

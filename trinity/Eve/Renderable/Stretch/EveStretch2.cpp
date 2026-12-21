@@ -375,12 +375,12 @@ void EveStretch2::ReleaseResources( TriStorage s )
 
 bool EveStretch2::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::POSITION );
 
-	m_vertexDeclHandle = GetEffectStateManager( renderContext.GetRenderContext() ).GetVertexDeclarationHandle( def );
+	m_vertexDeclHandle = GetEffectStateManager( device.GetRenderContext() ).GetVertexDeclarationHandle( def );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_quadCount );
 	return true;

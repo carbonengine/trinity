@@ -294,7 +294,7 @@ void AdjustTextureCoordsToViewport( Tr2RenderContext& renderContext, Vector2& to
 template <typename T>
 bool CreateIndexBuffer( T count, Tr2SuballocatedBuffer::Allocation& buffer, bool reversedWinding = false )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	// Re-create the index buffer with the correct type
 
 	const T forwardPattern[6] = { 0, 2, 1, 0, 3, 2 };
@@ -315,7 +315,7 @@ bool CreateIndexBuffer( T count, Tr2SuballocatedBuffer::Allocation& buffer, bool
 	{
 		g_sharedBuffer.Free( buffer );
 	}
-	auto hr = g_sharedBuffer.Allocate( sizeof( T ), count * 6, indices.data(), renderContext.GetRenderContext(), buffer );
+	auto hr = g_sharedBuffer.Allocate( sizeof( T ), count * 6, indices.data(), device.GetRenderContext(), buffer );
 
 	if( FAILED( hr ) )
 	{
@@ -347,8 +347,8 @@ bool Tr2Renderer::Initialize()
 
 	s_poolAllocator = CCP_NEW( "Tr2Renderer/s_poolAllocator" ) TriPoolAllocator();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	GetEffectStateManager( renderContext.GetRenderContext() ).Initialize();
+	USE_DEVICE(); //TODO!
+	GetEffectStateManager( device.GetRenderContext() ).Initialize();
 
 	s_viewport2projectionAdjustment = IdentityMatrix();
 
@@ -358,8 +358,8 @@ bool Tr2Renderer::Initialize()
 void Tr2Renderer::Shutdown()
 {
 	GlobalStore().UnregisterVariable( "Time" );
-	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	GetEffectStateManager( renderContext.GetRenderContext() ).Shutdown();
+	USE_DEVICE(); //TODO!
+	GetEffectStateManager( device.GetRenderContext() ).Shutdown();
 
 	CCP_DELETE s_blitter;
 	CCP_DELETE s_debugTextRenderer;
@@ -703,9 +703,9 @@ void Tr2Renderer::Printf( TriDebugFont font, const Vector3& pos, uint32_t color,
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	Tr2Viewport vp;
-	renderContext.GetRenderContext().GetViewport( vp );
+	device.GetRenderContext().GetViewport( vp );
 
 	Vector3 screenPos = ProjectWorldToScreen( pos, vp );
 
@@ -731,9 +731,9 @@ void Tr2Renderer::Printf( TriDebugFont font, int fontStyle, const Vector3& pos, 
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	Tr2Viewport vp;
-	renderContext.GetRenderContext().GetViewport( vp );
+	device.GetRenderContext().GetViewport( vp );
 
 	Vector3 screenPos = ProjectWorldToScreen( pos, vp );
 
@@ -1068,8 +1068,8 @@ void Tr2Renderer::EndFrame()
 
 HRESULT Tr2Renderer::BeginRenderContext()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.GetRenderContext().BeginScene();
+	USE_DEVICE();
+	return device.GetRenderContext().BeginScene();
 }
 
 HRESULT Tr2Renderer::EndRenderContext()
@@ -1079,8 +1079,8 @@ HRESULT Tr2Renderer::EndRenderContext()
 		s_poolAllocator->Clear();
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.GetRenderContext().EndScene();
+	USE_DEVICE();
+	return device.GetRenderContext().EndScene();
 }
 
 TriPoolAllocator* Tr2Renderer::GetPoolAllocator()
@@ -1295,12 +1295,12 @@ void Tr2Renderer::PrepareDeviceResources()
 		BeClasses->CreateInstance( GetTriLineSetClsid(), BlueInterfaceIID<TriLineSet>(), (void**)&s_debugLineSet );
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	// allocate and fill globals vertex/index buffers
 	// just a vertex buffer with an index-like vertex, counting from 0 to 3
 	float pVerts[4] = { 0, 1, 2, 3 };
-	HRESULT hr = s_quadVertexBuffer.Create( sizeof( float ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, pVerts, renderContext );
+	HRESULT hr = s_quadVertexBuffer.Create( sizeof( float ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, pVerts, device );
 	if( FAILED( hr ) )
 	{
 		CCP_LOGERR( "Tr2Renderer::PrepareDeviceResources failed to create quad vertex buffer (%d)", hr );
@@ -1310,7 +1310,7 @@ void Tr2Renderer::PrepareDeviceResources()
 	// just call the Get* function, it will do the alloc...
 	ReserveQuadListIndexBuffer( 128 );
 
-	CreateFallbackTextures( renderContext );
+	CreateFallbackTextures( device );
 }
 
 void Tr2Renderer::ReleaseDeviceResources( TriStorage s )
@@ -1391,8 +1391,8 @@ void Tr2Renderer::RenderDebugInfo( Tr2RenderContext& renderContext )
 
 const TriViewport& Tr2Renderer::GetViewport()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return GetEffectStateManager( renderContext.GetRenderContext() ).GetViewport();
+	USE_DEVICE();
+	return GetEffectStateManager( device.GetRenderContext() ).GetViewport();
 }
 
 TriSettings& Tr2Renderer::GetSettings()
@@ -1403,8 +1403,8 @@ TriSettings& Tr2Renderer::GetSettings()
 
 bool Tr2Renderer::IsResourceCreationAllowed()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid() && s_isResourceCreationAllowed;
+	USE_DEVICE();
+	return device.IsValid() && s_isResourceCreationAllowed;
 }
 
 void Tr2Renderer::SetResourceCreationAllowed( bool isAllowed )
@@ -1420,8 +1420,8 @@ void Tr2Renderer::EnableFallbackTextureDebugging()
 
 		s_debugFallbackTexture = true;
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		CreateFallbackTextures( renderContext );
+		USE_DEVICE();
+		CreateFallbackTextures( device );
 
 		// Reinitialize registered Tr2Effects
 		ReinitializeRegisteredEffects();
@@ -1437,8 +1437,8 @@ void Tr2Renderer::DisableFallbackTextureDebugging()
 
 		s_debugFallbackTexture = false;
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		CreateFallbackTextures( renderContext );
+		USE_DEVICE();
+		CreateFallbackTextures( device );
 
 		// Reinitialize registered Tr2Effects
 		ReinitializeRegisteredEffects();
@@ -1479,16 +1479,16 @@ void Tr2Renderer::InitializeSystemShaderOptions()
 {
 	ModifyGlobalEffectOptions( { { BlueSharedString( "GEOMETRY_SHADER_SUPPORT" ), BlueSharedString( GetGeometryShaderSupport() ? "SUPPORTED" : "UNSUPPORTED" ) } } );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	extern bool g_bindlessRenderingEnabled;
 
-	ModifyGlobalEffectOptions( { { BlueSharedString( "BINDLESS_RENDERING" ), BlueSharedString( ( g_bindlessRenderingEnabled && renderContext.SupportsBindlessTextures() ) ? "BINDLESS_RENDERING_ENABLED" : "BINDLESS_RENDERING_DISABLED" ) } } );
+	ModifyGlobalEffectOptions( { { BlueSharedString( "BINDLESS_RENDERING" ), BlueSharedString( ( g_bindlessRenderingEnabled && device.SupportsBindlessTextures() ) ? "BINDLESS_RENDERING_ENABLED" : "BINDLESS_RENDERING_DISABLED" ) } } );
 }
 
 bool Tr2Renderer::GetGeometryShaderSupport()
 {
 #if TRINITY_PLATFORM == TRINITY_DIRECTX11
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	/*
 	struct Vtx
@@ -1512,7 +1512,7 @@ bool Tr2Renderer::GetGeometryShaderSupport()
 	};
 
 	Tr2ShaderAL shader;
-	return SUCCEEDED( shader.Create( GEOMETRY_SHADER, bytecode, Tr2ShaderSignatureAL(), "", renderContext ) );
+	return SUCCEEDED( shader.Create( GEOMETRY_SHADER, bytecode, Tr2ShaderSignatureAL(), "", device ) );
 #elif TRINITY_PLATFORM == TRINITY_DIRECTX12
 	return true;
 #else

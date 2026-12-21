@@ -211,8 +211,8 @@ bool Tr2PrimitiveScene::RenderPicking(
 	ITriRenderBatchAccumulator* pPickingBatches,
 	PickComponents pass )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 	auto& esm = GetEffectStateManager( context );
 	esm.SetInvertedDepthTest( true );
 	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );

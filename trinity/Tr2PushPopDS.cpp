@@ -7,15 +7,15 @@
 Tr2PushPopDS::Tr2PushPopDS() :
 	m_renderContext( nullptr )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	GetEffectStateManager( renderContext.GetRenderContext() ).PushDepthStencilBuffer();
+	USE_DEVICE();
+	GetEffectStateManager( device.GetRenderContext() ).PushDepthStencilBuffer();
 }
 
 Tr2PushPopDS::Tr2PushPopDS( const Tr2TextureAL& ds ) :
 	m_renderContext( nullptr )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	GetEffectStateManager( renderContext.GetRenderContext() ).PushDepthStencilBuffer( ds );
+	USE_DEVICE();
+	GetEffectStateManager( device.GetRenderContext() ).PushDepthStencilBuffer( ds );
 }
 
 Tr2PushPopDS::Tr2PushPopDS( Tr2RenderContext& renderContext ) :
@@ -38,7 +38,7 @@ Tr2PushPopDS::~Tr2PushPopDS()
 	}
 	else
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		GetEffectStateManager( renderContext.GetRenderContext() ).PopDepthStencilBuffer();
+		USE_DEVICE();
+		GetEffectStateManager( device.GetRenderContext() ).PopDepthStencilBuffer();
 	}
 }

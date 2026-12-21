@@ -104,7 +104,7 @@ bool EveChildLineSet::OnModified( Be::Var* value )
 // Tr2DeviceResource
 bool EveChildLineSet::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	auto hr = m_vertexBuffer.Create(
 		m_stride,
@@ -112,7 +112,7 @@ bool EveChildLineSet::OnPrepareResources()
 		Tr2GpuUsage::VERTEX_BUFFER,
 		Tr2CpuUsage::WRITE_OFTEN,
 		nullptr,
-		renderContext );
+		device );
 	if( FAILED( hr ) )
 	{
 		return false;
@@ -281,8 +281,8 @@ void EveChildLineSet::UpdateSyncronous( const EveUpdateContext& updateContext, c
 
 	if( m_type == OBJECT_RENDER || m_type == BOTH )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		UpdateBuffer( renderContext.GetRenderContext() );
+		USE_DEVICE();
+		UpdateBuffer( device.GetRenderContext() );
 	}
 
 	if( m_type == LINE_RENDER || m_type == BOTH )
@@ -303,14 +303,14 @@ void EveChildLineSet::UpdateBuffer( Tr2RenderContext& renderContext )
 
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_totalObjectCount )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		m_vertexBuffer.Create(
 			m_stride,
 			uint32_t( m_totalObjectCount ),
 			Tr2GpuUsage::VERTEX_BUFFER,
 			Tr2CpuUsage::WRITE_OFTEN,
 			nullptr,
-			renderContext );
+			device );
 	}
 
 	uint8_t* data;

@@ -22,8 +22,8 @@ public:
 		resource->factory = factory;
 		if( Tr2Renderer::IsResourceCreationAllowed() )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			resource->factory( resource->resource, renderContext );
+			USE_DEVICE();
+			resource->factory( resource->resource, device );
 		}
 		m_resources[name] = resource;
 		return &resource->resource;
@@ -36,12 +36,12 @@ protected:
 
 	bool OnPrepareResources() override
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		for( auto it = begin( m_resources ); it != end( m_resources ); ++it )
 		{
 			if( !it->second->resource.IsValid() )
 			{
-				it->second->factory( it->second->resource, renderContext );
+				it->second->factory( it->second->resource, device );
 			}
 		}
 		return true;

@@ -365,7 +365,7 @@ void EveBannerSet::ReleaseResources( TriStorage )
 
 bool EveBannerSet::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
@@ -381,7 +381,7 @@ bool EveBannerSet::OnPrepareResources()
 	item.m_instanceStepRate = 0;
 	def.m_items.push_back( item );
 
-	m_vertexDeclaration = GetEffectStateManager( renderContext.GetRenderContext() ).GetVertexDeclarationHandle( def );
+	m_vertexDeclaration = GetEffectStateManager( device.GetRenderContext() ).GetVertexDeclarationHandle( def );
 	if( !m_vertexBuffer.IsValid() || !m_indexBuffer.IsValid() )
 	{
 		Rebuild();
@@ -432,8 +432,8 @@ void EveBannerSet::Rebuild()
 
 	if( !vertices.empty() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto& context = renderContext.GetRenderContext();
+		USE_DEVICE();
+		auto& context = device.GetRenderContext();
 		g_sharedBuffer.Allocate( sizeof( Vertex ), uint32_t( vertices.size() ), &vertices[0], context, m_vertexBuffer );
 		g_sharedBuffer.Allocate( sizeof( uint16_t ), uint32_t( indices.size() ), &indices[0], context, m_indexBuffer );
 	}

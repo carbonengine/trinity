@@ -237,8 +237,8 @@ bool Tr2AtlasTexture::DoPrepare()
 
 	if( !isOK )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, renderContext ) )
+		USE_DEVICE();
+		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, device ) )
 		{
 			m_x = 0;
 			m_y = 0;
@@ -309,7 +309,7 @@ unsigned int Tr2AtlasTexture::GetTextureHeight() const
 
 bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -336,7 +336,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x ), uint32_t( m_y ), uint32_t( m_x + m_width ), uint32_t( m_y + m_height ) ),
 						 pData,
 						 pitch,
-						 renderContext.GetRenderContext() )
+						 device.GetRenderContext() )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -352,7 +352,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 
 bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigned& margin )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -375,7 +375,7 @@ bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigne
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x - margin ), uint32_t( m_y - margin ), uint32_t( m_x + m_width + margin ), uint32_t( m_y + m_height + margin ) ),
 						 data,
 						 pitch,
-						 renderContext.GetRenderContext() )
+						 device.GetRenderContext() )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -397,7 +397,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -414,7 +414,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	texture->UnmapForWriting( renderContext.GetRenderContext() );
+	texture->UnmapForWriting( device.GetRenderContext() );
 
 	m_isLocked = false;
 	SetGood( true );

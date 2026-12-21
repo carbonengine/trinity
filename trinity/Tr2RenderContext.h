@@ -62,22 +62,20 @@ public:
 TYPEDEF_BLUECLASS( Tr2PythonRenderContext );
 
 
-// Helper function to access the main thread primary rendering context from anywhere in the code.
+// Global accessor for the engine's device, created on first use.
 // If you're tempted to use this, then...
-// - make sure you don't have access to a renderContext from higher up the callstack, and if you
-//   do, pass it down until you can use that one;
-// - use the USE_MAIN_THREAD_RENDER_CONTEXT() macro instead, so it clearly indicates a problem spot and
-//   the fact that your code will not be multi-threaded-rendering-ready;
-Tr2DeviceAL& Tr2RenderContext_GetMainThreadRenderContext();
+// - make sure you don't have access to a Tr2DeviceAL& (or a render context, via GetDevice()) from
+//   higher up the callstack, and if you do, pass it down and use that one;
+// - otherwise use the USE_DEVICE() macro instead, so it clearly marks a spot that still reaches for
+//   the global. Going on to use device.GetRenderContext() there ties the code to the main thread's
+//   immediate render context, so it is not multi-threaded-rendering-ready.
+Tr2DeviceAL& GetGlobalTr2DeviceAL();
 
-// Destroys the main thread render context together with its engine-side state
-void Tr2RenderContext_DestroyMainThreadRenderContext();
+// Destroys the global device together with its engine-side state
+void DestroyGlobalTr2DeviceAL();
 
-// This macro defines a renderContext variable that points to GetMainThreadRenderContext; see that
-// function for details.
-// The name 'renderContext' is intentionally looking like a local, not the global that it really points at,
-// to make it easy to upgrade the code later on to take a Tr2RenderContext& renderContext by parameter.
-#define USE_MAIN_THREAD_RENDER_CONTEXT() Tr2DeviceAL& renderContext = Tr2RenderContext_GetMainThreadRenderContext();
+// Defines a local 'device' variable that refers to GetGlobalTr2DeviceAL(); see that function for details.
+#define USE_DEVICE() Tr2DeviceAL& device = GetGlobalTr2DeviceAL()
 
 
 extern const Be::VarChooser Tr2RenderContextEnum_ConstantType_Chooser[];

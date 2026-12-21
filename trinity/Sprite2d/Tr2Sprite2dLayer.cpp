@@ -38,7 +38,7 @@ void Tr2Sprite2dLayer::SetChildDirty( ITr2SpriteObject* child )
 
 void Tr2Sprite2dLayer::GatherSprites( Tr2Sprite2dScene* renderer )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( !m_display )
 	{
@@ -61,7 +61,7 @@ void Tr2Sprite2dLayer::GatherSprites( Tr2Sprite2dScene* renderer )
 	{
 		if( m_clearBackground )
 		{
-			renderContext.GetRenderContext().Clear( CLEARFLAGS_TARGET, m_backgroundColor, 0, 0 );
+			device.GetRenderContext().Clear( CLEARFLAGS_TARGET, m_backgroundColor, 0, 0 );
 		}
 
 		for( ITr2SpriteObjectVector::reverse_iterator it = m_background.rbegin(); it != m_background.rend(); ++it )
@@ -91,12 +91,12 @@ bool Tr2Sprite2dLayer::OnPrepareResources()
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	HRESULT hr = m_renderTarget.Create(
 		Tr2BitmapDimensions( (uint32_t)m_displayWidth, (uint32_t)m_displayHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 		Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::RENDER_TARGET,
 		Tr2CpuUsage::READ,
-		renderContext );
+		device );
 
 	if( FAILED( hr ) )
 	{

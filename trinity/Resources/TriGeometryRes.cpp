@@ -612,7 +612,7 @@ bool TriGeometryRes::DoPrepare()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( !Tr2Renderer::IsResourceCreationAllowed() )
 	{
@@ -628,7 +628,7 @@ bool TriGeometryRes::DoPrepare()
 	{
 		if( m_cmfContents )
 		{
-			CreateMeshesFromCMFFile( m_cmfContents, Tr2CpuUsage::READ, renderContext );
+			CreateMeshesFromCMFFile( m_cmfContents, Tr2CpuUsage::READ, device );
 			const auto* cmfData = m_cmfContents.GetData();
 			if( cmfData && cmfData->animations.empty() )
 			{
@@ -649,7 +649,7 @@ bool TriGeometryRes::DoPrepare()
 
 		granny_file_info* gi = GrannyGetFileInfo( m_pGrannyFile );
 
-		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ, renderContext );
+		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ, device );
 
 		if( gi->AnimationCount == 0 && m_pGrannyFile )
 		{
@@ -1306,7 +1306,7 @@ bool TriGeometryRes::ReadGrannyFile()
 void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( g->IsUsingCMF() )
 	{
@@ -1321,7 +1321,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 
 		SetupMeshes( *cmfData );
 		SetupSkeletons( *cmfData );
-		CreateMeshesFromCMFFile( g->GetCMFContents(), Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, renderContext );
+		CreateMeshesFromCMFFile( g->GetCMFContents(), Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, device );
 	}
 #if WITH_GRANNY
 	else
@@ -1337,7 +1337,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 
 		SetupMeshes( gi );
 		SetupSkeletons( gi );
-		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, renderContext );
+		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, device );
 	}
 #endif
 
@@ -1351,8 +1351,8 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 void TriGeometryRes::RecalculateBoundingSphere()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	for( auto& mesh : m_meshes )
 	{
@@ -1433,8 +1433,8 @@ static void ConvertTriangleData( Tr2VertexDefinition::DataType elementType, unsi
 void TriGeometryRes::ProcessMeshTriangles( int meshIx, PerTriangleCallback cb, void* cbContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	int i = meshIx;
 
@@ -1703,8 +1703,8 @@ bool TriGeometryRes::GetIntersectionPoints( const Vector3& pos, const Vector3& d
 // Careful: This function is slow and only works on main thread!
 bool TriGeometryRes::GetIntersectionPointsLegacy( const Vector3& pos, const Vector3& dir, RayCastResult& result, uint32_t areaIx, float rayLength )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	bool hit = false;
 
@@ -2214,8 +2214,8 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 		std::vector<uint8_t> tempBuffer( indexCount * bytesPerIndex );
 		GrannyCopyMeshIndices( grannyMesh, bytesPerIndex, &tempBuffer[0] );
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto& context = renderContext.GetRenderContext();
+		USE_DEVICE();
+		auto& context = device.GetRenderContext();
 		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, &tempBuffer[0], context, lod->m_indexAllocation );
 		if( FAILED( hr ) )
 		{
@@ -2472,8 +2472,8 @@ Be::Result<std::string> TriGeometryRes::SaveMesh( const char* filename, uint32_t
 
 bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -2595,8 +2595,8 @@ bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char
 #if WITH_GRANNY
 bool TriGeometryRes::SaveMeshToGrannyFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{

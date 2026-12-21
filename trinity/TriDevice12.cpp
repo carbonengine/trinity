@@ -55,7 +55,7 @@ void NotifyDeviceRemoved( HRESULT hr, BlueScriptCallback& onDeviceRemoved )
 
 	Tr2RenderContextEnum::RenderContextStatus status = Tr2RenderContextEnum::CONTEXT_STATUS_INVALID;
 	std::string marker, markerMessage, offendingShader;
-	if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().GetGpuStateMarker( status, marker, offendingShader ) ) )
+	if( SUCCEEDED( GetGlobalTr2DeviceAL().GetGpuStateMarker( status, marker, offendingShader ) ) )
 	{
 		if( !marker.empty() )
 		{
@@ -194,7 +194,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		ReleaseDeviceResources( TRISTORAGE_ALL );
 
 		mDeviceLost = true;
-		Tr2RenderContext_DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 
 		LogAllLiveResources();
 	};
@@ -203,7 +203,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		// Example sourced from https://github.com/NANAnoo/Adria/blob/f25306f66fab1bba35fc0622880ff876d230a8c8/Adria/Graphics/GfxDevice.cpp
 
 		CComPtr<ID3D12DeviceRemovedExtendedData1> pDred;
-		if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().m_device->QueryInterface( IID_PPV_ARGS( &pDred ) ) ) )
+		if( SUCCEEDED( GetGlobalTr2DeviceAL().m_device->QueryInterface( IID_PPV_ARGS( &pDred ) ) ) )
 		{
 			D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT1 dredAutoBreadcrumbsOutput;
 			D3D12_DRED_PAGE_FAULT_OUTPUT1 dredPageFaultOutput;
@@ -290,7 +290,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	};
 
 	auto HandleLostDevice = [&]() {
-		HRESULT hr = Tr2RenderContext_GetMainThreadRenderContext().m_device->GetDeviceRemovedReason();
+		HRESULT hr = GetGlobalTr2DeviceAL().m_device->GetDeviceRemovedReason();
 		if( FAILED( hr ) || g_emulateDriverReset )
 		{
 			HandleDREDDebugging();
@@ -315,7 +315,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		return;
 	}
 
-	if( !Tr2RenderContext_GetMainThreadRenderContext().m_device )
+	if( !GetGlobalTr2DeviceAL().m_device )
 	{
 		return;
 	}
@@ -325,7 +325,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		Throttle();
 		return;
 	}
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_STARTED );
 	if( HandleLostDevice() )
 	{
 		return;
@@ -349,13 +349,13 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	}
 
 	m_postUpdateCallbacks->Update();
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_FINISHED );
 
 	// Present the backbuffer from the last renderering to the front buffer.
 	// it is more efficient to do it like this (revers order), because there is some
 	// acyncrounicy between EndScene() and Present(). So if we pump Python
 	// and do all the other stuff between we get a degree of paralization
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED );
 	{
 		TRINITY_STATS_SCOPED_TIME( presentTime );
 		if( FAILED( EndFrame() ) )
@@ -370,14 +370,14 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	{
 		return;
 	}
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
 
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
 	if( !Render() )
 	{
 		CCP_LOGERR( "Failed to render a frame" );
 	}
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
 }
 
 // -- Smaller helpers to enable big methods like TriDevice::Render to be mostly API neutral.
@@ -386,8 +386,8 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid();
+	USE_DEVICE();
+	return device.IsValid();
 }
 
 // --------------------------------------------------------------------------------------
@@ -405,7 +405,7 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 
 	if( !mPresentParam.windowed && mHwnd )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		if( activated == APP_ACTIVATED )
 		{
 #if !USE_BORDERLESS_WINDOW

@@ -47,13 +47,13 @@ public:
 		uint32_t size = owner.GetPerObjectDataSize( shaderType );
 		if( size > 0 )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			auto& context = renderContext.GetRenderContext();
+			USE_DEVICE();
+			auto& context = device.GetRenderContext();
 
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, renderContext ) );
+				CR_RETURN( buffer.Create( size, device ) );
 			}
 			void* data = nullptr;
 

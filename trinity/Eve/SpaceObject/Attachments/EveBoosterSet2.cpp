@@ -901,7 +901,7 @@ void EveBoosterSet2::ReleaseResources( TriStorage s )
 // --------------------------------------------------------------------------------
 bool EveBoosterSet2::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	static Tr2VertexDefinition s_boosterInstancedVertex;
 	if( s_boosterInstancedVertex.empty() )
@@ -937,7 +937,7 @@ bool EveBoosterSet2::OnPrepareResources()
 	}
 
 	// now build the "instance" buffer, which depends on the actual number of booster, this set currently holds
-	RebuildInstanceData( renderContext.GetRenderContext() );
+	RebuildInstanceData( device.GetRenderContext() );
 
 	if( m_trails )
 	{
@@ -976,11 +976,11 @@ void EveBoosterSet2::RebuildInstanceData( Tr2RenderContext& /*renderContext*/ )
 		vertices[i].atlasIndex0 = float( m_singleBoosters[i].atlasIndex0 );
 		vertices[i].atlasIndex1 = float( m_singleBoosters[i].atlasIndex1 );
 	}
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	CR_RETURN( g_sharedBuffer.Allocate( sizeof( InstanceVertex ),
 										boosterCount,
 										&vertices[0],
-										renderContext.GetRenderContext(),
+										device.GetRenderContext(),
 										m_instanceBuffer ) );
 }
 

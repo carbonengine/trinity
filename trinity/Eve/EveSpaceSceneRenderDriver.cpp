@@ -54,9 +54,9 @@ void DeleteUpscalingContext( Tr2UpscalingContextAL* context )
 {
 	if( context )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		context->SetHudLessTexture( nullptr );
-		renderContext.DeleteUpscalingContext( context->GetID() );
+		device.DeleteUpscalingContext( context->GetID() );
 	}
 }
 
@@ -186,8 +186,8 @@ bool EveSpaceSceneRenderDriver::OnPrepareResources()
 
 void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( m_settings.enableUpscaling )
 	{
@@ -206,9 +206,9 @@ void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize
 			params.sourceFormat = m_internalPixelFormat;
 			params.depthFormat = Tr2RenderContextEnum::DSFMT_D32F;
 
-			m_upscalingContext = renderContext.CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingContext = device.CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 			// m_upscalingContext may not have been successfully created, so we need to check it before calling GetUpscalingInfo
-			m_upscalingInfo = renderContext.GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingInfo = device.GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 		}
 	}
 	else if( m_upscalingContext )
@@ -641,7 +641,7 @@ Matrix EveSpaceSceneRenderDriver::GetJitterMatrix( uint32_t renderWidth, uint32_
 	}
 	else if( m_scene && m_scene->GetDefaultPostProcess() && m_scene->GetDefaultPostProcess()->GetTaaIfAvailable() != nullptr )
 	{
-		auto frameIndex = Tr2RenderContext_GetMainThreadRenderContext().GetRecordingFrameNumber();
+		auto frameIndex = GetGlobalTr2DeviceAL().GetRecordingFrameNumber();
 		jitterMatrix = Tr2PostProcessRenderer::GetJitter( frameIndex, renderWidth, renderHeight );
 	}
 	else

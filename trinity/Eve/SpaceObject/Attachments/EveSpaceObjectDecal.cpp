@@ -593,8 +593,8 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	// is loaded and good?
 	if( !geomRes )
@@ -829,7 +829,7 @@ void EveSpaceObjectDecal::CreateStaticIndexBuffers( TriGeometryResPtr geomRes )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	// is loaded and good?
 	if( !geomRes )
@@ -896,7 +896,7 @@ void EveSpaceObjectDecal::CreateStaticIndexBuffers( TriGeometryResPtr geomRes )
 
 		indices.insert( end( indices ), begin( buffer ), end( buffer ) );
 	}
-	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), renderContext.GetRenderContext(), newDecal->m_indexBuffer ) ) )
+	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), device.GetRenderContext(), newDecal->m_indexBuffer ) ) )
 	{
 		return;
 	}

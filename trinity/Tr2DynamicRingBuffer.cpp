@@ -260,11 +260,11 @@ bool Tr2DynamicRingBuffer::OnPrepareResources()
 // --------------------------------------------------------------------------------------
 Tr2FenceAL* Tr2DynamicRingBuffer::AllocateFence()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( m_availableFences.empty() )
 	{
 		Tr2FenceAL* fence = CCP_NEW( "Tr2DynamicRingBuffer::fence" ) Tr2FenceAL;
-		fence->Create( renderContext );
+		fence->Create( device );
 		return fence;
 	}
 	else
@@ -413,14 +413,14 @@ bool Tr2RingVertexBuffer::Create( uint32_t bufferSize )
 // --------------------------------------------------------------------------------------
 ALResult Tr2RingVertexBuffer::CreateBuffer( uint32_t size )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	return m_buffer.Create(
 		1,
 		size,
 		Tr2GpuUsage::VERTEX_BUFFER,
 		Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE,
 		nullptr,
-		renderContext );
+		device );
 }
 
 
@@ -458,12 +458,12 @@ bool Tr2RingIndexBuffer::Create( uint32_t numberOfIndices, uint32_t indexSize )
 // --------------------------------------------------------------------------------------
 ALResult Tr2RingIndexBuffer::CreateBuffer( uint32_t size )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	return m_buffer.Create(
 		m_indexSize,
 		size / m_indexSize,
 		Tr2GpuUsage::INDEX_BUFFER,
 		Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE,
 		nullptr,
-		renderContext );
+		device );
 }

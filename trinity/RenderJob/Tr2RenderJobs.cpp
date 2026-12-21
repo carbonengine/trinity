@@ -28,8 +28,8 @@ void Tr2RenderJobs::Run( Be::Time realTime, Be::Time simTime )
 
 	D3DPERF_EVENT( L"RenderJobs" );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	std::vector<TriRenderJobPtr> copyOfJobs;
 

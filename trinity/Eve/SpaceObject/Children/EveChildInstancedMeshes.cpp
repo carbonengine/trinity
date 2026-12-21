@@ -175,7 +175,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 	{
 		return;
 	}
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	EveSpaceObjectPSData psData = {};
 
 	psData.worldTransform = m_perObjectData.worldTransform;
@@ -196,7 +196,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 	psData.customMaskClamps = m_perObjectData.customMaskClamps;
 	psData.customData = m_perObjectData.customData;
 
-	UpdateRtPerObjectData( psData, nullptr, renderContext, m_rtPerObjectData );
+	UpdateRtPerObjectData( psData, nullptr, device, m_rtPerObjectData );
 
 	for( auto& mesh : m_meshes )
 	{
@@ -244,7 +244,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 				{
 					if( shader->HasVertexBufferAccessInRtShadow() )
 					{
-						vertexBufferData = area.rtMeshArea->GetGeometryConstants( *lod.rtMesh, renderContext.GetRenderContext() );
+						vertexBufferData = area.rtMeshArea->GetGeometryConstants( *lod.rtMesh, device.GetRenderContext() );
 					}
 				}
 				rtManager.GetGeometry().AddGeometry( *lod.rtMesh, *area.rtMeshArea, effect, &m_rtPerObjectData, vertexBufferData, lod.instanceWorldTransforms.data(), lod.instanceWorldTransforms.size() );
@@ -435,8 +435,8 @@ void EveChildInstancedMeshes::UpdateAsyncronous( const EveUpdateContext& updateC
 
 	m_hasUpdated = true;
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	USE_DEVICE();
+	if( !device.GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}

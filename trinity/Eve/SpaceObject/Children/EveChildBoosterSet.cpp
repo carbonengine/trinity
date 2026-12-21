@@ -266,7 +266,7 @@ void EveChildBoosterSet::ReleaseResources( TriStorage s )
 // --------------------------------------------------------------------------------
 bool EveChildBoosterSet::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	static Tr2VertexDefinition s_boosterVertex;
 	if( s_boosterVertex.empty() )

@@ -164,12 +164,12 @@ bool Tr2IndirectDrawBufferWriter::HasPerObjectData( Tr2RenderContextEnum::Shader
 Tr2IndirectDrawBuffer::~Tr2IndirectDrawBuffer()
 {
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	if( m_uploadBuffer && renderContext.IsValid() )
+	if( m_uploadBuffer && device.IsValid() )
 	{
-		renderContext.ReleaseLater( m_uploadBuffer );
-		renderContext.ReleaseLater( m_defaultBuffer );
+		device.ReleaseLater( m_uploadBuffer );
+		device.ReleaseLater( m_defaultBuffer );
 	}
 #endif
 }
@@ -269,8 +269,8 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 {
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 
 	/*
@@ -488,16 +488,16 @@ void Tr2IndirectDrawBuffer::ReleaseResources( TriStorage s )
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	if( ( s & TRISTORAGE_MANAGEDMEMORY ) != 0 )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 
 		if( m_uploadBuffer )
 		{
-			renderContext.ReleaseLater( m_uploadBuffer );
+			device.ReleaseLater( m_uploadBuffer );
 			m_uploadBuffer = nullptr;
 		}
 		if( m_defaultBuffer )
 		{
-			renderContext.ReleaseLater( m_defaultBuffer );
+			device.ReleaseLater( m_defaultBuffer );
 			m_defaultBuffer = nullptr;
 		}
 		m_cpuAddr = nullptr;
@@ -520,16 +520,16 @@ bool Tr2IndirectDrawBuffer::OnPrepareResources()
 
 void Tr2IndirectDrawBuffer::Resize( uint32_t newSize )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( m_uploadBuffer )
 	{
 		//Make sure we copy all pending arguments before we release them!
 		CopyArguments();
 
-		renderContext.ReleaseLater( m_uploadBuffer );
+		device.ReleaseLater( m_uploadBuffer );
 		m_uploadBuffer = nullptr;
-		renderContext.ReleaseLater( m_defaultBuffer );
+		device.ReleaseLater( m_defaultBuffer );
 		m_defaultBuffer = nullptr;
 	}
 
@@ -541,7 +541,7 @@ void Tr2IndirectDrawBuffer::Resize( uint32_t newSize )
 		D3D12_HEAP_PROPERTIES heap = { D3D12_HEAP_TYPE_UPLOAD, D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_UNKNOWN, 1, 1 };
 		D3D12_RESOURCE_DESC resourceDesc = { D3D12_RESOURCE_DIMENSION_BUFFER, 0, UINT64( newSize ), 1, 1, 1, DXGI_FORMAT_UNKNOWN, 1, 0, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE };
 
-		HRESULT result = renderContext.m_device->CreateCommittedResource( &heap, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS( &uploadBuffer ) );
+		HRESULT result = device.m_device->CreateCommittedResource( &heap, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS( &uploadBuffer ) );
 		if( FAILED( result ) )
 		{
 			CCP_LOGERR( "Failed to create indirect draw upload buffer (hr=0x%x)", result );
@@ -556,20 +556,20 @@ void Tr2IndirectDrawBuffer::Resize( uint32_t newSize )
 		D3D12_HEAP_PROPERTIES heap = { D3D12_HEAP_TYPE_DEFAULT, D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_UNKNOWN, 1, 1 };
 		D3D12_RESOURCE_DESC resourceDesc = { D3D12_RESOURCE_DIMENSION_BUFFER, 0, UINT64( newSize ), 1, 1, 1, DXGI_FORMAT_UNKNOWN, 1, 0, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE };
 
-		HRESULT result = renderContext.m_device->CreateCommittedResource( &heap, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, nullptr, IID_PPV_ARGS( &defaultBuffer ) );
+		HRESULT result = device.m_device->CreateCommittedResource( &heap, D3D12_HEAP_FLAG_NONE, &resourceDesc, D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT, nullptr, IID_PPV_ARGS( &defaultBuffer ) );
 		if( FAILED( result ) )
 		{
 			CCP_LOGERR( "Failed to create indirect draw buffer (hr=0x%x)", result );
 			return;
 		}
 
-		if( renderContext.m_device1 )
+		if( device.m_device1 )
 		{
 			//Don't need a super high priority on this.
 			ID3D12Pageable* resource = defaultBuffer;
 			D3D12_RESIDENCY_PRIORITY priority = D3D12_RESIDENCY_PRIORITY_NORMAL;
 
-			renderContext.m_device1->SetResidencyPriority( 1, &resource, &priority );
+			device.m_device1->SetResidencyPriority( 1, &resource, &priority );
 		}
 	}
 

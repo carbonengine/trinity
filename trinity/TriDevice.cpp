@@ -58,7 +58,7 @@ namespace
 
 HRESULT CreateDeviceInt( uint32_t Adapter, bool software )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 #ifdef _WIN32
 	HANDLE heapsBefore[256];
@@ -67,7 +67,7 @@ HRESULT CreateDeviceInt( uint32_t Adapter, bool software )
 
 	Tr2DeviceDescAL desc;
 	desc.software = software;
-	const HRESULT hr = renderContext.CreateDevice( Adapter, desc );
+	const HRESULT hr = device.CreateDevice( Adapter, desc );
 
 #if defined( __ANDROID__ )
 	while( !g_windowResized )
@@ -367,7 +367,7 @@ bool TriDevice::ChangeDevice(
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL );
-		Tr2RenderContext_DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 	}
 
 	Tr2SyncToGpu::GetInstance().Flush();
@@ -483,7 +483,7 @@ void TriDevice::DestroyRenderContext()
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL ); //we are about to release device.
-		Tr2RenderContext_DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 	}
 }
 
@@ -523,8 +523,8 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	}
 	s_resourcesToBeRemoved.clear();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	// Same goes for the effect state manager
 	GetEffectStateManager( context ).ReleaseDeviceResources( s );
@@ -1091,12 +1091,12 @@ bool TriDevice::PrepareMainSwapChain()
 
 ALResult TriDevice::EndFrame()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( m_mainSwapChain )
 	{
-		m_mainSwapChain->Present( mPresentParam.presentInterval, renderContext.GetRenderContext() );
+		m_mainSwapChain->Present( mPresentParam.presentInterval, device.GetRenderContext() );
 	}
-	return renderContext.EndFrame();
+	return device.EndFrame();
 }
 
 void TriDevice::PrepareDeviceResources()
@@ -1225,8 +1225,8 @@ bool TriDevice::Render()
 	// We need to throttle the client right after Present call, so that GPU can have a break
 	Throttle();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	Tr2SyncToGpu::GetInstance().Tick();
 
@@ -1291,8 +1291,8 @@ void TriDevice::LogAllLiveResources( Tr2ALMemoryTypes flags )
 
 bool TriDevice::SupportsRenderTargetFormat( Tr2RenderContextEnum::PixelFormat format ) const
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( renderContext.IsValid() )
+	USE_DEVICE();
+	if( device.IsValid() )
 	{
 		return Tr2VideoAdapterInfo::SupportsRenderTargetFormat( unsigned( mAdapter ), format );
 	}
@@ -1369,8 +1369,8 @@ bool TriDevice::GetThrottling( ThrottlingReason reason ) const
 
 bool TriDevice::IsVariableRefreshRateSupported() const
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.GetCaps().SupportsVariableRefreshRate();
+	USE_DEVICE();
+	return device.GetCaps().SupportsVariableRefreshRate();
 }
 
 void TriDevice::UpdateAvailableUpscalingTechniques()
@@ -1392,9 +1392,9 @@ void TriDevice::UpdateAvailableUpscalingTechniques()
 	}
 
 	// this method needs to be called after a device has been called
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	for( auto& techInfo : renderContext.GetSupportedUpscalingTechniques( mAdapter ) )
+	for( auto& techInfo : device.GetSupportedUpscalingTechniques( mAdapter ) )
 	{
 		Tr2UpscalingTechniqueInfo technique{};
 		std::tie( technique.technique, technique.supportedSettings, technique.framegen ) = techInfo;
@@ -1404,16 +1404,16 @@ void TriDevice::UpdateAvailableUpscalingTechniques()
 
 void TriDevice::CreateUpscalingTechnique( uint32_t adapter )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	auto upscalingResult = renderContext.EnableUpscaling( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, adapter );
+	auto upscalingResult = device.EnableUpscaling( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, adapter );
 	if( upscalingResult != Tr2UpscalingAL::Result::OK )
 	{
 		CCP_LOGWARN( "Could not enable upscaling" );
 	}
 	bool _temporal;
 	// if setting up failed, or we pass in incorrect technique or setting or framegen then this will let us know what was actually applied
-	renderContext.GetUpscalingSetup( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, _temporal );
+	device.GetUpscalingSetup( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, _temporal );
 
 	m_upscalingChanged = false;
 }
@@ -1430,16 +1430,16 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext.GetRenderContext() );
+	Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( device.GetRenderContext() );
 	params.allowFramegen = allowFramegen;
 	params.displayWidth = displayWidth;
 	params.displayHeight = displayHeight;
 	params.sourceFormat = sourceFormat;
 	params.depthFormat = depthFormat;
 
-	auto context = renderContext.CreateUpscalingContext( params, existingContext.IsAssigned() ? existingContext.GetValue() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+	auto context = device.CreateUpscalingContext( params, existingContext.IsAssigned() ? existingContext.GetValue() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 	if( context )
 	{
 		return context->GetID();
@@ -1450,16 +1450,16 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 void TriDevice::DeleteUpscalingContext( uint32_t contextID )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.DeleteUpscalingContext( contextID );
+	USE_DEVICE();
+	device.DeleteUpscalingContext( contextID );
 }
 
 Vector2 TriDevice::GetRenderResolution( uint32_t upscalingContextId )
 {
 	if( m_upscalingTechnique != Tr2UpscalingAL::Technique::NONE )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto upscalingContext = renderContext.GetUpscalingContext( upscalingContextId );
+		USE_DEVICE();
+		auto upscalingContext = device.GetUpscalingContext( upscalingContextId );
 
 		if( upscalingContext != nullptr )
 		{
@@ -1473,8 +1473,8 @@ Vector2 TriDevice::GetRenderResolution( uint32_t upscalingContextId )
 
 bool TriDevice::SupportsRaytracing()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return g_raytracingEnabled && renderContext.GetCaps().SupportsRaytracing();
+	USE_DEVICE();
+	return g_raytracingEnabled && device.GetCaps().SupportsRaytracing();
 }
 
 #if BLUE_WITH_PYTHON
@@ -1492,8 +1492,8 @@ PyObject* TriDevice::PyGetUpscalingInfo( PyObject* args )
 	bool frameGeneration;
 	bool temporal;
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.GetUpscalingSetup( technique, setting, frameGeneration, temporal );
+	USE_DEVICE();
+	device.GetUpscalingSetup( technique, setting, frameGeneration, temporal );
 
 	auto result = PyDict_New();
 
@@ -1523,7 +1523,7 @@ PyObject* TriDevice::PyGetUpscalingInfo( PyObject* args )
 
 	if( contextId != Tr2UpscalingAL::INVALID_CONTEXT_ID )
 	{
-		auto info = renderContext.GetUpscalingInfo( contextId );
+		auto info = device.GetUpscalingInfo( contextId );
 		auto contextInfo = PyDict_New();
 
 		value = PyLong_FromSize_t( contextId );

@@ -12,10 +12,10 @@ Tr2SyncToGpu& Tr2SyncToGpu::GetInstance()
 
 void Tr2SyncToGpu::Tick()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	uint64_t completed;
-	m_frame = renderContext.GetRecordingFrameNumber();
-	completed = renderContext.GetRenderedFrameNumber();
+	m_frame = device.GetRecordingFrameNumber();
+	completed = device.GetRenderedFrameNumber();
 	for( auto it = begin( m_tasks ); it != end( m_tasks ); ++it )
 	{
 		if( it->frame > completed )

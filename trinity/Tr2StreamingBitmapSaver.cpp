@@ -203,8 +203,8 @@ ALResult Tr2StreamingBitmapSaver::CopyFromRenderTargetRegion(
 	unsigned width = min( unsigned( right - left ), m_width - offsetX );
 	unsigned height = min( unsigned( bottom - top ), m_rowsPerBatch - offsetY );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 	const void* data;
 	unsigned srcPitch;
 	HRESULT hr;

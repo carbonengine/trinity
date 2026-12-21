@@ -31,8 +31,8 @@ std::pair<Tr2SharedConstantBuffers::Key, Tr2ConstantBufferAL> Tr2SharedConstantB
 		auto& value = found->second;
 		if( !value.buffer.IsValid() )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, renderContext ) ) )
+			USE_DEVICE();
+			if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, device ) ) )
 			{
 				return std::make_pair( Key(), Tr2ConstantBufferAL() );
 			}
@@ -43,8 +43,8 @@ std::pair<Tr2SharedConstantBuffers::Key, Tr2ConstantBufferAL> Tr2SharedConstantB
 
 	Value value;
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, renderContext ) ) )
+		USE_DEVICE();
+		if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, device ) ) )
 		{
 			return std::make_pair( Key(), Tr2ConstantBufferAL() );
 		}
@@ -145,12 +145,12 @@ void Tr2MaterialStageInput::AllocateConstants( uint32_t size )
 
 	if( size )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		m_constantBuffer.Create(
 			size,
 			Tr2ConstantUsageAL::ONE_SHOT,
 			nullptr,
-			renderContext );
+			device );
 		// Zero, so constants that neither a default value nor a parameter sets read as zero.
 		m_constantMirror.assign( size, 0 );
 		m_constantBufferDirty = true;

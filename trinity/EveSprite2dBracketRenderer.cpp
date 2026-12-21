@@ -21,8 +21,8 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 	using namespace Tr2RenderContextEnum;
 
 	if( !m_display )
@@ -43,15 +43,15 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 	if( m_bracketCountInBuffers != m_brackets.size() )
 	{
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
+			USE_DEVICE();
 			// Allocate new vertex/index buffers
-			if( FAILED( m_vertexBuffer.Create( sizeof( Tr2Sprite2dD3DVertex ), vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, renderContext ) ) )
+			if( FAILED( m_vertexBuffer.Create( sizeof( Tr2Sprite2dD3DVertex ), vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, device ) ) )
 			{
 				CCP_LOGERR( "%s failed to create vertex buffer", __FUNCTION__ );
 				return;
 			}
 
-			if( FAILED( m_indexBuffer.Create( 2, indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, renderContext ) ) )
+			if( FAILED( m_indexBuffer.Create( 2, indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, device ) ) )
 			{
 				CCP_LOGERR( "%s failed to create index buffer", __FUNCTION__ );
 				return;

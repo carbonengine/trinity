@@ -52,8 +52,8 @@ PyObject* PyGetData( PyObject* self, PyObject* args )
 
 	auto buffer = pThis->GetGpuBuffer( 0 );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	const void* data = nullptr;
 	auto hr = buffer->MapForReading( data, context );

@@ -193,8 +193,8 @@ bool EveHazeSet::OnPrepareResources()
 		m_cachedTransforms.push_back( itemTransform );
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	CR_RETURN_VAL( g_sharedBuffer.Allocate( sizeof( HazeVertex ), m_vertexCount, &verts[0], renderContext.GetRenderContext(), m_vertexBuffer ), false );
+	USE_DEVICE();
+	CR_RETURN_VAL( g_sharedBuffer.Allocate( sizeof( HazeVertex ), m_vertexCount, &verts[0], device.GetRenderContext(), m_vertexBuffer ), false );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_vertexCount / 4 );
 

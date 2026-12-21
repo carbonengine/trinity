@@ -30,7 +30,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		return;
 	}
 
-	if( !Tr2RenderContext_GetMainThreadRenderContext().m_d3dDevice11 )
+	if( !GetGlobalTr2DeviceAL().m_d3dDevice11 )
 	{
 		return;
 	}
@@ -41,7 +41,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		return;
 	}
 
-	HRESULT hr = Tr2RenderContext_GetMainThreadRenderContext().m_d3dDevice11->GetDeviceRemovedReason();
+	HRESULT hr = GetGlobalTr2DeviceAL().m_d3dDevice11->GetDeviceRemovedReason();
 	if( FAILED( hr ) || g_emulateDriverReset )
 	{
 		g_emulateDriverReset = false;
@@ -52,7 +52,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 
 			Tr2RenderContextEnum::RenderContextStatus status = Tr2RenderContextEnum::CONTEXT_STATUS_INVALID;
 			std::string marker, markerMessage;
-			if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().GetRenderContext().GetGpuStateMarker( status, marker ) ) )
+			if( SUCCEEDED( GetGlobalTr2DeviceAL().GetRenderContext().GetGpuStateMarker( status, marker ) ) )
 			{
 				markerMessage = ", GPU marker: " + marker;
 			}
@@ -80,7 +80,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 			ReleaseDeviceResources( TRISTORAGE_ALL );
 
 			mDeviceLost = true;
-			Tr2RenderContext_DestroyMainThreadRenderContext();
+			DestroyGlobalTr2DeviceAL();
 
 			LogAllLiveResources();
 			return;
@@ -94,7 +94,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		ReleaseDeviceResources( TRISTORAGE_ALL );
 
 		mDeviceLost = true;
-		Tr2RenderContext_DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 
 		LogAllLiveResources();
 		return;
@@ -122,7 +122,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		CR_RETURN( EndFrame() );
 	}
 
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
 	if( !Render() )
 	{
 		CCP_LOGERR( "Failed to render a frame" );
@@ -135,8 +135,8 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid();
+	USE_DEVICE();
+	return device.IsValid();
 }
 
 // --------------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 
 	if( !mPresentParam.windowed && mHwnd )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		if( activated == APP_ACTIVATED )
 		{
 			if( m_mainSwapChain && m_mainSwapChain->EnterFullscreen( mAdapter, mPresentParam.mode ) )

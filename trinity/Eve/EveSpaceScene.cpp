@@ -432,10 +432,10 @@ Tr2PostProcess2Ptr EveSpaceScene::GetPostProcess()
 
 bool EveSpaceScene::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	CR( m_pickBuffer.Create( Tr2BitmapDimensions( 1, 1, 1, PIXEL_FORMAT_R32G32B32A32_UINT ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ_OFTEN, renderContext ) );
-	CR( m_pickDepthBuffer.Create( Tr2BitmapDimensions( 1, 1, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, renderContext ) );
+	CR( m_pickBuffer.Create( Tr2BitmapDimensions( 1, 1, 1, PIXEL_FORMAT_R32G32B32A32_UINT ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ_OFTEN, device ) );
+	CR( m_pickDepthBuffer.Create( Tr2BitmapDimensions( 1, 1, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, device ) );
 
 	return true;
 }
@@ -463,11 +463,11 @@ void EveSpaceScene::Update( Be::Time realTime, Be::Time simTime )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto frame = renderContext.GetRecordingFrameNumber();
-		Tr2RingBuffer::GetInstance<Float4x3>().SetFrameNumbers( frame, renderContext.GetRenderedFrameNumber() );
-		Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().SetFrameNumbers( frame, renderContext.GetRenderedFrameNumber() );
-		Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().SetFrameNumbers( frame, renderContext.GetRenderedFrameNumber() );
+		USE_DEVICE();
+		auto frame = device.GetRecordingFrameNumber();
+		Tr2RingBuffer::GetInstance<Float4x3>().SetFrameNumbers( frame, device.GetRenderedFrameNumber() );
+		Tr2RingBuffer::GetInstance<Tr2MorphTargetAnimationData>().SetFrameNumbers( frame, device.GetRenderedFrameNumber() );
+		Tr2RingBuffer::GetInstance<Tr2ChildBoosterInstanceData>().SetFrameNumbers( frame, device.GetRenderedFrameNumber() );
 
 		if( frame == m_lastUpdateFrame )
 		{
@@ -3492,24 +3492,24 @@ void EveSpaceScene::OnListModified(
 
 IRootPtr EveSpaceScene::PickObject( int x, int y, TriProjection* proj, TriView* view, TriViewport* viewport, Be::OptionalWithDefaultValue<Tr2PickTypes, PICK_TYPE_PICKING | PICK_TYPE_OPAQUE> pickTypes )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	EvePickingContextPtr listener;
 	listener.CreateInstance();
 
-	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, renderContext );
+	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, device );
 
 	return object;
 }
 
 BluePy EveSpaceScene::PickObjectAndAreaID( int x, int y, TriProjection* proj, TriView* view, TriViewport* viewport, Be::OptionalWithDefaultValue<Tr2PickTypes, PICK_TYPE_PICKING | PICK_TYPE_OPAQUE> pickTypes )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	EvePickingContextPtr listener;
 	listener.CreateInstance();
 
-	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, renderContext );
+	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, device );
 
 	if( object )
 	{
@@ -3524,12 +3524,12 @@ BluePy EveSpaceScene::PickObjectAndAreaID( int x, int y, TriProjection* proj, Tr
 
 BluePy EveSpaceScene::PickObjectAndExtraData( int x, int y, TriProjection* proj, TriView* view, TriViewport* viewport, Be::OptionalWithDefaultValue<Tr2PickTypes, PICK_TYPE_PICKING | PICK_TYPE_OPAQUE> pickTypes )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	EvePickingContextPtr listener;
 	listener.CreateInstance();
 
-	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, renderContext );
+	auto [object, extra1, extra2] = PerformPicking( listener, true, x, y, proj, view, viewport, pickTypes, device );
 
 	if( object )
 	{
@@ -3549,9 +3549,9 @@ IRootPtr EveSpaceScene::PickAsyncObject( EvePickingContext* listener, int x, int
 	{
 		return nullptr;
 	}
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	auto [object, extra1, extra2] = PerformPicking( listener, false, x, y, proj, view, viewport, pickTypes, renderContext );
+	auto [object, extra1, extra2] = PerformPicking( listener, false, x, y, proj, view, viewport, pickTypes, device );
 
 	return object;
 }
@@ -3560,9 +3560,9 @@ BluePy EveSpaceScene::PickAsyncObjectAndExtraData( EvePickingContext* listener, 
 {
 	if( listener )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 
-		auto [object, extra1, extra2] = PerformPicking( listener, false, x, y, proj, view, viewport, pickTypes, renderContext );
+		auto [object, extra1, extra2] = PerformPicking( listener, false, x, y, proj, view, viewport, pickTypes, device );
 
 		if( object )
 		{

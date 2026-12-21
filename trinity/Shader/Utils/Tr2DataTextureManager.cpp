@@ -61,12 +61,12 @@ void Tr2DataTextureManager::GetDescription( std::string& desc )
 // --------------------------------------------------------------------------------
 bool Tr2DataTextureManager::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	// create the data texture here, prefill it with zeros
 	std::vector<Vector4> t( m_textureWidth * m_textureHeight, Vector4( 0.f, 0.f, 0.f, 0.f ) );
 	Tr2SubresourceData init = { &t[0], m_textureWidth * uint32_t( sizeof( Vector4 ) ), m_textureWidth * m_textureHeight * uint32_t( sizeof( Vector4 ) ) };
-	if( FAILED( m_dataTexture->GetTexture()->Create( Tr2BitmapDimensions( m_textureWidth, m_textureHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, &init, renderContext ) ) )
+	if( FAILED( m_dataTexture->GetTexture()->Create( Tr2BitmapDimensions( m_textureWidth, m_textureHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, &init, device ) ) )
 	{
 		m_dataTexture->OnTextureChange().Broadcast();
 		return false;
@@ -92,8 +92,8 @@ void Tr2DataTextureManager::SetVariables()
 // --------------------------------------------------------------------------------
 void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	// 0
 	m_maxPixelCount = m_maxBlockCount = 0;

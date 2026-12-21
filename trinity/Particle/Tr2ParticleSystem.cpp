@@ -275,7 +275,7 @@ bool Tr2ParticleSystem::OnPrepareResources()
 // --------------------------------------------------------------------------------------
 bool Tr2ParticleSystem::CreateVertexBuffer()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( m_maxParticleCount > 0 && m_vertexSizes[Tr2ParticleElementData::GPU] > 0 )
 	{
 		CR_RETURN_VAL( m_vertexBuffer.Create(
@@ -284,7 +284,7 @@ bool Tr2ParticleSystem::CreateVertexBuffer()
 						   Tr2GpuUsage::VERTEX_BUFFER,
 						   Tr2CpuUsage::WRITE_OFTEN,
 						   nullptr,
-						   renderContext ),
+						   device ),
 					   false );
 		m_bufferDirty = true;
 	}
@@ -1066,8 +1066,8 @@ void Tr2ParticleSystem::UpdateViewDependentData( const TriFrustum* frustum, cons
 
 void Tr2ParticleSystem::SortParticles()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 	if( !m_bufferDirty && !m_requiresSorting )
 	{
 		return;

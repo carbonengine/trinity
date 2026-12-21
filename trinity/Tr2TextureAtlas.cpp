@@ -86,12 +86,12 @@ bool Tr2TextureAtlas::OnPrepareResources()
 		}
 
 		m_mipLevels = m_hasMipMaps ? unsigned( 0.5 + log( double( std::max( m_height, m_width ) ) ) / log( 2.0 ) ) : 1;
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		hr = m_texture.Create(
 			Tr2BitmapDimensions( m_width, m_height, m_mipLevels, m_format ),
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::READ | Tr2CpuUsage::WRITE,
-			renderContext );
+			device );
 
 		if( FAILED( hr ) )
 		{
@@ -132,7 +132,7 @@ bool Tr2TextureAtlas::DoPrepare( Tr2AtlasTexture* tex )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	unsigned int width = tex->m_loadedBitmap->GetWidth();
 	unsigned int height = tex->m_loadedBitmap->GetHeight();
@@ -165,7 +165,7 @@ bool Tr2TextureAtlas::DoPrepare( Tr2AtlasTexture* tex )
 	tex->m_textureWidth = m_width;
 	tex->m_textureHeight = m_height;
 
-	Tr2ImageIOHelpers::CopyToTexture( *tex->m_loadedBitmap, m_texture, area->rect.left, area->rect.top, m_margin, renderContext.GetRenderContext() );
+	Tr2ImageIOHelpers::CopyToTexture( *tex->m_loadedBitmap, m_texture, area->rect.left, area->rect.top, m_margin, device.GetRenderContext() );
 
 	if( m_hasMipMaps )
 	{
@@ -866,8 +866,8 @@ Tr2RenderContextEnum::PixelFormat Tr2TextureAtlas::GetFormat() const
 
 void Tr2TextureAtlas::PaintEmptyArea( Tr2TextureAtlasArea* area )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( !area || !m_paintEmptyAreas || !m_texture.IsValid() )
 	{
@@ -1038,8 +1038,8 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( !m_texture.IsValid() || !tex || !tex->GetTexture() )
 	{
@@ -1123,12 +1123,12 @@ ALResult Tr2TextureAtlas::CreateTexture( unsigned int width, unsigned int height
 			return E_DEVICELOST;
 		}
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		HRESULT hr = tex->m_texture.Create(
 									   Tr2BitmapDimensions( width, height, 1, m_format ),
 									   Tr2GpuUsage::SHADER_RESOURCE,
 									   Tr2CpuUsage::READ | Tr2CpuUsage::WRITE,
-									   renderContext )
+									   device )
 						 .GetResult();
 		if( FAILED( hr ) )
 		{
@@ -1288,7 +1288,7 @@ bool Tr2TextureAtlas::EjectTexture( Tr2AtlasTexture* tex )
 
 bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	CCP_ASSERT( tex );
 	if( !tex )
@@ -1315,7 +1315,7 @@ bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 		return false;
 	}
 
-	HRESULT hr = tex->m_texture.Create( Tr2BitmapDimensions( width, height, 1, m_format ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, renderContext );
+	HRESULT hr = tex->m_texture.Create( Tr2BitmapDimensions( width, height, 1, m_format ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, device );
 
 	if( FAILED( hr ) )
 	{
@@ -1329,7 +1329,7 @@ bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 	subrect.m_box.right = copyRect.right;
 	subrect.m_box.top = copyRect.top;
 	subrect.m_box.bottom = copyRect.bottom;
-	if( SUCCEEDED( tex->m_texture.CopySubresourceRegion( Tr2TextureSubresource(), m_texture, subrect, renderContext.GetRenderContext() ) ) )
+	if( SUCCEEDED( tex->m_texture.CopySubresourceRegion( Tr2TextureSubresource(), m_texture, subrect, device.GetRenderContext() ) ) )
 	{
 		tex->m_x = 0;
 		tex->m_y = 0;
@@ -1344,7 +1344,7 @@ bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 		// Instead of immediately freeing the area, we put it in a pending free list with the current frame number.
 		// This is a workaround for a driver bug where the driver may schedule a new texture upload into the same area
 		// before the GPU has finished reading from it for copying.
-		m_pendingFreeAreas.push_back( { texArea, renderContext.GetRecordingFrameNumber() } );
+		m_pendingFreeAreas.push_back( { texArea, device.GetRecordingFrameNumber() } );
 
 		RegisterOutsider( tex );
 		return true;
@@ -1396,16 +1396,16 @@ void Tr2TextureAtlas::ReleasePendingFreeAreas()
 {
 	if( !m_pendingFreeAreas.empty() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		for( auto& pair : m_pendingFreeAreas )
 		{
-			if( pair.second <= renderContext.GetRenderedFrameNumber() )
+			if( pair.second <= device.GetRenderedFrameNumber() )
 			{
 				FreeArea( pair.first );
 			}
 		}
 		auto freeBegin = std::remove_if( m_pendingFreeAreas.begin(), m_pendingFreeAreas.end(), [&]( const auto& pair ) {
-			return pair.second <= renderContext.GetRenderedFrameNumber();
+			return pair.second <= device.GetRenderedFrameNumber();
 		} );
 		if( freeBegin == m_pendingFreeAreas.end() )
 		{

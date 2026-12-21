@@ -273,8 +273,8 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 									   ITriRenderBatchAccumulator* pPickingBatches,
 									   PickComponents pass )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE(); //TODO
+	auto& context = device.GetRenderContext();
 
 	// Use a shader variable for identifying which components are expected.
 	// We can't use situations here because the flags might change during a single

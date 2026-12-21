@@ -173,7 +173,7 @@ Tr2RenderContextEnum::PixelFormat Tr2PythonRenderContext::GetBackBufferFormatDep
 	return backBuffer ? backBuffer->GetFormat() : Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 }
 
-void Tr2RenderContext_DestroyMainThreadRenderContext()
+void DestroyGlobalTr2DeviceAL()
 {
 	if( s_mainThreadRenderContext )
 	{
@@ -183,7 +183,7 @@ void Tr2RenderContext_DestroyMainThreadRenderContext()
 	}
 }
 
-Tr2DeviceAL& Tr2RenderContext_GetMainThreadRenderContext()
+Tr2DeviceAL& GetGlobalTr2DeviceAL()
 {
 	if( !s_mainThreadRenderContext )
 	{

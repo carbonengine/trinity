@@ -163,9 +163,9 @@ TriStepResult TriStepRenderFps::Execute( Be::Time realTime, Be::Time simTime, Tr
 	uint32_t displayWidth, displayHeight;
 	Tr2UpscalingAL::UpscalingInfo upscalingInfo;
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		renderContext.GetRenderContext().GetRenderTargetSize( displayWidth, displayHeight );
-		upscalingInfo = renderContext.GetUpscalingInfo( Tr2Renderer::GetUpscalingContextID() );
+		USE_DEVICE();
+		device.GetRenderContext().GetRenderTargetSize( displayWidth, displayHeight );
+		upscalingInfo = device.GetUpscalingInfo( Tr2Renderer::GetUpscalingContextID() );
 	}
 	std::string displayResolution = std::to_string( displayWidth ) + "x" + std::to_string( displayHeight );
 

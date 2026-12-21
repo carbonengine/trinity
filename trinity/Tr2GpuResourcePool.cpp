@@ -124,23 +124,23 @@ Tr2GpuResourcePool::Texture Tr2GpuResourcePool::GetTempTexture( const char* name
 		return x->lockCount == 0 && x->resource.GetDesc() == desc && x->resource.GetGpuUsage() == gpuUsage;
 	} );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( found == end( m_tempTextures ) )
 	{
 		auto tex = std::make_shared<TextureRec>();
-		if( FAILED( tex->resource.Create( desc, gpuUsage, renderContext ) ) )
+		if( FAILED( tex->resource.Create( desc, gpuUsage, device ) ) )
 		{
 			CCP_LOGERR( "Failed to create a temporary texture %s (%s usage=%u)", name, ToString( desc ).c_str(), (uint32_t)gpuUsage );
 			return Texture();
 		}
 		tex->resource.SetName( name );
-		tex->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+		tex->lastAccessFrame = device.GetRecordingFrameNumber();
 		tex->name = name;
 		m_tempTextures.push_back( tex );
 		return Texture( tex );
 	}
-	( *found )->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+	( *found )->lastAccessFrame = device.GetRecordingFrameNumber();
 	AppendName( *found, name );
 	return Texture( *found );
 }
@@ -161,12 +161,12 @@ Tr2GpuResourcePool::Texture Tr2GpuResourcePool::GetPersistentTexture( const char
 	auto found = find_if( begin( m_persistentTextures ), end( m_persistentTextures ), [&]( const auto& x ) {
 		return x->resource.GetDesc() == desc && x->resource.GetGpuUsage() == gpuUsage && x->name == name;
 	} );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( found == end( m_persistentTextures ) )
 	{
 		auto tex = std::make_shared<TextureRec>();
 		auto initData = std::get_if<Tr2SubresourceData*>( &initializer );
-		if( FAILED( tex->resource.Create( desc, gpuUsage, Tr2CpuUsage::NONE, initData ? *initData : nullptr, renderContext ) ) )
+		if( FAILED( tex->resource.Create( desc, gpuUsage, Tr2CpuUsage::NONE, initData ? *initData : nullptr, device ) ) )
 		{
 			CCP_LOGERR( "Failed to create a persistent texture %s (%s usage=%u)", name, ToString( desc ).c_str(), (uint32_t)gpuUsage );
 			return Texture();
@@ -174,14 +174,14 @@ Tr2GpuResourcePool::Texture Tr2GpuResourcePool::GetPersistentTexture( const char
 		tex->resource.SetName( name );
 		if( auto initFunc = std::get_if<std::function<void( Tr2TextureAL & texture, Tr2RenderContextAL & renderContext )>>( &initializer ) )
 		{
-			( *initFunc )( tex->resource, renderContext.GetRenderContext() );
+			( *initFunc )( tex->resource, device.GetRenderContext() );
 		}
-		tex->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+		tex->lastAccessFrame = device.GetRecordingFrameNumber();
 		tex->name = name;
 		m_persistentTextures.push_back( tex );
 		return Texture( tex );
 	}
-	( *found )->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+	( *found )->lastAccessFrame = device.GetRecordingFrameNumber();
 	return Texture( *found );
 }
 
@@ -203,22 +203,22 @@ Tr2GpuResourcePool::Buffer Tr2GpuResourcePool::GetTempBuffer( const char* name, 
 		}
 		return x->lockCount == 0 && CompatibleDescriptions( x->resource.GetDesc(), desc );
 	} );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( found == end( m_tempBuffers ) )
 	{
 		auto buf = std::make_shared<BufferRec>();
-		if( FAILED( buf->resource.Create( desc, nullptr, renderContext ) ) )
+		if( FAILED( buf->resource.Create( desc, nullptr, device ) ) )
 		{
 			CCP_LOGERR( "Failed to create a temporary buffer %s (elements=%u, stride=%u, format=%u)", name, desc.count, desc.stride, (uint32_t)desc.format );
 			return Buffer();
 		}
 		buf->resource.SetName( name );
-		buf->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+		buf->lastAccessFrame = device.GetRecordingFrameNumber();
 		buf->name = name;
 		m_tempBuffers.push_back( buf );
 		return Buffer( buf );
 	}
-	( *found )->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+	( *found )->lastAccessFrame = device.GetRecordingFrameNumber();
 	AppendName( *found, name );
 	return Buffer( *found );
 }
@@ -233,12 +233,12 @@ Tr2GpuResourcePool::Buffer Tr2GpuResourcePool::GetPersistentBuffer( const char* 
 	auto found = find_if( begin( m_persistentBuffers ), end( m_persistentBuffers ), [&]( const auto& x ) {
 		return CompatibleDescriptions( x->resource.GetDesc(), desc ) && x->name == name;
 	} );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( found == end( m_persistentBuffers ) )
 	{
 		auto buf = std::make_shared<BufferRec>();
 		auto initData = std::get_if<const void*>( &initializer );
-		if( FAILED( buf->resource.Create( desc, initData ? *initData : nullptr, renderContext ) ) )
+		if( FAILED( buf->resource.Create( desc, initData ? *initData : nullptr, device ) ) )
 		{
 			CCP_LOGERR( "Failed to create a temporary buffer %s (elements=%u, stride=%u, format=%u)", name, desc.count, desc.stride, (uint32_t)desc.format );
 			return Buffer();
@@ -246,14 +246,14 @@ Tr2GpuResourcePool::Buffer Tr2GpuResourcePool::GetPersistentBuffer( const char* 
 		buf->resource.SetName( name );
 		if( auto initFunc = std::get_if<std::function<void( Tr2BufferAL & buffer, Tr2RenderContextAL & renderContext )>>( &initializer ) )
 		{
-			( *initFunc )( buf->resource, renderContext.GetRenderContext() );
+			( *initFunc )( buf->resource, device.GetRenderContext() );
 		}
-		buf->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+		buf->lastAccessFrame = device.GetRecordingFrameNumber();
 		buf->name = name;
 		m_persistentBuffers.push_back( buf );
 		return Buffer( buf );
 	}
-	( *found )->lastAccessFrame = renderContext.GetRecordingFrameNumber();
+	( *found )->lastAccessFrame = device.GetRecordingFrameNumber();
 	return Buffer( *found );
 }
 
@@ -273,8 +273,8 @@ bool Tr2GpuResourcePool::GetDebugMode() const
 
 void Tr2GpuResourcePool::ClearUnusedResources( uint64_t frameThreshold )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto currentFrame = renderContext.GetRecordingFrameNumber();
+	USE_DEVICE();
+	auto currentFrame = device.GetRecordingFrameNumber();
 	auto RetireResources = [currentFrame, frameThreshold]( auto& vec ) {
 		for( auto& resource : vec )
 		{

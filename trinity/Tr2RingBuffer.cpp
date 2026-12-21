@@ -124,11 +124,11 @@ Tr2RingBuffer& Tr2RingBuffer::GetInstance()
 	{
 		self = new CTr2RingBuffer();
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		self->m_stride = sizeof( T );
-		self->SetFrameNumbers( renderContext.GetRecordingFrameNumber(), renderContext.GetRenderedFrameNumber() );
+		self->SetFrameNumbers( device.GetRecordingFrameNumber(), device.GetRenderedFrameNumber() );
 		self->Resize( INITIAL_SIZE );
-		self->CreateGpuBuffer( renderContext );
+		self->CreateGpuBuffer( device );
 	}
 
 	CCP_ASSERT_M( sizeof( T ) == self->m_stride, "Stride has to match size of datatype!" );
@@ -153,8 +153,8 @@ bool Tr2RingBuffer::OnPrepareResources()
 {
 	if( !m_mirror.empty() && !m_buffer.IsValid() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, m_mirror.data(), renderContext );
+		USE_DEVICE();
+		m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, m_mirror.data(), device );
 		m_buffer.SetName( m_name.c_str() );
 		m_gpuBufferStale = false;
 	}

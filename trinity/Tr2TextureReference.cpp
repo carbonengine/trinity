@@ -25,8 +25,8 @@ BeResultChoice<BlueStdResult, ImageIO::Result> Tr2TextureReference::Save( const 
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Referenced texture is invalid" );
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 	const void* src;
 	uint32_t srcPitch;
 	if( FAILED( m_texture.MapForReading( Tr2TextureSubresource(), src, srcPitch, context ) ) )

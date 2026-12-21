@@ -507,8 +507,8 @@ bool Tr2EffectDescription::Read( const void* data,
 								 size_t stringTableSize,
 								 const char* effectName )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	techniques.clear();
 	annotations.clear();

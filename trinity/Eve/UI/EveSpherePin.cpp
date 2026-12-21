@@ -138,7 +138,7 @@ void EveSpherePin::CreateIndexBuffer()
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	CR_RETURN( m_indexBuffer.Create(
 		2,
@@ -146,7 +146,7 @@ void EveSpherePin::CreateIndexBuffer()
 		Tr2GpuUsage::INDEX_BUFFER,
 		Tr2CpuUsage::NONE,
 		&indices[0],
-		renderContext ) );
+		device ) );
 
 	m_rebuildIndices = 0;
 }

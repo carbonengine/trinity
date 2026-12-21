@@ -161,14 +161,14 @@ ALResult Tr2GpuBuffer::CreateBuffer()
 		gpuUsage = gpuUsage | Tr2GpuUsage::DRAW_INDIRECT_ARGS;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	auto hr = m_buffer.Create(
 		static_cast<PixelFormat>( m_format ),
 		m_count,
 		gpuUsage,
 		cpuUsage,
 		nullptr,
-		renderContext );
+		device );
 	if( !m_name.empty() && SUCCEEDED( hr ) )
 	{
 		m_buffer.SetName( m_name.c_str() );

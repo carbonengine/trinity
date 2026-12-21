@@ -528,8 +528,8 @@ void Tr2FontMeasurer::DrawToTexture( TriTextureRes* texture )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( !texture )
 	{

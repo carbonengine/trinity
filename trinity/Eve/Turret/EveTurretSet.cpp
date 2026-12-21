@@ -301,13 +301,13 @@ void EveTurretSet::InitializeInstanceBuffer()
 	{
 		pBufferData[i] = (float)i;
 	}
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	CR_RETURN( g_sharedBuffer.Allocate(
 		sizeof( float ),
 		EVE_MAX_TURRETS_PER_SET,
 		pBufferData,
-		renderContext.GetRenderContext(),
+		device.GetRenderContext(),
 		m_instanceBuffer ) );
 }
 
@@ -2421,8 +2421,8 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 
 	for( auto it = m_singleTurrets.begin(); it != m_singleTurrets.end(); ++it )
@@ -2431,7 +2431,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		{
 			if( !it->rtPerObjectData.IsValid() )
 			{
-				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), renderContext );
+				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), device );
 			}
 
 			EveTurretSetPSData* perObjectData;
@@ -3332,8 +3332,8 @@ bool EveTurretSet::GetClosestTurretAndLocator( unsigned int& closestTurretIx, in
 
 void EveTurretSet::UpdateRtMesh()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	USE_DEVICE();
+	if( !device.GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}

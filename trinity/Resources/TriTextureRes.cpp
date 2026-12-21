@@ -199,9 +199,9 @@ void TriTextureRes::RasterizeProceduralTexture( const wchar_t* data, void ( *Ras
 		}
 		m_isPrepared = true;
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		uint32_t memoryUse;
-		if( !Tr2ImageIOHelpers::CreateTexture( bmp, m_ownTexture, memoryUse, renderContext, USAGE_IMMUTABLE ) )
+		if( !Tr2ImageIOHelpers::CreateTexture( bmp, m_ownTexture, memoryUse, device, USAGE_IMMUTABLE ) )
 		{
 			CCP_LOGWARN( "Tr2ImageHandler failed to create texture '%S'", GetPath() );
 			return;
@@ -324,9 +324,9 @@ void TriTextureRes::ResourcePrepFinished()
 			}
 
 			Tr2TextureAL face;
-			USE_MAIN_THREAD_RENDER_CONTEXT();
+			USE_DEVICE();
 			uint32_t memoryUse;
-			if( !Tr2ImageIOHelpers::CreateTexture( result, m_ownTexture, memoryUse, renderContext, USAGE_IMMUTABLE ) )
+			if( !Tr2ImageIOHelpers::CreateTexture( result, m_ownTexture, memoryUse, device, USAGE_IMMUTABLE ) )
 			{
 				CCP_LOGWARN( "Tr2ImageHandler failed to create texture '%S'", GetPath() );
 				return;
@@ -465,7 +465,7 @@ bool TriTextureRes::OnPrepareResources()
 
 bool TriTextureRes::Save( const wchar_t* filename )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	// Only permit saving of 2d and cube textures
 	if( m_type == TEX_TYPE_INVALID )
@@ -489,7 +489,7 @@ bool TriTextureRes::Save( const wchar_t* filename )
 
 	if( !saveBitmap.CreateInstance() ||
 		!saveBitmap->CreateFromBitmapDimensions( *this ) ||
-		!saveBitmap->CopyFromTextureRes( *this, renderContext.GetRenderContext() ) )
+		!saveBitmap->CopyFromTextureRes( *this, device.GetRenderContext() ) )
 	{
 		return false;
 	}
@@ -516,7 +516,7 @@ bool TriTextureRes::SaveAsync( const wchar_t* filename )
 
 bool TriTextureRes::DoPrepareAsyncSave( void )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( !m_asyncSaveImage )
 	{
@@ -531,7 +531,7 @@ bool TriTextureRes::DoPrepareAsyncSave( void )
 
 	if( !m_asyncSaveBitmap.CreateInstance() ||
 		!m_asyncSaveBitmap->CreateFromBitmapDimensions( *this ) ||
-		!m_asyncSaveBitmap->CopyFromTextureRes( *this, renderContext.GetRenderContext() ) )
+		!m_asyncSaveBitmap->CopyFromTextureRes( *this, device.GetRenderContext() ) )
 	{
 		CCP_LOGERR( "Failed to save (%S)", m_saveFilename.c_str() );
 		return false;
@@ -688,9 +688,9 @@ bool TriTextureRes::DoPrepare()
 	if( m_loadedBitmap )
 	{
 		Tr2TextureAL face;
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		uint32_t memoryUse;
-		if( !Tr2ImageIOHelpers::CreateTexture( *m_loadedBitmap, m_ownTexture, memoryUse, renderContext, USAGE_IMMUTABLE ) )
+		if( !Tr2ImageIOHelpers::CreateTexture( *m_loadedBitmap, m_ownTexture, memoryUse, device, USAGE_IMMUTABLE ) )
 		{
 			CCP_LOGWARN( "Tr2ImageHandler failed to create texture '%S'", GetPath() );
 			return false;
@@ -782,14 +782,14 @@ void TriTextureRes::ProcessLodRequest( const Tr2TextureLodUpdateRequest& request
 	{
 		TRINITY_STATS_ZONE( "CreateTexture" );
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 
 		Tr2BitmapDimensions desc;
 		std::vector<Tr2SubresourceData> initialData;
 		CreateDescription( *m_loadedBitmap, m_gpuMip + request.mipChange - m_cpuMip, desc, initialData );
 
 		Tr2TextureAL newTexture;
-		if( SUCCEEDED( newTexture.Create( desc, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, &initialData[0], renderContext ) ) )
+		if( SUCCEEDED( newTexture.Create( desc, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, &initialData[0], device ) ) )
 		{
 			manager.GpuTextureCreated( desc );
 
@@ -855,11 +855,11 @@ void TriTextureRes::TrimLods( uint32_t startLod, Tr2TextureLodManager& manager )
 
 long TriTextureRes::UpdateSubresource( unsigned left, unsigned top, unsigned right, unsigned bottom, const void* source, unsigned sourcePitch )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	if( Tr2TextureAL* texture = GetTexture() )
 	{
 		uint32_t slicePitch = 0;
-		return (HRESULT)texture->UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( left, top, right, bottom ), source, sourcePitch, slicePitch, renderContext.GetRenderContext() );
+		return (HRESULT)texture->UpdateSubresource( Tr2TextureSubresource( 0 ).SetRect( left, top, right, bottom ), source, sourcePitch, slicePitch, device.GetRenderContext() );
 	}
 	return E_FAIL;
 }
@@ -897,8 +897,8 @@ bool TriTextureRes::SetTextureFromRT( Tr2RenderTarget* renderTarget )
 
 bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	DestroyOwnTexture();
 
@@ -920,12 +920,12 @@ bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget
 		Tr2BitmapDimensions bd( width, height, 0, rt.GetFormat() ); // use this to compute true mipcount of new texture
 
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
+			USE_DEVICE();
 			CR_RETURN_VAL( m_ownTexture.Create(
 							   Tr2BitmapDimensions( width, height, bd.GetTrueMipCount(), rt.GetFormat() ),
 							   Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::COPY_DESTINATION,
 							   Tr2CpuUsage::READ | Tr2CpuUsage::WRITE,
-							   renderContext ),
+							   device ),
 						   false );
 		}
 
@@ -954,7 +954,7 @@ bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget
 						   Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::COPY_DESTINATION,
 						   Tr2CpuUsage::READ,
 						   &srd,
-						   renderContext ),
+						   device ),
 					   false );
 	}
 
@@ -964,7 +964,7 @@ bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget
 
 bool TriTextureRes::CreateFromHostBitmap( Tr2HostBitmap* bitmap )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	DestroyOwnTexture();
 
@@ -974,7 +974,7 @@ bool TriTextureRes::CreateFromHostBitmap( Tr2HostBitmap* bitmap )
 	}
 
 	uint32_t memoryUse;
-	if( !Tr2ImageIOHelpers::CreateTexture( *bitmap, m_ownTexture, memoryUse, renderContext, USAGE_IMMUTABLE ) )
+	if( !Tr2ImageIOHelpers::CreateTexture( *bitmap, m_ownTexture, memoryUse, device, USAGE_IMMUTABLE ) )
 	{
 		return false;
 	}
@@ -985,7 +985,7 @@ bool TriTextureRes::CreateFromHostBitmap( Tr2HostBitmap* bitmap )
 
 bool TriTextureRes::CreateEmptyTexture( uint32_t width, uint32_t height, uint32_t mipCount, Tr2RenderContextEnum::PixelFormat format )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( !width || !height )
 	{
@@ -1018,7 +1018,7 @@ bool TriTextureRes::CreateEmptyTexture( uint32_t width, uint32_t height, uint32_
 					   Tr2GpuUsage::SHADER_RESOURCE,
 					   Tr2CpuUsage::READ | Tr2CpuUsage::WRITE,
 					   initData.data(),
-					   renderContext ),
+					   device ),
 				   false );
 
 	*static_cast<Tr2BitmapDimensions*>( this ) = m_ownTexture.GetDesc();
@@ -1054,7 +1054,7 @@ BlueStdResult TriTextureRes::CreateFromTexture( TriTextureRes* texture )
 	auto width = other.GetWidth();
 	auto height = other.GetHeight();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	Tr2BitmapDimensions bd( other.GetDesc() );
 
@@ -1062,11 +1062,11 @@ BlueStdResult TriTextureRes::CreateFromTexture( TriTextureRes* texture )
 					   Tr2BitmapDimensions( width, height, other.GetTrueMipCount(), other.GetFormat() ),
 					   Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::COPY_DESTINATION,
 					   Tr2CpuUsage::READ,
-					   renderContext ),
+					   device ),
 				   BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "could not create a texture" ) );
 
 	CR_RETURN_VAL(
-		m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), other, Tr2TextureSubresource(), renderContext.GetRenderContext() ),
+		m_ownTexture.CopySubresourceRegion( Tr2TextureSubresource(), other, Tr2TextureSubresource(), device.GetRenderContext() ),
 		BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "could not copy a texture" ) );
 	m_isTextureResizable = false;
 	return BLUE_STD_RESULT_OK;
@@ -1138,9 +1138,9 @@ ALResult TriTextureRes::OpenShared( uintptr_t handle )
 {
 	DestroyOwnTexture();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	CR_RETURN_HR( m_ownTexture.OpenShared( handle, Tr2GpuUsage::SHADER_RESOURCE, renderContext ) );
+	CR_RETURN_HR( m_ownTexture.OpenShared( handle, Tr2GpuUsage::SHADER_RESOURCE, device ) );
 
 	*static_cast<Tr2BitmapDimensions*>( this ) = m_ownTexture.GetDesc();
 

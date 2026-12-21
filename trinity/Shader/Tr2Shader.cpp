@@ -241,15 +241,15 @@ void Tr2Shader::ProcessEffect()
 	}
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12 || TRINITY_PLATFORM == TRINITY_METAL
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	for( auto& t : m_effect.techniques )
 	{
 		for( auto& pass : t.passes )
 		{
-			if( auto program = GetEffectStateManager( renderContext.GetRenderContext() ).GetShaderProgram( pass.shaderProgram ) )
+			if( auto program = GetEffectStateManager( device.GetRenderContext() ).GetShaderProgram( pass.shaderProgram ) )
 			{
-				pass.indirectLayout = Tr2IndirectDrawBufferLayout( *program, renderContext );
+				pass.indirectLayout = Tr2IndirectDrawBufferLayout( *program, device );
 			}
 		}
 	}

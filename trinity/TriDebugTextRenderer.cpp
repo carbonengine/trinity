@@ -225,12 +225,12 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		m_texture.GetWidth() < m_bitmapWidth ||
 		m_texture.GetHeight() < m_bitmapHeight )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		CR_RETURN( m_texture.Create(
 			Tr2BitmapDimensions( m_bitmapWidth, m_bitmapHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::WRITE_OFTEN,
-			renderContext ) );
+			device ) );
 	}
 
 	// Copy to texture
@@ -284,12 +284,12 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		m_texture.GetWidth() < unsigned( size.right ) ||
 		m_texture.GetHeight() < unsigned( size.bottom ) )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 		CR_RETURN( m_texture.Create(
 			Tr2BitmapDimensions( size.right, size.bottom, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::WRITE_OFTEN,
-			renderContext ) );
+			device ) );
 	}
 
 	// Copy to texture

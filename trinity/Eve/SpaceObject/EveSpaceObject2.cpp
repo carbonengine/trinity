@@ -1728,8 +1728,8 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 void EveSpaceObject2::UpdateRtMesh( const EveUpdateContext& updateContext )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	USE_DEVICE();
+	if( !device.GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}
@@ -4519,11 +4519,11 @@ void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	const Tr2MeshAreaVector* opaqueAreas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
 
-	UpdateRtPerObjectData( m_psData, nullptr, renderContext, m_rtPerObjectData );
+	UpdateRtPerObjectData( m_psData, nullptr, device, m_rtPerObjectData );
 
 #pragma region geometry
 	uint32_t vertexBufferDataIndex = 0;
@@ -4538,7 +4538,7 @@ void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 				const Tr2ConstantBufferAL* vertexBufferData = nullptr;
 				if( area->HasVertexBufferAccessInRtShadow() )
 				{
-					vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, renderContext.GetRenderContext() );
+					vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, device.GetRenderContext() );
 				}
 				rtManager.GetGeometry().AddGeometry( *rtMesh, *geometry, area->GetMaterialInterface(), &m_rtPerObjectData, vertexBufferData, m_worldTransform );
 			}

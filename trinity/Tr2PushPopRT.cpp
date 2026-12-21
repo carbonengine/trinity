@@ -7,15 +7,15 @@
 Tr2PushPopRT::Tr2PushPopRT( uint32_t slot ) :
 	m_renderContext( nullptr ), m_slot( slot )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	GetEffectStateManager( renderContext.GetRenderContext() ).PushRenderTarget( slot );
+	USE_DEVICE();
+	GetEffectStateManager( device.GetRenderContext() ).PushRenderTarget( slot );
 }
 
 Tr2PushPopRT::Tr2PushPopRT( const Tr2TextureAL& rt, uint32_t slot ) :
 	m_renderContext( nullptr ), m_slot( slot )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	GetEffectStateManager( renderContext.GetRenderContext() ).PushRenderTarget( rt, slot );
+	USE_DEVICE();
+	GetEffectStateManager( device.GetRenderContext() ).PushRenderTarget( rt, slot );
 }
 
 Tr2PushPopRT::Tr2PushPopRT( Tr2RenderContext& renderContext, uint32_t slot ) :
@@ -38,7 +38,7 @@ Tr2PushPopRT::~Tr2PushPopRT()
 	}
 	else
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		GetEffectStateManager( renderContext.GetRenderContext() ).PopRenderTarget( m_slot );
+		USE_DEVICE();
+		GetEffectStateManager( device.GetRenderContext() ).PopRenderTarget( m_slot );
 	}
 }

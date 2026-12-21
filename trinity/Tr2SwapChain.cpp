@@ -110,8 +110,8 @@ bool Tr2SwapChain::OnPrepareResources()
 		return false;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( FAILED( m_swapChain.Create( m_windowHandle, m_desc, renderContext ) ) )
+	USE_DEVICE();
+	if( FAILED( m_swapChain.Create( m_windowHandle, m_desc, device ) ) )
 	{
 		return false;
 	}

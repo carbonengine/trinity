@@ -40,8 +40,8 @@ void Tr2SolidSet::ReleaseResources( TriStorage s )
 
 bool Tr2SolidSet::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -61,7 +61,7 @@ bool Tr2SolidSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || ( m_currentSubmittedTriangleCount < m_triangles.size() ) )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
+			USE_DEVICE();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					sizeof( TriangleVertex ),
@@ -69,7 +69,7 @@ bool Tr2SolidSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					renderContext ),
+					device ),
 				false );
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}

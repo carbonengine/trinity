@@ -42,14 +42,14 @@ bool Tr2DirectInstanceData::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_count )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
+			USE_DEVICE();
 			auto hr = m_vertexBuffer.Create(
 				m_stride,
 				m_count,
 				Tr2GpuUsage::VERTEX_BUFFER,
 				Tr2CpuUsage::WRITE_OFTEN,
 				nullptr,
-				renderContext );
+				device );
 			if( FAILED( hr ) )
 			{
 				return false;
@@ -177,7 +177,7 @@ void* Tr2DirectInstanceData::GetData( unsigned count )
 		return nullptr;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_count )
 	{
@@ -188,14 +188,14 @@ void* Tr2DirectInstanceData::GetData( unsigned count )
 			Tr2GpuUsage::VERTEX_BUFFER,
 			Tr2CpuUsage::WRITE_OFTEN,
 			nullptr,
-			renderContext );
+			device );
 		if( FAILED( hr ) )
 		{
 			return nullptr;
 		}
 	}
 	uint8_t* data = nullptr;
-	if( FAILED( m_vertexBuffer.MapForWriting( data, renderContext.GetRenderContext() ) ) )
+	if( FAILED( m_vertexBuffer.MapForWriting( data, device.GetRenderContext() ) ) )
 	{
 		return nullptr;
 	}
@@ -216,8 +216,8 @@ void Tr2DirectInstanceData::UpdateData()
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	m_vertexBuffer.UnmapForWriting( renderContext.GetRenderContext() );
+	USE_DEVICE();
+	m_vertexBuffer.UnmapForWriting( device.GetRenderContext() );
 }
 
 // --------------------------------------------------------------------------------------

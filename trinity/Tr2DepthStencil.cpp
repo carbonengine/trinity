@@ -48,14 +48,14 @@ void Tr2DepthStencil::py__init__(
 
 int32_t Tr2DepthStencil::Create( unsigned width, unsigned height, DepthStencilFormat dsFormat, unsigned msaaType, unsigned msaaQuality, Tr2RenderContextEnum::ExFlag flags )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 	auto gpuUsage = Tr2GpuUsage::DEPTH_STENCIL | Tr2GpuUsage::SHADER_RESOURCE;
 	if( ( flags & Tr2RenderContextEnum::EX_CREATE_SHARED ) != 0 )
 	{
 		gpuUsage |= Tr2GpuUsage::SHARED;
 	}
 
-	auto hr = m_depthStencil.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::ConvertDepthStencilFormat( dsFormat ) ), Tr2MsaaDesc( msaaType, msaaQuality ), gpuUsage, renderContext ).GetResult();
+	auto hr = m_depthStencil.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::ConvertDepthStencilFormat( dsFormat ) ), Tr2MsaaDesc( msaaType, msaaQuality ), gpuUsage, device ).GetResult();
 	if( SUCCEEDED( hr ) )
 	{
 		m_width = width;
@@ -187,7 +187,7 @@ bool Tr2DepthStencil::OnPrepareResources()
 {
 	if( !m_depthStencil.IsValid() && m_width != 0 )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
+		USE_DEVICE();
 
 		auto gpuUsage = Tr2GpuUsage::DEPTH_STENCIL | Tr2GpuUsage::SHADER_RESOURCE;
 		if( ( m_flags & Tr2RenderContextEnum::EX_CREATE_SHARED ) != 0 )
@@ -195,7 +195,7 @@ bool Tr2DepthStencil::OnPrepareResources()
 			gpuUsage |= Tr2GpuUsage::SHARED;
 		}
 
-		m_depthStencil.Create( Tr2BitmapDimensions( m_width, m_height, 1, Tr2RenderContextEnum::ConvertDepthStencilFormat( m_format ) ), m_msaa, gpuUsage, renderContext );
+		m_depthStencil.Create( Tr2BitmapDimensions( m_width, m_height, 1, Tr2RenderContextEnum::ConvertDepthStencilFormat( m_format ) ), m_msaa, gpuUsage, device );
 		m_onTextureChange();
 	}
 	return true;

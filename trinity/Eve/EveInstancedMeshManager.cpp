@@ -108,9 +108,9 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
-	auto renderedFrame = renderContext.GetRenderedFrameNumber();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
+	auto renderedFrame = device.GetRenderedFrameNumber();
 	m_staticInstanceBuffer.TrimRegions( renderedFrame );
 	m_dynamicInstanceBuffer.TrimRegions( renderedFrame );
 
@@ -436,9 +436,9 @@ void EveInstancedMeshManager::ReplaceHandle( MeshGroupHandle* oldHandle, MeshGro
 
 EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::InstanceBuffer::Allocate( uint32_t count )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	USE_DEVICE();
 
-	auto frameNumber = renderContext.GetRecordingFrameNumber();
+	auto frameNumber = device.GetRecordingFrameNumber();
 
 	auto offset = GetUnusedRegion( count );
 	if( !offset.has_value() )
@@ -452,12 +452,12 @@ EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::Ins
 		retiredBuffers.push_back( std::move( buffer ) );
 		buffer = std::make_unique<Tr2BufferAL>();
 		uint32_t newCount = std::max( count, oldCount ? oldCount * 2 : 128 * 1024 );
-		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, renderContext );
+		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, device );
 		regions.clear();
 		offset = 0;
 	}
 
-	buffer->MapForWriting( mappedData, renderContext.GetRenderContext() );
+	buffer->MapForWriting( mappedData, device.GetRenderContext() );
 
 	if( !regions.empty() && regions.back().recordedFrame == frameNumber && regions.back().offset + regions.back().length == offset )
 	{
@@ -513,14 +513,14 @@ void EveInstancedMeshManager::InstanceBuffer::DoneCopying()
 {
 	if( mappedData )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		buffer->UnmapForWriting( renderContext.GetRenderContext() );
+		USE_DEVICE();
+		buffer->UnmapForWriting( device.GetRenderContext() );
 		mappedData = nullptr;
 	}
 	for( auto& buf : mappedRetiredBuffers )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		buf->UnmapForWriting( renderContext.GetRenderContext() );
+		USE_DEVICE();
+		buf->UnmapForWriting( device.GetRenderContext() );
 	}
 	mappedRetiredBuffers.clear();
 }

@@ -11,8 +11,8 @@ BLUE_DEFINE( Tr2HostBitmap );
 #if BLUE_WITH_PYTHON
 static PyObject* PyInit( PyObject* self, PyObject* args )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto& context = renderContext.GetRenderContext();
+	USE_DEVICE();
+	auto& context = device.GetRenderContext();
 
 	Tr2HostBitmap* pThis = BluePythonCast<Tr2HostBitmap*>( self );
 
