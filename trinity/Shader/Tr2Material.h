@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Tr2EffectDescription.h"
+struct Tr2ScreenSizeRequests;
 
 BLUE_DECLARE( Tr2Shader );
 BLUE_DECLARE_INTERFACE( ITriEffectTextureParameter );
@@ -96,15 +97,11 @@ struct Tr2MaterialStageInput
 	Tr2EffectParamVector m_textures;
 	Tr2EffectParamVector m_uavs;
 	Tr2ConstantBufferAL m_constantBuffer;
-	CcpMallocBuffer m_constantMirror;
+	TrackableStdVector<uint8_t> m_constantMirror;
 	bool m_constantBufferDirty;
 	Tr2SharedConstantBuffers::Key m_sharedBufferKey;
 	//Tr2SamplerOverrideDataVector m_samplers;
 
-	// previously AllocateConstantMirror
-	//bool AllocateConstantBuffer( uint32_t size );
-
-	// new AllocateConstantMirror
 	void AllocateConstants( uint32_t size );
 	void GetSharedConstantBuffer( const void* contents, uint32_t size );
 };
@@ -130,9 +127,6 @@ class Tr2EffectPassParameters : public PassParametersOwner
 public:
 	Tr2EffectPassParameters();
 	~Tr2EffectPassParameters();
-
-	void AllocateConstantMirror( Tr2RenderContextEnum::ShaderType type, unsigned int size );
-	void GetSharedConstantBuffer( Tr2RenderContextEnum::ShaderType type, const void* contents, unsigned int size );
 
 	Tr2MaterialStageInput m_stageInput[Tr2RenderContextEnum::SHADER_TYPE_COUNT];
 
@@ -219,6 +213,7 @@ public:
 	void MarkConstantBuffersDirty();
 
 	void UsedWithScreenSize( float screenSize, float worldRadius, const std::vector<float>& uvDensities );
+	void UsedWithScreenSize( float screenSize, float worldRadius, const std::vector<float>& uvDensities, Tr2ScreenSizeRequests& requests );
 
 	void GetUsedBindlessTextures( uint32_t techniqueIndex, Tr2BindlessResourcesAL& usedTextures );
 
@@ -227,9 +222,9 @@ public:
 	void ApplyConstantBuffers( uint32_t techniqueIndex, unsigned int passIndex, Tr2IndirectDrawBufferWriter& indirectBuffer, Tr2RenderContext& renderContext );
 
 protected:
-	void ApplyConstants( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput & input, bool hasReroutables, Tr2RenderContext& renderContext ) const;
-	void UpdateConstants( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput & input, bool hasReroutables, Tr2RenderContext& renderContext ) const;
-	void SetResources( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput & input, Tr2RenderContext & renderContext ) const;
+	void ApplyConstants( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput& input, bool hasReroutables, Tr2RenderContext& renderContext ) const;
+	void UpdateConstants( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput& input, bool hasReroutables, Tr2RenderContext& renderContext ) const;
+	void SetResources( Tr2RenderContextEnum::ShaderType shaderType, Tr2MaterialStageInput& input, Tr2RenderContext& renderContext ) const;
 
 
 	Tr2ShaderPtr m_shader;

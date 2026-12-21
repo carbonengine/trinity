@@ -2,6 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveSpaceScene.h"
+#include "IEveAudioOccluderOwner.h"
 #include "IEveShadowCaster.h"
 #include "IEveUnboundedRenderable.h"
 #include "TriDevice.h"
@@ -510,6 +511,27 @@ void EveSpaceScene::SetCamera( const EveSceneView::Camera& camera )
 	m_updateContext.m_raytracingEnabled = m_shadowQuality == ShadowQuality::SHADOW_RAYTRACED && m_enableShadows;
 }
 
+void EveSpaceScene::UpdateAudioWorld()
+{
+	if( !IEveReferencePointPtr( m_ballpark ) )
+	{
+		return;
+	}
+
+	const Vector3d origin = m_updateContext.GetOrigin();
+
+	if( !m_audioWorld )
+	{
+		BeClasses->CreateInstanceFromName( "AudWorld", BlueInterfaceIID<ITr2AudWorld>(), reinterpret_cast<void**>( &m_audioWorld.p ) );
+		if( !m_audioWorld )
+		{
+			return;
+		}
+	}
+
+	m_audioWorld->SetSceneOrigin( origin.x, origin.y, origin.z );
+}
+
 // --------------------------------------------------------------------------------------
 // Description:
 //   Per-frame part of the update: animates and updates all objects, using the camera set
@@ -524,6 +546,7 @@ void EveSpaceScene::UpdateFrame( Be::Time realTime, Be::Time simTime )
 
 	m_updateContext.SetTime( simTime );
 	m_updateContext.UpdateOrigin( m_ballpark );
+	UpdateAudioWorld();
 	m_updateContext.SetDataTextureManager( m_dataTextureMgr );
 
 	{
@@ -623,6 +646,14 @@ void EveSpaceScene::UpdateFrame( Be::Time realTime, Be::Time simTime )
 	}
 	ExecuteMainThreadActions();
 
+	{
+		TRINITY_STATS_ZONE( "UpdateAudioGeometry" );
+
+		m_componentRegistry->ProcessComponents<IEveAudioOccluderOwner>( []( IEveAudioOccluderOwner* owner ) {
+			owner->UpdateAudioGeometry();
+		} );
+	}
+
 	// update the combined postprocess attributes
 	UpdatePostProcessAttributes();
 
@@ -665,6 +696,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 
 	shadowMap.UpdateSplitValues( Tr2Renderer::GetFrontClip(), Tr2Renderer::GetBackClip() );
 
+	const unsigned int splitCount = std::min<unsigned int>( shadowMap.GetShadowSplitCount(), SHADOW_FRUSTUM_COUNT );
 	unsigned int shadowMapSize = shadowMap.GetShadowMapSize();
 	TriFrustum cameraFrustums[SHADOW_FRUSTUM_COUNT];
 	TriShadowOrthoFrustum shadowFrustums[SHADOW_FRUSTUM_COUNT];
@@ -686,7 +718,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 	auto sunDir = m_sunData.DirWorld;
 
 	// set up frustums
-	for( unsigned int splitIndex = 0; splitIndex < SHADOW_FRUSTUM_COUNT; ++splitIndex )
+	for( unsigned int splitIndex = 0; splitIndex < splitCount; ++splitIndex )
 	{
 		ShadowMap::SplitSetup splitSetupInfo = shadowMap.SetupShadowSplit( splitIndex, Tr2Renderer::GetInverseViewTransform(), m_sunData.DirWorld, viewFrustum.m_zNear, left, right, top, bottom );
 
@@ -713,7 +745,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 	std::vector<std::vector<EveSpaceScene::ShadowInfo>> shadowCasterInfo;
 	shadowCasterInfo.resize( SHADOW_FRUSTUM_COUNT );
 
-	for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+	for( unsigned int i = 0; i < splitCount; ++i )
 	{
 		indices.push_back( i );
 	}
@@ -752,7 +784,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			TRINITY_STATS_ZONE( "Per object data" );
 
 			// This is not thread safe, hence no threading...
-			for( unsigned int frustumIndex = 0; frustumIndex < SHADOW_FRUSTUM_COUNT; ++frustumIndex )
+			for( unsigned int frustumIndex = 0; frustumIndex < splitCount; ++frustumIndex )
 			{
 				auto batches = m_shadowBatches[frustumIndex].get();
 				for( auto& info : shadowCasterInfo[frustumIndex] )
@@ -772,7 +804,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			} );
 		}
 
-		for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+		for( unsigned int i = 0; i < splitCount; ++i )
 		{
 			m_instancedMeshManager->GetShadowBatches( cameraFrustums[i], shadowFrustums[i], m_updateContext.GetInvLodFactor(), { { TRIBATCHTYPE_OPAQUE, *m_shadowBatches[i] } }, renderReason );
 			m_shadowBatches[i]->Finalize();
@@ -788,7 +820,7 @@ EveSpaceScene::ShadowResources EveSpaceScene::SetupCascadedShadows( Tr2RenderRea
 			renderContext.SetRenderState( Tr2RenderContextEnum::RS_DEPTH_CLIP_ENABLE, FALSE );
 			ON_BLOCK_EXIT( [&] { renderContext.SetRenderState( Tr2RenderContextEnum::RS_DEPTH_CLIP_ENABLE, TRUE ); } );
 
-			for( unsigned int i = 0; i < SHADOW_FRUSTUM_COUNT; ++i )
+			for( unsigned int i = 0; i < splitCount; ++i )
 			{
 				if( m_shadowBatches[i]->GetBatchCount() == 0 )
 				{

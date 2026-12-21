@@ -75,9 +75,7 @@ private:
 
 // --------------------------------------------------------------------------------------
 // Description:
-//   Blue-exposed render context. Usually it is passed as a parameter. DX11 can have
-//   multiple secondary render contexts. In DX9 and OpenGL there is only one
-//   Tr2RenderContext which is the main render context.
+//   Blue-exposed render context. Usually it is passed as a parameter.
 // See Also:
 //   Tr2RenderContextAL
 // --------------------------------------------------------------------------------------
@@ -91,21 +89,6 @@ public:
 	EXPOSE_TO_BLUE();
 
 	static void DestroyMainThreadRenderContext();
-
-	uint32_t BeginParallelEncoding( uint32_t requestedEncodersCount );
-	Tr2RenderContext* Fork();
-	void Join( Tr2RenderContext * context );
-	void EndParallelEncoding();
-
-private:
-	void PrepareParallelContext( uint32_t index, Tr2RenderContext& context );
-
-	// persistent list of created parallel contexts
-	std::vector<Tr2RenderContextPtr> m_parallelContexts;
-	// pool of available parallel contexts (is reset every time Begin/End parallel rendering is called)
-	std::vector<Tr2RenderContextPtr> m_parallelContextsPool;
-	CcpMutex m_parallelContextMutex;
-	CcpSemaphore m_parallelContextSemaphore;
 };
 
 TYPEDEF_BLUECLASS( Tr2RenderContext );
@@ -124,14 +107,15 @@ TYPEDEF_BLUECLASS( Tr2RenderContext );
 //   Tr2RenderContext, Tr2PrimaryRenderContextAL
 // --------------------------------------------------------------------------------------
 BLUE_CLASS( Tr2PrimaryRenderContext ) :
-	public Tr2RenderContextBase, public Tr2PrimaryRenderContextAL
+	public Tr2RenderContextBase,
+	public Tr2PrimaryRenderContextAL
 {
 public:
 	Tr2PrimaryRenderContext();
 
 	EXPOSE_TO_BLUE();
 
-	void OnContextCreated( Tr2PrimaryRenderContextAL & renderContext );
+	void OnContextCreated( Tr2PrimaryRenderContextAL& renderContext );
 	operator Tr2RenderContext&();
 
 	Tr2RenderTargetPtr GetBackBuffer();

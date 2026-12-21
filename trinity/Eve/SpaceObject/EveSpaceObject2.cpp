@@ -202,6 +202,7 @@ EveSpaceObject2::EveSpaceObject2( IRoot* lockobj ) :
 	m_lastDamageLocatorHit( -1 ),
 	m_worldTransform( XMMatrixIdentity() ),
 	m_invWorldTransform( XMMatrixIdentity() ),
+	m_audioGeometryRequested( false ),
 	m_reflectionMode( EntityComponents::REFLECT_NEVER ),
 	m_mergedLocatorSetsDirty( true ),
 	m_damageLocatorAutoFilterEnabled( false ),
@@ -525,7 +526,7 @@ void EveSpaceObject2::UpdateSyncronous( const EveUpdateContext& updateContext )
 	Be::Time time = updateContext.GetTime();
 
 	UpdateWorldTransform( time );
-	UpdateAudioGeometry();
+	m_audioGeometryRequested = true;
 
 	if( !m_update )
 	{
@@ -4143,6 +4144,8 @@ void EveSpaceObject2::RegisterComponents()
 			registry->RegisterComponent<ITr2Paintable>( this );
 		}
 
+		registry->RegisterComponent<IEveAudioOccluderOwner>( this );
+
 		for( auto it = begin( m_effectChildren ); it != end( m_effectChildren ); ++it )
 		{
 			if( EveEntityPtr entity = BlueCastPtr( *it ) )
@@ -4608,7 +4611,10 @@ void EveSpaceObject2::UnregisterAudioGeometry()
 
 void EveSpaceObject2::UpdateAudioGeometry()
 {
-	if( !m_isAudioOccluder || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
+	const bool requested = m_audioGeometryRequested;
+	m_audioGeometryRequested = false;
+
+	if( !requested || !m_isAudioOccluder || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
 	{
 		m_audioOccluder.Release();
 		return;

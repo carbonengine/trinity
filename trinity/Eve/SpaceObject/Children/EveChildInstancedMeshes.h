@@ -4,6 +4,7 @@
 
 #include "EveSpaceObjectChild.h"
 #include "../../EveInstancedMeshManager.h"
+#include "../../IEveAudioOccluderOwner.h"
 #include "ITr2Renderable.h"
 #include "Tr2PersistentPerObjectData.h"
 #include "../Attachments/EveMeshOverlayEffect.h"
@@ -22,7 +23,8 @@ BLUE_CLASS( EveChildInstancedMeshes ) :
 	public IEveInstanceMeshProvider,
 	public ITr2DebugRenderable,
 	public ITr2Renderable,
-	public Tr2DeviceResource
+	public Tr2DeviceResource,
+	public IEveAudioOccluderOwner
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -47,6 +49,10 @@ public:
 	// EveEntity
 	void RegisterComponents() override;
 	void UnRegisterComponents() override;
+
+	//////////////////////////////////////////////////////////////////////////////////////
+	// IEveAudioOccluderOwner
+	void UpdateAudioGeometry() override;
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// IEveShadowCaster
@@ -213,15 +219,18 @@ private:
 		Matrix localTransform = IdentityMatrix();
 	};
 
-	void UpdateAudioGeometry( bool allowAudioGeometry );
 	void UnregisterAudioGeometry();
 
 	ITr2AudGeometryPtr m_audioGeometry;
 	std::vector<AudioInstance> m_audioInstances;
 	Matrix m_audioWorldTransform = IdentityMatrix();
+	float m_audioMinSize = 0.0f;
 	bool m_audioGeometryDirty = true;
 	// a geometry resource is still loading, so its instances are not registered yet
 	bool m_audioGeometryPending = false;
+	/// True when UpdateSyncronous ran since the last UpdateAudioGeometry and the space object parent,
+	/// if any, is an audio occluder.
+	bool m_audioGeometryRequested = false;
 
 	Matrix m_worldTransform = IdentityMatrix();
 	EveSpacePerObjectData m_perObjectData;

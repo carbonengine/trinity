@@ -24,6 +24,25 @@ namespace
 {
 constexpr float s_instanceScreenSizeThreshold = 1.f;
 
+bool IsAffineTransform( const Matrix& m )
+{
+	return m._14 == 0.f && m._24 == 0.f && m._34 == 0.f && m._44 == 1.f;
+}
+
+uint64_t GetAudioGeometryId( Tr2GeometryProvider* geometry, unsigned int meshIndex )
+{
+	if( !geometry || !geometry->IsGood() )
+	{
+		return 0;
+	}
+	const AudioGeometryResData* audioGeometry = geometry->GetAudioGeometry( meshIndex );
+	if( !audioGeometry )
+	{
+		return 0;
+	}
+	return audioGeometry->m_id;
+}
+
 }
 
 Tr2SuballocatedBuffer g_bakedMorphTargetBuffer( "Baked Morph Target Buffer", Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, SHARED_BUFFER_BLOCK_SIZE, SHARED_BUFFER_MAX_SIZE );
@@ -51,6 +70,7 @@ EveChildMesh::EveChildMesh( IRoot* lockobj ) :
 	m_activationStrength( 1.0f ),
 	m_origin( SPACE ),
 	m_reflectionMode( EntityComponents::REFLECT_NEVER ),
+	m_audioGeometryRequested( false ),
 	m_instanceCount( 0 ),
 	m_morphAnimationOffsets( {} ),
 	EveChildTransform(),
@@ -242,6 +262,8 @@ void EveChildMesh::RegisterComponents()
 			registry->RegisterComponent<ITr2LightOwner>( this );
 		}
 
+		registry->RegisterComponent<IEveAudioOccluderOwner>( this );
+
 		if( m_mesh != nullptr )
 		{
 			if( EntityComponents::ShouldReflect( m_reflectionMode ) )
@@ -381,19 +403,6 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 
 	if( m_mesh )
 	{
-		CcpMath::AxisAlignedBox bounds;
-		if( m_animationUpdater && m_animationUpdater->IsInitialized() && m_animationUpdater->GetAnimationTransforms() )
-		{
-			auto [meshBindingIndices, boneCount] = GetMeshBindingIndices();
-			auto [morphTargets, morphTargetCount] = GetMorphTargets( MorphTargetAnimationFilter::ALL );
-			bounds = m_mesh->GetBounds( m_animationUpdater->GetAnimationTransforms(), meshBindingIndices, boneCount, morphTargets, morphTargetCount );
-		}
-		else
-		{
-			bounds = m_mesh->GetBounds();
-		}
-
-		bounds.Transform( m_worldTransform );
 		m_currentScreenSize = frustum.GetPixelSizeAccross( m_worldBoundingSphere );
 
 		if( m_instancedMesh )
@@ -863,6 +872,7 @@ bool EveChildMesh::IsShadowCastingDirty() const
 void EveChildMesh::SetInstanceTransforms( std::vector<Matrix> instances )
 {
 	m_instanceTransforms = instances;
+	m_audioInstancesDirty = true;
 }
 
 float EveChildMesh::GetSortValue()
@@ -1001,8 +1011,6 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 		m_worldTransform = ( *it )->ApplyTransform( m_worldTransform, params.boneCount, params.bones );
 	}
 	m_reverseWinding = IsMirrored( m_worldTransform );
-
-	m_audioOccluder.SetTransform( m_worldTransform );
 
 	// need to update the data we get from the parent to be relevant to us!
 	m_parentOverlayEffects = nullptr;
@@ -1198,7 +1206,7 @@ void EveChildMesh::UpdateSyncronous( const EveUpdateContext& updateContext, cons
 		m_meshBinding = {};
 	}
 
-	UpdateAudioGeometry( !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder() );
+	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
 }
 
 void EveChildMesh::GetLocalToWorldTransform( Matrix& transform ) const
@@ -1258,11 +1266,14 @@ EveMeshOverlayEffectPtr EveChildMesh::GetOverlayEffectByName( const char* name )
 	return nullptr;
 }
 
-void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
+void EveChildMesh::UpdateAudioGeometry()
 {
-	if( !allowAudioGeometry || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
+	const bool requested = m_audioGeometryRequested;
+	m_audioGeometryRequested = false;
+
+	if( !requested || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
 	{
-		m_audioOccluder.Release();
+		UnregisterAudioGeometry();
 		return;
 	}
 
@@ -1270,12 +1281,67 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	{
 		m_audioGeometry = EveAudioOccluder::CreateAudioGeometry();
 	}
-	m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform );
+
+	if( !m_audioGeometry )
+	{
+		UnregisterAudioGeometry();
+		return;
+	}
+
+	if( !m_instancedMesh )
+	{
+		m_audioInstanceOccluders.clear();
+		m_audioInstancesDirty = true;
+		m_audioOccluder.Update( m_audioGeometry, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex(), m_worldTransform );
+		return;
+	}
+
+	m_audioOccluder.Release();
+
+	auto* geometry = m_mesh->GetGeometryResource();
+	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
+	const float minSize = GetEveAudioOcclusionMinSize();
+	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
+	if( !changed )
+	{
+		UpdateAudioGeometryTransforms();
+		return;
+	}
+
+	m_audioInstancesDirty = false;
+	m_audioInstancesGeometryId = geometryId;
+	m_audioInstancesMinSize = minSize;
+
+	m_audioInstanceOccluders.resize( m_instanceTransforms.size() );
+	for( size_t i = 0; i < m_audioInstanceOccluders.size(); ++i )
+	{
+		if( IsAffineTransform( m_instanceTransforms[i] ) )
+		{
+			m_audioInstanceOccluders[i].Update( m_audioGeometry, geometry, m_mesh->GetMeshIndex(), m_instanceTransforms[i] * m_worldTransform );
+		}
+		else
+		{
+			m_audioInstanceOccluders[i].Release();
+		}
+	}
+}
+
+void EveChildMesh::UpdateAudioGeometryTransforms()
+{
+	m_audioOccluder.SetTransform( m_worldTransform );
+
+	const size_t count = std::min( m_audioInstanceOccluders.size(), m_instanceTransforms.size() );
+	for( size_t i = 0; i < count; ++i )
+	{
+		m_audioInstanceOccluders[i].SetTransform( m_instanceTransforms[i] * m_worldTransform );
+	}
 }
 
 void EveChildMesh::UnregisterAudioGeometry()
 {
 	m_audioOccluder.Release();
+	m_audioInstanceOccluders.clear();
+	m_audioInstancesDirty = true;
 }
 
 void EveChildMesh::SetOrigin( Origin origin )

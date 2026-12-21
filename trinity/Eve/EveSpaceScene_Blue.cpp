@@ -16,6 +16,7 @@
 BLUE_DEFINE( EveSpaceScene );
 BLUE_DEFINE_INTERFACE( IEveReferencePoint );
 BLUE_DEFINE_INTERFACE( IEveBallpark );
+BLUE_DEFINE_INTERFACE( ITr2AudWorld );
 
 Be::VarChooser EveVisualizerChooser[] = {
 	{ "None",
@@ -255,6 +256,11 @@ const Be::ClassInfo* EveSpaceScene::ExposeToBlue()
 			m_cascadedShadowMap,
 			"This should get created in python.",
 			Be::READWRITE | Be::PERSIST )
+		MAP_ATTRIBUTE(
+			"reflectionShadowMap",
+			m_reflectionShadowMap,
+			"Shadow map used when rendering the reflection probe faces (created when shadowsInReflections is on).",
+			Be::READ )
 		MAP_ATTRIBUTE(
 			"shadowQualitySetting",
 			m_shadowQuality,

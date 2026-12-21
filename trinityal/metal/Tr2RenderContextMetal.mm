@@ -1381,56 +1381,6 @@ void Tr2RenderContextAL::EndRenderPassHint()
 	m_workQueue->EndRenderPassHint();
 }
 
-uint32_t Tr2RenderContextAL::BeginParallelEncoding( uint32_t requestedEncodersCount )
-{
-	if( !m_isValid || !m_isPrimary )
-	{
-		CCP_ASSERT( false );
-		return 0;
-	}
-	if( !m_workQueue->CanBeginParallelEncoding() )
-	{
-		return 0;
-	}
-	return GetMetalContext()->BeginParallelEncoding( requestedEncodersCount );
-}
-
-void Tr2RenderContextAL::EndParallelEncoding()
-{
-	GetMetalContext()->EndParallelEncoding();
-}
-
-ALResult Tr2RenderContextAL::ForkContext( Tr2RenderContextAL* context, uint32_t index ) const
-{
-	context->m_workQueue = m_metalContext->GetSecondaryWorkQueue( index );
-	if( !context->m_workQueue )
-	{
-		return E_INVALIDCALL;
-	}
-
-	context->m_isValid = m_isValid;
-	context->m_isPrimary = false;
-
-	context->m_viewport = m_viewport;
-	context->m_metalContext = m_metalContext;
-
-	context->m_depthWriteEnabled = m_depthWriteEnabled;
-	context->m_depthCompareEnabled = m_depthCompareEnabled;
-	context->m_readOnlyDepth = m_readOnlyDepth;
-	context->m_srgbWriteEnable = m_srgbWriteEnable;
-	context->m_alphaBlendEnable = m_alphaBlendEnable;
-	context->m_separateAlphaBlendEnabled = m_separateAlphaBlendEnabled;
-
-	context->m_metalPrimitiveInfo = m_metalPrimitiveInfo;
-	context->m_metalIndexType = m_metalIndexType;
-	context->m_depthCompareFunction = m_depthCompareFunction;
-
-	context->m_vertexLayout = Tr2VertexLayoutAL();
-	context->m_shaderProgram = Tr2ShaderProgramAL();
-
-	return S_OK;
-}
-
 Tr2UpscalingAL::Result Tr2RenderContextAL::EnableUpscaling( Tr2UpscalingAL::Technique tech,
 															Tr2UpscalingAL::Setting setting,
 															bool frameGeneration,

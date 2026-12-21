@@ -7,6 +7,8 @@ carbon-trinity Documentation
     :maxdepth: 1
     :caption: Subsystems
 
+    eve/multieffect
+    eve/dynamic-bindings
     eve/generic-pp-effects
     eve/meshes
     eve/modular-assembly
