@@ -20,7 +20,7 @@ TEST_F( RenderTarget, RenderTargetIsInvalidBeforeCreation )
 TEST_F( WithRenderContext, CreatingRenderTargetWithoutRenderContextFails )
 {
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 128, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 128, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	EXPECT_FALSE( rt.IsValid() );
 }
 
@@ -28,7 +28,7 @@ TEST_F( RenderTarget, RenderTargetIsValidAfterCreation )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	EXPECT_TRUE( rt.IsValid() );
 	EXPECT_EQ( 128, rt.GetWidth() );
 	EXPECT_EQ( 64, rt.GetHeight() );
@@ -42,7 +42,7 @@ TEST_F( RenderTarget, CanCreateMipMappedRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 	EXPECT_TRUE( rt.IsValid() );
 	EXPECT_TRUE( Tr2GpuUsage::HasFlag( rt.GetGpuUsage(), Tr2GpuUsage::SHADER_RESOURCE ) );
 	EXPECT_EQ( 128, rt.GetWidth() );
@@ -57,7 +57,7 @@ TEST_F( RenderTarget, CanCreateMsaaRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	EXPECT_TRUE( rt.IsValid() );
 	EXPECT_EQ( 128, rt.GetWidth() );
 	EXPECT_EQ( 64, rt.GetHeight() );
@@ -71,10 +71,10 @@ TEST_F( RenderTarget, CanResolveMsaaRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rtMsaa;
-	ASSERT_HRESULT_SUCCEEDED( rtMsaa.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rtMsaa.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
 	ASSERT_HRESULT_SUCCEEDED( rtMsaa.Resolve( rt, *renderContext ) );
@@ -85,7 +85,7 @@ TEST_F( RenderTarget, RenderTargetEqualsItself )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	EXPECT_TRUE( rt == rt );
 }
 
@@ -93,9 +93,9 @@ TEST_F( RenderTarget, DifferentRenderTargetsAreNotEqual )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt1;
-	ASSERT_HRESULT_SUCCEEDED( rt1.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt1.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	Tr2TextureAL rt2;
-	ASSERT_HRESULT_SUCCEEDED( rt2.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt2.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	EXPECT_FALSE( rt1 == rt2 );
 }
 
@@ -103,7 +103,7 @@ TEST_F( RenderTarget, RenderTargetHasMemoryClass )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 	auto memoryClass = rt.GetMemoryClass();
 	EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );
 }
@@ -112,7 +112,7 @@ TEST_F( RenderTarget, CanLockRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *device ) );
 
 	const void* data = nullptr;
 	uint32_t pitch = 0;
@@ -126,7 +126,7 @@ TEST_F( RenderTarget, CanLockPartOfRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *device ) );
 
 	const void* data = nullptr;
 	uint32_t pitch = 0;
@@ -141,7 +141,7 @@ TEST_F( RenderTarget, CanLockRenderTargetMipLevel )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *device ) );
 
 	const void* data = nullptr;
 	uint32_t pitch = 0;
@@ -156,29 +156,29 @@ TEST_F( RenderTarget, CanLockRenderTargetMipLevel )
 TEST_F( RenderTarget, CannotCreateCpuReadableMsaaRenderTarget )
 {
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, nullptr, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, nullptr, *device ) );
 }
 
 TEST_F( RenderTarget, CannotCreateCpuWriteableRenderTarget )
 {
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::WRITE, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::WRITE, *device ) );
 }
 
 TEST_F( RenderTarget, CannotCreateCpuReadableDepthStencil )
 {
 	Tr2TextureAL ds;
-	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, Tr2CpuUsage::READ, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, Tr2CpuUsage::READ, *device ) );
 }
 
 TEST_F( RenderTarget, CannotCreateCpuWritableDepthStencil )
 {
 	Tr2TextureAL ds;
-	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, Tr2CpuUsage::WRITE, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, Tr2CpuUsage::WRITE, *device ) );
 }
 
 TEST_F( RenderTarget, CannotCreateDepthStencilWithMips )
 {
 	Tr2TextureAL ds;
-	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 2, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( ds.Create( Tr2BitmapDimensions( 128, 64, 2, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *device ) );
 }

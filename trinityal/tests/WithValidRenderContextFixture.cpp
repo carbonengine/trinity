@@ -19,8 +19,8 @@ void WithValidRenderContext::SetUpTestCase()
 {
 	WithWindow::SetUpTestCase();
 
-	primaryContext = new Tr2DeviceAL();
-	renderContext = &primaryContext->GetRenderContext();
+	device = new Tr2DeviceAL();
+	renderContext = &device->GetRenderContext();
 
 	Tr2DisplayModeInfo mode;
 	CR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
@@ -29,10 +29,10 @@ void WithValidRenderContext::SetUpTestCase()
 	swapChainDesc.height = 480;
 	swapChainDesc.format = mode.format;
 
-	CR( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	if( primaryContext->IsValid() )
+	CR( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	if( device->IsValid() )
 	{
-		CR( swapChain.Create( WithWindow::GetWindowHandle(), swapChainDesc, *primaryContext ) );
+		CR( swapChain.Create( WithWindow::GetWindowHandle(), swapChainDesc, *device ) );
 		CR( BindBackBuffer() );
 	}
 
@@ -48,8 +48,8 @@ void WithValidRenderContext::TearDownTestCase()
 {
 	swapChain = Tr2SwapChainAL();
 	renderContext = nullptr;
-	delete primaryContext;
-	primaryContext = nullptr;
+	delete device;
+	device = nullptr;
 
 	WithWindow::TearDownTestCase();
 }
@@ -228,14 +228,14 @@ void SaveReadableRenderTarget( Tr2TextureAL& rt, const char* outFilePath, Tr2Ren
 	return ::testing::AssertionSuccess();
 }
 
-Tr2TextureAL GetReadableBackBuffer( Tr2DeviceAL& primaryContext )
+Tr2TextureAL GetReadableBackBuffer( Tr2DeviceAL& device )
 {
 	auto rt = WithValidRenderContext::GetBackBuffer();
 	if( rt.GetMsaaDesc().samples > 1 )
 	{
 		Tr2TextureAL readable;
-		CR_RETURN_VAL( readable.Create( Tr2BitmapDimensions( rt.GetWidth(), rt.GetHeight(), 1, rt.GetFormat() ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, primaryContext ), readable );
-		CR_RETURN_VAL( rt.Resolve( readable, primaryContext.GetRenderContext() ), Tr2TextureAL() );
+		CR_RETURN_VAL( readable.Create( Tr2BitmapDimensions( rt.GetWidth(), rt.GetHeight(), 1, rt.GetFormat() ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, device ), readable );
+		CR_RETURN_VAL( rt.Resolve( readable, device.GetRenderContext() ), Tr2TextureAL() );
 		return readable;
 	}
 	return rt;
@@ -291,7 +291,7 @@ bool WithValidRenderContext::MachineHasGfxAdapter()
 
 void WithValidRenderContext::MakeScreenShot( const char* outFilePath )
 {
-	auto rt = GetReadableBackBuffer( *primaryContext );
+	auto rt = GetReadableBackBuffer( *device );
 	ASSERT_TRUE( rt.IsValid() );
 	SaveReadableRenderTarget( rt, outFilePath, *renderContext );
 }
@@ -326,7 +326,7 @@ void WithValidRenderContext::MakeTestScreenShot()
 	}
 	else
 	{
-		auto rt = GetReadableBackBuffer( *primaryContext );
+		auto rt = GetReadableBackBuffer( *device );
 		ASSERT_TRUE( rt.IsValid() );
 		ASSERT_TRUE( CompareWithBitmap( path.c_str(), rt, *renderContext ) );
 	}
@@ -345,7 +345,7 @@ ALResult WithValidRenderContext::PresentFrame()
 	{
 		FORWARD_HR( swapChain.Present( Tr2RenderContextEnum::PRESENT_INTERVAL_ONE, *renderContext ) );
 	}
-	FORWARD_HR( primaryContext->EndFrame() );
+	FORWARD_HR( device->EndFrame() );
 	return swapChain.IsValid() ? BindBackBuffer() : ALResult( S_OK );
 }
 
@@ -356,5 +356,5 @@ Tr2TextureAL WithValidRenderContext::GetBackBuffer()
 
 Tr2SwapChainDescAL WithValidRenderContext::swapChainDesc;
 Tr2SwapChainAL WithValidRenderContext::swapChain;
-Tr2DeviceAL* WithValidRenderContext::primaryContext = nullptr;
+Tr2DeviceAL* WithValidRenderContext::device = nullptr;
 Tr2RenderContextAL* WithValidRenderContext::renderContext = nullptr;

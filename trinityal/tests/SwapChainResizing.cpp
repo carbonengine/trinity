@@ -64,14 +64,14 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -86,13 +86,13 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -135,14 +135,14 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -157,13 +157,13 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -204,14 +204,14 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -226,13 +226,13 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 

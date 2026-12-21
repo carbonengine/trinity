@@ -10,7 +10,7 @@ struct RenderContext : public WithValidRenderContext
 {
 };
 
-struct PrimaryRenderContext : public WithValidRenderContext
+struct Device : public WithValidRenderContext
 {
 };
 
@@ -34,7 +34,7 @@ TEST_F( RenderContext, CanSetViewport )
 	EXPECT_EQ( viewport.m_maxZ, gotViewport.m_maxZ );
 }
 
-TEST_F( PrimaryRenderContext, CanGetBackbufferSize )
+TEST_F( Device, CanGetBackbufferSize )
 {
 	ENSURE_GPU_OR_SKIP
 	uint32_t width = 0xDeadBeef;
@@ -51,7 +51,7 @@ TEST_F( RenderContext, CanGetRenderTargetSize )
 	uint32_t height = 0xDeadBeef;
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->PushRenderTarget() );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( rt ) );
@@ -70,7 +70,7 @@ TEST_F( RenderContext, CanGetRenderTargetSizeForNonZeroSlot )
 	const uint32_t slot = 2;
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->PushRenderTarget( 0 ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( Tr2TextureAL() ) );
@@ -99,7 +99,7 @@ TEST_F( RenderContext, GetRenderTargetSizeFailsWithNoRenderTarget )
 	EXPECT_EQ( 0xDeadBeef, height );
 }
 
-TEST_F( PrimaryRenderContext, SwapChainBackBufferIsValid )
+TEST_F( Device, SwapChainBackBufferIsValid )
 {
 	ENSURE_GPU_OR_SKIP
 	EXPECT_TRUE( GetBackBuffer().IsValid() );
@@ -108,7 +108,7 @@ TEST_F( PrimaryRenderContext, SwapChainBackBufferIsValid )
 	EXPECT_EQ( swapChain.GetFormat(), GetBackBuffer().GetFormat() );
 }
 
-TEST_F( PrimaryRenderContext, ClearWithoutRenderTargetFails )
+TEST_F( Device, ClearWithoutRenderTargetFails )
 {
 	ENSURE_GPU_OR_SKIP
 	ASSERT_HRESULT_SUCCEEDED( renderContext->PushRenderTarget() );
@@ -340,10 +340,10 @@ TEST( RenderContextEnum, CanConvertPixelFormatTosRgb )
 	}
 }
 
-TEST_F( RenderContext, PrimaryRenderContextIsSetCorrectly )
+TEST_F( RenderContext, DeviceIsSetCorrectly )
 {
 	ENSURE_GPU_OR_SKIP
-	EXPECT_EQ( primaryContext, &renderContext->GetDevice() );
+	EXPECT_EQ( device, &renderContext->GetDevice() );
 }
 
 TEST_F( RenderContext, CanBeginAndEndScene )

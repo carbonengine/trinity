@@ -121,7 +121,7 @@ private:
 
 	ConstantBufferAllocator m_allocatorUpload;
 
-	Tr2DeviceAL* m_primaryContext;
+	Tr2DeviceAL* m_deviceAL;
 	CComPtr<ID3D12Device> m_device;
 	std::shared_ptr<ShaderResourceViewDx12> m_nullSrv;
 	std::shared_ptr<UnorderedAccessViewDx12> m_nullUav;

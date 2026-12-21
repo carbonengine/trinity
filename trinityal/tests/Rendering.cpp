@@ -182,14 +182,14 @@ TEST_F( Rendering, CanRenderASingleTriangle )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -204,13 +204,13 @@ TEST_F( Rendering, CanRenderASingleTriangle )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -240,14 +240,14 @@ TEST_F( Rendering, CanRenderTriangleStrip )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -265,13 +265,13 @@ TEST_F( Rendering, CanRenderTriangleStrip )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -301,14 +301,14 @@ TEST_F( Rendering, CanRenderIndexedTriangles )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -326,17 +326,17 @@ TEST_F( Rendering, CanRenderIndexedTriangles )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	uint16_t indices[] = { 0, 1, 2, 1, 2, 3 };
 	Tr2BufferAL ib;
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( indices ) / sizeof( indices[0] ), Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( indices ) / sizeof( indices[0] ), Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -381,14 +381,14 @@ TEST_F( Rendering, CanReorderInputsToVertexShader )
 					   .Add( Tr2VertexDefinition::POSITION, 0, 1, Tr2ShaderPipelineInputAL::FLOAT, 3 );
 
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( vs.Create( VERTEX_SHADER, vsBytecode, vsInput, "", *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vs.Create( VERTEX_SHADER, vsBytecode, vsInput, "", *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -409,14 +409,14 @@ TEST_F( Rendering, CanReorderInputsToVertexShader )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -446,14 +446,14 @@ TEST_F( Rendering, CanSampleTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -474,14 +474,14 @@ TEST_F( Rendering, CanSampleTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t texturePixels0[] = {
 		0xff00ff00,
@@ -507,7 +507,7 @@ TEST_F( Rendering, CanSampleTexture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -517,7 +517,7 @@ TEST_F( Rendering, CanSampleTexture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -551,14 +551,14 @@ TEST_F( Rendering, CanSampleMipMappedTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -579,14 +579,14 @@ TEST_F( Rendering, CanSampleMipMappedTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t texturePixels0[] = {
 		0xff00ff00,
@@ -627,7 +627,7 @@ TEST_F( Rendering, CanSampleMipMappedTexture )
 	textureData[2].m_sysMemSlicePitch = sizeof( texturePixels2 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 3, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 3, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	uint32_t g = 127;
 
@@ -640,7 +640,7 @@ TEST_F( Rendering, CanSampleMipMappedTexture )
 				1,
 				float( ( g & 0xff ) / 128 ),
 				std::numeric_limits<float>::max() ),
-			*primaryContext ) );
+			*device ) );
 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0xff000000 | ( g & 0xff ), 1.0f ) );
@@ -670,14 +670,14 @@ TEST_F( Rendering, CanPassConstantBufferToRendering )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -692,16 +692,16 @@ TEST_F( Rendering, CanPassConstantBufferToRendering )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *device ) );
 
 
 	uint32_t g = 127;
@@ -740,14 +740,14 @@ TEST_F( Rendering, CanDoInstancedRendering )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateInstancedRenderingVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateInstancedRenderingVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.25f,
@@ -765,11 +765,11 @@ TEST_F( Rendering, CanDoInstancedRendering )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	uint16_t indices[] = { 0, 1, 2, 1, 2, 3 };
 	Tr2BufferAL ib;
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( indices ) / sizeof( indices[0] ), Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( indices ) / sizeof( indices[0] ), Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, *device ) );
 
 	float instances[] = {
 		-0.5f,
@@ -779,14 +779,14 @@ TEST_F( Rendering, CanDoInstancedRendering )
 	};
 	const uint32_t instanceVbStride = 2 * sizeof( float );
 	Tr2BufferAL instanceVb;
-	ASSERT_HRESULT_SUCCEEDED( instanceVb.Create( instanceVbStride, sizeof( instances ) / instanceVbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, instances, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( instanceVb.Create( instanceVbStride, sizeof( instances ) / instanceVbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, instances, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::POSITION, 8, 1, 1 );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -819,14 +819,14 @@ TEST_F( Rendering, CanClearRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -863,14 +863,14 @@ TEST_F( Rendering, CanClearRenderTarget )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -880,10 +880,10 @@ TEST_F( Rendering, CanClearRenderTarget )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	uint32_t g = 127;
 
@@ -924,21 +924,21 @@ TEST_F( Rendering, CanRenderToRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2ShaderAL psFill;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *device ) );
 
 	Tr2ShaderAL shadersFill[] = { vs, psFill };
 	Tr2ShaderProgramAL spFill;
-	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -975,14 +975,14 @@ TEST_F( Rendering, CanRenderToRenderTarget )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -992,10 +992,10 @@ TEST_F( Rendering, CanRenderToRenderTarget )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	uint32_t g = 127;
 
@@ -1046,21 +1046,21 @@ TEST_F( Rendering, CanRenderToMsaaRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2ShaderAL psFill;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *device ) );
 
 	Tr2ShaderAL shadersFill[] = { vs, psFill };
 	Tr2ShaderProgramAL spFill;
-	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1097,14 +1097,14 @@ TEST_F( Rendering, CanRenderToMsaaRenderTarget )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -1114,13 +1114,13 @@ TEST_F( Rendering, CanRenderToMsaaRenderTarget )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	Tr2TextureAL readableRt;
-	ASSERT_HRESULT_SUCCEEDED( readableRt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( readableRt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	uint32_t g = 127;
 
@@ -1174,14 +1174,14 @@ TEST_F( Rendering, CanClearDepthBuffer )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1196,18 +1196,18 @@ TEST_F( Rendering, CanClearDepthBuffer )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	auto backBuffer = WithValidRenderContext::GetBackBuffer();
 
 	Tr2TextureAL depthBuffer;
-	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *device ) );
 
 	uint32_t g = 127;
 
@@ -1242,14 +1242,14 @@ TEST_F( Rendering, CanRenderIntoDepthBuffer )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1286,19 +1286,19 @@ TEST_F( Rendering, CanRenderIntoDepthBuffer )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	auto backBuffer = WithValidRenderContext::GetBackBuffer();
 
 	Tr2TextureAL depthBuffer;
-	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *device ) );
 
 	uint32_t g = 127;
 
@@ -1333,21 +1333,21 @@ TEST_F( Rendering, CanSampleDepthBuffer )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL ps2;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps2, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2ShaderAL shaders2[] = { vs, ps2 };
 	Tr2ShaderProgramAL sp2;
-	ASSERT_HRESULT_SUCCEEDED( sp2.Create( shaders2, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp2.Create( shaders2, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1384,7 +1384,7 @@ TEST_F( Rendering, CanSampleDepthBuffer )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	float quad[] = {
 		0,
@@ -1420,7 +1420,7 @@ TEST_F( Rendering, CanSampleDepthBuffer )
 		0,
 	};
 	Tr2BufferAL quadVb;
-	ASSERT_HRESULT_SUCCEEDED( quadVb.Create( vbStride, sizeof( quad ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( quadVb.Create( vbStride, sizeof( quad ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -1430,14 +1430,14 @@ TEST_F( Rendering, CanSampleDepthBuffer )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	auto backBuffer = WithValidRenderContext::GetBackBuffer();
 
@@ -1445,7 +1445,7 @@ TEST_F( Rendering, CanSampleDepthBuffer )
 	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create(
 		Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ),
 		Tr2GpuUsage::DEPTH_STENCIL | Tr2GpuUsage::SHADER_RESOURCE,
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -1496,14 +1496,14 @@ TEST_F( Rendering, CanRenderASingleTriangleWithDrawPrimitiveUP )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1521,7 +1521,7 @@ TEST_F( Rendering, CanRenderASingleTriangleWithDrawPrimitiveUP )
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -1550,14 +1550,14 @@ TEST_F( Rendering, CanRenderIndexedTrianglesWith16BitDrawIndexedPrimitiveUP )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1579,7 +1579,7 @@ TEST_F( Rendering, CanRenderIndexedTrianglesWith16BitDrawIndexedPrimitiveUP )
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -1609,14 +1609,14 @@ TEST_F( Rendering, CanRenderIndexedTrianglesWith32BitDrawIndexedPrimitiveUP )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1638,7 +1638,7 @@ TEST_F( Rendering, CanRenderIndexedTrianglesWith32BitDrawIndexedPrimitiveUP )
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -1668,14 +1668,14 @@ TEST_F( Rendering, CanUseOcclusionQueries )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1702,24 +1702,24 @@ TEST_F( Rendering, CanUseOcclusionQueries )
 	const uint32_t vbStride = 3 * sizeof( float );
 
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2BufferAL vbBg;
-	ASSERT_HRESULT_SUCCEEDED( vbBg.Create( vbStride, sizeof( verticesBg ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, verticesBg, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vbBg.Create( vbStride, sizeof( verticesBg ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, verticesBg, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *device ) );
 
 	Tr2OcclusionQueryAL queryOccluded;
-	ASSERT_HRESULT_SUCCEEDED( queryOccluded.Create( *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( queryOccluded.Create( *device ) );
 	Tr2OcclusionQueryAL queryTotal;
-	ASSERT_HRESULT_SUCCEEDED( queryTotal.Create( *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( queryTotal.Create( *device ) );
 
 	uint32_t g = 127;
 	uint32_t occludedPixelCount = 0;
@@ -1730,7 +1730,7 @@ TEST_F( Rendering, CanUseOcclusionQueries )
 	auto backBuffer = WithValidRenderContext::GetBackBuffer();
 
 	Tr2TextureAL depthBuffer;
-	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( depthBuffer.Create( Tr2BitmapDimensions( backBuffer.GetWidth(), backBuffer.GetHeight(), 1, Tr2RenderContextEnum::PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, *device ) );
 
 	auto frame = [&] {
 		PerObjectData* data;
@@ -1810,14 +1810,14 @@ TEST_F( Rendering, CanUseViewport )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1835,7 +1835,7 @@ TEST_F( Rendering, CanUseViewport )
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -1877,14 +1877,14 @@ TEST_F( Rendering, CanPerformAlphaBlend )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -1910,14 +1910,14 @@ TEST_F( Rendering, CanPerformAlphaBlend )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t textureSize = 128;
 	uint32_t texturePixels0[textureSize * textureSize];
@@ -1940,7 +1940,7 @@ TEST_F( Rendering, CanPerformAlphaBlend )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( textureSize, textureSize, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( textureSize, textureSize, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	float border[4] = { 0 };
 	Tr2SamplerStateAL sampl;
@@ -1959,7 +1959,7 @@ TEST_F( Rendering, CanPerformAlphaBlend )
 			border,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -1995,24 +1995,24 @@ TEST_F( Rendering, CanGenerateRenderTargetMips )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureMipFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureMipFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, Tr2RenderContextEnum::PIXEL_FORMAT_R16G16B16A16_FLOAT ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 0, Tr2RenderContextEnum::PIXEL_FORMAT_R16G16B16A16_FLOAT ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	Tr2ShaderAL psFill;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *device ) );
 
 	Tr2ShaderAL shadersFill[] = { vs, psFill };
 	Tr2ShaderProgramAL spFill;
-	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2049,7 +2049,7 @@ TEST_F( Rendering, CanGenerateRenderTargetMips )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2BufferAL quads[8];
 	float quadVertices[] = {
@@ -2077,7 +2077,7 @@ TEST_F( Rendering, CanGenerateRenderTargetMips )
 
 	for( uint32_t i = 0; i < 8; ++i )
 	{
-		ASSERT_HRESULT_SUCCEEDED( quads[i].Create( vbStride, sizeof( quadVertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quadVertices, *primaryContext ) );
+		ASSERT_HRESULT_SUCCEEDED( quads[i].Create( vbStride, sizeof( quadVertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quadVertices, *device ) );
 		for( uint32_t j = 0; j < 4; ++j )
 		{
 			quadVertices[j * 5] += 0.21f;
@@ -2089,10 +2089,10 @@ TEST_F( Rendering, CanGenerateRenderTargetMips )
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *device ) );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	float border[4] = { 0 };
 	Tr2SamplerStateAL sampler;
@@ -2110,7 +2110,7 @@ TEST_F( Rendering, CanGenerateRenderTargetMips )
 		border,
 		0.0f,
 		std::numeric_limits<float>::max() );
-	ASSERT_HRESULT_SUCCEEDED( sampler.Create( samplerDesc, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sampler.Create( samplerDesc, *device ) );
 
 	uint32_t g = 127;
 
@@ -2173,21 +2173,21 @@ TEST_F( Rendering, CanCopyRenderTargetRegion )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2ShaderAL psFill;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *device ) );
 
 	Tr2ShaderAL shadersFill[] = { vs, psFill };
 	Tr2ShaderProgramAL spFill;
-	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2224,14 +2224,14 @@ TEST_F( Rendering, CanCopyRenderTargetRegion )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2241,13 +2241,13 @@ TEST_F( Rendering, CanCopyRenderTargetRegion )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
 
 	Tr2TextureAL rt2;
-	ASSERT_HRESULT_SUCCEEDED( rt2.Create( Tr2BitmapDimensions( 256, 256, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt2.Create( Tr2BitmapDimensions( 256, 256, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	uint32_t g = 127;
 
@@ -2308,14 +2308,14 @@ TEST_F( Rendering, CanSampleBc1Texture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2341,14 +2341,14 @@ TEST_F( Rendering, CanSampleBc1Texture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t width = 128;
 	const uint32_t height = 128;
@@ -2362,7 +2362,7 @@ TEST_F( Rendering, CanSampleBc1Texture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC1_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC1_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2372,7 +2372,7 @@ TEST_F( Rendering, CanSampleBc1Texture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -2407,14 +2407,14 @@ TEST_F( Rendering, CanPassDynamicConstantBufferToRendering )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyWithPerObjectDataVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2429,16 +2429,16 @@ TEST_F( Rendering, CanPassDynamicConstantBufferToRendering )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, *device ) );
 
 
 	uint32_t g = 127;
@@ -2477,14 +2477,14 @@ TEST_F( Rendering, CanSampleBc2Texture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2510,14 +2510,14 @@ TEST_F( Rendering, CanSampleBc2Texture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t width = 128;
 	const uint32_t height = 128;
@@ -2531,7 +2531,7 @@ TEST_F( Rendering, CanSampleBc2Texture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC2_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC2_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2541,7 +2541,7 @@ TEST_F( Rendering, CanSampleBc2Texture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -2577,14 +2577,14 @@ TEST_F( Rendering, CanSampleBc3Texture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2610,14 +2610,14 @@ TEST_F( Rendering, CanSampleBc3Texture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t width = 128;
 	const uint32_t height = 128;
@@ -2631,7 +2631,7 @@ TEST_F( Rendering, CanSampleBc3Texture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC3_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( width, height, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC3_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2641,7 +2641,7 @@ TEST_F( Rendering, CanSampleBc3Texture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -2677,14 +2677,14 @@ TEST_F( Rendering, CanSampleVolumeTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleVolumeTexturePS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleVolumeTexturePS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2710,14 +2710,14 @@ TEST_F( Rendering, CanSampleVolumeTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t width = 32;
 	const uint32_t height = 32;
@@ -2732,7 +2732,7 @@ TEST_F( Rendering, CanSampleVolumeTexture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 ) / depth;
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8X8_UNORM, width, height, depth, 1 ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8X8_UNORM, width, height, depth, 1 ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2742,13 +2742,13 @@ TEST_F( Rendering, CanSampleVolumeTexture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *device ) );
 
 	auto frame = [&] {
 		PerObjectData* data;
@@ -2789,14 +2789,14 @@ TEST_F( Rendering, CanSampleBc3VolumeTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleVolumeTexturePS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleVolumeTexturePS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2822,14 +2822,14 @@ TEST_F( Rendering, CanSampleBc3VolumeTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	const uint32_t width = 32;
 	const uint32_t height = 32;
@@ -2844,7 +2844,7 @@ TEST_F( Rendering, CanSampleBc3VolumeTexture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 ) / depth;
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_BC3_UNORM, width, height, depth, 1 ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_BC3_UNORM, width, height, depth, 1 ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -2854,13 +2854,13 @@ TEST_F( Rendering, CanSampleBc3VolumeTexture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
 
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( PerObjectData ), *device ) );
 
 	auto frame = [&] {
 		PerObjectData* data;
@@ -2900,14 +2900,14 @@ TEST_F( Rendering, CanSampleUnassignedTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -2933,14 +2933,14 @@ TEST_F( Rendering, CanSampleUnassignedTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -2973,14 +2973,14 @@ TEST_F( Rendering, CanLockTextureTwice )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices1[] = {
 		-0.75f,
@@ -3006,7 +3006,7 @@ TEST_F( Rendering, CanLockTextureTwice )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb1;
-	ASSERT_HRESULT_SUCCEEDED( vb1.Create( vbStride, sizeof( vertices1 ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices1, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb1.Create( vbStride, sizeof( vertices1 ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices1, *device ) );
 
 
 	float vertices2[] = {
@@ -3032,7 +3032,7 @@ TEST_F( Rendering, CanLockTextureTwice )
 		0.0f,
 	};
 	Tr2BufferAL vb2;
-	ASSERT_HRESULT_SUCCEEDED( vb2.Create( vbStride, sizeof( vertices2 ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb2.Create( vbStride, sizeof( vertices2 ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices2, *device ) );
 
 
 
@@ -3041,7 +3041,7 @@ TEST_F( Rendering, CanLockTextureTwice )
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t texturePixels0[] = {
 		0xff00ff00,
@@ -3052,7 +3052,7 @@ TEST_F( Rendering, CanLockTextureTwice )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 1, 1, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 1, 1, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -3062,7 +3062,7 @@ TEST_F( Rendering, CanLockTextureTwice )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -3112,14 +3112,14 @@ TEST_F( Rendering, CanSampleSrgbTexture )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3145,14 +3145,14 @@ TEST_F( Rendering, CanSampleSrgbTexture )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t texturePixels0[] = {
 		0xffffffff,
@@ -3178,7 +3178,7 @@ TEST_F( Rendering, CanSampleSrgbTexture )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -3188,7 +3188,7 @@ TEST_F( Rendering, CanSampleSrgbTexture )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -3221,14 +3221,14 @@ TEST_F( Rendering, CanOutputToSrgbTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3254,14 +3254,14 @@ TEST_F( Rendering, CanOutputToSrgbTarget )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t texturePixels0[] = {
 		0xffffffff,
@@ -3287,7 +3287,7 @@ TEST_F( Rendering, CanOutputToSrgbTarget )
 	textureData[0].m_sysMemSlicePitch = sizeof( texturePixels0 );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 4, 4, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, textureData, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -3297,7 +3297,7 @@ TEST_F( Rendering, CanOutputToSrgbTarget )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	uint32_t g = 127;
 
@@ -3334,14 +3334,14 @@ TEST_F( Rendering, CanUsePsUavs )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateWriteToUavPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateWriteToUavPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 
 	float vertices[] = {
@@ -3363,17 +3363,17 @@ TEST_F( Rendering, CanUsePsUavs )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2TextureAL rwTexture;
-	ASSERT_HRESULT_SUCCEEDED( rwTexture.Create( Tr2BitmapDimensions( 64, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rwTexture.Create( Tr2BitmapDimensions( 64, 64, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, *device ) );
 
 	float quad[] = {
 		0,
@@ -3409,7 +3409,7 @@ TEST_F( Rendering, CanUsePsUavs )
 		0,
 	};
 	Tr2BufferAL quadVb;
-	ASSERT_HRESULT_SUCCEEDED( quadVb.Create( vbStride, sizeof( quad ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( quadVb.Create( vbStride, sizeof( quad ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -3419,15 +3419,15 @@ TEST_F( Rendering, CanUsePsUavs )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 
 	Tr2ShaderAL ps2;
-	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateSampleTextureFromTexCoordPS( ps2, *device ) );
 
 	Tr2ShaderAL shaders2[] = { vs, ps2 };
 	Tr2ShaderProgramAL sp2;
-	ASSERT_HRESULT_SUCCEEDED( sp2.Create( shaders2, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp2.Create( shaders2, 2, *device ) );
 
 	uint32_t g = 127;
 
@@ -3470,14 +3470,14 @@ TEST_F( Rendering, CanDrawIndirect )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3492,13 +3492,13 @@ TEST_F( Rendering, CanDrawIndirect )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	struct
 	{
@@ -3509,7 +3509,7 @@ TEST_F( Rendering, CanDrawIndirect )
 	} indirectArgs = { 3, 1, 0, 0 };
 
 	Tr2BufferAL indirectArgsBuffer;
-	ASSERT_HRESULT_SUCCEEDED( indirectArgsBuffer.Create( Tr2BufferDescriptionAL( PIXEL_FORMAT_R32_UINT, sizeof( indirectArgs ) / 4, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::DRAW_INDIRECT_ARGS, Tr2CpuUsage::NONE ), &indirectArgs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( indirectArgsBuffer.Create( Tr2BufferDescriptionAL( PIXEL_FORMAT_R32_UINT, sizeof( indirectArgs ) / 4, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::DRAW_INDIRECT_ARGS, Tr2CpuUsage::NONE ), &indirectArgs, *device ) );
 
 	uint32_t g = 127;
 
@@ -3542,14 +3542,14 @@ TEST_F( Rendering, CanWriteToVB )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3564,13 +3564,13 @@ TEST_F( Rendering, CanWriteToVB )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -3607,14 +3607,14 @@ TEST_F( Rendering, CanWriteToDynamicVB )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3629,13 +3629,13 @@ TEST_F( Rendering, CanWriteToDynamicVB )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -3672,14 +3672,14 @@ TEST_F( Rendering, CanWriteToDynamicVBWithoutSynchronization )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3698,13 +3698,13 @@ TEST_F( Rendering, CanWriteToDynamicVBWithoutSynchronization )
 
 	uint32_t capacity = 30;
 
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride * capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride * capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -3750,14 +3750,14 @@ TEST_F( Rendering, CanHaveMissingIAElements )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateOutputTexCoordPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3772,13 +3772,13 @@ TEST_F( Rendering, CanHaveMissingIAElements )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -3810,21 +3810,21 @@ TEST_F( Rendering, CanLoadMsaaRenderTarget )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateTexCoordAndPositionVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateLoadMsaaTexturePS( ps, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateLoadMsaaTexturePS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	Tr2ShaderAL psFill;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( psFill, *device ) );
 
 	Tr2ShaderAL shadersFill[] = { vs, psFill };
 	Tr2ShaderProgramAL spFill;
-	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( spFill.Create( shadersFill, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -3861,14 +3861,14 @@ TEST_F( Rendering, CanLoadMsaaRenderTarget )
 	};
 	const uint32_t vbStride = 5 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	definition.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::TEXCOORD );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	Tr2SamplerStateAL sampl;
 	ASSERT_HRESULT_SUCCEEDED( sampl.Create(
@@ -3878,10 +3878,10 @@ TEST_F( Rendering, CanLoadMsaaRenderTarget )
 			1,
 			0.0f,
 			0.0f ),
-		*primaryContext ) );
+		*device ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 128, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2MsaaDesc( 4 ), Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE, *device ) );
 
 	uint32_t g = 127;
 

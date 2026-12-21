@@ -284,7 +284,7 @@ Tr2ALMemoryType Tr2SwapChainAL::GetMemoryClass() const
 
 /** Gather backbuffer textures and RTVs (JB: Make this public-static since it was duplicated) */
 ALResult Tr2SwapChainAL::GetBackBuffers(
-	Tr2DeviceAL* primaryContext,
+	Tr2DeviceAL* device,
 	std::vector<CComPtr<ID3D12Resource>>& backBuffers,
 	std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs,
 	IDXGISwapChain1* swapChain )
@@ -304,14 +304,14 @@ ALResult Tr2SwapChainAL::GetBackBuffers(
 		backBuffers.push_back( backBuffer );
 
 		std::shared_ptr<RenderTargetViewDx12> view;
-		primaryContext->CreateRenderTargetView( backBuffer, nullptr, view );
+		device->CreateRenderTargetView( backBuffer, nullptr, view );
 		rtvs.push_back( view );
 
 
 		D3D12_RENDER_TARGET_VIEW_DESC rtv = { DXGI_FORMAT( Tr2RenderContextEnum::MakeSrgb( Tr2RenderContextEnum::PixelFormat( scDesc.BufferDesc.Format ) ) ), D3D12_RTV_DIMENSION_TEXTURE2D };
 		rtv.Texture2D.MipSlice = rtv.Texture2D.PlaneSlice = 0;
 
-		primaryContext->CreateRenderTargetView( backBuffer, &rtv, view );
+		device->CreateRenderTargetView( backBuffer, &rtv, view );
 		rtvs.push_back( view );
 	}
 	return S_OK;

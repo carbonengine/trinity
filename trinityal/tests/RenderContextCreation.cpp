@@ -18,62 +18,62 @@ namespace
 {
 
 // Clears the back buffer of a swap chain, presents it and ends the frame
-void RenderFrame( Tr2SwapChainAL& swapChain, uint32_t color, Tr2DeviceAL& primaryContext )
+void RenderFrame( Tr2SwapChainAL& swapChain, uint32_t color, Tr2DeviceAL& device )
 {
-	auto& renderContext = primaryContext.GetRenderContext();
+	auto& renderContext = device.GetRenderContext();
 	ASSERT_HRESULT_SUCCEEDED( renderContext.BeginScene() );
 	ASSERT_HRESULT_SUCCEEDED( renderContext.SetRenderTarget( swapChain.GetBackBuffer() ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, color, 1.0f ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext.EndScene() );
 	ASSERT_HRESULT_SUCCEEDED( swapChain.Present( renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( primaryContext.EndFrame() );
+	ASSERT_HRESULT_SUCCEEDED( device.EndFrame() );
 }
 
 }
 
 TEST_F( RenderContextCreation, RenderContextStartsAsInvalid )
 {
-	EXPECT_FALSE( primaryContext->IsValid() );
+	EXPECT_FALSE( device->IsValid() );
 }
 
 TEST_F( RenderContextCreation, CanCreateRenderContext )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 }
 
 TEST_F( RenderContextCreation, RenderContextIsValidAfterCreation )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	EXPECT_TRUE( primaryContext->IsValid() );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	EXPECT_TRUE( device->IsValid() );
 }
 
 TEST_F( RenderContextCreation, RenderContextIsInvalidAfterDestroy )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	primaryContext->Destroy();
-	EXPECT_FALSE( primaryContext->IsValid() );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	device->Destroy();
+	EXPECT_FALSE( device->IsValid() );
 }
 
 TEST_F( RenderContextCreation, RenderContextCanRecreateTheDevice )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	EXPECT_TRUE( primaryContext->IsValid() );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	EXPECT_TRUE( device->IsValid() );
 }
 
 TEST_F( RenderContextCreation, HeadlessDeviceCanEndFrames )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 	for( int i = 0; i < 5; ++i )
 	{
 		ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( primaryContext->EndFrame() );
+		ASSERT_HRESULT_SUCCEEDED( device->EndFrame() );
 	}
 }
 
@@ -83,17 +83,17 @@ TEST_F( RenderContextCreation, HeadlessDeviceCanRenderToTextureAndReadBack )
 #if TRINITY_PLATFORM == TRINITY_STUB
 	GTEST_SKIP() << "Stub platform does not render";
 #endif
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 
 	Tr2TextureAL rt;
-	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 16, 8, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 16, 8, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ, *device ) );
 
 	ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( rt ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0xff204060, 1.0f ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( Tr2TextureAL() ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->EndFrame() );
+	ASSERT_HRESULT_SUCCEEDED( device->EndFrame() );
 
 	const void* data = nullptr;
 	uint32_t pitch = 0;
@@ -109,7 +109,7 @@ TEST_F( RenderContextCreation, HeadlessDeviceCanRenderToTextureAndReadBack )
 TEST_F( RenderContextCreation, ClearWithNothingBoundFails )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 	ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( Tr2TextureAL() ) );
 	EXPECT_EQ( E_INVALIDCALL, HRESULT( renderContext->Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f ) ) );
 }
@@ -117,13 +117,13 @@ TEST_F( RenderContextCreation, ClearWithNothingBoundFails )
 TEST_F( RenderContextCreation, SwapChainBackBufferHasRequestedDimensions )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 
 	Tr2SwapChainDescAL desc;
 	desc.width = 320;
 	desc.height = 200;
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *device ) );
 	EXPECT_TRUE( swapChain.GetBackBuffer().IsValid() );
 	EXPECT_EQ( 320u, swapChain.GetBackBuffer().GetWidth() );
 	EXPECT_EQ( 200u, swapChain.GetBackBuffer().GetHeight() );
@@ -132,14 +132,14 @@ TEST_F( RenderContextCreation, SwapChainBackBufferHasRequestedDimensions )
 TEST_F( RenderContextCreation, SwapChainBackBufferHasNewDimensionsAfterResize )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
 
 	Tr2SwapChainDescAL desc;
 	desc.width = 320;
 	desc.height = 200;
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *primaryContext ) );
-	RenderFrame( swapChain, 0xff00ff00, *primaryContext );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *device ) );
+	RenderFrame( swapChain, 0xff00ff00, *device );
 
 	ASSERT_HRESULT_SUCCEEDED( swapChain.Resize( 370, 250 ) );
 	EXPECT_TRUE( swapChain.GetBackBuffer().IsValid() );
@@ -147,14 +147,14 @@ TEST_F( RenderContextCreation, SwapChainBackBufferHasNewDimensionsAfterResize )
 	EXPECT_EQ( 250u, swapChain.GetHeight() );
 	EXPECT_EQ( 370u, swapChain.GetBackBuffer().GetWidth() );
 	EXPECT_EQ( 250u, swapChain.GetBackBuffer().GetHeight() );
-	RenderFrame( swapChain, 0xff0000ff, *primaryContext );
+	RenderFrame( swapChain, 0xff0000ff, *device );
 }
 
 TEST_F( RenderContextCreation, TwoSwapChainsWithDifferentBufferCountsCanPresent )
 {
 	ENSURE_ADAPTER_OR_SKIP
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, Tr2DeviceDescAL() ) );
-	if( !primaryContext->GetCaps().SupportsStandaloneSwapChain() )
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, Tr2DeviceDescAL() ) );
+	if( !device->GetCaps().SupportsStandaloneSwapChain() )
 	{
 		GTEST_SKIP() << "Platform does not support standalone swap chains";
 	}
@@ -165,12 +165,12 @@ TEST_F( RenderContextCreation, TwoSwapChainsWithDifferentBufferCountsCanPresent 
 	Tr2SwapChainDescAL desc1;
 	desc1.bufferCount = 2;
 	Tr2SwapChainAL swapChain1;
-	ASSERT_HRESULT_SUCCEEDED( swapChain1.Create( window1, desc1, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain1.Create( window1, desc1, *device ) );
 
 	Tr2SwapChainDescAL desc2;
 	desc2.bufferCount = 3;
 	Tr2SwapChainAL swapChain2;
-	ASSERT_HRESULT_SUCCEEDED( swapChain2.Create( window2, desc2, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain2.Create( window2, desc2, *device ) );
 
 	for( uint32_t i = 0; i < 7; ++i )
 	{
@@ -182,7 +182,7 @@ TEST_F( RenderContextCreation, TwoSwapChainsWithDifferentBufferCountsCanPresent 
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
 		ASSERT_HRESULT_SUCCEEDED( swapChain1.Present( *renderContext ) );
 		ASSERT_HRESULT_SUCCEEDED( swapChain2.Present( *renderContext ) );
-		ASSERT_HRESULT_SUCCEEDED( primaryContext->EndFrame() );
+		ASSERT_HRESULT_SUCCEEDED( device->EndFrame() );
 	}
 }
 
@@ -195,16 +195,16 @@ TEST_P( FramesInFlightAndBufferCount, CanPresentFrames )
 	ENSURE_ADAPTER_OR_SKIP
 	Tr2DeviceDescAL deviceDesc;
 	deviceDesc.maxFramesInFlight = std::get<0>( GetParam() );
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, deviceDesc ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, deviceDesc ) );
 
 	Tr2SwapChainDescAL desc;
 	desc.bufferCount = std::get<1>( GetParam() );
 	Tr2SwapChainAL swapChain;
-	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( swapChain.Create( WithWindow::GetWindowHandle(), desc, *device ) );
 
 	for( uint32_t i = 0; i < 8; ++i )
 	{
-		RenderFrame( swapChain, 0xff000000 | ( i * 30 ) << 16, *primaryContext );
+		RenderFrame( swapChain, 0xff000000 | ( i * 30 ) << 16, *device );
 	}
 }
 
@@ -216,10 +216,10 @@ TEST_F( RenderContextCreation, CanCreateBC7TexturesWithSoftwareContext )
 {
 	Tr2DeviceDescAL deviceDesc;
 	deviceDesc.software = true;
-	ASSERT_HRESULT_SUCCEEDED( primaryContext->CreateDevice( 0, deviceDesc ) );
+	ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, deviceDesc ) );
 
 	Tr2TextureAL tex;
-	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 64, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC7_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tex.Create( Tr2BitmapDimensions( 64, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_BC7_UNORM ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, nullptr, *device ) );
 }
 
 #endif

@@ -58,7 +58,7 @@ public:
 	Tr2ALMemoryType GetMemoryClass() const;
 
 	static ALResult GetBackBuffers(
-		Tr2DeviceAL* primaryContext,
+		Tr2DeviceAL* device,
 		std::vector<CComPtr<ID3D12Resource>>& backBuffers,
 		std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs,
 		IDXGISwapChain1* swapChain );

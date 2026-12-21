@@ -67,7 +67,7 @@ public:
 	uint64_t GetRecordingFrameNumber() const;
 	uint64_t GetRenderedFrameNumber() const;
 
-	/** The render context that records the primary context's commands */
+	/** The render context that records the device's commands */
 	Tr2RenderContextAL& GetRenderContext();
 
 private:

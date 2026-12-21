@@ -34,20 +34,20 @@ TEST_F( ConstantBuffer, ConstantBufferIsInvalidBeforeCreation )
 TEST_F( WithRenderContext, CreatingConstantBufferWithoutRenderContextFails )
 {
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_FAILED( vb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( vb.Create( 128, *device ) );
 }
 
 TEST_F( ConstantBuffer, CreatingImmutableConstantBufferWithoutInitialDataFails )
 {
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_FAILED( vb.Create( 128, Tr2ConstantUsageAL::IMMUTABLE, nullptr, *primaryContext ) );
+	ASSERT_HRESULT_FAILED( vb.Create( 128, Tr2ConstantUsageAL::IMMUTABLE, nullptr, *device ) );
 }
 
 TEST_F( ConstantBuffer, ConstantBufferIsValidAfterCreation )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *device ) );
 	EXPECT_TRUE( vb.IsValid() );
 }
 
@@ -55,7 +55,7 @@ TEST_F( ConstantBuffer, ConstantBufferReportsCorrectSize )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *device ) );
 	EXPECT_EQ( 128, vb.GetSize() );
 }
 
@@ -63,7 +63,7 @@ TEST_F( ConstantBuffer, ConstantBufferEqualsItself )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *device ) );
 	EXPECT_TRUE( vb == vb );
 }
 
@@ -71,9 +71,9 @@ TEST_F( ConstantBuffer, DifferentConstantBuffersAreNotEqual )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL vb1;
-	ASSERT_HRESULT_SUCCEEDED( vb1.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb1.Create( 128, *device ) );
 	Tr2ConstantBufferAL vb2;
-	ASSERT_HRESULT_SUCCEEDED( vb2.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb2.Create( 128, *device ) );
 	EXPECT_FALSE( vb1 == vb2 );
 }
 
@@ -88,7 +88,7 @@ TEST_F( ConstantBuffer, CanLockConstantBuffer )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( 128, *device ) );
 	void* data;
 	ASSERT_HRESULT_SUCCEEDED( vb.Lock( &data, *renderContext ) );
 	ASSERT_HRESULT_SUCCEEDED( vb.Unlock( *renderContext ) );
@@ -117,7 +117,7 @@ TEST_F( ConstantBuffer, ConstantBufferHasMemoryClass )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( 128, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( 128, *device ) );
 	auto memoryClass = cb.GetMemoryClass();
 	EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );
 }
@@ -127,7 +127,7 @@ TEST_F( ConstantBuffer, CanCreateConstantBufferWithInitialData )
 	ENSURE_GPU_OR_SKIP
 	float initialData[] = { 0.5f, 1.5f, 2.5f, 3.5f };
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( initialData ), Tr2ConstantUsageAL::REUSABLE, initialData, *primaryContext ) );
+	ASSERT_HRESULT_SUCCEEDED( cb.Create( sizeof( initialData ), Tr2ConstantUsageAL::REUSABLE, initialData, *device ) );
 	// we can't really test if initial data is set correctly since CBs are write-only for CPU
 }
 

@@ -30,7 +30,7 @@ public:
 		PIXEL_FORMAT_UNKNOWN keeps the current format. */
 	ALResult Resize( uint32_t width, uint32_t height, Tr2RenderContextEnum::PixelFormat format = Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
 
-	/** Records a present of the back buffer. Presents are executed when the primary render context ends the frame. */
+	/** Records a present of the back buffer. Presents are executed when the device ends the frame. */
 	ALResult Present( Tr2RenderContextAL& renderContext );
 	ALResult Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContextAL& renderContext );
 

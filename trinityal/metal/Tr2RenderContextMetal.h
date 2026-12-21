@@ -294,7 +294,7 @@ protected:
 	uint32_t m_queueIndex;
 
 	friend class Tr2DeviceAL;
-	/** Uses the primary render context's Metal context */
+	/** Uses the device's Metal context */
 	void AttachToMetalContext( TrinityALImpl::MetalContext* metalContext );
 	/** Releases the resources the render context holds on to, before the Metal context goes away */
 	void ReleaseState();

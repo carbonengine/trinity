@@ -17,7 +17,7 @@ public:
 	Tr2DeviceAL();
 	~Tr2DeviceAL();
 
-	/** The render context that records the primary context's commands */
+	/** The render context that records the device's commands */
 	Tr2RenderContextAL& GetRenderContext()
 	{
 		return m_renderContext;

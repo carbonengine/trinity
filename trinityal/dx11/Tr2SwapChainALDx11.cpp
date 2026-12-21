@@ -44,7 +44,7 @@ Tr2SwapChainAL::~Tr2SwapChainAL()
 //   Creates swap chain and associated buffers.
 // Arguments:
 //   windowHandle - Handle to window object (Tr2WindowHandle) for which the swap chain is created
-//   renderContext - Primary render context
+//   renderContext - Device that creates the swap chain
 //   desc - Swap chain parameters
 // Return value:
 //   HRESULT value
@@ -173,7 +173,7 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 // --------------------------------------------------------------------------------------
 // Description:
 //   Records a present of the swap chain back buffer. The present is executed when the
-//   primary render context finishes the frame.
+//   device ends the frame.
 // Return value:
 //   HRESULT value
 // --------------------------------------------------------------------------------------

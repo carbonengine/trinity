@@ -54,7 +54,7 @@ public:
 	/** Records a present of a swap chain, executed when the frame ends */
 	void ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval );
 
-	/** The render context that records the primary context's commands */
+	/** The render context that records the device's commands */
 	Tr2RenderContextAL& GetRenderContext();
 
 private:
