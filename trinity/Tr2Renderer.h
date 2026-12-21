@@ -43,7 +43,6 @@ class Tr2Renderer
 {
 public:
 	static bool Initialize();
-	static void Shutdown();
 
 	static void PrepareDeviceResources();
 	static void ReleaseDeviceResources( TriStorage s );

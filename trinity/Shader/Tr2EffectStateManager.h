@@ -40,7 +40,6 @@ public:
 	Tr2EffectStateManager( Tr2RenderContext& renderContext );
 
 	void Initialize();
-	void Shutdown();
 
 	// This is called when device is reset
 	void ReleaseDeviceResources( TriStorage s );

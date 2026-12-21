@@ -649,22 +649,6 @@ void Tr2EffectStateManager::SetRenderStateOverride( Tr2RenderContextEnum::Render
 	}
 }
 
-void Tr2EffectStateManager::Shutdown()
-{
-	for( auto it = s_shaders.begin(); it != s_shaders.end(); ++it )
-	{
-		delete *it;
-	}
-	s_shaders.clear();
-
-	for( auto it = s_shaderLibraries.begin(); it != s_shaderLibraries.end(); ++it )
-	{
-		//delete[]( *it )->bytecode;
-		delete *it;
-	}
-	s_shaderLibraries.clear();
-}
-
 void Tr2EffectStateManager::BeginManagedRendering( Tr2RenderContextEnum::CullMode cullmode )
 {
 	D3DPERF_EVENT( L"Tr2EffectStateManager::BeginManagedRendering" );

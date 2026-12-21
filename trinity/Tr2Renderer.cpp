@@ -355,23 +355,6 @@ bool Tr2Renderer::Initialize()
 	return true;
 }
 
-void Tr2Renderer::Shutdown()
-{
-	GlobalStore().UnregisterVariable( "Time" );
-	USE_DEVICE(); //TODO!
-	GetEffectStateManager( device.GetRenderContext() ).Shutdown();
-
-	CCP_DELETE s_blitter;
-	CCP_DELETE s_debugTextRenderer;
-	CCP_DELETE s_poolAllocator;
-
-	if( s_debugLineSet )
-	{
-		s_debugLineSet->Unlock();
-		s_debugLineSet = NULL;
-	}
-}
-
 void Tr2Renderer::GetBackBufferDimensions( unsigned int& w, unsigned int& h )
 {
 	w = unsigned( gTriDev->mWidth );
