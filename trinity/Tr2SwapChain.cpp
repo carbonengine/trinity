@@ -96,7 +96,13 @@ bool Tr2SwapChain::IsFullscreen() const
 
 void Tr2SwapChain::ReleaseResources( TriStorage s )
 {
-	m_swapChain = Tr2SwapChainAL();
+	// A swap chain lives as long as the device: a device reset (TRISTORAGE_VIDEOMEMORY) resizes it
+	// in Create instead. Recreating it there would fail, because a window can have only one swap chain
+	// and the old one is released later, after the frames in flight.
+	if( s & TRISTORAGE_MANAGEDMEMORY )
+	{
+		m_swapChain = Tr2SwapChainAL();
+	}
 }
 
 bool Tr2SwapChain::OnPrepareResources()
