@@ -606,6 +606,11 @@ void Tr2DeviceAL::Destroy()
 	// before the upscaler releases its swap chain integration, so that it can still detach from the swap chain
 	SetFrameGenerationSwapChainDx12( nullptr, Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN );
 
+	// The GPU is idle now. Release what waits for the end of the frames in flight, swap chains included, while the
+	// upscaler's swap chain context and the command queue are still alive: releasing the last reference to an FFX frame
+	// generation swap chain after those are gone hangs inside FFX.
+	FlushPendingRelease();
+
 	if( m_upscalingTechnique )
 	{
 		m_upscalingTechnique->ReleaseResources();
