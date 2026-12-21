@@ -70,10 +70,8 @@ __attribute__( ( packed ) )
 #endif
 
 
-extern granny_data_type_definition BoundingBoxType[];
-extern granny_data_type_definition AreaBoundsInfoType[];
-extern granny_data_type_definition UvDensityInfoType[];
-extern granny_data_type_definition MeshBoundsInfoType[];
+// Granny type definition for MeshBoundsInfo, for use with GrannyConvertTree.
+granny_data_type_definition* GetMeshBoundsInfoType();
 
 //
 //////////////////////////////////////////////////////////////////////////

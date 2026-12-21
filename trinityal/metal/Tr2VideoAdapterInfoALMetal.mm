@@ -168,7 +168,7 @@ void RefreshDisplays()
 	}
 	if( @available( macOS 10.15, * ) )
 	{
-		if( ![device supportsFamily:MTLGPUFamilyMac1] )
+        if( ![device supportsFamily:MTLGPUFamilyMac2] )
 		{
 			return;
 		}

@@ -59,6 +59,7 @@ void EveChildInstancedMeshes::RegisterComponents()
 	{
 		registry->RegisterComponent<IEveInstanceMeshProvider>( this );
 		registry->RegisterComponent<IEveShadowCaster>( this );
+		registry->RegisterComponent<IEveAudioOccluderOwner>( this );
 	}
 }
 
@@ -68,9 +69,12 @@ void EveChildInstancedMeshes::UnRegisterComponents()
 	UnregisterFromMeshManager();
 }
 
-void EveChildInstancedMeshes::UpdateAudioGeometry( bool allowAudioGeometry )
+void EveChildInstancedMeshes::UpdateAudioGeometry()
 {
-	if( !allowAudioGeometry || !g_eveIsAudioOcclusionGeometryEnabled )
+	const bool requested = m_audioGeometryRequested;
+	m_audioGeometryRequested = false;
+
+	if( !requested || !g_eveIsAudioOcclusionGeometryEnabled )
 	{
 		UnregisterAudioGeometry();
 		return;
@@ -283,7 +287,7 @@ void EveChildInstancedMeshes::UpdateSyncronous( const EveUpdateContext& updateCo
 {
 	m_worldTransform = params.localToWorldTransform;
 
-	UpdateAudioGeometry( !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder() );
+	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
 
 	// overlay effect curves must update on the game thread; they may reference attributes that are not thread safe
 	Be::Time time = updateContext.GetTime();

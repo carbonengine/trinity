@@ -987,7 +987,7 @@ bool TriGeometryRes::SetupMeshes( granny_file_info* gi )
 		{
 			// The mesh has extended data - ask Granny to convert it to our current version of the bounds
 			// info data structure.
-			mbi = static_cast<MeshBoundsInfo*>( GrannyConvertTree( grannyMesh->ExtendedData.Type, grannyMesh->ExtendedData.Object, MeshBoundsInfoType, nullptr, nullptr ) );
+			mbi = static_cast<MeshBoundsInfo*>( GrannyConvertTree( grannyMesh->ExtendedData.Type, grannyMesh->ExtendedData.Object, GetMeshBoundsInfoType(), nullptr, nullptr ) );
 			if( !mbi->typeName || ( strcmp( mbi->typeName, "MeshBoundsInfo" ) != 0 ) )
 			{
 				// This extended data doesn't match our expectations

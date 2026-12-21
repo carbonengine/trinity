@@ -69,6 +69,7 @@ EveChildMesh::EveChildMesh( IRoot* lockobj ) :
 	m_activationStrength( 1.0f ),
 	m_origin( SPACE ),
 	m_reflectionMode( EntityComponents::REFLECT_NEVER ),
+	m_audioGeometryRequested( false ),
 	m_instanceCount( 0 ),
 	m_morphAnimationOffsets( {} ),
 	EveChildTransform(),
@@ -257,6 +258,8 @@ void EveChildMesh::RegisterComponents()
 		{
 			registry->RegisterComponent<ITr2LightOwner>( this );
 		}
+
+		registry->RegisterComponent<IEveAudioOccluderOwner>( this );
 
 		if( m_mesh != nullptr )
 		{
@@ -997,8 +1000,6 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 	}
 	m_reverseWinding = IsMirrored( m_worldTransform );
 
-	UpdateAudioGeometryTransforms();
-
 	// need to update the data we get from the parent to be relevant to us!
 	m_parentOverlayEffects = nullptr;
 	if( nullptr != params.spaceObjectParent )
@@ -1182,7 +1183,7 @@ void EveChildMesh::UpdateSyncronous( const EveUpdateContext& updateContext, cons
 		m_meshBinding = {};
 	}
 
-	UpdateAudioGeometry( !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder() );
+	m_audioGeometryRequested = !params.spaceObjectParent || params.spaceObjectParent->IsAudioOccluder();
 }
 
 void EveChildMesh::GetLocalToWorldTransform( Matrix& transform ) const
@@ -1242,9 +1243,12 @@ EveMeshOverlayEffectPtr EveChildMesh::GetOverlayEffectByName( const char* name )
 	return nullptr;
 }
 
-void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
+void EveChildMesh::UpdateAudioGeometry()
 {
-	if( !allowAudioGeometry || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
+	const bool requested = m_audioGeometryRequested;
+	m_audioGeometryRequested = false;
+
+	if( !requested || !g_eveIsAudioOcclusionGeometryEnabled || !m_mesh )
 	{
 		UnregisterAudioGeometry();
 		return;
@@ -1277,6 +1281,7 @@ void EveChildMesh::UpdateAudioGeometry( bool allowAudioGeometry )
 	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
 	if( !changed )
 	{
+		UpdateAudioGeometryTransforms();
 		return;
 	}
 
