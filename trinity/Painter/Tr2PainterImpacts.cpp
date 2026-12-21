@@ -38,7 +38,7 @@ struct CellBox
 	}
 
 	// Calls visit with each cell's index in the grid
-	template<typename Visit>
+	template <typename Visit>
 	void ForEachCell( Visit visit ) const
 	{
 		for( uint32_t z = lo[2]; z <= hi[2]; ++z )

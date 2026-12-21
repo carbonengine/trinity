@@ -9,12 +9,13 @@
 
 
 BLUE_DEFINE( Tr2SerializedMorphAnimation );
-const Be::ClassInfo* Tr2SerializedMorphAnimation::ExposeToBlue(){
+const Be::ClassInfo* Tr2SerializedMorphAnimation::ExposeToBlue()
+{
 	EXPOSURE_BEGIN( Tr2SerializedMorphAnimation, "" )
 		MAP_INTERFACE( Tr2SerializedMorphAnimation )
-			MAP_ATTRIBUTE( "name", m_name, "", Be::PERSISTONLY )
-				MAP_ATTRIBUTE( "weight", m_weight, "", Be::PERSISTONLY )
-					EXPOSURE_END()
+		MAP_ATTRIBUTE( "name", m_name, "", Be::PERSISTONLY )
+		MAP_ATTRIBUTE( "weight", m_weight, "", Be::PERSISTONLY )
+	EXPOSURE_END()
 }
 
 

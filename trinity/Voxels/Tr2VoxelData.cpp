@@ -151,7 +151,7 @@ bool Tr2VoxelData::Dimensions::operator==( const Dimensions& other ) const
 
 bool Tr2VoxelData::Dimensions::operator!=( const Dimensions& other ) const
 {
-	return !(*this == other);
+	return !( *this == other );
 }
 
 bool Tr2VoxelData::PayloadType::IsValid() const

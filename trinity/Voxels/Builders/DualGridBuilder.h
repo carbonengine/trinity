@@ -26,6 +26,7 @@ public:
 	static constexpr uint32_t s_maxTessellation = 8;
 
 	using Int3 = std::array<int32_t, 3>;
+
 protected:
 	/**
 	 * @brief One of the 12 edges of a block's 2x2x2 cell cube: its low and high corners relative to the block's minimum cell.

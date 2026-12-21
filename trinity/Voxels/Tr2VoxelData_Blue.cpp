@@ -91,8 +91,7 @@ const Be::ClassInfo* Tr2VoxelData::ExposeToBlue()
 			":param occupancyChannelIndex: The index of the occupancy channel (occupancy must be a single boolean channel)\n"
 			":param sdfChannelIndex: The index of the SDF channel (SDF must be a single float or normalized int8 channel)\n"
 			":param getSdf: A Python callable that computes the SDF value for each voxel\n"
-			":type getSdf: Callable[[int, int, int], float]\n"
-		)
+			":type getSdf: Callable[[int, int, int], float]\n" )
 	EXPOSURE_END()
 }
 

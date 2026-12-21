@@ -36,7 +36,7 @@ BLUE_CLASS_IMPL( Tr2PainterPool );
 namespace Tr2PainterLayout
 {
 // Words a struct of the layout takes
-template<typename T>
+template <typename T>
 constexpr uint32_t WordsOf()
 {
 	return uint32_t( sizeof( T ) / sizeof( uint32_t ) );
@@ -261,9 +261,7 @@ struct Segment
  * 2-bit distance per texel, which the Splat pass writes. The CPU empties a palette entry, and frees a brick's slot once
  * all its stain has expired, at the step the GPU stops drawing it.
  */
-class Tr2PainterPool : public IRoot,
-						  public Tr2DeviceResource,
-						  public ISimTimeRebaseNotify
+class Tr2PainterPool : public IRoot, public Tr2DeviceResource, public ISimTimeRebaseNotify
 {
 public:
 	EXPOSE_TO_BLUE();

@@ -25,12 +25,12 @@ public:
 	~EveChildTurret();
 
 	bool Initialize() override;
-	bool OnModified( Be::Var * value ) override;
+	bool OnModified( Be::Var* value ) override;
 	void RegisterComponents() override;
 	void UnRegisterComponents() override;
 
-	void GetDebugOptions( Tr2DebugRendererOptions & options ) override;
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer ) override;
+	void GetDebugOptions( Tr2DebugRendererOptions& options ) override;
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer ) override;
 
 	// EveSpaceObjectChild
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params ) override;
@@ -92,10 +92,10 @@ protected:
 	std::string GetFireAnimationName() const;
 
 	EveTurretFiringFX* GetFiringEffect();
-	void SetFiringEffect( EveTurretFiringFX * firingEffect );
+	void SetFiringEffect( EveTurretFiringFX* firingEffect );
 
 	// Assign the target object
-	void SetTargetObject( IRoot * target );
+	void SetTargetObject( IRoot* target );
 	ITriTargetablePtr GetTargetObject();
 	void SetTargetScale();
 

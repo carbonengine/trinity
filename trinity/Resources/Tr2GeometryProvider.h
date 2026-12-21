@@ -222,10 +222,7 @@ TriMorphTargetGeometryConstants CreateMorphGeometryConstants( const Tr2VertexDef
 
 
 BLUE_CLASS_IMPL( Tr2GeometryProvider )
-class Tr2GeometryProvider : public BlueAsyncRes,
-							public ICacheable,
-							public Tr2DeviceResource,
-							public ITr2InstanceData
+class Tr2GeometryProvider : public BlueAsyncRes, public ICacheable, public Tr2DeviceResource, public ITr2InstanceData
 {
 public:
 	EXPOSE_TO_BLUE();

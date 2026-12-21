@@ -8,9 +8,7 @@
 #include "Resources/Tr2ProceduralGeometryProvider.h"
 
 BLUE_CLASS_IMPL( Tr2MeshProcedural )
-class Tr2MeshProcedural : public Tr2MeshBase,
-						  public IInitialize,
-						  public IBlueAsyncResNotifyTarget
+class Tr2MeshProcedural : public Tr2MeshBase, public IInitialize, public IBlueAsyncResNotifyTarget
 {
 public:
 	EXPOSE_TO_BLUE();

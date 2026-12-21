@@ -18,8 +18,8 @@ public:
 	EXPOSE_TO_BLUE();
 
 	Tr2SerializedMorphAnimation( IRoot* lockobj = NULL ) :
-		m_weight( 0.f ){};
-	~Tr2SerializedMorphAnimation(){};
+		m_weight( 0.f ) {};
+	~Tr2SerializedMorphAnimation() {};
 
 	std::string m_name;
 	float m_weight;
@@ -54,13 +54,13 @@ public:
 	void SetLowResMeshResPath( const char* path );
 
 	Tr2GeometryProvider* GetGeometryResource() const override;
-	void SetGeometryRes( TriGeometryRes * res );
+	void SetGeometryRes( TriGeometryRes* res );
 
 	bool IsLoading() const override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	bool OnModified( Be::Var * val );
+	bool OnModified( Be::Var* val );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IInitialize
@@ -68,8 +68,8 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IBlueAsyncResNotifyTarget
-	virtual void ReleaseCachedData( BlueAsyncRes * p );
-	virtual void RebuildCachedData( BlueAsyncRes * p );
+	virtual void ReleaseCachedData( BlueAsyncRes* p );
+	virtual void RebuildCachedData( BlueAsyncRes* p );
 
 	std::vector<std::string>* GetMorphTargetNames() const override;
 	bool IsBakedMorph( int index ) const override;
@@ -85,8 +85,8 @@ private:
 
 	void InitializeMorphTargets();
 
-	void PySetGeometryRes( TriGeometryRes * geometryRes );
-	void SetLowResGeometryRes( TriGeometryRes * res );
+	void PySetGeometryRes( TriGeometryRes* geometryRes );
+	void SetLowResGeometryRes( TriGeometryRes* res );
 
 private:
 	TriGeometryResPtr m_geometryResource;
