@@ -8,6 +8,7 @@
 #include "Resources/Tr2LoadPrepareFence.h"
 
 
+BLUE_DECLARE( TriGeometryRes );
 BLUE_DECLARE( Tr2SerializedMorphAnimation );
 
 BLUE_CLASS( Tr2SerializedMorphAnimation ) :
@@ -17,8 +18,8 @@ public:
 	EXPOSE_TO_BLUE();
 
 	Tr2SerializedMorphAnimation( IRoot* lockobj = NULL ) :
-		m_weight( 0.f ){};
-	~Tr2SerializedMorphAnimation(){};
+		m_weight( 0.f ) {};
+	~Tr2SerializedMorphAnimation() {};
 
 	std::string m_name;
 	float m_weight;
@@ -52,14 +53,14 @@ public:
 	const char* GetLowResMeshResPath() const;
 	void SetLowResMeshResPath( const char* path );
 
-	TriGeometryRes* GetGeometryResource() const override;
-	void SetGeometryRes( TriGeometryRes * res );
+	Tr2GeometryProvider* GetGeometryResource() const override;
+	void SetGeometryRes( TriGeometryRes* res );
 
 	bool IsLoading() const override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	bool OnModified( Be::Var * val );
+	bool OnModified( Be::Var* val );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IInitialize
@@ -67,8 +68,8 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// IBlueAsyncResNotifyTarget
-	virtual void ReleaseCachedData( BlueAsyncRes * p );
-	virtual void RebuildCachedData( BlueAsyncRes * p );
+	virtual void ReleaseCachedData( BlueAsyncRes* p );
+	virtual void RebuildCachedData( BlueAsyncRes* p );
 
 	std::vector<std::string>* GetMorphTargetNames() const override;
 	bool IsBakedMorph( int index ) const override;
@@ -84,9 +85,8 @@ private:
 
 	void InitializeMorphTargets();
 
-	void PySetGeometryRes( TriGeometryRes * geometryRes );
-	int GetAreasCount() const;
-	void SetLowResGeometryRes( TriGeometryRes * res );
+	void PySetGeometryRes( TriGeometryRes* geometryRes );
+	void SetLowResGeometryRes( TriGeometryRes* res );
 
 private:
 	TriGeometryResPtr m_geometryResource;

@@ -8,6 +8,7 @@
 #include "Utilities/MatrixUtils.h"
 #include "Eve/SpaceObject/Utils/EveLocator2.h"
 #include "Eve/SpaceObject/Children/EveChildInheritProperties.h"
+#include "Painter/Tr2Painter.h"
 
 BLUE_DEFINE_INTERFACE( IEveSpaceObjectChild );
 BLUE_DEFINE_INTERFACE( IEveSpaceObject2 );
@@ -205,6 +206,7 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_INTERFACE( IEveInheritPropertiesOwner )
 		MAP_INTERFACE( IEveSpaceObjectDecalOwner )
 		MAP_INTERFACE( ITr2LightOwner )
+		MAP_INTERFACE( ITr2Paintable )
 		MAP_INTERFACE( IEveSpaceObjectAttachmentOwner )
 
 		MAP_ATTRIBUTE( "name", m_name, "", Be::READWRITE | Be::NOTIFY | Be::PERSIST )
@@ -328,6 +330,12 @@ const Be::ClassInfo* EveSpaceObject2::ExposeToBlue()
 		MAP_ATTRIBUTE( "isAudioOccluder", m_isAudioOccluder, "Whether this object and the meshes it carries block sound for Wwise Spatial Audio. False for ships, which only listen; a ship drawn with another model class, such as a Creation, gets it set by the game.", Be::READWRITE )
 
 		MAP_ATTRIBUTE( "impactOverlay", m_impactOverlay, "object for rendering damage/impact fx on this space object.", Be::READWRITE | Be::PERSIST )
+
+
+		MAP_ATTRIBUTE( "paintable", m_paintable, "Whether this object's own mesh has a painter and shows its paint. Off (the default), or turned off, it has none, and no paint. Its child meshes have their own", Be::PERSISTONLY )
+		MAP_PROPERTY( "paintable", GetPaintable, SetPaintable, "Whether this object's own mesh has a painter and shows its paint. Off (the default), or turned off, it has none, and no paint. Its child meshes have their own" )
+
+		MAP_ATTRIBUTE( "painter", m_painter, "Tr2Painter holding paint on this object's own mesh, in its object space; None while paintable is off. The object puts its index in PerObjectPS.PainterIndex, for shaders to sample with PainterSampleVolume (Carbon/SpaceScene/Painter.fxh)", Be::READ )
 		MAP_ATTRIBUTE( "decals", m_decals, "list of all decals on this space object.", Be::READ | Be::PERSIST )
 
 		MAP_ATTRIBUTE(

@@ -2,7 +2,7 @@
 
 #include "StdAfx.h"
 #include "EveAudioOccluder.h"
-#include "Resources/TriGeometryRes.h"
+#include "Resources/Tr2GeometryProvider.h"
 #include "TriSettingsRegistrar.h"
 
 #include <algorithm>
@@ -84,7 +84,7 @@ ITr2AudGeometryPtr EveAudioOccluder::CreateAudioGeometry()
 	return audio;
 }
 
-void EveAudioOccluder::Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform )
+void EveAudioOccluder::Update( ITr2AudGeometry* audio, Tr2GeometryProvider* geometry, unsigned int meshIndex, const Matrix& worldTransform )
 {
 	const AudioGeometryResData* audioGeometry = nullptr;
 	if( audio && geometry && geometry->IsGood() )

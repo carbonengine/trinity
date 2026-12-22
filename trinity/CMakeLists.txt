@@ -933,12 +933,26 @@ set(_SOURCES
     Lights/Tr2TexturedPointLight.cpp
     Lights/Tr2TexturedPointLight.h
     Lights/Tr2TexturedPointLight_Blue.cpp
+    Painter/ITr2Paintable.h
+    Painter/Tr2Brush.cpp
+    Painter/Tr2Brush.h
+    Painter/Tr2Brush_Blue.cpp
+    Painter/Tr2Painter.cpp
+    Painter/Tr2Painter.h
+    Painter/Tr2Painter_Blue.cpp
+    Painter/Tr2PainterImpacts.cpp
+    Painter/Tr2PainterImpacts.h
+    Painter/Tr2PainterPool.cpp
+    Painter/Tr2PainterPool.h
+    Painter/Tr2PainterPool_Blue.cpp
     Raytracing/Tr2RaytracingGeometry.cpp
     Raytracing/Tr2RaytracingGeometry.h
     Raytracing/Tr2RaytracingGeometry_Blue.cpp
     Raytracing/Tr2RaytracingManager.cpp
     Raytracing/Tr2RaytracingManager.h
     Raytracing/Tr2RaytracingManager_Blue.cpp
+    Raytracing/Tr2RaytracingVertexTransforms.cpp
+    Raytracing/Tr2RaytracingVertexTransforms.h
     Particle/ITr2GenericEmitter.h
     Particle/ITr2GenericParticleConstraint.h
     Particle/ITr2ParticleForce.h
@@ -1259,6 +1273,9 @@ set(_SOURCES
     Resources/Tr2EffectRes.cpp
     Resources/Tr2EffectRes.h
     Resources/Tr2EffectRes_Blue.cpp
+    Resources/Tr2GeometryProvider.cpp
+    Resources/Tr2GeometryProvider.h
+    Resources/Tr2GeometryProvider_Blue.cpp
     Resources/Tr2GrannyStateRes.cpp
     Resources/Tr2GrannyStateRes.h
     Resources/Tr2GrannyStateRes_Blue.cpp
@@ -1274,6 +1291,15 @@ set(_SOURCES
     Resources/Tr2MaterialRes.cpp
     Resources/Tr2MaterialRes.h
     Resources/Tr2MaterialRes_Blue.cpp
+    Resources/Tr2ProceduralCube.cpp
+    Resources/Tr2ProceduralCube.h
+    Resources/Tr2ProceduralCube_Blue.cpp
+    Resources/Tr2ProceduralGeometryProvider.cpp
+    Resources/Tr2ProceduralGeometryProvider.h
+    Resources/Tr2ProceduralGeometryProvider_Blue.cpp
+    Resources/Tr2ProceduralSierpinski.cpp
+    Resources/Tr2ProceduralSierpinski.h
+    Resources/Tr2ProceduralSierpinski_Blue.cpp
     Resources/Tr2TextureLodManager.cpp
     Resources/Tr2TextureLodManager.h
     Resources/Tr2TextureLodManager_Blue.cpp
@@ -1443,6 +1469,36 @@ set(_SOURCES
     Utilities/Tr2MaterialBoundsAdjustment.h
     Utilities/Vector3d.h
     Utilities/Vector4d.h
+    Voxels/Builders/BaseMeshBuilder.cpp
+    Voxels/Builders/BaseMeshBuilder.h
+    Voxels/Builders/DualContouringBuilder.cpp
+    Voxels/Builders/DualContouringBuilder.h
+    Voxels/Builders/DualGridBuilder.cpp
+    Voxels/Builders/DualGridBuilder.h
+    Voxels/Builders/SimpleBuilder.cpp
+    Voxels/Builders/SimpleBuilder.h
+    Voxels/Builders/SurfaceNetsBuilder.cpp
+    Voxels/Builders/SurfaceNetsBuilder.h
+    Voxels/Utilities/SignedDistanceField.cpp
+    Voxels/Utilities/SignedDistanceField.h
+    Voxels/Utilities/SparseGrid.cpp
+    Voxels/Utilities/SparseGrid.h
+    Voxels/Utilities/SurfaceCuts.cpp
+    Voxels/Utilities/SurfaceCuts.h
+    Voxels/Utilities/VoxelGeometryHelpers.cpp
+    Voxels/Utilities/VoxelGeometryHelpers.h
+    Voxels/Tr2SdfVoxelTexture.cpp
+    Voxels/Tr2SdfVoxelTexture.h
+    Voxels/Tr2SdfVoxelTexture_Blue.cpp
+    Voxels/Tr2VoxelData.cpp
+    Voxels/Tr2VoxelData.h
+    Voxels/Tr2VoxelData_Blue.cpp
+    Voxels/Tr2VoxelGeometry.cpp
+    Voxels/Tr2VoxelGeometry.h
+    Voxels/Tr2VoxelGeometry_Blue.cpp
+    Voxels/Tr2VoxelTexture.cpp
+    Voxels/Tr2VoxelTexture.h
+    Voxels/Tr2VoxelTexture_Blue.cpp
     Wod/WodBakingScene.cpp
     Wod/WodBakingScene.h
     Wod/WodBakingScene_Blue.cpp
@@ -1493,6 +1549,8 @@ set(_SOURCES
     Tr2AtlasTexture.cpp
     Tr2AtlasTexture.h
     Tr2AtlasTexture_Blue.cpp
+    Tr2BackgroundWorker.cpp
+    Tr2BackgroundWorker.h
     Tr2BindingVector3.h
     Tr2BindingVector3_Blue.cpp
     Tr2Blitter.cpp
@@ -1603,6 +1661,9 @@ set(_SOURCES
     Tr2MeshBase.cpp
     Tr2MeshBase.h
     Tr2MeshBase_Blue.cpp
+    Tr2MeshProcedural.cpp
+    Tr2MeshProcedural.h
+    Tr2MeshProcedural_Blue.cpp
     Tr2Model.cpp
     Tr2Model.h
     Tr2Model_Blue.cpp
@@ -1666,6 +1727,7 @@ set(_SOURCES
     Tr2RingBuffer.cpp
     Tr2RingBuffer.h
     Tr2RingBuffer_Blue.cpp
+    Tr2RingBufferImpl.h
     Tr2RotationTool.cpp
     Tr2RotationTool.h
     Tr2RotationTool_Blue.cpp

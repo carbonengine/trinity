@@ -25,12 +25,12 @@ public:
 	~EveChildTurret();
 
 	bool Initialize() override;
-	bool OnModified( Be::Var * value ) override;
+	bool OnModified( Be::Var* value ) override;
 	void RegisterComponents() override;
 	void UnRegisterComponents() override;
 
-	void GetDebugOptions( Tr2DebugRendererOptions & options ) override;
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer ) override;
+	void GetDebugOptions( Tr2DebugRendererOptions& options ) override;
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer ) override;
 
 	// EveSpaceObjectChild
 	void UpdateSyncronous( const EveUpdateContext& updateContext, const EveChildUpdateParams& params ) override;
@@ -43,7 +43,7 @@ public:
 	void AddUnboundedQuads( const TriFrustum& frustum, Tr2QuadRenderer& quadRenderer ) const override;
 
 	void UpdateCachedGeometryData();
-	void BuildCachedGeometryData( TriGeometryRes& geometryRes );
+	void BuildCachedGeometryData( Tr2GeometryProvider& geometryRes );
 	void ReleaseCachedGeometryData();
 
 	// action
@@ -85,17 +85,17 @@ protected:
 
 	Matrix GetTurretBoneTransform( uint32_t boneID ) const;
 
-	TriGeometryRes* GetGeometryRes() const;
+	Tr2GeometryProvider* GetGeometryRes() const;
 
 	// animation
 	float PlayAnimation( const std::string& animName, const std::string& animNameIdle, float delay = 0.f );
 	std::string GetFireAnimationName() const;
 
 	EveTurretFiringFX* GetFiringEffect();
-	void SetFiringEffect( EveTurretFiringFX * firingEffect );
+	void SetFiringEffect( EveTurretFiringFX* firingEffect );
 
 	// Assign the target object
-	void SetTargetObject( IRoot * target );
+	void SetTargetObject( IRoot* target );
 	ITriTargetablePtr GetTargetObject();
 	void SetTargetScale();
 
@@ -145,7 +145,7 @@ protected:
 	std::wstring m_idleToTargetingMovementAudioEvent;
 	std::wstring m_targetingToIdleMovementAudioEvent;
 
-	TriGeometryResPtr m_cachedGeometryRes;
+	Tr2GeometryProviderPtr m_cachedGeometryRes;
 };
 
 TYPEDEF_BLUECLASS( EveChildTurret );

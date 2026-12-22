@@ -13,6 +13,7 @@
 #include "TriFrustumOrtho.h"
 #include "Utilities/BoundingBox.h"
 #include "Resources/TriGeometryRes.h"
+#include "Painter/Tr2Painter.h"
 #include "Eve/SpaceObject/Utils/EveLocatorSets.h"
 #include <ITr2AudGeometry.h>
 #include "Tr2GpuStructuredBuffer.h"
@@ -28,7 +29,7 @@ bool IsAffineTransform( const Matrix& m )
 	return m._14 == 0.f && m._24 == 0.f && m._34 == 0.f && m._44 == 1.f;
 }
 
-uint64_t GetAudioGeometryId( TriGeometryRes* geometry, unsigned int meshIndex )
+uint64_t GetAudioGeometryId( Tr2GeometryProvider* geometry, unsigned int meshIndex )
 {
 	if( !geometry || !geometry->IsGood() )
 	{
@@ -97,6 +98,8 @@ EveChildMesh::~EveChildMesh()
 
 bool EveChildMesh::Initialize()
 {
+	Tr2Painter::SetPaintable( m_painter, m_paintable );
+
 	if( m_staticTransform )
 	{
 		RebuildLocalTransform();
@@ -236,7 +239,7 @@ void EveChildMesh::InitializeAnimation()
 			if( auto geometry = m_mesh->GetGeometryResource() )
 			{
 				m_animationUpdater->SetUseMeshBinding( true );
-				m_animationUpdater->SetSharedGeometryRes( geometry );
+				m_animationUpdater->SetSharedGeometryRes( BlueCastPtr( geometry ) );
 				return;
 			}
 		}
@@ -271,6 +274,10 @@ void EveChildMesh::RegisterComponents()
 			{
 				registry->RegisterComponent<IEveShadowCaster>( this );
 			}
+		}
+		if( m_paintable )
+		{
+			registry->RegisterComponent<ITr2Paintable>( this );
 		}
 
 		for( auto it = std::begin( m_attachments ); it != std::end( m_attachments ); ++it )
@@ -418,6 +425,7 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 			m_mesh->UseWithScreenSize( m_currentScreenSize, m_worldBoundingSphere.radius );
 		}
 
+		float pixelDiameter = m_currentScreenSize;
 		m_currentScreenSize *= invLodFactor;
 		m_currentInstanceScreenSize *= invLodFactor;
 
@@ -425,6 +433,11 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 		{
 			m_isVisible = parentLod >= m_lowestLodVisible && m_currentScreenSize >= m_minScreenSize;
 			m_instancesVisible = m_isVisible && m_currentInstanceScreenSize >= s_instanceScreenSizeThreshold;
+			if( m_painter && m_isVisible && m_display )
+			{
+				m_painterFade = m_painter->UpdateView( updateContext, Vector4( m_worldBoundingSphere.center, m_worldBoundingSphere.radius ), pixelDiameter );
+				m_psData.painterFade = m_painterFade;
+			}
 		}
 	}
 
@@ -711,7 +724,7 @@ void EveChildMesh::GetBatchesFromOverlayVector( ITriRenderBatchAccumulator* batc
 		return;
 	}
 
-	TriGeometryRes* geomRes = m_mesh->GetGeometryResource();
+	Tr2GeometryProvider* geomRes = m_mesh->GetGeometryResource();
 	if( !geomRes || !geomRes->IsGood() )
 	{
 		return;
@@ -1036,6 +1049,10 @@ void EveChildMesh::UpdateAsyncronous( const EveUpdateContext& updateContext, con
 		m_parentData.transform = m_worldTransform;
 	}
 
+	// Its own paint, not the parent's
+	m_psData.painterIndex = m_painter ? m_painter->GetSampleIndex() : 0;
+	m_psData.painterFade = m_painterFade;
+
 	m_activationStrength = params.activationStrength;
 
 	if( m_damageOverlay )
@@ -1167,9 +1184,16 @@ void EveChildMesh::UpdateSyncronous( const EveUpdateContext& updateContext, cons
 
 		if( m_mesh && !m_animationUpdater->HasMeshBinding() )
 		{
-			if( !m_meshBinding || m_meshBinding->GetAnimation() != m_animationUpdater || m_meshBinding->GetGeometryRes() != m_mesh->GetGeometryResource() || m_meshBinding->GetMeshIndex() != m_mesh->GetMeshIndex() )
+			auto geometryRes = dynamic_cast<TriGeometryRes*>( m_mesh->GetGeometryResource() );
+
+			if( m_meshBinding && ( m_meshBinding->GetAnimation() != m_animationUpdater || m_meshBinding->GetGeometryRes() != geometryRes || m_meshBinding->GetMeshIndex() != m_mesh->GetMeshIndex() ) )
 			{
-				m_meshBinding = std::make_unique<Tr2AnimationMeshBinding>( m_animationUpdater, m_mesh->GetGeometryResource(), m_mesh->GetMeshIndex() );
+				m_meshBinding = {};
+			}
+
+			if( !m_meshBinding && geometryRes )
+			{
+				m_meshBinding = std::make_unique<Tr2AnimationMeshBinding>( m_animationUpdater, geometryRes, m_mesh->GetMeshIndex() );
 			}
 		}
 		else
@@ -1274,7 +1298,7 @@ void EveChildMesh::UpdateAudioGeometry()
 
 	m_audioOccluder.Release();
 
-	TriGeometryRes* geometry = m_mesh->GetGeometryResource();
+	auto* geometry = m_mesh->GetGeometryResource();
 	const uint64_t geometryId = GetAudioGeometryId( geometry, m_mesh->GetMeshIndex() );
 	const float minSize = GetEveAudioOcclusionMinSize();
 	const bool changed = m_audioInstancesDirty || m_audioInstancesGeometryId != geometryId || m_audioInstancesMinSize != minSize;
@@ -1426,10 +1450,14 @@ void EveChildMesh::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 			m_mesh->RenderDebugInfo( m_worldTransform, renderer, nullptr );
 		}
 
-		if( bvhOptionEnabled && !m_bvhVisualizationGeometry && m_mesh->GetGeometryResource() && m_mesh->GetGeometryResource()->IsGood() )
+		if( bvhOptionEnabled && !m_bvhVisualizationGeometry )
 		{
-			m_bvhVisualizationGeometry = m_mesh->GetGeometryResource();
-			m_bvhVisualizationGeometry->PrepareRayCaster();
+			TriGeometryResPtr geometryRes = BlueCastPtr( m_mesh->GetGeometryResource() );
+			if( geometryRes && geometryRes->IsGood() )
+			{
+				m_bvhVisualizationGeometry = geometryRes;
+				m_bvhVisualizationGeometry->PrepareRayCaster();
+			}
 		}
 		if( m_bvhVisualizationGeometry && m_bvhVisualizationGeometry->IsRayCasterReady() )
 		{
@@ -2074,6 +2102,29 @@ void EveChildMesh::CollectOwnedGeometry( TriBatchType type, const Matrix& parent
 	out.push_back( source );
 }
 
+void EveChildMesh::UpdatePainter()
+{
+	if( !m_painter || !m_mesh || !m_hasUpdated )
+	{
+		return;
+	}
+	Matrix rootToMesh = IdentityMatrix();
+	if( auto owner = GetOwner() )
+	{
+		Matrix worldToMesh;
+		if( !Inverse( worldToMesh, m_worldTransform ) )
+		{
+			// Scaled to nothing: the painter keeps what it last got
+			return;
+		}
+		owner->GetLocalToWorldTransform( rootToMesh );
+		rootToMesh = rootToMesh * worldToMesh;
+	}
+	Vector3 boxMin( 0.0f, 0.0f, 0.0f ), boxMax( 0.0f, 0.0f, 0.0f );
+	bool hasBox = m_mesh->GetBoundingBox( boxMin, boxMax );
+	m_painter->UpdateOwner( m_worldTransform, rootToMesh, hasBox, boxMin, boxMax );
+}
+
 void EveChildMesh::SetOwnedLocatorSets( const std::vector<EveLocatorSetsPtr>& sets )
 {
 	m_ownedLocatorSets = sets;
@@ -2145,4 +2196,23 @@ bool EveChildMesh::GetPartDamageLocatorAnimatedLocal( PartTag, int index, Vector
 
 	EveGetLocatorPose( m_animationUpdater, ( *locators )[index], position, direction );
 	return true;
+}
+
+void EveChildMesh::SetPaintable( bool paintable )
+{
+	if( m_paintable != paintable )
+	{
+		m_paintable = paintable;
+		Tr2Painter::SetPaintable( m_painter, m_paintable );
+		auto registry = this->GetComponentRegistry();
+		if( registry )
+		{
+			ReRegister();
+		}
+	}
+}
+
+bool EveChildMesh::GetPaintable() const
+{
+	return m_paintable;
 }

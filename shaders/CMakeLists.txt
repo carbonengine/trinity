@@ -9,6 +9,7 @@ set(_SHADER_SOURCES
     include/Carbon/InteriorScene/PerSceneData.fxh
     include/Carbon/SpaceScene/Raytracing/GeometryData.fxh
     include/Carbon/SpaceScene/Raytracing/ShadowData.fxh
+    include/Carbon/SpaceScene/Raytracing/TransformVertices.fxh
     include/Carbon/SpaceScene/BehaviorGroupBooster.fxh
     include/Carbon/SpaceScene/DepthMap.fxh
     include/Carbon/SpaceScene/DynamicLighting.fxh
@@ -36,6 +37,7 @@ set(_SHADER_SOURCES
     include/Carbon/SpaceScene/FroxelFog.fxh
     include/Carbon/SpaceScene/GpuParticles.fxh
     include/Carbon/SpaceScene/MeshMorphing.fxh
+    include/Carbon/SpaceScene/Painter.fxh
     include/Carbon/SpaceScene/PerObjectData.fxh
     include/Carbon/SpaceScene/PerSceneData.fxh
     include/Carbon/SpaceScene/Volumetrics.fxh
@@ -71,6 +73,7 @@ set(_SHADER_SOURCES
     Managed/Space/System/Denoise1D.fx
     Managed/Space/System/DenoiseEstimate.fx
     Managed/Space/System/EstimateNoise.fx
+    Managed/Space/System/Painter.fx
     Managed/Utility/BillboardNoZ.fx
     Managed/Utility/BillboardPicking.fx
     Managed/Utility/Debug.fx

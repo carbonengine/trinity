@@ -9,6 +9,8 @@ carbon-trinity Documentation
 
     eve/multieffect
     eve/dynamic-bindings
-
-.. doxygenclass:: EveSpaceObjectChild
-    :members:
+    eve/generic-pp-effects
+    eve/meshes
+    eve/modular-assembly
+    eve/painter
+    eve/voxel-support

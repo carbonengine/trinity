@@ -4,7 +4,7 @@
 
 #include <ITr2AudGeometry.h>
 
-BLUE_DECLARE( TriGeometryRes );
+BLUE_DECLARE( Tr2GeometryProvider );
 
 // The eveAudioOcclusionMinSize setting in meters, 0 (no limit) when not positive. A mesh's size is the middle side of
 // its world bounding box, so long thin meshes count as small. Meshes with unset bounds always pass.
@@ -25,7 +25,7 @@ public:
 	// Registers the mesh once its audio geometry is loaded and registers it again when the resource reloads.
 	// Releases when there is nothing to register or the mesh is smaller than GetEveAudioOcclusionMinSize().
 	// Reads the resource, so call it from the main thread.
-	void Update( ITr2AudGeometry* audio, TriGeometryRes* geometry, unsigned int meshIndex, const Matrix& worldTransform );
+	void Update( ITr2AudGeometry* audio, Tr2GeometryProvider* geometry, unsigned int meshIndex, const Matrix& worldTransform );
 
 	// Moves the registered instance. Does not touch the resource.
 	void SetTransform( const Matrix& worldTransform );

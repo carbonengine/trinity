@@ -41,6 +41,7 @@
 #include "Tr2RingBuffer.h"
 #include <ITr2AudGeometry.h>
 #include "Eve/SpaceObject/Utils/EveAudioOccluder.h"
+#include "Painter/ITr2Paintable.h"
 
 #include <ITriFunction.h>
 #include <atomic>
@@ -57,6 +58,8 @@ BLUE_DECLARE_INTERFACE( IEveSpaceObject2 );
 BLUE_DECLARE( EveSpaceObject2 );
 BLUE_DECLARE_VECTOR( EveSpaceObject2 );
 BLUE_DECLARE( TriGeometryRes );
+BLUE_DECLARE( Tr2GeometryProvider );
+BLUE_DECLARE( Tr2Painter );
 BLUE_DECLARE( Tr2MeshBase );
 BLUE_DECLARE( Tr2MeshArea );
 BLUE_DECLARE_VECTOR( Tr2MeshArea );
@@ -142,6 +145,13 @@ struct EveSpaceObjectPSData
 	Vector4 screenSize;
 
 	Vector4 customData = { 0, 0, 0, 0 };
+
+	// Tr2Painter::GetSampleIndex of the mesh's painter, 0 = none (PainterIndex in Painter.fxh)
+	uint32_t painterIndex = 0;
+	// How much of the paint shows by the object's size on screen (EveSpaceObject2::UpdatePainterVisibility); shaders
+	// multiply by it
+	float painterFade = 1.0f;
+	uint32_t painterPadding[2] = { 0, 0 };
 };
 
 struct EveSpacePerObjectData
@@ -184,7 +194,7 @@ struct LocatorSourceRange
 
 struct DamageFilterOccluder
 {
-	TriGeometryResPtr geometry;
+	Tr2GeometryProviderPtr geometry;
 	Matrix fromObject;
 	uint32_t areaStart = 0;
 	uint32_t areaCount = 0;
@@ -245,6 +255,7 @@ BLUE_CLASS( EveSpaceObject2 ) :
 	public IEveSpaceObjectDecalOwner,
 	public IEveSpaceObjectAttachmentOwner,
 	public ITr2LightOwner,
+	public ITr2Paintable,
 	public EveEntity,
 	public IEveAudioOccluderOwner
 {
@@ -272,6 +283,7 @@ public:
 		return m_mesh;
 	}
 	void SetMesh( Tr2MeshBase* mesh );
+
 
 	void PlayAnimation( const char* animName, bool replace, int loopCount, float start, float speed, Be::OptionalWithDefaultValue<bool, true> clearWhenDone );
 	void PlayAnimationOnce( const char* animName );
@@ -577,6 +589,9 @@ public:
 	float GetBoundingSphereRadius() const;
 	Vector3 GetBoundingSphereCenter() const;
 
+	void SetPaintable( bool paintable );
+	bool GetPaintable() const;
+
 protected:
 	// Activation-Strength
 	float m_activationStrength;
@@ -633,7 +648,7 @@ protected:
 	Tr2Lod m_lodLevel;
 	Tr2Lod m_lodLevelWithChildren;
 
-	TriGeometryResPtr m_geometryResFromMesh;
+	Tr2GeometryProviderPtr m_geometryResFromMesh;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// dissolve
@@ -713,6 +728,20 @@ protected:
 	// Damage
 	EveImpactOverlayPtr m_impactOverlay;
 	int m_lastDamageLocatorHit;
+
+	/////////////////////////////////////////////////////////////////////////////////////
+	// Paint on the object's mesh, sampled by its shaders through PerObjectPS.PainterIndex and PainterFade
+	bool m_paintable = false;
+	// Null while not paintable
+	Tr2PainterPtr m_painter;
+
+	/**
+	 * @brief Sets the paint's fade for the view whose visibility was just updated, from the painter, which notes the
+	 * view: the object's own bounding sphere, without children, and its size on screen.
+	 */
+	void UpdatePainterVisibility( const EveUpdateContext& updateContext );
+	// ITr2Paintable
+	void UpdatePainter() override;
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// PlacementObservers

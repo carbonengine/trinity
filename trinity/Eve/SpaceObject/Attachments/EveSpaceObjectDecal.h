@@ -98,7 +98,7 @@ public:
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// INotify
-	bool OnModified( Be::Var * val );
+	bool OnModified( Be::Var* val );
 
 	//////////////////////////////////////////////////////////////////////////////////////
 	// ITriDeviceResource
@@ -114,22 +114,22 @@ public:
 	{
 		return this->GetRawRoot();
 	}
-	virtual void GetPickingBatches( ITriRenderBatchAccumulator * batches, Tr2PickTypes pickTypes, const Tr2PerObjectData* perObjectData );
+	virtual void GetPickingBatches( ITriRenderBatchAccumulator* batches, Tr2PickTypes pickTypes, const Tr2PerObjectData* perObjectData );
 
 	/////////////////////////////////////////////////////////////////////////////////////
 	// ITr2Renderable
 	virtual bool HasTransparentBatches();
-	virtual void GetBatches( ITriRenderBatchAccumulator * batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
+	virtual void GetBatches( ITriRenderBatchAccumulator* batches, TriBatchType batchType, const Tr2PerObjectData* perObjectData, Tr2RenderReason reason = TR2RENDERREASON_NORMAL );
 	virtual float GetSortValue();
-	virtual Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator * accumulator );
+	virtual Tr2PerObjectData* GetPerObjectData( ITriRenderBatchAccumulator* accumulator );
 
 	// copy init
-	void CopyFrom( EveSpaceObjectDecal * object );
+	void CopyFrom( EveSpaceObjectDecal* object );
 
 	// access
 	void UpdateVisibility( const EveUpdateContext& updateContext, const IEveSpaceObject2::ParentData* parentData );
-	void GetRenderables( std::vector<ITr2Renderable*> & renderables, DecalMeshCache & meshCache, TriGeometryRes * geomRes, float screensize );
-	void GetInstancedRenderables( std::vector<ITr2Renderable*> & renderables, DecalMeshCache & meshCache, const Tr2InstancedMesh* instancedMesh, float instanceScreenSize = std::numeric_limits<float>::max() );
+	void GetRenderables( std::vector<ITr2Renderable*>& renderables, DecalMeshCache& meshCache, Tr2GeometryProvider* geomRes, float screensize );
+	void GetInstancedRenderables( std::vector<ITr2Renderable*>& renderables, DecalMeshCache& meshCache, const Tr2InstancedMesh* instancedMesh, float instanceScreenSize = std::numeric_limits<float>::max() );
 
 	// access position etc.
 	const Vector3& GetPosition() const;
@@ -144,7 +144,7 @@ public:
 	void SetMinScreenSize( float minScreenSize );
 
 	// edit helper
-	void RenderDebugInfo( ITr2DebugRenderer2 & renderer, const Matrix& worldMatrix ) const;
+	void RenderDebugInfo( ITr2DebugRenderer2& renderer, const Matrix& worldMatrix ) const;
 
 	// set things from the parent, the spaceobject
 	void SetBoneMatrix( const Float4x3* bonesMatrices, int bonesMatricesCount );
@@ -160,10 +160,10 @@ public:
 
 private:
 	// create
-	void CreateDecalIndexBuffers( TriGeometryResPtr geomRes, DecalMeshCache & meshCache );
+	void CreateDecalIndexBuffers( Tr2GeometryProviderPtr geomRes, DecalMeshCache& meshCache );
 	// update
 	void UpdateDecalMatrix();
-	void CreateStaticIndexBuffers( TriGeometryResPtr geomRes );
+	void CreateStaticIndexBuffers( Tr2GeometryProviderPtr geomRes );
 
 	bool HasStaticIndexBuffers() const;
 	std::vector<std::vector<uint32_t>> GetStaticIndexBuffers() const;
@@ -195,7 +195,7 @@ private:
 	Matrix m_inverseDecalMatrix;
 
 	// base mesh geometry
-	TriGeometryResPtr m_baseGeometryResource;
+	Tr2GeometryProviderPtr m_baseGeometryResource;
 	int m_geometryLodIndex;
 
 	std::shared_ptr<MeshDecalData> m_decalGeometry;
