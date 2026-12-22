@@ -24,12 +24,20 @@ Tr2DeviceAL::Tr2DeviceAL() :
 
 Tr2DeviceAL::~Tr2DeviceAL()
 {
+	ReleaseMetalContext();
+}
+
+void Tr2DeviceAL::ReleaseMetalContext()
+{
+	// Upscaling contexts hand objects over to the Metal context when they are deleted
 	if( m_upscalingTechnique )
 	{
 		m_upscalingTechnique->ReleaseResources();
 		delete m_upscalingTechnique;
 		m_upscalingTechnique = nullptr;
 	}
+
+	m_samplerStateFactory.Clear();
 
 	// The render context's resources might still use the Metal context
 	m_renderContext.ReleaseState();
@@ -40,7 +48,11 @@ Tr2DeviceAL::~Tr2DeviceAL()
 
 void Tr2DeviceAL::Destroy()
 {
-	m_renderContext.Destroy();
+	ReleaseMetalContext();
+
+	// Start over with a new context, so that no caches or render state carry over to the next device
+	m_metalContext = new TrinityALImpl::MetalContext;
+	m_renderContext.AttachToMetalContext( m_metalContext );
 }
 
 bool Tr2DeviceAL::IsValid()
@@ -50,12 +62,18 @@ bool Tr2DeviceAL::IsValid()
 
 ALResult Tr2DeviceAL::CreateDevice( uint32_t, const Tr2DeviceDescAL& desc )
 {
+	// Only if there is a device: EnableUpscaling gets called before CreateDevice, and Destroy deletes the upscaling technique
+	if( IsValid() )
+	{
+		Destroy();
+	}
+
 	m_renderContext.m_isValid = true;
 	m_renderContext.m_workQueue = m_metalContext->GetPrimaryWorkQueue();
 	METAL_LOG( @"Creating device" );
 
 	const uint32_t defaultFramesInFlight = 2;
-	m_renderContext.m_workQueue->SetMaxFramesInFlight( desc.maxFramesInFlight ? std::min( std::max( desc.maxFramesInFlight, 1u ), 3u ) : defaultFramesInFlight );
+	m_metalContext->SetMaxFramesInFlight( desc.maxFramesInFlight ? desc.maxFramesInFlight : defaultFramesInFlight );
 
 	if( @available( macOS 11.0, * ) )
 	{

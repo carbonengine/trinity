@@ -23,6 +23,7 @@ public:
 		return m_renderContext;
 	}
 
+	/** Destroys the device. Other GPU resources have to be destroyed before that: they refer to the Metal context, which gets replaced. */
 	void Destroy();
 	bool IsValid();
 
@@ -64,6 +65,10 @@ public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
 
 private:
+	/** Releases everything that depends on the Metal context, then waits for the GPU and deletes the context */
+	void ReleaseMetalContext();
+
+	// Never null: upscaling techniques are created before the device and need the context
 	TrinityALImpl::MetalContext* m_metalContext;
 	Tr2CapsAL m_caps;
 	Tr2UpscalingTechniqueAL* m_upscalingTechnique;

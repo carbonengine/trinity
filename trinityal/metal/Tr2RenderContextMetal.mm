@@ -79,13 +79,20 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 
 void Tr2RenderContextAL::ReleaseState()
 {
+	// Before the shader program: the bindings refer to it
+	Destroy();
+	m_drawUPHelper.Destroy();
+
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_shaderProgram = Tr2ShaderProgramAL();
 
-	std::fill( std::begin( m_boundRenderTargets ), std::end( m_boundRenderTargets ), BoundRT{} );
 	std::fill( std::begin( m_stackRT ), std::end( m_stackRT ), TrackableStdStack<BoundRT>{} );
 	m_stackDS = TrackableStdStack<Tr2TextureAL>();
-	m_boundDepthStencil = {};
+	m_metalIndexBuffer = nil;
+	for( auto& stream : m_boundVertexStreams )
+	{
+		stream = {};
+	}
 
 	m_metalContext = nil;
 	m_workQueue = nil;
@@ -94,7 +101,15 @@ void Tr2RenderContextAL::ReleaseState()
 void Tr2RenderContextAL::AttachToMetalContext( TrinityALImpl::MetalContext* metalContext )
 {
 	m_metalContext = metalContext;
+
+	// Same initial state as in the constructor: a new context starts with a new work queue
 	m_depthCompareFunction = MTLCompareFunctionAlways;
+	m_depthWriteEnabled = true;
+	m_depthCompareEnabled = false;
+	m_readOnlyDepth = false;
+	m_alphaBlendEnable = false;
+	m_separateAlphaBlendEnabled = false;
+	m_srgbWriteEnable = false;
 
 	m_metalIndexBuffer = nil;
 	m_boundDepthStencil.m_texture = nullptr;

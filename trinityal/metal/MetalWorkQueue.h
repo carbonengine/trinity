@@ -187,6 +187,8 @@ public:
 	void CommitFrame( uint64_t* renderedFrameNumber );
 	/** Sets the number of frames the CPU can record ahead of the GPU. Only call while no frames are in flight. */
 	void SetMaxFramesInFlight( uint32_t maxFramesInFlight );
+	/** Commits the current command buffer, waits for the GPU and for the completion handlers that access the work queue and its context */
+	void WaitForGpu();
 	void BeginFrame();
 	void EndFrame();
 	void EndCurrentRenderPass();
@@ -542,6 +544,8 @@ private:
 	std::vector<Tr2PipelineStatsQueryAL*> m_pipelineQueriesInProgress;
 
 	dispatch_semaphore_t m_frameSemaphore;
+	// Entered for every pending completion handler that accesses the work queue or its context
+	dispatch_group_t m_completionHandlers;
 
 	/** Encodes a blit of srcTexture to the view's next drawable and a present of that drawable into the frame's command buffer */
 	bool EncodePresent( id<MTLTexture> srcTexture, NSView* view );

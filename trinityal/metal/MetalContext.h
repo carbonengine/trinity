@@ -14,6 +14,11 @@ namespace TrinityALImpl
 
 #define METAL_NUM_DUMMY_TEXTURES 6
 
+// Upper limit for Tr2DeviceDescAL::maxFramesInFlight
+#define METAL_MAX_FRAMES_IN_FLIGHT 3
+// The CPU waits for a frame in flight only when it commits a frame, so the frame being recorded needs a slot of its own
+#define METAL_MAX_FRAME_SLOT_COUNT ( METAL_MAX_FRAMES_IN_FLIGHT + 1 )
+
 /*
   A Metal context is implicitly per-device. As such resources exist at the top level as they can be shared
  across work-queues (with appropriate syncronsiation if required). It's useful to collect this state together
@@ -99,6 +104,8 @@ public:
 	/** Records a present of srcTexture to the view, executed when the frame ends */
 	void SchedulePresent( id<MTLTexture> srcTexture, NSView* view );
 	void RemoveScheduledPresent( NSView* view );
+	/** Sets the number of frames the CPU can record ahead of the GPU, at most METAL_MAX_FRAMES_IN_FLIGHT. Only call once, before the first frame. */
+	void SetMaxFramesInFlight( uint32_t maxFramesInFlight );
 	/** Commits the current frame and advances to the next one */
 	void EndFrame();
 
@@ -121,7 +128,10 @@ private:
 	id<MTLDevice> m_device;
 	id<MTLCommandQueue> m_commandQueue;
 	TrinityALImpl::MetalWorkQueue m_primaryWorkQueue;
-	ConstantBufferAllocator m_cbAllocator[3];
+	// One allocator per frame slot, only the first m_frameSlotCount are initialized
+	ConstantBufferAllocator m_cbAllocator[METAL_MAX_FRAME_SLOT_COUNT];
+	// Number of slots in use: frames in flight and the frame being recorded
+	uint32_t m_frameSlotCount;
 	uint64_t m_recordingFrameNumber;
 	uint64_t m_renderedFrameNumber;
 	double m_gpuTimerRate;

@@ -2,6 +2,7 @@
 
 #if TRINITY_PLATFORM == TRINITY_METAL
 #import <Foundation/Foundation.h>
+#include <algorithm>
 #include "MetalContext.h"
 #include "ALLog.h"
 
@@ -17,6 +18,7 @@ namespace TrinityALImpl
 {
 
 MetalContext::MetalContext() :
+	m_frameSlotCount( 1 ),
 	m_recordingFrameNumber( 1 ),
 	m_renderedFrameNumber( 0 ),
 	m_gpuTimerRate( 1 ),
@@ -54,14 +56,13 @@ MetalContext::MetalContext() :
 	{
 		g_brokenMacOSNvidiaDrivers = true;
 	}
-	for( auto& alloc : m_cbAllocator )
-	{
-		alloc.Initialize( m_device );
-	}
 }
 
 MetalContext::~MetalContext()
 {
+	// The GPU might still use what is released below, and completion handlers write to the context
+	m_primaryWorkQueue.WaitForGpu();
+
 	m_pendingRelease.clear();
 
 	delete m_utils;
@@ -442,8 +443,8 @@ void MetalContext::CreateVisibilityQueryBuffer( uint64_t maxNumQueries )
 {
 	if( m_visibilityBuffer == nil )
 	{
-		// We'll create a circular buffer to store all queries that is 3 (likely max number of back buffers) times the same of the max query number.
-		m_maxVisibilityQueries = maxNumQueries * 3;
+		// Circular buffer with room for the queries of the maximum number of frames in flight and the frame being recorded
+		m_maxVisibilityQueries = maxNumQueries * METAL_MAX_FRAME_SLOT_COUNT;
 		uint64_t bufferSizeInBytes = m_maxVisibilityQueries * METAL_VISIBILITY_RESULT_SIZE_IN_BYTES;
 		m_visibilityBuffer = [m_device newBufferWithLength:bufferSizeInBytes options:MTLResourceStorageModeShared];
 		m_primaryWorkQueue.OnVisibilityQueryBufferCreated();
@@ -468,6 +469,19 @@ void MetalContext::SchedulePresent( id<MTLTexture> srcTexture, NSView* view )
 void MetalContext::RemoveScheduledPresent( NSView* view )
 {
 	m_primaryWorkQueue.RemoveScheduledPresent( view );
+}
+
+void MetalContext::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
+{
+	maxFramesInFlight = std::min( std::max( maxFramesInFlight, 1u ), uint32_t( METAL_MAX_FRAMES_IN_FLIGHT ) );
+
+	m_primaryWorkQueue.SetMaxFramesInFlight( maxFramesInFlight );
+
+	m_frameSlotCount = maxFramesInFlight + 1;
+	for( uint32_t i = 0; i < m_frameSlotCount; ++i )
+	{
+		m_cbAllocator[i].Initialize( m_device );
+	}
 }
 
 void MetalContext::EndFrame()
@@ -563,7 +577,7 @@ MetalWorkQueue* MetalContext::GetPrimaryWorkQueue()
 
 ConstantBufferAllocator& MetalContext::GetConstantBufferAllocator()
 {
-	return m_cbAllocator[GetRecordingFrameNumber() % 3];
+	return m_cbAllocator[GetRecordingFrameNumber() % m_frameSlotCount];
 }
 
 void MetalContext::ReleaseLater( id<NSObject> obj )

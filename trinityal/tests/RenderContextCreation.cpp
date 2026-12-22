@@ -65,6 +65,60 @@ TEST_F( RenderContextCreation, RenderContextCanRecreateTheDevice )
 	EXPECT_TRUE( device->IsValid() );
 }
 
+TEST_F( RenderContextCreation, CanRecreateTheDeviceWithFramesInFlight )
+{
+	ENSURE_ADAPTER_OR_SKIP
+
+	uint8_t vsCode[] = {
+#include INCLUDE_SHADER_CODE( PositionOnly.vs )
+	};
+	uint8_t psCode[] = {
+#include INCLUDE_SHADER_CODE( ConstantColor.ps )
+	};
+	const float vertices[] = { -1.f, -1.f, 0.5f, -1.f, 3.f, 0.5f, 3.f, -1.f, 0.5f };
+	const uint32_t vbStride = 3 * sizeof( float );
+
+	for( uint32_t framesInFlight : { 2u, 3u, 1u, 3u, 2u } )
+	{
+		Tr2DeviceDescAL deviceDesc;
+		deviceDesc.maxFramesInFlight = framesInFlight;
+		ASSERT_HRESULT_SUCCEEDED( device->CreateDevice( 0, deviceDesc ) );
+		{
+			auto input = Tr2ShaderSignatureAL().Add( Tr2VertexDefinition::POSITION, 0, 0, Tr2ShaderPipelineInputAL::FLOAT, 3 );
+			Tr2ShaderAL shaders[2];
+			ASSERT_HRESULT_SUCCEEDED( shaders[0].Create( Tr2RenderContextEnum::VERTEX_SHADER, vsCode, input, "", *device ) );
+			ASSERT_HRESULT_SUCCEEDED( shaders[1].Create( Tr2RenderContextEnum::PIXEL_SHADER, psCode, Tr2ShaderSignatureAL(), "", *device ) );
+			Tr2ShaderProgramAL program;
+			ASSERT_HRESULT_SUCCEEDED( program.Create( shaders, 2, *device ) );
+
+			Tr2VertexDefinition definition;
+			definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
+			Tr2VertexLayoutAL vertexLayout;
+			ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
+			Tr2BufferAL vb;
+			ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, 3, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
+			Tr2TextureAL rt;
+			ASSERT_HRESULT_SUCCEEDED( rt.Create( Tr2BitmapDimensions( 64, 64, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ), Tr2GpuUsage::RENDER_TARGET, *device ) );
+
+			for( uint32_t i = 0; i < 5; ++i )
+			{
+				ASSERT_HRESULT_SUCCEEDED( renderContext->BeginScene() );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderTarget( rt ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0xff000000, 1.0f ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->SetStreamSource( 0, vb, 0, vbStride ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->SetVertexLayout( vertexLayout ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->SetShaderProgram( program ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->SetTopology( Tr2RenderContextEnum::TOP_TRIANGLES ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
+				ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
+				ASSERT_HRESULT_SUCCEEDED( device->EndFrame() );
+			}
+		}
+		device->Destroy();
+		EXPECT_FALSE( device->IsValid() );
+	}
+}
+
 TEST_F( RenderContextCreation, HeadlessDeviceCanEndFrames )
 {
 	ENSURE_ADAPTER_OR_SKIP

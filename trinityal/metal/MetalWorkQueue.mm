@@ -96,6 +96,7 @@ MetalWorkQueue::MetalWorkQueue() :
 	}
 
 	m_frameSemaphore = dispatch_semaphore_create( 2 );
+	m_completionHandlers = dispatch_group_create();
 
 	m_depthStencilDescriptor = [MTLDepthStencilDescriptor new];
 	m_depthStencilDescriptor.depthWriteEnabled = false;
@@ -163,18 +164,7 @@ MetalWorkQueue::~MetalWorkQueue()
 {
 	METAL_LOG( @"Log:~MetalWorkQueue()" );
 
-	// Flush all outstanding work and wait until it's done.
-	if( m_commandBuffer )
-	{
-		if( !m_encoderEnded && m_encoderHasWork )
-		{
-			// Release and terminate the current encoder.
-			ReleaseEncoder( true );
-		}
-
-		[m_commandBuffer commit];
-		[m_commandBuffer waitUntilCompleted];
-	}
+	WaitForGpu();
 
 #if !__has_feature( objc_arc )
 	[m_depthStencilDescriptor release];
@@ -446,9 +436,12 @@ void MetalWorkQueue::CommitCommandBuffer( MetalCBCommitFlags flags )
 	if( m_visibilityQueriesInThisEncoder )
 	{
 		__block uint64_t block_numCompletedVisibilityQueries = m_currentVisibilityQueryIndex;
+		dispatch_group_t completionHandlers = m_completionHandlers;
+		dispatch_group_enter( completionHandlers );
 		[m_commandBuffer addCompletedHandler:^( id<MTLCommandBuffer> buffer ) {
 			m_numCompletedVisibilityQueries = block_numCompletedVisibilityQueries;
 			METAL_LOG( @"Visibvility queries < (%llu) now valid", m_numCompletedVisibilityQueries );
+			dispatch_group_leave( completionHandlers );
 		}];
 	}
 
@@ -536,6 +529,23 @@ void MetalWorkQueue::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
 	}
 #endif
 	m_frameSemaphore = dispatch_semaphore_create( std::max( maxFramesInFlight, 1u ) );
+}
+
+void MetalWorkQueue::WaitForGpu()
+{
+	if( m_commandBuffer )
+	{
+		if( !m_encoderEnded && m_encoderHasWork )
+		{
+			// Release and terminate the current encoder.
+			ReleaseEncoder( true );
+		}
+
+		[m_commandBuffer commit];
+		[m_commandBuffer waitUntilCompleted];
+		m_commandBuffer = nil;
+	}
+	dispatch_group_wait( m_completionHandlers, DISPATCH_TIME_FOREVER );
 }
 
 void MetalWorkQueue::SchedulePresent( id<MTLTexture> srcTexture, NSView* view )
@@ -684,6 +694,8 @@ void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
 	encodePresents();
 
 	__block dispatch_semaphore_t frameSemaphore = m_frameSemaphore;
+	dispatch_group_t completionHandlers = m_completionHandlers;
+	dispatch_group_enter( completionHandlers );
 	[m_commandBuffer addCompletedHandler:^( id<MTLCommandBuffer> commandBuffer ) {
 		if( @available( macOS 10.15, * ) )
 		{
@@ -696,6 +708,7 @@ void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
 		}
 		++*renderedFrameNumber;
 		dispatch_semaphore_signal( frameSemaphore );
+		dispatch_group_leave( completionHandlers );
 	}];
 	CommitCommandBuffer( MTLCBCOMMIT_NOFLAGS );
 #endif
