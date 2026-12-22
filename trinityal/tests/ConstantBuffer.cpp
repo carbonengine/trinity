@@ -135,6 +135,6 @@ TEST_F( ConstantBuffer, CanCreateConstantBufferWithInitialData )
 TEST_F( ConstantBuffer, CreatingTooLargeConstantBufferFails )
 {
 	Tr2ConstantBufferAL cb;
-	ASSERT_HRESULT_FAILED( cb.Create( uint32_t( -1 ), *renderContext ) );
+	ASSERT_HRESULT_FAILED( cb.Create( uint32_t( -1 ), *device ) );
 }
 #endif

@@ -101,8 +101,8 @@ TEST_F( Raytracing, BLASIsValidAfterCreation )
 	Tr2BufferAL vb, ib;
 	// UNSURE ABOUT CPUUSAGE AND HOW TO NAVIGATE THAT ONE, need to have leave it like this for now because of possible metal bug w. buffers
 #if TRINITY_PLATFORM == TRINITY_METAL
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *device ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *device ) );
 
 #else
 	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeVertices, *device ) );
@@ -125,8 +125,8 @@ TEST_F( Raytracing, BLASIsValidAfterUpdate )
 	Tr2BufferAL vb, ib;
 	// UNSURE ABOUT CPUUSAGE AND HOW TO NAVIGATE THAT ONE, need to have leave it like this for now because of possible metal bug w. buffers
 #if TRINITY_PLATFORM == TRINITY_METAL
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *device ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *device ) );
 
 #else
 	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeVertices, *device ) );
@@ -158,8 +158,8 @@ TEST_F( Raytracing, TLASIsValidAfterCreation )
 	Tr2BufferAL vb, ib;
 	// UNSURE ABOUT CPUUSAGE AND HOW TO NAVIGATE THAT ONE, need to have leave it like this for now because of possible metal bug w. buffers
 #if TRINITY_PLATFORM == TRINITY_METAL
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *device ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *device ) );
 
 #else
 	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeVertices, *device ) );
@@ -303,7 +303,7 @@ TEST_F( Raytracing, ShaderTableCreationFailsWithInvalidShaderName )
 
 	// metal behaves differently because past the pipeline state we don't really care about the raygen shader
 #if TRINITY_PLATFORM == TRINITY_METAL
-	ASSERT_HRESULT_SUCCEEDED( shaderTable.Create( shaderTableDesc, state, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( shaderTable.Create( shaderTableDesc, state, *device ) );
 #else
 	ASSERT_HRESULT_FAILED( shaderTable.Create( shaderTableDesc, state, *device ) );
 #endif
@@ -1289,12 +1289,12 @@ TEST_F( Raytracing, CanUsePerObjectData )
 	stateDesc.AddGlobalSignature( globalSignature );
 
 	Tr2RtPipelineStateAL state;
-	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( state.CreateRtPipelineState( stateDesc, *device ) );
 
 	PerObjectData* materialData;
 
 	Tr2ConstantBufferAL cb1;
-	cb1.Create( sizeof( PerObjectData ), *renderContext );
+	cb1.Create( sizeof( PerObjectData ), *device );
 	cb1.Lock( (void**)&materialData, *renderContext );
 	materialData->material.x = 1;
 	materialData->material.y = 0;
@@ -1308,7 +1308,7 @@ TEST_F( Raytracing, CanUsePerObjectData )
 	cb1.Unlock( *renderContext );
 
 	Tr2ConstantBufferAL cb2;
-	cb2.Create( sizeof( PerObjectData ), *renderContext );
+	cb2.Create( sizeof( PerObjectData ), *device );
 	cb2.Lock( (void**)&materialData, *renderContext );
 	materialData->material.x = 1;
 	materialData->material.y = 1;
@@ -1331,27 +1331,27 @@ TEST_F( Raytracing, CanUsePerObjectData )
 	const uint32_t HEIGHT = 512;
 
 	Tr2ConstantBufferAL cb;
-	cb.Create( 6 * 4 * sizeof( float ), *renderContext );
+	cb.Create( 6 * 4 * sizeof( float ), *device );
 
 	Tr2TextureAL result;
-	result.Create( Tr2BitmapDimensions( WIDTH, HEIGHT, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, *renderContext );
+	result.Create( Tr2BitmapDimensions( WIDTH, HEIGHT, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, *device );
 
 	Tr2BufferAL vb, ib;
 	// UNSURE ABOUT CPUUSAGE AND HOW TO NAVIGATE THAT ONE, need to have leave it like this for now because of possible metal bug w. buffers
 #if TRINITY_PLATFORM == TRINITY_METAL
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeVertices, *device ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN, cubeIndices, *device ) );
 
 #else
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeVertices, *renderContext ) );
-	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeIndices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeVertices, *device ) );
+	ASSERT_HRESULT_SUCCEEDED( ib.Create( Tr2RenderContextEnum::PIXEL_FORMAT_R16_UINT, sizeof( cubeIndices ) / sizeof( cubeIndices[0] ), Tr2GpuUsage::INDEX_BUFFER | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, cubeIndices, *device ) );
 #endif
 
 	Tr2RtBottomLevelAccelerationStructureAL blas;
-	ASSERT_HRESULT_SUCCEEDED( blas.Create( { Tr2RtPositionStreamAL( vb ), Tr2RtIndicesStreamAL( ib ) }, Tr2RtBlasGeometryFlags::OPAQUE_GEOMETRY, Tr2RtBuildFlags::PREFER_FAST_TRACE, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( blas.Create( { Tr2RtPositionStreamAL( vb ), Tr2RtIndicesStreamAL( ib ) }, Tr2RtBlasGeometryFlags::OPAQUE_GEOMETRY, Tr2RtBuildFlags::PREFER_FAST_TRACE, *device ) );
 
 	Tr2RtInstanceAL instances[2];
-	instances[0].blas = blas;
+	instances[0].blas = blas.TrinityALImpl_GetObject();
 	memset( instances[0].transform, 0, sizeof( instances[0].transform ) );
 	instances[0].transform[0][0] = 0.5f;
 	instances[0].transform[1][1] = 0.5f;
@@ -1359,7 +1359,7 @@ TEST_F( Raytracing, CanUsePerObjectData )
 	instances[0].transform[0][3] = -0.6f;
 	instances[0].materialIndex = 0;
 
-	instances[1].blas = blas;
+	instances[1].blas = blas.TrinityALImpl_GetObject();
 	memset( instances[1].transform, 0, sizeof( instances[1].transform ) );
 	instances[1].transform[0][0] = 0.5f;
 	instances[1].transform[1][1] = 0.5f;
@@ -1369,10 +1369,10 @@ TEST_F( Raytracing, CanUsePerObjectData )
 
 
 	Tr2RtTopLevelAccelerationStructureAL tlas;
-	ASSERT_HRESULT_SUCCEEDED( tlas.Create( 2, instances, Tr2RtBuildFlags::PREFER_FAST_TRACE, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( tlas.Create( 2, instances, Tr2RtBuildFlags::PREFER_FAST_TRACE, *device ) );
 
 	QuadRenderer quadRenderer;
-	ASSERT_HRESULT_SUCCEEDED( quadRenderer.Create( result, renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( quadRenderer.Create( result, device ) );
 
 	uint32_t g = 127;
 
@@ -1381,7 +1381,7 @@ TEST_F( Raytracing, CanUsePerObjectData )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0xff000000 | ( ( g & 0xff ) << 8 ), 1.0f ) );
 
 		Tr2RtShaderTableAL shaderTable;
-		ASSERT_HRESULT_SUCCEEDED( shaderTable.Create( shaderTableDesc, state, *renderContext ) );
+		ASSERT_HRESULT_SUCCEEDED( shaderTable.Create( shaderTableDesc, state, *device ) );
 
 		float angle = float( g - 127 ) * 0.01f;
 
