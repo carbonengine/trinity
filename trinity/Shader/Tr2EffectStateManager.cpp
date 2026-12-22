@@ -40,7 +40,7 @@ static uint32_t opaquePairs[] = {
 	RS_ZWRITEENABLE,
 	TRUE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_COLORWRITEENABLE,
 	0x0f,
 	RS_DEPTHBIAS,
@@ -69,7 +69,7 @@ static uint32_t decalPairs[] = {
 	RS_ZWRITEENABLE,
 	TRUE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_COLORWRITEENABLE,
 	0x0f,
 	RS_DEPTHBIAS,
@@ -99,7 +99,7 @@ static uint32_t decalNoDepthPairs[] = {
 	RS_ZWRITEENABLE,
 	FALSE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_COLORWRITEENABLE,
 	0x0f,
 	RS_DEPTHBIAS,
@@ -128,7 +128,7 @@ static uint32_t alphaPairs[] = {
 	RS_ZWRITEENABLE,
 	FALSE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_ALPHATESTENABLE,
 	FALSE,
 	RS_COLORWRITEENABLE,
@@ -159,7 +159,7 @@ static uint32_t alphaAdditivePairs[] = {
 	RS_ZWRITEENABLE,
 	FALSE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_ALPHATESTENABLE,
 	FALSE,
 	RS_COLORWRITEENABLE,
@@ -186,7 +186,7 @@ static uint32_t depthOnlyPairs[] = {
 	RS_ZWRITEENABLE,
 	TRUE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_COLORWRITEENABLE,
 	0,
 	RS_DEPTHBIAS,
@@ -209,7 +209,7 @@ static uint32_t pickingPairs[] = {
 	RS_ZWRITEENABLE,
 	TRUE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_FILLMODE,
 	FM_SOLID,
 	RS_COLORWRITEENABLE,
@@ -299,7 +299,7 @@ static uint32_t lightPairs[] = {
 	RS_ZWRITEENABLE,
 	FALSE,
 	RS_ZFUNC,
-	CMP_LESSEQUAL,
+	CMP_GREATEREQUAL,
 	RS_ZENABLE,
 	TRUE,
 	RS_ALPHATESTENABLE,
@@ -829,35 +829,6 @@ void Tr2EffectStateManager::SetInvertedCullMode( bool b )
 bool Tr2EffectStateManager::IsCullModeInverted( void )
 {
 	return m_renderStateOverrides[RS_CULLMODE] != nullptr;
-}
-
-void Tr2EffectStateManager::SetInvertedDepthTest( bool b )
-{
-	static const uint32_t overrides[] = {
-		0,
-		CMP_NEVER,
-		CMP_GREATER,
-		CMP_EQUAL,
-		CMP_GREATEREQUAL,
-		CMP_LESS,
-		CMP_NOTEQUAL,
-		CMP_LESSEQUAL,
-		CMP_ALWAYS
-	};
-
-	if( b )
-	{
-		SetRenderStateOverride( RS_ZFUNC, overrides );
-	}
-	else
-	{
-		SetRenderStateOverride( RS_ZFUNC, nullptr );
-	}
-}
-
-bool Tr2EffectStateManager::IsDepthTestInverted( void ) const
-{
-	return m_renderStateOverrides[RS_ZFUNC] != nullptr;
 }
 
 uint32_t Tr2EffectStateManager::GetVertexDeclarationHandle( const Tr2VertexDefinition& vertexDefinition )

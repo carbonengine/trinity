@@ -74,7 +74,7 @@ technique Main
 {
     pass P0
     {
-        ZFunc = LessEqual;
+        ZFunc = GreaterEqual;
         AlphaTestEnable = False;
         AlphaBlendEnable = True;
         SrcBlend = SrcAlpha;

@@ -628,7 +628,8 @@ void EveCamera::CalculateProjectionMatrix( Matrix* mat, float aspectRatio, float
 	float right = dX + dX * offsetX;
 	float top = dY + dY * offsetY;
 	float bottom = -dY + dY * offsetY;
-	*mat = PerspectiveOffCenterMatrix( left, right, bottom, top, front, back );
+	// near and far swapped: reversed depth
+	*mat = PerspectiveOffCenterMatrix( left, right, bottom, top, back, front );
 
 	if( projection )
 	{

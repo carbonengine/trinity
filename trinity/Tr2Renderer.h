@@ -155,9 +155,10 @@ public:
 	// Explicitly sets a projection transform. Note that field-of-view, aspect ratio and front/back planes are
 	// extracted from this - use only for special purpose projection, such as in picking.
 	static void SetProjectionTransform( const Matrix& proj, const Matrix& viewportAdjustment = IdentityMatrix() );
+	// True if proj is a right-handed projection with reversed depth (near plane at 1, far plane at 0).
+	static bool IsReversedDepthProjection( const Matrix& proj );
 
 	static const Matrix& GetProjectionTransform();
-	static Matrix GetReversedDepthProjectionTransform();
 	static const Matrix& GetProjectionRawTransform();
 	static const Matrix& GetInverseProjectionTransform();
 	static const PROJECTION_TYPE GetCurrentProjectionType();

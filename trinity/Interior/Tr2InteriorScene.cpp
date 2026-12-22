@@ -777,7 +777,7 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 		auto rt = m_lightRenderTargets[i];
 		renderContext.m_esm.SetRenderTarget( 0, rt->GetRenderTarget() );
 		renderContext.m_esm.SetDepthStencilBuffer( *m_lightDepthStencil );
-		renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0xffffffff, 1.f, 0, 0 );
+		renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, 0xffffffff, 0.f, 0, 0 );
 
 		Tr2Renderer::SetProjectionTransform( lightProjection->GetTransform() );
 		Tr2Renderer::SetViewTransform( lightView->GetTransform() );
@@ -1251,7 +1251,8 @@ const std::vector<ITr2Renderable*>& Tr2InteriorScene::GetPickingObjectsToRender(
 	Matrix newView( XMMatrixLookAtLH( eye, ( eye - dirWorld ), Vector3( 0.0f, 1.0f, 0.0f ) ) );
 
 	// Set camera parameters
-	Matrix proj = PerspectiveFovMatrix( fov, aspect, frustum.m_zNear, frustum.m_zFar );
+	// near and far swapped: reversed depth
+	Matrix proj = PerspectiveFovMatrix( fov, aspect, frustum.m_zFar, frustum.m_zNear );
 
 	// Issue the query
 	m_visibleObjects.clear();
