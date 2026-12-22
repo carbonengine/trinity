@@ -37,8 +37,8 @@ public:
 
 	EXPOSE_TO_BLUE();
 
-	void Render( Tr2RenderContext & renderContext );
-	void RenderDebugInfo( Tr2RenderContext & renderContext );
+	void Render( Tr2RenderContext& renderContext );
+	void RenderDebugInfo( Tr2RenderContext& renderContext );
 	void Update( Be::Time realTime, Be::Time simTime );
 
 	virtual void ReleaseResources( TriStorage s );
@@ -61,9 +61,9 @@ private:
 		return results.object;
 	}
 	void SetupTransformsForPicking( float fx, float fy, TriProjection* proj, TriView* view, TriViewport* viewport );
-	void SetupPerFrameData( Tr2RenderContext & renderContext );
+	void SetupPerFrameData( Tr2RenderContext& renderContext );
 
-	void SetPerFrameDataForPicking( Tr2RenderContext & renderContext );
+	void SetPerFrameDataForPicking( Tr2RenderContext& renderContext );
 	const std::vector<ITr2Renderable*>& GetPickingObjectsToRender( const Vector3& dirWorld );
 	const std::vector<ITr2Renderable*>& GetPickingObjectsToRender( const Vector3& dirWorld, float fov, float aspect );
 
@@ -77,14 +77,14 @@ private:
 	{
 		return true;
 	}
-	unsigned int GetRequiredPasses( PickComponents requestedComponents, PickComponents * passes );
+	unsigned int GetRequiredPasses( PickComponents requestedComponents, PickComponents* passes );
 
 	void DecodeBufferPixel( const void* pBuffer, PickComponents pass, BufferResults& results ) const;
 
 	Tr2PickBuffer& GetPickBuffer( void );
 
-	virtual bool RenderPicking( ITriRenderBatchAccumulator * pOpaquePickingBatches,
-								ITriRenderBatchAccumulator * pPickingBatches,
+	virtual bool RenderPicking( ITriRenderBatchAccumulator* pOpaquePickingBatches,
+								ITriRenderBatchAccumulator* pPickingBatches,
 								PickComponents pass );
 
 private:

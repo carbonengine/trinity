@@ -220,10 +220,10 @@ ALResult Tr2DeviceAL::CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& des
 
 	uint32_t zero = 0;
 	m_renderContext.m_context->IASetVertexBuffers( VERTEX_BUFFER_ZERO_STREAM_RESERVED,
-								   1,
-								   &m_zeroVertexBuffer.m_buffer->m_buffer,
-								   &zero,
-								   &zero );
+												   1,
+												   &m_zeroVertexBuffer.m_buffer->m_buffer,
+												   &zero,
+												   &zero );
 
 	if( dwFlags & D3D11_CREATE_DEVICE_DEBUG )
 	{

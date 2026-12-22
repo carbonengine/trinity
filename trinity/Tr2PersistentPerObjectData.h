@@ -18,8 +18,7 @@
 //   Tr2PerObjectDataWithPersistentBuffers, Tr2PerObjectData
 // --------------------------------------------------------------------------------------
 template <typename Owner>
-class Tr2PersistentPerObjectData
-	: public Tr2DeviceResource
+class Tr2PersistentPerObjectData : public Tr2DeviceResource
 {
 public:
 	Tr2PersistentPerObjectData() :

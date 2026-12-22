@@ -136,8 +136,8 @@ public:
 
 	void ApplicationActivated( ApplicationActivation activated );
 
-	static void RegisterResource( Tr2DeviceResource * resource );
-	static void UnregisterResource( Tr2DeviceResource * resource );
+	static void RegisterResource( Tr2DeviceResource* resource );
+	static void UnregisterResource( Tr2DeviceResource* resource );
 
 	// Temporary function created during re-factoring. This method contains common code
 	// that is now re-used in a couple of places through this method. Yay! Now, the difference
@@ -169,7 +169,7 @@ public:
 	Be::Time m_realTime;
 	Be::Time m_simTime;
 
-	void SetRenderJobs( Tr2RenderJobs * renderJobs );
+	void SetRenderJobs( Tr2RenderJobs* renderJobs );
 
 	// Textures and methods for HDR rendering (we use surface level 0 as draw buffer). In order
 	// to use the hardware to perform image processing on these buffers we must be able to texture
@@ -243,7 +243,7 @@ private:
 	uint32_t CreateUpscalingContext( uint32_t displayWidth, uint32_t displayHeight, Tr2RenderContextEnum::PixelFormat sourceFormat, Tr2RenderContextEnum::DepthStencilFormat depthFormat, bool allowFramegen, Be::Optional<uint32_t> existingContext );
 	void DeleteUpscalingContext( uint32_t contextID );
 #if BLUE_WITH_PYTHON
-	PyObject* PyGetUpscalingInfo( PyObject * args );
+	PyObject* PyGetUpscalingInfo( PyObject* args );
 #endif
 
 	Vector2 GetRenderResolution( uint32_t upscalingContextId );
@@ -333,18 +333,18 @@ public:
 	/////////////////////////////////////////
 	// Python thunkers
 #if BLUE_WITH_PYTHON
-	PyObject* PyCreateWindowedDevice( PyObject * args );
-	PyObject* PyCreateFullScreenDevice( PyObject * args );
-	PyObject* PyCreateWindowlessDevice( PyObject * args );
+	PyObject* PyCreateWindowedDevice( PyObject* args );
+	PyObject* PyCreateFullScreenDevice( PyObject* args );
+	PyObject* PyCreateWindowlessDevice( PyObject* args );
 
 	void PyRender();
 
-	PyObject* PyRegisterResource( PyObject * args );
-	PyObject* PyGetPickRayFromViewport( PyObject * args );
+	PyObject* PyRegisterResource( PyObject* args );
+	PyObject* PyGetPickRayFromViewport( PyObject* args );
 
 	void RefreshDeviceResources();
 
-	PyObject* PythonCreateDeviceHelper( PyObject * args, DeviceScreenType screenType );
+	PyObject* PythonCreateDeviceHelper( PyObject* args, DeviceScreenType screenType );
 #endif
 
 	//--bpe stupid hack until I can figure out how to export trinity.renderContext similar to trinity.device

@@ -48,7 +48,9 @@ BLUE_INTERFACE( ITriDevice ) :
 		const TriPresentParameters* d3dpp ) = 0;
 
 	virtual bool ChangeDevice(
-		uint32_t adapter, Tr2WindowHandle hWnd, const TriPresentParameters* pp ) = 0;
+		uint32_t adapter,
+		Tr2WindowHandle hWnd,
+		const TriPresentParameters* pp ) = 0;
 };
 
 #endif

@@ -1237,16 +1237,16 @@ bool TriDevice::Render()
 
 	Tr2Renderer::BeginRenderContext();
 
-    // Render into the device window's back buffer unless the render jobs say otherwise
-    if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
-    {
-        context.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
-        context.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
-    }
-    
-    Tr2Viewport vp;
-    mViewport.ConvertToTr2Viewport( vp );
-    context.SetViewport( vp );
+	// Render into the device window's back buffer unless the render jobs say otherwise
+	if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
+	{
+		context.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
+		context.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
+	}
+
+	Tr2Viewport vp;
+	mViewport.ConvertToTr2Viewport( vp );
+	context.SetViewport( vp );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( 0 );
 

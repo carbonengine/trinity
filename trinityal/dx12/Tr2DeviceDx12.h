@@ -27,11 +27,11 @@
 #define _RT_STRINGIFY__( s ) #s
 #define RT_STRINGIFY( s ) _RT_STRINGIFY__( s )
 //	#define RELEASE_LATER(ownerDevice, comObject) (ownerDevice)->ReleaseLater(comObject, __FILE__ ":" RT_STRINGIFY(__LINE__) " " #comObject);
-#define RELEASE_LATER( ownerDevice, comObject )                                                                                              \
-	{                                                                                                                                        \
-		char __dbo[256];                                                                                                                     \
+#define RELEASE_LATER( ownerDevice, comObject )                                                                                         \
+	{                                                                                                                                   \
+		char __dbo[256];                                                                                                                \
 		sprintf_s( __dbo, __FILE__ ":" RT_STRINGIFY( __LINE__ ) " " #comObject " Frame(%i)", ( ownerDevice )->GetCurrentFrameIndex() ); \
-		( ownerDevice )->ReleaseLater( comObject, __dbo );                                                                                   \
+		( ownerDevice )->ReleaseLater( comObject, __dbo );                                                                              \
 	}
 #else
 #define RELEASE_LATER( ownerDevice, comObject ) ( ownerDevice )->ReleaseLater( comObject );

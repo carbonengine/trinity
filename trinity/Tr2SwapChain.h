@@ -13,8 +13,7 @@ BLUE_DECLARE( Tr2DepthStencil );
 
 BLUE_DECLARE( Tr2SwapChain );
 
-BLUE_CLASS( Tr2SwapChain ) : public IRoot,
-					 public Tr2DeviceResource
+BLUE_CLASS( Tr2SwapChain ) : public IRoot, public Tr2DeviceResource
 {
 public:
 	EXPOSE_TO_BLUE();

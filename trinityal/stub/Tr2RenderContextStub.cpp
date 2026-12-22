@@ -371,7 +371,6 @@ void Tr2RenderContextAL::ReleaseDeviceResources()
 	{
 		m_boundRenderTarget[i] = Tr2TextureAL();
 	}
-
 }
 
 // --------------------------------------------------------------------------------------

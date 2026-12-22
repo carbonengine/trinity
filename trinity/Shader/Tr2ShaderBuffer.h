@@ -16,7 +16,7 @@ public:
 	Tr2ShaderBuffer( IRoot* lockobj = NULL );
 	~Tr2ShaderBuffer();
 
-	void ApplyBuffer( Tr2RenderContext & renderContext );
+	void ApplyBuffer( Tr2RenderContext& renderContext );
 	void SetData( void* data, int size );
 	void SetDataFromScript( const char* data, int size );
 	void SetShaderType( Tr2RenderContextEnum::ShaderType shaderType )
