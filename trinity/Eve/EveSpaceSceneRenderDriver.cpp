@@ -27,7 +27,7 @@ namespace
 void BeginRenderPass( Tr2RenderContext& renderContext, const std::initializer_list<std::pair<Tr2TextureAL, uint32_t>>& colorAttachments, const Tr2TextureAL& depthAttachment )
 {
 	uint32_t index = 0;
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	for( auto& [colorAttachment, slice] : colorAttachments )
 	{
 		esm.SetRenderTarget( index++, colorAttachment, true, slice );
@@ -66,7 +66,7 @@ void ApplyDistortion( const Tr2TextureAL& destination, const Tr2TextureAL& disto
 	backBufferCopy->CopySubresourceRegion( {}, destination, {}, renderContext );
 
 	BeginRenderPass( renderContext, { { destination, 0 } }, {} );
-	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	effect->SetParameter( BlueSharedString( "BlitCurrent" ), backBufferCopy );
 	effect->SetParameter( BlueSharedString( "TexDistortion" ), distortion );
 	Tr2Renderer::DrawFullScreenWithShader( renderContext, effect );
@@ -534,7 +534,7 @@ void EveSpaceSceneRenderDriver::Execute( const Span<const Tr2TextureAL>& destina
 
 	GlobalStore().RegisterVariable( "SSAOMap", GetEmptySSAO( m_gpuResourcePool ) );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.SetInvertedDepthTest( true );
 	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 
@@ -730,7 +730,7 @@ EveSpaceSceneRenderDriver::ViewTargets EveSpaceSceneRenderDriver::RenderView( co
 		TimeSection backgroundSection( timers.background, "BackgroundPass", rootTimer, renderContext );
 		hasBackgroundDistortionBatches = m_scene->RenderBackgroundPass( depthBuffer, distortionMap, velocityMap, view.scene, renderContext );
 	}
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	if( view.scene.distortion && hasBackgroundDistortionBatches )
 	{
 		ApplyDistortion( backBuffer, distortionMap, m_gpuResourcePool, m_distortionEffect, renderContext );
@@ -899,7 +899,7 @@ void EveSpaceSceneRenderDriver::RenderReflectionFaces( const ReflectionFaces& fa
 
 	GPU_REGION( renderContext, "Reflection" );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	const bool prevCullInversion = esm.IsCullModeInverted();
 	esm.SetInvertedCullMode( true );
 	ON_BLOCK_EXIT( [&] { esm.SetInvertedCullMode( prevCullInversion ); } );

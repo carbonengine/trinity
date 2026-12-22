@@ -58,7 +58,7 @@ TriStepResult TriStepRenderObject::Execute( Be::Time realTime, Be::Time simTime,
 	{
 		if( m_typeEnabled[i] )
 		{
-			GetEffectStateManager( renderContext ).ApplyStandardStates( s_renderingModes[i] );
+			GetEffectStateManager().ApplyStandardStates( s_renderingModes[i] );
 			RenderBatchesWithOverride( renderContext, m_batches[s_allTypes[i]], m_effectOverride );
 		}
 	}

@@ -215,7 +215,7 @@ void Tr2Material::ApplyMaterialDataForPassWithOverride( uint32_t techniqueIndex,
 	{
 		return;
 	}
-	auto sp = GetEffectStateManager( renderContext ).GetShaderProgram( overrideProgram );
+	auto sp = GetEffectStateManager().GetShaderProgram( overrideProgram );
 	if( !sp )
 	{
 		return;

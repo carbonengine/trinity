@@ -15,6 +15,6 @@ TriStepPopDepthStencil::~TriStepPopDepthStencil( void )
 
 TriStepResult TriStepPopDepthStencil::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
+	GetEffectStateManager().PopDepthStencilBuffer();
 	return RS_OK;
 }

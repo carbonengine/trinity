@@ -19,8 +19,8 @@ TriStepResult TriStepSetDepthStencil::Execute( Be::Time realTime, Be::Time simTi
 {
 	if( m_depthStencil )
 	{
-		return GetEffectStateManager( renderContext ).SetDepthStencilBuffer( *m_depthStencil ) ? RS_OK : RS_FAILED;
+		return GetEffectStateManager().SetDepthStencilBuffer( *m_depthStencil ) ? RS_OK : RS_FAILED;
 	}
 
-	return GetEffectStateManager( renderContext ).SetDepthStencilBuffer( Tr2TextureAL() ) ? RS_OK : RS_FAILED;
+	return GetEffectStateManager().SetDepthStencilBuffer( Tr2TextureAL() ) ? RS_OK : RS_FAILED;
 }

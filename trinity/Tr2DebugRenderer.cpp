@@ -49,7 +49,7 @@ uint32_t GetVertexDeclarationHandle( Tr2RenderContext& renderContext )
 		definition.Add( definition.UBYTE_4_NORM, definition.COLOR, 2 );
 	}
 
-	return GetEffectStateManager( renderContext ).GetVertexDeclarationHandle( definition );
+	return GetEffectStateManager().GetVertexDeclarationHandle( definition );
 }
 
 TriDebugTextRenderer& GetDebugTextRenderer()
@@ -763,7 +763,7 @@ void Tr2DebugRenderer::Pick( EvePendingPickingReadback& readback, Tr2RenderConte
 	auto handle = GetVertexDeclarationHandle( renderContext );
 
 	shader->ApplyAllStateForPass( 0, 0, renderContext );
-	GetEffectStateManager( renderContext ).ApplyVertexDeclaration( handle );
+	GetEffectStateManager().ApplyVertexDeclaration( handle );
 
 
 	readback.m_blueObjects.reserve( m_objectLineOffsets.size() + m_objectTriangleOffsets.size() );
@@ -781,7 +781,7 @@ void Tr2DebugRenderer::Pick( EvePendingPickingReadback& readback, Tr2RenderConte
 			uint32_t offset = 0;
 			if( SUCCEEDED( m_vertexBuffer.PutData( geometry.data(), uint32_t( geometry.size() * stride ), offset, renderContext ) ) )
 			{
-				GetEffectStateManager( renderContext ).ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), offset, stride );
+				GetEffectStateManager().ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), offset, stride );
 				renderContext.SetTopology( topology );
 
 				for( size_t i = 0; i < objectOffsets.size(); ++i )
@@ -843,7 +843,7 @@ void Tr2DebugRenderer::EndRender( Tr2RenderContext& renderContext )
 		return;
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
 
 	auto handle = GetVertexDeclarationHandle( renderContext );

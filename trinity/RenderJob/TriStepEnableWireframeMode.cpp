@@ -24,7 +24,7 @@ TriStepEnableWireframeMode::~TriStepEnableWireframeMode( void )
 // -------------------------------------------------------------
 TriStepResult TriStepEnableWireframeMode::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).SetWireframeRendering( m_enableWireframe );
+	GetEffectStateManager().SetWireframeRendering( m_enableWireframe );
 	return RS_OK;
 }
 

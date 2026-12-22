@@ -80,7 +80,7 @@ void Tr2SSSSS::SetupScreenSpaceSubSurfaceScattering( Tr2RenderContext& renderCon
 	}
 
 	auto seprableSpecularColorMap = gpuResourcePool.GetTempTexture( "SeprableSpecularColorMap", colorMap.GetWidth(), colorMap.GetHeight(), ImageIO::PIXEL_FORMAT_R16G16B16A16_FLOAT, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	// Update RT
 	{
 		// Using depth stencil as shadow map

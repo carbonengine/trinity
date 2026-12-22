@@ -961,8 +961,8 @@ void Tr2RaytracingGeometry::TransformMeshes( Tr2RenderContext& renderContext )
 				firstIteration = false;
 
 				// ApplyAllStateForPass(0, i)
-				GetEffectStateManager( renderContext ).ApplyShaderProgram( pass.shaderProgram );
-				GetEffectStateManager( renderContext ).ApplyRenderStates( pass.renderStates );
+				GetEffectStateManager().ApplyShaderProgram( pass.shaderProgram );
+				GetEffectStateManager().ApplyRenderStates( pass.renderStates );
 
 				// for future performance:
 				// to speed things up is we could skip the ApplyMaterialDataForPass()

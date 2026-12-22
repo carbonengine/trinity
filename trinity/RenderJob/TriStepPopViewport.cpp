@@ -6,6 +6,6 @@
 
 TriStepResult TriStepPopViewport::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).PopViewport();
+	GetEffectStateManager().PopViewport();
 	return RS_OK;
 }

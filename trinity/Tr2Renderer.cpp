@@ -269,8 +269,8 @@ void AdjustTextureCoordsToViewport( Tr2RenderContext& renderContext, Vector2& to
 {
 	Vector2 tlTexCoordAdjusted = topLeft;
 
-	auto& viewportOnDevice = GetEffectStateManager( renderContext ).GetDeviceViewport();
-	auto& viewport = GetEffectStateManager( renderContext ).GetViewport();
+	auto& viewportOnDevice = GetEffectStateManager().GetDeviceViewport();
+	auto& viewport = GetEffectStateManager().GetViewport();
 
 	int deltaX = (int)viewportOnDevice.m_x - viewport.x;
 	int deltaY = (int)viewportOnDevice.m_y - viewport.y;
@@ -347,8 +347,7 @@ bool Tr2Renderer::Initialize()
 
 	s_poolAllocator = CCP_NEW( "Tr2Renderer/s_poolAllocator" ) TriPoolAllocator();
 
-	USE_DEVICE(); //TODO!
-	GetEffectStateManager( device.GetRenderContext() ).Initialize();
+	GetEffectStateManager().Initialize();
 
 	s_viewport2projectionAdjustment = IdentityMatrix();
 
@@ -1374,8 +1373,7 @@ void Tr2Renderer::RenderDebugInfo( Tr2RenderContext& renderContext )
 
 const TriViewport& Tr2Renderer::GetViewport()
 {
-	USE_DEVICE();
-	return GetEffectStateManager( device.GetRenderContext() ).GetViewport();
+	return GetEffectStateManager().GetViewport();
 }
 
 TriSettings& Tr2Renderer::GetSettings()

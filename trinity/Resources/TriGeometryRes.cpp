@@ -1952,7 +1952,7 @@ bool TriGeometryRes::RenderAreas( float screenSize, unsigned int meshIx, unsigne
 
 	unsigned int primCount = GetPrimitiveCount( *lod, areaIx, areaCount );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	if( primCount )
 	{
 		auto indexRange = GetAreaIndexRange( *lod, areaIx, primCount, reversed );

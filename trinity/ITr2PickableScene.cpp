@@ -43,8 +43,8 @@ void ITr2PickableScene::PickObject( Tr2RenderContext& renderContext, int x, int 
 	ON_BLOCK_EXIT( Tr2Renderer::PopProjection );
 	Tr2Renderer::PushViewTransform();
 	ON_BLOCK_EXIT( Tr2Renderer::PopViewTransform );
-	GetEffectStateManager( renderContext ).PushViewport();
-	ON_BLOCK_EXIT( [&] { GetEffectStateManager( renderContext ).PopViewport(); } );
+	GetEffectStateManager().PushViewport();
+	ON_BLOCK_EXIT( [&] { GetEffectStateManager().PopViewport(); } );
 
 	float fx, fy;
 	Vector3 startWorld;
@@ -302,7 +302,7 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 	{
 		pOpaquePickingBatches->Finalize();
 
-		GetEffectStateManager( context ).ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
+		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
 		RenderBatchesForPicking( context, pOpaquePickingBatches, BlueSharedString( "Picking" ) );
 	}
 
@@ -310,7 +310,7 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 	{
 		pPickingBatches->Finalize();
 
-		GetEffectStateManager( context ).ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
+		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
 		RenderBatchesForPicking( context, pPickingBatches, DEFAULT_TECHNIQUE );
 	}
 

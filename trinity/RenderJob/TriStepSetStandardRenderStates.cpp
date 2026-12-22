@@ -11,7 +11,7 @@ TriStepSetStdRndStates::TriStepSetStdRndStates( IRoot* lockobj ) :
 
 TriStepResult TriStepSetStdRndStates::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).ApplyStandardStates( m_renderingMode );
+	GetEffectStateManager().ApplyStandardStates( m_renderingMode );
 	return RS_OK;
 }
 

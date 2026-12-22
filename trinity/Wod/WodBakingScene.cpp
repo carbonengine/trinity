@@ -95,7 +95,7 @@ void WodBakingScene::Render( Tr2RenderContext& renderContext )
 	Tr2PerObjectData* perObjectData = m_skinnedObject->GetPerObjectData( m_opaqueRenderBatches );
 	m_skinnedObject->GetBatches( m_opaqueRenderBatches, TRIBATCHTYPE_OPAQUE, perObjectData );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.BeginManagedRendering();
 	esm.SetInvertedCullMode( false );
 	using namespace Tr2RenderContextEnum;

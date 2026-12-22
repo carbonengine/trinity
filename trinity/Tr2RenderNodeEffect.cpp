@@ -86,7 +86,7 @@ void Tr2RenderNodeEffect::Execute( const Span<const Tr2TextureAL>& destinations,
 		}
 		tempTextures.push_back( sourceTarget );
 	}
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	for( size_t i = 0; i < destinations.size; ++i )
 	{
 		esm.SetRenderTarget( uint32_t( i ), destinations[i] );

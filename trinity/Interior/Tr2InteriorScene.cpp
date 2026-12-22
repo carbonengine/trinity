@@ -524,7 +524,7 @@ void Tr2InteriorScene::VisibilityQuery( Tr2VisibilityResults* results, Tr2Render
 		&Tr2Renderer::GetViewTransform(),
 		&Tr2Renderer::GetViewPosition(),
 		&Tr2Renderer::GetProjectionTransform(),
-		GetEffectStateManager( renderContext ).GetViewport() );
+		GetEffectStateManager().GetViewport() );
 
 	//this is to assist in tracking down the crash that's been popping up in this function.
 	//The bools are here just in case logging breaks during the crash
@@ -725,7 +725,7 @@ void Tr2InteriorScene::RenderShadows( Tr2RenderContext& renderContext )
 	Tr2Renderer::PushViewTransform();
 	ON_BLOCK_EXIT( Tr2Renderer::PopViewTransform );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.PushViewport();
 	ON_BLOCK_EXIT( [&] { esm.PopViewport(); } );
 	esm.PushRenderTarget();
@@ -837,7 +837,7 @@ void Tr2InteriorScene::RenderGeometry( Tr2Material* overrideEffect, Tr2RenderCon
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	// From now on its managed!
 	esm.BeginManagedRendering();
 
@@ -901,7 +901,7 @@ void Tr2InteriorScene::RenderDebugInfo( Tr2RenderContext& renderContext )
 			renderable->RenderDebugInfo( *m_debugRenderer );
 		}
 	}
-	GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+	GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
 	RenderDebugInfo( *m_debugRenderer );
 
 	m_debugRenderer->EndRender( renderContext );
@@ -1308,7 +1308,7 @@ void Tr2InteriorScene::PopulatePerFramePSData( Tr2PerFramePSData& data, Tr2Rende
 	// attention: need the transposed, but shader also needs column_major, so it is transpose(transpose(m)) == m
 	data.ViewInverseTransposeMat = Tr2Renderer::GetInverseViewTransform();
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	unsigned int width = esm.GetRenderTargetWidth();
 	unsigned int height = esm.GetRenderTargetHeight();
 
@@ -1463,7 +1463,7 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 	{
 		USE_DEVICE();
 		auto& context = device.GetRenderContext();
-		auto& esm = GetEffectStateManager( context );
+		auto& esm = GetEffectStateManager();
 		esm.PushViewport();
 		int i = 0;
 		for( auto it = m_lightRenderTargets.begin(); it != m_lightRenderTargets.end(); ++it )

@@ -510,8 +510,8 @@ ALResult Tr2LightManager::DoUpdateLists( View& view, const Tr2TextureAL& depthMa
 	perFrameData.projInverse = Transpose( Tr2Renderer::GetInverseProjectionTransform() );
 	perFrameData.viewInverse = Transpose( Tr2Renderer::GetInverseViewTransform() );
 	perFrameData.cameraPos = Tr2Renderer::GetViewPosition();
-	perFrameData.width = uint32_t( GetEffectStateManager( renderContext ).GetRenderTargetWidth() );
-	perFrameData.height = uint32_t( GetEffectStateManager( renderContext ).GetRenderTargetHeight() );
+	perFrameData.width = uint32_t( GetEffectStateManager().GetRenderTargetWidth() );
+	perFrameData.height = uint32_t( GetEffectStateManager().GetRenderTargetHeight() );
 	perFrameData.tilesX = ( perFrameData.width + ( TILE_WIDTH - 1 ) ) / TILE_WIDTH;
 	perFrameData.tilesY = ( perFrameData.height + ( TILE_HEIGHT - 1 ) ) / TILE_HEIGHT;
 	perFrameData.lightCount = std::min( view.lightBuffer->GetGpuBuffer( 0 )->GetDesc().count, uint32_t( view.lightData.size() ) );

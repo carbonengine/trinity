@@ -19,12 +19,11 @@ struct Tr2RenderBatch;
 
 // --------------------------------------------------------------------------------------
 // Engine-side state of the main thread render context. There is only one render context,
-// so the state is global; the render context parameters are there to keep the call sites
-// in the shape they will have once the state is gone.
+// so the state is global.
 // --------------------------------------------------------------------------------------
 
-Tr2EffectStateManager& GetEffectStateManager( Tr2RenderContext& renderContext );
-Tr2ConstantBufferAL* GetPerObjectConstantBuffer( Tr2RenderContext& renderContext, int buffer );
+Tr2EffectStateManager& GetEffectStateManager();
+Tr2ConstantBufferAL* GetPerObjectConstantBuffer( int buffer );
 
 void RenderBatches( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );
 void RenderBatchesWithOverride( Tr2RenderContext& renderContext, ITriRenderBatchAccumulator* batches, Tr2Material* overrideEffect, const BlueSharedString& techniqueName = DEFAULT_TECHNIQUE );

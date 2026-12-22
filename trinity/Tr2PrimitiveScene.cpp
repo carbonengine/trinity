@@ -82,7 +82,7 @@ void Tr2PrimitiveScene::Render( Tr2RenderContext& renderContext )
 	std::reverse( sortList.begin(), sortList.end() );
 
 	SetupPerFrameData( renderContext );
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.BeginManagedRendering();
 
 	for( Tr2RenderableSortList::iterator it = sortList.begin();
@@ -213,7 +213,7 @@ bool Tr2PrimitiveScene::RenderPicking(
 {
 	USE_DEVICE();
 	auto& context = device.GetRenderContext();
-	auto& esm = GetEffectStateManager( context );
+	auto& esm = GetEffectStateManager();
 	esm.SetInvertedDepthTest( true );
 	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 

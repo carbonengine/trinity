@@ -14,11 +14,11 @@ TriStepResult TriStepPushRenderTarget::Execute( Be::Time realTime, Be::Time simT
 {
 	if( m_renderTarget )
 	{
-		GetEffectStateManager( renderContext ).PushRenderTarget( *m_renderTarget, m_slot );
+		GetEffectStateManager().PushRenderTarget( *m_renderTarget, m_slot );
 	}
 	else
 	{
-		GetEffectStateManager( renderContext ).PushRenderTarget( m_slot );
+		GetEffectStateManager().PushRenderTarget( m_slot );
 	}
 	return RS_OK;
 }

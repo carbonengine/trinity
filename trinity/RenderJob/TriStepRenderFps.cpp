@@ -89,7 +89,7 @@ TriStepResult TriStepRenderFps::Execute( Be::Time realTime, Be::Time simTime, Tr
 
 	// position of the fps, left top corner
 	Tr2Rect screenFPSPos;
-	const TriViewport& vp = GetEffectStateManager( renderContext ).GetViewport();
+	const TriViewport& vp = GetEffectStateManager().GetViewport();
 	screenFPSPos.left = vp.x + m_displayX;
 	screenFPSPos.top = vp.y + m_displayY;
 	screenFPSPos.right = vp.x + vp.width - m_displayX;

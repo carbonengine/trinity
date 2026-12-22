@@ -359,7 +359,7 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		y = rect.top;
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	// Render texture
 	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
 	esm.PushViewport();

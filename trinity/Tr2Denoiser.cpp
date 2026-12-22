@@ -93,7 +93,7 @@ Tr2GpuResourcePool::Texture Tr2Denoiser::Apply( Tr2GpuResourcePool::Texture src,
 		effect->SetParameter( SOURCE_DIMENSIONS, sourceSize );
 	};
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 	ON_BLOCK_EXIT( [&] { esm.PopDepthStencilBuffer(); } );
 

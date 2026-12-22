@@ -253,7 +253,7 @@ void Tr2Sprite2dScene::Render( Tr2RenderContext& renderContext )
 	DetermineWorldTransform();
 	DetermineViewportSize();
 
-	GetEffectStateManager( renderContext ).PushDepthStencilBuffer( Tr2TextureAL() );
+	GetEffectStateManager().PushDepthStencilBuffer( Tr2TextureAL() );
 
 	PrepareRenderContextForRendering( renderContext );
 
@@ -281,7 +281,7 @@ void Tr2Sprite2dScene::Render( Tr2RenderContext& renderContext )
 
 	CleanUpStacksAfterRender();
 
-	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
+	GetEffectStateManager().PopDepthStencilBuffer();
 
 	m_is2dRenderContext = m_is2dRender;
 
@@ -1064,7 +1064,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 	USE_DEVICE();
 	auto& context = device.GetRenderContext();
 
-	auto& esm = GetEffectStateManager( context );
+	auto& esm = GetEffectStateManager();
 	esm.ApplyIndexBuffer( indices );
 	esm.ApplyStreamSource( 0, verticesSrc, 0, sizeof( Tr2Sprite2dD3DVertex ) );
 
@@ -1165,8 +1165,8 @@ void Tr2Sprite2dScene::IssueDrawCall()
 			else
 			{
 				m_drawCallStartIndex /= sizeof( uint32_t );
-				GetEffectStateManager( context ).ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), vertexBufferOffset, sizeof( Tr2Sprite2dD3DVertex ) );
-				GetEffectStateManager( context ).ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+				GetEffectStateManager().ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), vertexBufferOffset, sizeof( Tr2Sprite2dD3DVertex ) );
+				GetEffectStateManager().ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 				m_effect->Render( this, context );
 				m_indexBuffer.DoneUsingData( context );
 			}
@@ -1633,8 +1633,6 @@ bool Tr2Sprite2dScene::IsInsideTriangle( const Vector2& pointIn, const Vector2& 
 void Tr2Sprite2dScene::StartLayer( Tr2TextureAL& rt )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_DEVICE();
-
 	D3DPERF_EVENT( L"Tr2Sprite2dScene::StartLayer" );
 
 	// Finish outstanding rendering before changing render target
@@ -1644,7 +1642,7 @@ void Tr2Sprite2dScene::StartLayer( Tr2TextureAL& rt )
 	m_is2dRenderContext = true;
 
 	// Set the render target to the top level surface of the given texture
-	GetEffectStateManager( device.GetRenderContext() ).PushRenderTarget( rt );
+	GetEffectStateManager().PushRenderTarget( rt );
 
 	Vector4 vpSize;
 	vpSize.x = (float)rt.GetWidth();
@@ -1672,8 +1670,6 @@ void Tr2Sprite2dScene::StartLayer( Tr2TextureAL& rt )
 void Tr2Sprite2dScene::EndLayer( float x, float y, float width, float height, ITr2Sprite2dTexture* secondaryTexture )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_DEVICE();
-
 	D3DPERF_EVENT( L"Tr2Sprite2dScene::EndLayer" );
 
 	CCP_ASSERT( m_transformStack->empty() );
@@ -1686,7 +1682,7 @@ void Tr2Sprite2dScene::EndLayer( float x, float y, float width, float height, IT
 	// Finish outstanding rendering before resetting render target
 	IssueDrawCall();
 
-	GetEffectStateManager( device.GetRenderContext() ).PopRenderTarget();
+	GetEffectStateManager().PopRenderTarget();
 
 	// Set the coordinate transformations and clipping to what it was before we started
 	// this layer.
@@ -1807,8 +1803,6 @@ void Tr2Sprite2dScene::RunJob( TriRenderJob* job )
 
 	CCP_ASSERT( job );
 
-	USE_DEVICE();
-
 	IssueDrawCall();
 
 	if( m_captureDisplayList )
@@ -1837,7 +1831,7 @@ void Tr2Sprite2dScene::RunJob( TriRenderJob* job )
 			m_texture[i] = nullptr;
 		}
 
-		GetEffectStateManager( device.GetRenderContext() ).ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
+		GetEffectStateManager().ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
 	}
 }
 
@@ -2137,7 +2131,7 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 
 	CCP_STATS_INC( spriteSceneDisplayListsUsed );
 
-	auto& esm = GetEffectStateManager( context );
+	auto& esm = GetEffectStateManager();
 	esm.ApplyIndexBuffer( dl->indexBuffer );
 	esm.ApplyStreamSource( 0, dl->vertexBuffer, 0, sizeof( Tr2Sprite2dD3DVertex ) );
 
@@ -2193,7 +2187,7 @@ void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 	USE_DEVICE();
 	auto& context = device.GetRenderContext();
 
-	auto& esm = GetEffectStateManager( context );
+	auto& esm = GetEffectStateManager();
 	esm.EndManagedRendering();
 
 	if( m_useLinearColorSpace )
@@ -2407,7 +2401,7 @@ void Tr2Sprite2dScene::DetermineWorldTransform()
 
 void Tr2Sprite2dScene::PrepareRenderContextForRendering( Tr2RenderContext& renderContext )
 {
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.BeginManagedRendering();
 	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
 
@@ -2424,8 +2418,8 @@ void Tr2Sprite2dScene::PrepareRenderContextForRendering( Tr2RenderContext& rende
 
 void Tr2Sprite2dScene::PrepareRenderContextAfterRendering( Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).EndManagedRendering();
-	GetEffectStateManager( renderContext ).SetWireframeRendering( false );
+	GetEffectStateManager().EndManagedRendering();
+	GetEffectStateManager().SetWireframeRendering( false );
 
 	// EndManagedRendering clears textures set on device
 	for( unsigned int i = 0; i < s_textureMax; ++i )

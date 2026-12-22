@@ -527,7 +527,7 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	auto& context = device.GetRenderContext();
 
 	// Same goes for the effect state manager
-	GetEffectStateManager( context ).ReleaseDeviceResources( s );
+	GetEffectStateManager().ReleaseDeviceResources( s );
 	Tr2Renderer::ReleaseDeviceResources( s );
 
 #if BLUE_WITH_PYTHON

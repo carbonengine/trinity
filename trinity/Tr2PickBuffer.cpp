@@ -56,7 +56,7 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 		return false;
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.PushRenderTarget( m_pickTarget );
 	esm.PushDepthStencilBuffer( m_depthBuffer );
 
@@ -70,8 +70,8 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 // ------------------------------------------------------------------------------------------------------
 bool Tr2PickBuffer::EndRendering( Tr2RenderContext& renderContext )
 {
-	GetEffectStateManager( renderContext ).PopDepthStencilBuffer();
-	GetEffectStateManager( renderContext ).PopRenderTarget();
+	GetEffectStateManager().PopDepthStencilBuffer();
+	GetEffectStateManager().PopRenderTarget();
 
 	return true;
 }

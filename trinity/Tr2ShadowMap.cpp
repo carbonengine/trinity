@@ -257,7 +257,7 @@ Tr2GpuResourcePool::Texture Tr2ShadowMap::PrepareShadowRendering( Tr2GpuResource
 		return {};
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	// Using depth stencil as shadow map
 	esm.PushViewport();
 	esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
@@ -279,11 +279,11 @@ void Tr2ShadowMap::BeginShadowRendering( Tr2RenderContext& renderContext, int sp
 
 	if( splitIndex < 8 )
 	{
-		GetEffectStateManager( renderContext ).SetViewport( m_size, m_size, splitIndex * m_size, 0, 0.f, 1.f );
+		GetEffectStateManager().SetViewport( m_size, m_size, splitIndex * m_size, 0, 0.f, 1.f );
 	}
 	else
 	{
-		GetEffectStateManager( renderContext ).SetViewport( m_size, m_size, ( splitIndex % 8 ) * m_size, m_size, 0.f, 1.f );
+		GetEffectStateManager().SetViewport( m_size, m_size, ( splitIndex % 8 ) * m_size, m_size, 0.f, 1.f );
 	}
 }
 
@@ -292,7 +292,7 @@ void Tr2ShadowMap::EndShadowRendering( Tr2RenderContext& renderContext )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	renderContext.SetReadOnlyDepth( false );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	//***** End shadow rendering *****//
 	esm.PopRenderTarget();
 	esm.PopDepthStencilBuffer();
@@ -306,7 +306,7 @@ Tr2GpuResourcePool::Texture Tr2ShadowMap::DrawToShadowMapResult( Tr2RenderContex
 	auto shadowMapResult = gpuResourcePool.GetTempTexture( "shadowMapResult", depthMap.GetWidth(), depthMap.GetHeight(), PixelFormat::PIXEL_FORMAT_R8_UNORM, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
 
 	GPU_REGION( renderContext, "Denoising" );
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.PushRenderTarget( shadowMapResult );
 	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 

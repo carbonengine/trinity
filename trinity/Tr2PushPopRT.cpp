@@ -7,38 +7,28 @@
 Tr2PushPopRT::Tr2PushPopRT( uint32_t slot ) :
 	m_renderContext( nullptr ), m_slot( slot )
 {
-	USE_DEVICE();
-	GetEffectStateManager( device.GetRenderContext() ).PushRenderTarget( slot );
+	GetEffectStateManager().PushRenderTarget( slot );
 }
 
 Tr2PushPopRT::Tr2PushPopRT( const Tr2TextureAL& rt, uint32_t slot ) :
 	m_renderContext( nullptr ), m_slot( slot )
 {
-	USE_DEVICE();
-	GetEffectStateManager( device.GetRenderContext() ).PushRenderTarget( rt, slot );
+	GetEffectStateManager().PushRenderTarget( rt, slot );
 }
 
 Tr2PushPopRT::Tr2PushPopRT( Tr2RenderContext& renderContext, uint32_t slot ) :
 	m_renderContext( &renderContext ), m_slot( slot )
 {
-	GetEffectStateManager( renderContext ).PushRenderTarget( slot );
+	GetEffectStateManager().PushRenderTarget( slot );
 }
 
 Tr2PushPopRT::Tr2PushPopRT( const Tr2TextureAL& rt, Tr2RenderContext& renderContext, uint32_t slot ) :
 	m_renderContext( &renderContext ), m_slot( slot )
 {
-	GetEffectStateManager( renderContext ).PushRenderTarget( rt, slot );
+	GetEffectStateManager().PushRenderTarget( rt, slot );
 }
 
 Tr2PushPopRT::~Tr2PushPopRT()
 {
-	if( m_renderContext )
-	{
-		GetEffectStateManager( *m_renderContext ).PopRenderTarget( m_slot );
-	}
-	else
-	{
-		USE_DEVICE();
-		GetEffectStateManager( device.GetRenderContext() ).PopRenderTarget( m_slot );
-	}
+	GetEffectStateManager().PopRenderTarget( m_slot );
 }

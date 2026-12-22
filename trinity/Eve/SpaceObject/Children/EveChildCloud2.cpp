@@ -330,7 +330,7 @@ bool EveChildCloud2::UpdateVolumetricLightmap( Tr2RenderContext& renderContext )
 
 		EveChildCloudPerObjectData perObjectData;
 		PopulatePerObjectData( perObjectData.m_data, 1 );
-		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { GetPerObjectConstantBuffer( renderContext, 0 ) };
+		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { GetPerObjectConstantBuffer( 0 ) };
 		perObjectData.SetPerObjectDataToDevice( cbs, 1 << COMPUTE_SHADER, renderContext );
 
 		const uint32_t VOXELS_PER_UPDATE = uint32_t( 6400000 * m_lightmapSizeScale * m_lightmapSizeScale * m_lightmapSizeScale );
@@ -507,7 +507,7 @@ bool EveChildCloud2::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_3, s_decl.POSITION );
 		}
 
-		m_declaration = GetEffectStateManager( device.GetRenderContext() ).GetVertexDeclarationHandle( s_decl );
+		m_declaration = GetEffectStateManager().GetVertexDeclarationHandle( s_decl );
 	}
 
 	return true;
@@ -790,7 +790,7 @@ bool EveChildCloud2::PrepareCloudShadowMap( Tr2RenderContext& renderContext )
 		m_shadowMapDS->Create( m_shadowMapSize, m_shadowMapSize, Tr2RenderContextEnum::DSFMT_D32F, 1, 0, Tr2RenderContextEnum::EX_NONE );
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	// Using depth stencil as shadow map
 	esm.PushViewport();
 	esm.PushRenderTarget( Tr2TextureAL() ); //empty texture

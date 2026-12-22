@@ -235,7 +235,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 	m_lastRequestedWidth = width;
 	m_lastRequestedHeight = height;
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	esm.PushRenderTarget( 0 );
 	esm.PushRenderTarget( 1 );
 	esm.PushRenderTarget( 2 );
@@ -808,7 +808,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 
 	{
 		GPU_REGION( renderContext, "Apply to scene" );
-		GetEffectStateManager( renderContext ).ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
 
 		resources.applyFroxels->SetOption( BlueSharedString( "ENVIRONMENT_LIGHTING" ), BlueSharedString( m_froxelFogSettings.environmentIntensity.value > 0 ? "ENVIRONMENT_LIGHTING_ENABLED" : "ENVIRONMENT_LIGHTING_DISABLED" ) );
 		resources.applyFroxels->SetParameter( BlueSharedString( "EveSceneFroxelFogMap" ), fogFroxels );
@@ -1139,7 +1139,7 @@ void Tr2VolumetricsRenderer::RenderShadows(
 
 	registry.ProcessComponents<ITr2VolumetricRenderable>( [&accumulator]( ITr2VolumetricRenderable* volumetric ) { volumetric->GetVolumetricShadowBatches( accumulator ); } );
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	if( m_batches->GetBatchCount() )
 	{
 		GPU_REGION( renderContext, "Volumetric Shadows" );

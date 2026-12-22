@@ -85,7 +85,7 @@ void UseTextures( ITriRenderBatchAccumulator* batches, const BlueSharedString& t
 
 void SubmitGeometry( const Tr2RenderBatch& batch, Tr2RenderContext& renderContext )
 {
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	renderContext.SetTopology( batch.m_topology );
 	esm.ApplyVertexDeclaration( batch.m_vertexDeclaration );
 	if( batch.m_vertexStreams[0] )
@@ -148,23 +148,16 @@ MainThreadRenderContext& GetGlobalDeviceState()
 	return *state;
 }
 
-MainThreadRenderContext& GetMainThreadState( Tr2RenderContext& renderContext )
-{
-	MainThreadRenderContext& state = GetGlobalDeviceState();
-	CCP_ASSERT( &renderContext == &state.device.GetRenderContext() );
-	return state;
 }
 
+Tr2EffectStateManager& GetEffectStateManager()
+{
+	return GetGlobalDeviceState().esm;
 }
 
-Tr2EffectStateManager& GetEffectStateManager( Tr2RenderContext& renderContext )
+Tr2ConstantBufferAL* GetPerObjectConstantBuffer( int buffer )
 {
-	return GetMainThreadState( renderContext ).esm;
-}
-
-Tr2ConstantBufferAL* GetPerObjectConstantBuffer( Tr2RenderContext& renderContext, int buffer )
-{
-	return &GetMainThreadState( renderContext ).perObjectConstantBuffers[buffer];
+	return &GetGlobalDeviceState().perObjectConstantBuffers[buffer];
 }
 
 Tr2RenderTargetPtr Tr2PythonRenderContext::GetDefaultBackBufferDeprecated()
@@ -252,10 +245,10 @@ void RenderBatchesInOrder( Tr2RenderContext& renderContext, ITriRenderBatchAccum
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( i );
 	}
 
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	const Tr2PerObjectData* curPerObjectData = nullptr;
 	Tr2Shader* lastShader = nullptr;
 	uint32_t technique = 0;
@@ -341,7 +334,7 @@ bool TechniqueInBatch( const std::vector<Tr2RenderBatch>& batches, const BlueSha
 
 static void RenderBatchGroup( std::vector<Tr2RenderBatch>::const_iterator startBatch, const BlueSharedString& techniqueName, Tr2ConstantBufferAL** buffers, Tr2RenderContext& renderContext )
 {
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 
 	auto& firstBatch = *startBatch;
 	auto endBatch = startBatch + firstBatch.m_groupCount;
@@ -432,7 +425,7 @@ static void RenderSortedBatches( const std::vector<Tr2RenderBatch>& batches, con
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( i );
 	}
 
 	for( auto firstBatch = batches.begin(); firstBatch != batches.end(); )
@@ -557,7 +550,7 @@ static void RenderGdprBatches( Tr2RenderContext& renderContext, ITriRenderBatchA
 		{
 			TRINITY_STATS_ZONE( "Submit" );
 
-			auto& esm = GetEffectStateManager( renderContext );
+			auto& esm = GetEffectStateManager();
 			uint32_t drawCalls = 0;
 			for( auto& bin : writers )
 			{
@@ -663,11 +656,11 @@ void RenderBatchesWithOverride( Tr2RenderContext& renderContext, ITriRenderBatch
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( i );
 	}
 
 	auto overrideMaterial = overrideEffect;
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 
 	auto RenderBatch = [&]( auto& batch ) {
 		uint32_t technique;
@@ -728,10 +721,10 @@ void RenderBatchesForPicking( Tr2RenderContext& renderContext, ITriRenderBatchAc
 	Tr2ConstantBufferAL* perObjectConstantBuffers[CBUFFER_COUNT];
 	for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
 	{
-		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( renderContext, i );
+		perObjectConstantBuffers[i] = GetPerObjectConstantBuffer( i );
 	}
 
-	auto& state = GetMainThreadState( renderContext );
+	auto& state = GetGlobalDeviceState();
 	for( auto& batch : batches->GetBatches() )
 	{
 		uint32_t technique;

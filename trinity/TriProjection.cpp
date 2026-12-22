@@ -71,7 +71,7 @@ int TriProjection::GetProjectionType()
 void TriProjection::SetProjection( Tr2RenderContext& renderContext )
 {
 	Matrix viewport2projectionAdjustment = IdentityMatrix();
-	auto& esm = GetEffectStateManager( renderContext );
+	auto& esm = GetEffectStateManager();
 	auto& viewport = esm.GetViewport();
 	auto& deviceViewport = esm.GetDeviceViewport();
 

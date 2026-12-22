@@ -24,8 +24,7 @@ void SetupScreenQuad( Tr2ScreenVertex quad[4],
 	int edge1 = 1;
 	int edge2 = 2;
 
-	USE_DEVICE(); //TODO! pass it in so we look at actual current cull mode
-	if( !GetEffectStateManager( device.GetRenderContext() ).IsCullModeInverted() )
+	if( !GetEffectStateManager().IsCullModeInverted() )
 	{
 		// Flip the interior edge direction in the quad which produces a correctly
 		// oriented strip of two triangles
@@ -68,8 +67,7 @@ void SetupScreenQuadInCameraSpace( Tr2ScreenVertex quad[4], int width, int heigh
 	int edge1 = 1;
 	int edge2 = 2;
 
-	USE_DEVICE(); //TODO! pass it in for cull mode
-	if( !GetEffectStateManager( device.GetRenderContext() ).IsCullModeInverted() )
+	if( !GetEffectStateManager().IsCullModeInverted() )
 	{
 		// Flip the interior edge direction in the quad which produces a correctly
 		// oriented strip of two triangles
