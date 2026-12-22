@@ -31,6 +31,7 @@ namespace TrinityALImpl
 {
 
 MetalWorkQueue::MetalWorkQueue() :
+	m_context( nullptr ),
 	m_numRenderAttachments( 0 ),
 	m_dirtyRenderEncoderState( METAL_RENDERENCODERDIRTYSTATE_ALL ),
 	m_numCommands( 0 ),
@@ -528,7 +529,6 @@ void MetalWorkQueue::SetupPresentBlitResources()
 
 void MetalWorkQueue::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
 {
-	CCP_ASSERT( m_isPrimary );
 #if !__has_feature( objc_arc )
 	if( m_frameSemaphore )
 	{
@@ -540,7 +540,6 @@ void MetalWorkQueue::SetMaxFramesInFlight( uint32_t maxFramesInFlight )
 
 void MetalWorkQueue::SchedulePresent( id<MTLTexture> srcTexture, NSView* view )
 {
-	CCP_ASSERT( m_isPrimary );
 	for( auto& pending : m_pendingPresents )
 	{
 		if( pending.view == view )
@@ -561,8 +560,6 @@ void MetalWorkQueue::RemoveScheduledPresent( NSView* view )
 
 bool MetalWorkQueue::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	METAL_LOG( @"Log:EncodePresent" );
 
 	// JM - this should not be done every blit but rather setup only when something changes.
@@ -650,8 +647,6 @@ bool MetalWorkQueue::EncodePresent( id<MTLTexture> srcTexture, NSView* view )
 
 void MetalWorkQueue::CommitFrame( uint64_t* renderedFrameNumber )
 {
-	CCP_ASSERT( m_isPrimary );
-
 	METAL_LOG( @"Log:CommitFrame" );
 
 	FlushOutstandingOperations();
