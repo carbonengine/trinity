@@ -222,7 +222,7 @@ float3 LoadNormal( TransformJob job, uint vtx )
     {
         return LoadVertexBufferFloat32_3( job, address );
     }
-    if( job.NormalType == FLOAT16_3 )
+    if( job.NormalType == FLOAT16_3 || job.NormalType == FLOAT16_4 )
     {
         return LoadVertexBufferFloat16_3( job, address );
     }
