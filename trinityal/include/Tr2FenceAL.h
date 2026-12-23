@@ -5,7 +5,7 @@
 #include "../Tr2DeviceResourceAL.h"
 #include "../ALResult.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -18,7 +18,7 @@ class Tr2FenceAL
 public:
 	Tr2FenceAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 
 	ALResult PutFence( Tr2RenderContextAL& renderContext );
 	ALResult IsReached( bool& isReached, Tr2RenderContextAL& renderContext );

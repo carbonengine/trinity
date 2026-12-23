@@ -82,7 +82,8 @@ void Tr2PrimitiveScene::Render( Tr2RenderContext& renderContext )
 	std::reverse( sortList.begin(), sortList.end() );
 
 	SetupPerFrameData( renderContext );
-	renderContext.m_esm.BeginManagedRendering();
+	auto& esm = GetEffectStateManager();
+	esm.BeginManagedRendering();
 
 	for( Tr2RenderableSortList::iterator it = sortList.begin();
 		 it != sortList.end();
@@ -95,15 +96,15 @@ void Tr2PrimitiveScene::Render( Tr2RenderContext& renderContext )
 
 	m_opaqueBatches->Finalize();
 
-	renderContext.m_esm.SetInvertedDepthTest( true );
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
-	renderContext.RenderBatches( m_opaqueBatches );
-	renderContext.m_esm.SetInvertedDepthTest( false );
+	esm.SetInvertedDepthTest( true );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_OPAQUE );
+	RenderBatches( renderContext, m_opaqueBatches );
+	esm.SetInvertedDepthTest( false );
 
 	m_opaqueBatches->Clear();
 	m_allocator->Clear();
 
-	renderContext.m_esm.EndManagedRendering();
+	esm.EndManagedRendering();
 
 	for( auto it = m_textLabels.begin(); it != m_textLabels.end(); it++ )
 	{
@@ -211,8 +212,9 @@ bool Tr2PrimitiveScene::RenderPicking(
 	PickComponents pass )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.m_esm.SetInvertedDepthTest( true );
-	ON_BLOCK_EXIT( [&] { renderContext.m_esm.SetInvertedDepthTest( false ); } );
+	auto& esm = GetEffectStateManager();
+	esm.SetInvertedDepthTest( true );
+	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
 
 	// Use a shader variable for identifying which components are expected.
 	// We can't use situations here because the flags might change during a single
@@ -237,8 +239,8 @@ bool Tr2PrimitiveScene::RenderPicking(
 	{
 		pPickingBatches->Finalize();
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-		renderContext.RenderBatchesForPicking( pPickingBatches, DEFAULT_TECHNIQUE );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
+		RenderBatchesForPicking( renderContext, pPickingBatches, DEFAULT_TECHNIQUE );
 	}
 
 	if( !pickBuffer.EndRendering( renderContext ) )

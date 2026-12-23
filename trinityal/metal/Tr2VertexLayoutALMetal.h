@@ -19,7 +19,7 @@ public:
 	Tr2VertexLayoutAL();
 	~Tr2VertexLayoutAL();
 
-	ALResult Create( const Tr2VertexDefinition& definition, Tr2RenderContextAL& renderContext );
+	ALResult Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 
@@ -60,7 +60,7 @@ private:
 	void CalculateHash( MetalVertexDescriptor& result ) const;
 
 	std::vector<Item> m_items;
-	Tr2RenderContextAL* m_renderContext;
+	Tr2DeviceAL* m_renderContext;
 	std::unordered_map<size_t, MetalVertexDescriptor> m_metalVertexDescriptors;
 	std::string m_name;
 };

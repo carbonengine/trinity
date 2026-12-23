@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2OcclusionQueryALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 
 
@@ -22,7 +22,7 @@ Tr2OcclusionQueryAL::~Tr2OcclusionQueryAL()
 	Destroy();
 }
 
-ALResult Tr2OcclusionQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2OcclusionQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

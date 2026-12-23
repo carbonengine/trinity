@@ -23,7 +23,6 @@
 
 
 class Tr2ConstantBufferAL;
-struct ITr2RenderContextEvents;
 
 class Tr2RtPipelineStateAL;
 class Tr2RtShaderTableAL;
@@ -65,9 +64,7 @@ public:
 	~Tr2RenderContextAL() throw();
 	void Destroy() throw();
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* );
-	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
+	Tr2DeviceAL& GetDevice();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene()
@@ -206,7 +203,6 @@ public:
 	ALResult PopDepthStencil() throw();
 	ALResult GetRenderTargetSize( uint32_t& width, uint32_t& height, uint32_t slot = 0 ) throw();
 
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const throw();
 
 	static const uint32_t SHADER_TYPE_MASK =
 		( 1 << Tr2RenderContextEnum::VERTEX_SHADER ) |
@@ -264,6 +260,7 @@ private:
 	Tr2VertexLayoutAL m_vertexLayout;
 	Tr2VertexLayoutAL m_lastSetVertexLayout;
 	uint32_t m_lastSetVertexLayoutVSHash;
+	Tr2DeviceAL* m_owner = nullptr;
 
 	// Current shaders
 	Tr2ShaderProgramAL m_shaderProgram;
@@ -296,14 +293,6 @@ public:
 	uint32_t ComputeVertexCount( uint32_t primitiveCount ) const throw();
 
 	CComPtr<ID3D11Device> m_secondaryDevice11;
-	CComPtr<IDXGISwapChain> m_secondarySwapChain;
-
-	Tr2TextureAL m_secondaryDefaultBackBuffer;
-
-	bool IsBackBuffer( const Tr2TextureAL& rt ) const throw();
-
-	// If you need this, you're probably doing something wrong :P
-	Tr2TextureAL& GetDefaultBackBuffer();
 
 private:
 	// We can only set renderTarget and depthStencil together, so remember what's set in case code asks
@@ -342,7 +331,7 @@ private:
 	ALResult SetRtDsToDevice( uint32_t changedSlot ) throw();
 
 private:
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	typedef TrackableStdStack<Tr2TextureAL> TextureStack;
 	TrackableStdStack<BoundRT> m_stackRT[MAX_RENDER_TARGET];
 	TextureStack m_stackDS;
@@ -351,7 +340,6 @@ private:
 	Tr2RenderContextAL& operator=( const Tr2RenderContextAL& ) /* = delete */;
 
 public:
-	ITr2RenderContextEvents* m_events;
 };
 
 namespace TrinityALImpl

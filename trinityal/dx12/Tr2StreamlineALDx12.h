@@ -14,7 +14,7 @@
 #include "Tr2TextureALDx12.h"
 #include "Tr2RenderContextDx12.h"
 #include "Tr2GpuTimerALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2RenderContextDx12.h"
 
 #define DECLARE_STATIC_SL_FUNC( func ) \

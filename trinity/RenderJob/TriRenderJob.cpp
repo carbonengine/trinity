@@ -43,7 +43,7 @@ TriRenderJobStatus TriRenderJob::Run( Be::Time realTime, Be::Time simTime, Tr2Re
 	}
 
 	Tr2RenderContext& renderContext =
-		renderContextPtr ? *renderContextPtr : Tr2RenderContext_GetMainThreadRenderContext();
+		renderContextPtr ? *renderContextPtr : GetGlobalTr2DeviceAL().GetRenderContext();
 
 	const size_t preRT = renderContext.GetStackSizeRT();
 	const size_t preDS = renderContext.GetStackSizeDS();

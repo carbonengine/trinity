@@ -91,12 +91,11 @@ bool Tr2Sprite2dLayer::OnPrepareResources()
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	HRESULT hr = m_renderTarget.Create(
 		Tr2BitmapDimensions( (uint32_t)m_displayWidth, (uint32_t)m_displayHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 		Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::RENDER_TARGET,
 		Tr2CpuUsage::READ,
-		renderContext );
+		GetGlobalTr2DeviceAL() );
 
 	if( FAILED( hr ) )
 	{

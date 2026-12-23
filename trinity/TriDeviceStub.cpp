@@ -22,7 +22,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 
 	m_postUpdateCallbacks->Update();
 
-	CR_RETURN( Tr2RenderContext_GetMainThreadRenderContext().Present() );
+	CR_RETURN( EndFrame() );
 
 	Render();
 }
@@ -33,8 +33,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid();
+	return GetGlobalTr2DeviceAL().IsValid();
 }
 
 // --------------------------------------------------------------------------------------

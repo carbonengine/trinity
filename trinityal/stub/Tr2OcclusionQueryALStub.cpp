@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2OcclusionQueryALStub.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 namespace TrinityALImpl
 {
@@ -20,7 +20,7 @@ Tr2OcclusionQueryAL::~Tr2OcclusionQueryAL()
 {
 }
 
-ALResult Tr2OcclusionQueryAL::Create( Tr2RenderContextAL& renderContext )
+ALResult Tr2OcclusionQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

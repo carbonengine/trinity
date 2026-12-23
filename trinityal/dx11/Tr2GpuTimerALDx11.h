@@ -16,7 +16,7 @@ class Tr2GpuTimerAL : public Tr2DeviceResourceAL<Tr2GpuTimerAL>
 public:
 	Tr2GpuTimerAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 
 	void Destroy();
 

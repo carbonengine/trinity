@@ -6,7 +6,7 @@
 
 #include "Tr2ConstantBufferALStub.h"
 #include "ALLog.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 namespace TrinityALImpl
 {
@@ -14,7 +14,7 @@ Tr2ConstantBufferAL::Tr2ConstantBufferAL()
 {
 }
 
-ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2RenderContextAL& renderContext )
+ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

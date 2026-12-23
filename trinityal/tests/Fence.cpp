@@ -20,7 +20,7 @@ TEST_F( Fence, FenceIsInvalidBeforeCreation )
 TEST_F( WithRenderContext, CreatingFenceWithoutRenderContextFails )
 {
 	Tr2FenceAL fence;
-	ASSERT_HRESULT_FAILED( fence.Create( *renderContext ) );
+	ASSERT_HRESULT_FAILED( fence.Create( *device ) );
 	EXPECT_FALSE( fence.IsValid() );
 }
 
@@ -28,7 +28,7 @@ TEST_F( Fence, FenceIsValidAfterCreation )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2FenceAL fence;
-	ASSERT_HRESULT_SUCCEEDED( fence.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence.Create( *device ) );
 	EXPECT_TRUE( fence.IsValid() );
 }
 
@@ -46,7 +46,7 @@ TEST_F( Fence, CanUseFence )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2FenceAL fence;
-	ASSERT_HRESULT_SUCCEEDED( fence.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence.Create( *device ) );
 	ASSERT_TRUE( fence.IsValid() );
 
 	ASSERT_HRESULT_SUCCEEDED( fence.PutFence( *renderContext ) );
@@ -58,7 +58,7 @@ TEST_F( Fence, FenceEqualsItself )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2FenceAL fence;
-	ASSERT_HRESULT_SUCCEEDED( fence.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence.Create( *device ) );
 	EXPECT_TRUE( fence == fence );
 }
 
@@ -66,9 +66,9 @@ TEST_F( Fence, DifferentFencesAreNotEqual )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2FenceAL fence1;
-	ASSERT_HRESULT_SUCCEEDED( fence1.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence1.Create( *device ) );
 	Tr2FenceAL fence2;
-	ASSERT_HRESULT_SUCCEEDED( fence2.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence2.Create( *device ) );
 	EXPECT_FALSE( fence1 == fence2 );
 }
 
@@ -76,7 +76,7 @@ TEST_F( Fence, FenceHasMemoryClass )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2FenceAL fence;
-	ASSERT_HRESULT_SUCCEEDED( fence.Create( *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( fence.Create( *device ) );
 	auto memoryClass = fence.GetMemoryClass();
 	EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );
 }

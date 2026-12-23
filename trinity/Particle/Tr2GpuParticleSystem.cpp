@@ -689,7 +689,7 @@ void Tr2GpuParticleSystem::Render( Tr2RenderContext& renderContext )
 	m_renderTimer.Begin( renderContext );
 	ON_BLOCK_EXIT( [&] { m_renderTimer.End( renderContext ); } );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
+	GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA_ADDITIVE );
 	m_render->Render( this, renderContext );
 }
 
@@ -698,7 +698,7 @@ void Tr2GpuParticleSystem::SubmitGeometry( Tr2RenderContext& renderContext )
 	if( m_drawParameters && m_drawParameters->IsValid() )
 	{
 		renderContext.SetTopology( Tr2RenderContextEnum::TOP_TRIANGLES );
-		renderContext.m_esm.ApplyVertexDeclaration( Tr2EffectStateManager::NULL_DECLARATION );
+		GetEffectStateManager().ApplyVertexDeclaration( Tr2EffectStateManager::NULL_DECLARATION );
 		renderContext.DrawInstancedIndirect( *m_drawParameters, 0 );
 	}
 }

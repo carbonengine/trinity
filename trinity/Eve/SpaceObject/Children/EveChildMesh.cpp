@@ -468,8 +468,7 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 
 void EveChildMesh::UpdateRtMesh()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}
@@ -798,7 +797,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		}
 
 		auto idm = IdentityMatrix();
-		UpdateRtPerObjectData( m_psData, &idm, renderContext, m_rtPerObjectData );
+		UpdateRtPerObjectData( m_psData, &idm, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 		uint32_t vertexBufferDataIndex = 0;
 		for( Tr2MeshAreaVector::const_iterator it = opaqueAreas->begin(); it != opaqueAreas->end(); ++it, ++vertexBufferDataIndex )
@@ -821,7 +820,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 	}
 	else
 	{
-		UpdateRtPerObjectData( m_psData, nullptr, renderContext, m_rtPerObjectData );
+		UpdateRtPerObjectData( m_psData, nullptr, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 		uint32_t vertexBufferDataIndex = 0;
 		for( Tr2MeshAreaVector::const_iterator it = opaqueAreas->begin(); it != opaqueAreas->end(); ++it, ++vertexBufferDataIndex )
@@ -1725,7 +1724,7 @@ bool EveChildMesh::PrepareMorphBuffers( Tr2RenderContext& renderContext )
 	}
 	if( !m_mergeMorphsConstantBuffer.IsValid() )
 	{
-		m_mergeMorphsConstantBuffer.Create( uint32_t( sizeof( MergeMorphsConstantBuffer ) ), renderContext.GetPrimaryRenderContext() );
+		m_mergeMorphsConstantBuffer.Create( uint32_t( sizeof( MergeMorphsConstantBuffer ) ), renderContext.GetDevice() );
 		isReady = false;
 	}
 

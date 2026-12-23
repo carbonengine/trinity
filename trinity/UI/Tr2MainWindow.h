@@ -2,6 +2,8 @@
 
 #pragma once
 
+#include "../include/TriPresentParameters.h"
+
 #ifdef __APPLE__
 #include <objc/objc-runtime.h>
 #endif
@@ -60,7 +62,7 @@ public:
 		std::string ToString() const;
 
 		bool RequiresDeviceReset( const State& other ) const;
-		ALResult PopulatePresentParameters( Tr2PresentParametersAL& presentParams ) const;
+		ALResult PopulatePresentParameters( TriPresentParameters& presentParams ) const;
 
 		Tr2MainWindowStatePtr WrapCopy() const;
 

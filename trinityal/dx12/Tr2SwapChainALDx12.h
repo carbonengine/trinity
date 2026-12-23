@@ -12,19 +12,22 @@
 
 namespace Tr2SwapChainUtils
 {
+/** Default number of swap chain back buffers */
 const uint32_t BACK_BUFFER_COUNT = 3;
+/** Flip model swap chains need at least two back buffers */
+const uint32_t MIN_BACK_BUFFER_COUNT = 2;
 
 DXGI_FORMAT SafeConvertD3DBackBufferFormat( Tr2RenderContextEnum::PixelFormat bbFormat );
 
+/** Creates a flip model swap chain. desc.bufferCount must be resolved (non-zero).
+	Only a swap chain with desc.enableFrameGeneration goes through the upscaler's factory and swap chain replacement. */
 ALResult CreateSwapChain(
 	CComPtr<IDXGISwapChain4>& swapChain,
-	Tr2WindowHandle focusWindow,
-	const Tr2PresentParametersAL& presentationParameters,
+	Tr2WindowHandle window,
+	const Tr2SwapChainDescAL& desc,
 	ID3D12CommandQueue* commandQueue,
 	IDXGIOutput* output,
-	Tr2PrimaryRenderContextAL& renderContext );
-
-ALResult FillPresentationParameters( Tr2PresentParametersAL& presentationParameters, Tr2WindowHandle windowHandle );
+	Tr2DeviceAL& renderContext );
 }
 
 namespace TrinityALImpl
@@ -35,24 +38,27 @@ public:
 	Tr2SwapChainAL();
 	~Tr2SwapChainAL();
 
-	ALResult Create( Tr2WindowHandle windowHandle, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
 
-	ALResult Present( Tr2RenderContextAL& renderContext );
+	ALResult Resize( uint32_t width, uint32_t height, Tr2RenderContextEnum::PixelFormat format );
+	ALResult Present( Tr2RenderContextEnum::PresentInterval presentInterval, Tr2RenderContextAL& renderContext );
+	ALResult EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode );
+	ALResult LeaveFullscreen();
+	bool IsFullscreen() const;
 
 	uint32_t GetWidth() const;
 	uint32_t GetHeight() const;
+	const Tr2SwapChainDescAL& GetDesc() const;
 
 	::Tr2TextureAL m_backBuffer;
 
 	Tr2ALMemoryType GetMemoryClass() const;
 
-	ALResult CreateDx12( const Tr2PresentParametersAL& presentationParameters, IDXGIOutput* output, ID3D12CommandQueue* commandQueue, Tr2PrimaryRenderContextAL& renderContext );
-
 	static ALResult GetBackBuffers(
-		Tr2PrimaryRenderContextAL* primaryContext,
+		Tr2DeviceAL* device,
 		std::vector<CComPtr<ID3D12Resource>>& backBuffers,
 		std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs,
 		IDXGISwapChain1* swapChain );
@@ -64,12 +70,15 @@ private:
 	Tr2SwapChainAL( const Tr2SwapChainAL& ) /* = delete */;
 	Tr2SwapChainAL& operator=( const Tr2SwapChainAL& ) /* = delete */;
 
-	CComPtr<IDXGISwapChain3> m_swapChain;
-	Tr2PrimaryRenderContextAL* m_owner;
-	Tr2PresentParametersAL m_presentParameters;
+	ALResult AttachBackBuffers();
+
+	CComPtr<IDXGISwapChain4> m_swapChain;
+	Tr2DeviceAL* m_owner;
+	Tr2SwapChainDescAL m_desc;
+	uint32_t m_swapChainFlags;
 	std::string m_name;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 }
 #endif

@@ -269,8 +269,6 @@ void EveChildCloud2::CreateEmptyLightMap()
 {
 	if( !m_emptyLightMap->GetTexture()->IsValid() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-
 		uint8_t gray[4] = { 127, 127, 127, 127 };
 		Tr2SubresourceData initialData;
 		initialData.m_sysMem = gray;
@@ -282,7 +280,7 @@ void EveChildCloud2::CreateEmptyLightMap()
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::NONE,
 			&initialData,
-			renderContext );
+			GetGlobalTr2DeviceAL() );
 		m_emptyLightMap->GetTexture()->SetName( "EveChildCloud2 Empty Lightmap" );
 		m_emptyLightMap->OnTextureChange().Broadcast();
 	}
@@ -315,12 +313,11 @@ bool EveChildCloud2::UpdateVolumetricLightmap( Tr2RenderContext& renderContext )
 		auto& lightMap = *m_lightMap->GetTexture();
 		if( lightMap.GetWidth() != lightmapWidth || lightMap.GetHeight() != lightmapHeight || lightMap.GetDesc().GetDepth() != lightmapDepth )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL( lightMap.Create(
 							   Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8_UNORM, lightmapWidth, lightmapHeight, lightmapDepth, 1 ),
 							   Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS,
 							   Tr2CpuUsage::NONE,
-							   renderContext ),
+							   GetGlobalTr2DeviceAL() ),
 						   false );
 			lightMap.SetName( "EveChildCloud2 Lightmap" );
 			m_lightMap->OnTextureChange().Broadcast();
@@ -330,7 +327,7 @@ bool EveChildCloud2::UpdateVolumetricLightmap( Tr2RenderContext& renderContext )
 
 		EveChildCloudPerObjectData perObjectData;
 		PopulatePerObjectData( perObjectData.m_data, 1 );
-		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { renderContext.GetConstantBuffer( 0 ) };
+		Tr2ConstantBufferAL* cbs[Tr2RenderContextEnum::CBUFFER_COUNT] = { GetPerObjectConstantBuffer( 0 ) };
 		perObjectData.SetPerObjectDataToDevice( cbs, 1 << COMPUTE_SHADER, renderContext );
 
 		const uint32_t VOXELS_PER_UPDATE = uint32_t( 6400000 * m_lightmapSizeScale * m_lightmapSizeScale * m_lightmapSizeScale );
@@ -434,8 +431,6 @@ void EveChildCloud2::ClearVariableStore()
 
 bool EveChildCloud2::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	if( !m_vertexBuffer.IsValid() )
 	{
 
@@ -495,8 +490,8 @@ bool EveChildCloud2::OnPrepareResources()
 			3
 		};
 
-		m_vertexBuffer.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, data, renderContext );
-		m_indexBuffer.Create( 2, 36, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, renderContext );
+		m_vertexBuffer.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, data, GetGlobalTr2DeviceAL() );
+		m_indexBuffer.Create( 2, 36, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, GetGlobalTr2DeviceAL() );
 	}
 
 	if( m_declaration == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
@@ -507,7 +502,7 @@ bool EveChildCloud2::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_3, s_decl.POSITION );
 		}
 
-		m_declaration = renderContext.m_esm.GetVertexDeclarationHandle( s_decl );
+		m_declaration = Tr2EffectStateManager::GetVertexDeclarationHandle( s_decl );
 	}
 
 	return true;
@@ -790,19 +785,20 @@ bool EveChildCloud2::PrepareCloudShadowMap( Tr2RenderContext& renderContext )
 		m_shadowMapDS->Create( m_shadowMapSize, m_shadowMapSize, Tr2RenderContextEnum::DSFMT_D32F, 1, 0, Tr2RenderContextEnum::EX_NONE );
 	}
 
+	auto& esm = GetEffectStateManager();
 	// Using depth stencil as shadow map
-	renderContext.m_esm.PushViewport();
-	renderContext.m_esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
-	renderContext.m_esm.PushDepthStencilBuffer( *m_shadowMapDS->GetTexture() );
+	esm.PushViewport();
+	esm.PushRenderTarget( Tr2TextureAL() ); //empty texture
+	esm.PushDepthStencilBuffer( *m_shadowMapDS->GetTexture() );
 
-	renderContext.m_esm.UpdateRenderTargetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight() );
+	esm.UpdateRenderTargetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight() );
 
 	renderContext.SetReadOnlyDepth( false );
 
 	// we want a clean depth buffer for this
 	CR( renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_ZBUFFER, 0xffffffff, 1, 0 ) );
 
-	renderContext.m_esm.SetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight(), 0, 0, 0, 1 );
+	esm.SetViewport( m_shadowMapDS->GetWidth(), m_shadowMapDS->GetHeight(), 0, 0, 0, 1 );
 
 	return true;
 }

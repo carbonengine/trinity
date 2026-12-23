@@ -71,8 +71,9 @@ int TriProjection::GetProjectionType()
 void TriProjection::SetProjection( Tr2RenderContext& renderContext )
 {
 	Matrix viewport2projectionAdjustment = IdentityMatrix();
-	auto& viewport = renderContext.m_esm.GetViewport();
-	auto& deviceViewport = renderContext.m_esm.GetDeviceViewport();
+	auto& esm = GetEffectStateManager();
+	auto& viewport = esm.GetViewport();
+	auto& deviceViewport = esm.GetDeviceViewport();
 
 	// In case we shrunk the viewport we need to scale and/or offset the
 	// projection matrix
@@ -85,7 +86,7 @@ void TriProjection::SetProjection( Tr2RenderContext& renderContext )
 		viewport2projectionAdjustment._31 *= -1;
 	}
 
-	if( viewport.y + viewport.height > int( renderContext.m_esm.GetRenderTargetHeight() ) )
+	if( viewport.y + viewport.height > int( esm.GetRenderTargetHeight() ) )
 	{
 		viewport2projectionAdjustment._32 *= -1;
 	}

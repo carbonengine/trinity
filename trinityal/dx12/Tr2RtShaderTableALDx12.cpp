@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtShaderTableALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2RtPipelineStateALDx12.h"
 #include "Tr2BufferALDx12.h"
 #include "Tr2TextureALDx12.h"
@@ -58,7 +58,7 @@ Tr2RtShaderTableAL::~Tr2RtShaderTableAL()
 	Destroy();
 }
 
-ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{
@@ -66,13 +66,13 @@ ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc, 
 	}
 	Destroy();
 	m_owner = &renderContext;
-	m_buffers.resize( renderContext.GetBackBufferCount() );
-	return Write( desc, pipeline, renderContext );
+	m_buffers.resize( renderContext.GetFramesInFlight() );
+	return Write( desc, pipeline, renderContext.GetRenderContext() );
 }
 
-ALResult Tr2RtShaderTableAL::Update( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtShaderTableAL::Update( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext )
 {
-	if( !m_owner || m_owner != &renderContext || !renderContext.IsValid() )
+	if( !m_owner || !renderContext.IsValid() )
 	{
 		return E_INVALIDCALL;
 	}
@@ -82,7 +82,7 @@ ALResult Tr2RtShaderTableAL::Update( const Tr2RtShaderTableDescriptionAL& desc, 
 // Shader tables contain shader records. Shader records contain a shader identifier and root arguments used to look up resources
 // Records are appended to a persistent upload buffer per back buffer. The write cursor only rewinds when that back buffer comes
 // round again, so a table built earlier in the same frame is still intact when its DispatchRays executes
-ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, const ::Tr2RtPipelineStateAL& pipeline, Tr2RenderContextAL& renderContext )
 {
 	if( !pipeline.IsValid() )
 	{
@@ -101,14 +101,14 @@ ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, c
 		samplerDescriptorCount = std::max( samplerDescriptorCount, signature->m_samplerParameterCount );
 	}
 
-	auto& descriptorCache = *renderContext.m_descriptorCache[renderContext.GetCurrentBackBufferIndex()];
+	auto& descriptorCache = *renderContext.m_descriptorCache[m_owner->GetCurrentFrameIndex()];
 
 	const size_t entrySize = Align( D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES + signatureSize, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT );
 	const size_t size = ( desc.m_rayGenNames.size() + desc.m_missNames.size() + desc.m_hitGroupNames.size() ) * entrySize;
 	const size_t alignedSize = Align( size, D3D12_RAYTRACING_SHADER_TABLE_BYTE_ALIGNMENT );
 
-	auto& buffer = m_buffers[renderContext.GetCurrentBackBufferIndex()];
-	const uint64_t frame = renderContext.GetRecordingFrameNumber();
+	auto& buffer = m_buffers[m_owner->GetCurrentFrameIndex()];
+	const uint64_t frame = m_owner->GetRecordingFrameNumber();
 	if( buffer.frame != frame )
 	{
 		buffer.frame = frame;
@@ -122,7 +122,7 @@ ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, c
 		ReleaseBuffer( buffer );
 		auto heap = HeapDesc( D3D12_HEAP_TYPE_UPLOAD );
 		auto bufferDesc = BufferDesc( capacity, D3D12_RESOURCE_FLAG_NONE );
-		CR_RETURN_HR( renderContext.m_device->CreateCommittedResource(
+		CR_RETURN_HR( m_owner->m_device->CreateCommittedResource(
 			&heap,
 			D3D12_HEAP_FLAG_NONE,
 			&bufferDesc,
@@ -174,7 +174,7 @@ ALResult Tr2RtShaderTableAL::Write( const Tr2RtShaderTableDescriptionAL& desc, c
 				}
 				else
 				{
-					addr = renderContext.m_nullCB.GetGpuView();
+					addr = m_owner->m_nullCB.GetGpuView();
 				}
 				memcpy( tableData + D3D12_SHADER_IDENTIFIER_SIZE_IN_BYTES + jt->parameter * sizeof( D3D12_GPU_VIRTUAL_ADDRESS ), &addr, sizeof( D3D12_GPU_VIRTUAL_ADDRESS ) );
 			}

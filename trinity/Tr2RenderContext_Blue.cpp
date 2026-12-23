@@ -286,11 +286,7 @@ BLUE_REGISTER_ENUM_EX(
 	Tr2RenderContextEnum_PresentInterval_Chooser,
 	ENUM_REG_ENUM_OBJECT_ON_MODULE );
 
-BLUE_DEFINE( Tr2RenderContext );
-
-#if TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-BLUE_DEFINE( Tr2PrimaryRenderContext );
-#endif
+BLUE_DEFINE( Tr2PythonRenderContext );
 
 extern uint32_t g_forceAnisotropy;
 TRI_REGISTER_SETTING( "forceAnisotropy", g_forceAnisotropy );
@@ -303,39 +299,24 @@ extern bool g_gatherPipelineStatistics;
 TRI_REGISTER_SETTING( "gatherPipelineStatistics", g_gatherPipelineStatistics );
 
 
-const Be::ClassInfo* Tr2RenderContext::ExposeToBlue()
+const Be::ClassInfo* Tr2PythonRenderContext::ExposeToBlue()
 {
 	/////////////////////////////////////////
 	// Blue class info
-	EXPOSURE_BEGIN( Tr2RenderContext, "" )
+	EXPOSURE_BEGIN( Tr2PythonRenderContext, "Exposes the deprecated back buffer queries of the render context to script" )
 
 		MAP_INTERFACE( IRoot )
-		MAP_INTERFACE( Tr2RenderContext )
-
-#if TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT
-	EXPOSURE_END()
-}
-
-const Be::ClassInfo* Tr2PrimaryRenderContext::ExposeToBlue()
-{
-	/////////////////////////////////////////
-	// Blue class info
-	EXPOSURE_BEGIN( Tr2PrimaryRenderContext, "" )
-
-		MAP_INTERFACE( IRoot )
-		MAP_INTERFACE( Tr2PrimaryRenderContext )
-		//MAP_INTERFACE( Tr2RenderContext )
-#endif
+		MAP_INTERFACE( Tr2PythonRenderContext )
 
 		MAP_METHOD_AND_WRAP(
 			"GetDefaultBackBuffer",
-			GetBackBuffer,
-			"Returns a Tr2RenderTarget representing the default back buffer" )
+			GetDefaultBackBufferDeprecated,
+			"Deprecated, use trinity.device.mainSwapChain. Returns a Tr2RenderTarget representing the back buffer of the device window, or None for a windowless device" )
 
 		MAP_METHOD_AND_WRAP(
 			"GetBackBufferFormat",
-			GetBackBufferFormat,
-			"Returns the PixelFormat of the default back buffer" )
+			GetBackBufferFormatDeprecated,
+			"Deprecated, use trinity.device.mainSwapChain. Returns the PixelFormat of the device window's back buffer" )
 
 	EXPOSURE_END()
 }

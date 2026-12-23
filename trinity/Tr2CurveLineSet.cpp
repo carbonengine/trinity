@@ -385,8 +385,6 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 		if( !m_vertexBuffer.IsValid() || ( currentNumOfLines > m_vertexBufferSize ) )
 		{
 			// release old and create new
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-
 			Tr2CpuUsage::Type cpuUsage = m_dynamic ? Tr2CpuUsage::WRITE_OFTEN : Tr2CpuUsage::WRITE;
 
 			CR_RETURN_VAL(
@@ -396,7 +394,7 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					cpuUsage,
 					nullptr,
-					renderContext ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_vertexBufferSize = currentNumOfLines;
 		}

@@ -158,14 +158,13 @@ bool EveStarfield::OnPrepareResources()
 		}
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	CR_RETURN_VAL( m_vertexBuffer.Create(
 					   m_bytesPerVertex,
 					   m_vertexCount,
 					   Tr2GpuUsage::VERTEX_BUFFER,
 					   Tr2CpuUsage::NONE,
 					   &verts[0],
-					   renderContext ),
+					   GetGlobalTr2DeviceAL() ),
 				   false );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_starCount );

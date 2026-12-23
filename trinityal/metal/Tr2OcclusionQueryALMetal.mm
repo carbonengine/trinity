@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2OcclusionQueryALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 
 namespace TrinityALImpl
 {
@@ -18,7 +18,7 @@ Tr2OcclusionQueryAL::~Tr2OcclusionQueryAL()
 	Destroy();
 }
 
-ALResult Tr2OcclusionQueryAL::Create( Tr2RenderContextAL& renderContext )
+ALResult Tr2OcclusionQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -28,7 +28,7 @@ ALResult Tr2OcclusionQueryAL::Create( Tr2RenderContextAL& renderContext )
 	}
 
 	m_currentQueryNumber = 0;
-	renderContext.GetMetalWorkQueue()->CreateVisibilityQueryBuffer( 1000 );
+	renderContext.GetMetalContext()->CreateVisibilityQueryBuffer( 1000 );
 
 	m_isValid = true;
 	return S_OK;

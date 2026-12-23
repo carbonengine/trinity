@@ -3,6 +3,8 @@
 #include "StdAfx.h"
 
 #include "TriDevice.h"
+#include "Tr2SwapChain.h"
+#include "Tr2RenderTarget.h"
 #include "Tr2Renderer.h"
 #include "Resources/TriGeometryRes.h"
 
@@ -54,19 +56,16 @@ extern int g_windowResized;
 namespace
 {
 
-HRESULT CreateDeviceInt(
-	uint32_t Adapter,
-	Tr2WindowHandle hFocusWindow,
-	const Tr2PresentParametersAL& pPresentationParameters )
+HRESULT CreateDeviceInt( uint32_t Adapter, bool software )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 #ifdef _WIN32
 	HANDLE heapsBefore[256];
 	const uint32_t countBefore = ::GetProcessHeaps( 256, heapsBefore );
 #endif
 
-	const HRESULT hr = renderContext.CreateDevice( Adapter, hFocusWindow, pPresentationParameters );
+	Tr2DeviceDescAL desc;
+	desc.software = software;
+	const HRESULT hr = GetGlobalTr2DeviceAL().CreateDevice( Adapter, desc );
 
 #if defined( __ANDROID__ )
 	while( !g_windowResized )
@@ -202,10 +201,6 @@ TriDevice::TriDevice( IRoot* lockobj ) :
 	mPresentParam.mode.scanlineOrdering = SCANLINE_ORDER_UNSPECIFIED;
 	mPresentParam.backBufferCount = mBackBufferCount;
 
-	mPresentParam.msaaType = 0;
-	mPresentParam.msaaQuality = 0;
-
-	mPresentParam.swapEffect = mSwapEffect;
 	mPresentParam.outputWindow = 0;
 	mPresentParam.windowed = true;
 
@@ -239,7 +234,7 @@ bool TriDevice::CreateSimpleDevice(
 	DestroyRenderContext();
 
 	// Build a windowd device:
-	Tr2PresentParametersAL pp = mPresentParam;
+	TriPresentParameters pp = mPresentParam;
 
 	//Create the device, using those creation parameters present in the device.
 	pp.mode.width = width;
@@ -272,7 +267,7 @@ bool TriDevice::CreateSimpleDevice(
 	uint32_t adapterToUse = adapter;
 
 	CreateUpscalingTechnique( adapter );
-	CreateDeviceInt( adapterToUse, hwnd, pp );
+	CreateDeviceInt( adapterToUse, pp.software );
 
 	if( !DeviceExists() )
 	{
@@ -341,7 +336,7 @@ bool TriDevice::InitD3DDevice()
 bool TriDevice::ChangeDevice(
 	uint32_t adapter,
 	Tr2WindowHandle hWnd,
-	const Tr2PresentParametersAL* pp )
+	const TriPresentParameters* pp )
 {
 	bool resetOnly = true;
 	bool adaptersChanged = Tr2VideoAdapterInfo::AreAdaptersDifferent( adapter, mAdapter );
@@ -366,14 +361,14 @@ bool TriDevice::ChangeDevice(
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL );
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 	}
 
 	Tr2SyncToGpu::GetInstance().Flush();
 
 	CreateUpscalingTechnique( adapter );
 
-	if( FAILED( CreateDeviceInt( adapter, hWnd, *pp ) ) )
+	if( FAILED( CreateDeviceInt( adapter, pp->software ) ) )
 	{
 		return false;
 	}
@@ -482,7 +477,8 @@ void TriDevice::DestroyRenderContext()
 	if( DeviceExists() )
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL ); //we are about to release device.
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
+		m_mainSwapChain = nullptr;
 	}
 }
 
@@ -525,7 +521,7 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// Same goes for the effect state manager
-	renderContext.m_esm.ReleaseDeviceResources( s );
+	GetEffectStateManager().ReleaseDeviceResources( s );
 	Tr2Renderer::ReleaseDeviceResources( s );
 
 #if BLUE_WITH_PYTHON
@@ -666,7 +662,7 @@ float TriDevice::AspectRatio()
 // ITriDevice::SetPresentation
 // Called from the App to set some attributes
 /////////////////////////////////////////////////////////////////////////////////////////
-bool TriDevice::SetPresentation( int adapter, const Tr2PresentParametersAL* d3dpp )
+bool TriDevice::SetPresentation( int adapter, const TriPresentParameters* d3dpp )
 {
 	if( d3dpp )
 	{
@@ -869,7 +865,7 @@ bool TriDevice::ResetDevice()
 }
 
 // Reset the device.  Much required.  Note, the device should be NOTRESET here.
-bool TriDevice::ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp )
+bool TriDevice::ResetDevice( unsigned adapter, const TriPresentParameters* pp )
 {
 	CCP_LOGNOTICE( "Starting Device Reset Resource Release" );
 
@@ -925,6 +921,12 @@ bool TriDevice::ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp 
 	mAdapter = adapter;
 
 	Tr2Renderer::SetResourceCreationAllowed( true );
+
+	if( !PrepareMainSwapChain() )
+	{
+		CCP_LOGERR( "Device Reset: Failed to recreate the swap chain" );
+		return false;
+	}
 
 	CCP_LOGNOTICE( "Device Reset: Re-Preparing Resources" );
 	PrepareDeviceResources();
@@ -1016,27 +1018,74 @@ PyObject* TriDevice::PyRegisterResource( PyObject* args )
 }
 #endif
 
-bool TriDevice::SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp )
+bool TriDevice::SetPresentParameters( unsigned adapter, const TriPresentParameters& pp )
 {
-	if( mHwnd == 0 && pp.software )
+	Tr2WindowHandle window = pp.outputWindow ? Tr2WindowHandle( pp.outputWindow ) : mHwnd;
+	if( !window )
 	{
+		m_mainSwapChain = nullptr;
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	if( !m_mainSwapChain )
+	{
+		m_mainSwapChain.CreateInstance();
+	}
 
-	auto hr = renderContext.SetPresentParameters( adapter, pp );
-	if( FAILED( hr ) )
+	Tr2SwapChainDescAL desc;
+	desc.width = pp.mode.width;
+	desc.height = pp.mode.height;
+	desc.format = pp.mode.format;
+	// Flip model swap chains need at least two buffers, leave the count to the platform unless asked for more
+	desc.bufferCount = pp.backBufferCount > 1 ? pp.backBufferCount : 0;
+	desc.allowTearing = pp.variableRefreshRateSupported;
+	// The device window's swap chain receives the upscaler's frame generation
+	desc.enableFrameGeneration = true;
+
+	// The main swap chain has no depth buffer, like the device's built-in back buffer it replaces
+	if( !m_mainSwapChain->ReCreate( window, desc ) ||
+		!( pp.windowed ? m_mainSwapChain->LeaveFullscreen() : m_mainSwapChain->EnterFullscreen( adapter, pp.mode ) ) )
 	{
 		LogAllLiveResources( TRISTORAGE_VIDEOMEMORY );
-		CCP_LOGERR( "Device Reset failed: 0x%X", unsigned( hr.GetResult() ) );
+		CCP_LOGERR( "Device Reset failed: could not configure the swap chain" );
+		return false;
+	}
+	if( Tr2Renderer::IsResourceCreationAllowed() && !PrepareMainSwapChain() )
+	{
+		CCP_LOGERR( "Failed to create the swap chain" );
 		return false;
 	}
 	return true;
 }
 
+Tr2SwapChain* TriDevice::GetMainSwapChain() const
+{
+	return m_mainSwapChain;
+}
+
+bool TriDevice::PrepareMainSwapChain()
+{
+	if( !m_mainSwapChain )
+	{
+		return true;
+	}
+	return m_mainSwapChain->PrepareResources() && m_mainSwapChain->GetSwapChainAL().IsValid();
+}
+
+ALResult TriDevice::EndFrame()
+{
+	if( m_mainSwapChain )
+	{
+		m_mainSwapChain->Present( mPresentParam.presentInterval, GetGlobalTr2DeviceAL().GetRenderContext() );
+	}
+	return GetGlobalTr2DeviceAL().EndFrame();
+}
+
 void TriDevice::PrepareDeviceResources()
 {
+	// The main swap chain first, so that its back buffer is valid for the other resources
+	PrepareMainSwapChain();
+
 	// Rebuild C++ device resources
 	const ResourceSet& rs = GetResourcesRegistered();
 	for( auto i = rs.cbegin(); i != rs.cend(); ++i )
@@ -1105,10 +1154,13 @@ void TriDevice::UnregisterResource( Tr2DeviceResource* resource )
 	}
 }
 
-Tr2RenderContext* TriDevice::GetRenderContext()
+Tr2PythonRenderContext* TriDevice::GetRenderContext()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return &static_cast<Tr2RenderContext&>( renderContext );
+	if( !m_pythonRenderContext )
+	{
+		m_pythonRenderContext.CreateInstance();
+	}
+	return m_pythonRenderContext;
 }
 
 unsigned TriDevice::GetRenderingPlatformID()
@@ -1155,16 +1207,9 @@ bool TriDevice::Render()
 	// We need to throttle the client right after Present call, so that GPU can have a break
 	Throttle();
 
-
-
-
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2SyncToGpu::GetInstance().Tick();
-
-	Tr2Viewport vp;
-	mViewport.ConvertToTr2Viewport( vp );
-	renderContext.SetViewport( vp );
 
 	Tr2GpuProfiler::GetProfiler().BeginFrame( Tr2Renderer::GetCurrentFrameCounter() );
 
@@ -1172,6 +1217,17 @@ bool TriDevice::Render()
 	Tr2Renderer::BeginFrame();
 
 	Tr2Renderer::BeginRenderContext();
+
+	// Render into the device window's back buffer unless the render jobs say otherwise
+	if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
+	{
+		renderContext.SetRenderTarget( m_mainSwapChain->GetSwapChainAL().GetBackBuffer() );
+		renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 1.0f );
+	}
+
+	Tr2Viewport vp;
+	mViewport.ConvertToTr2Viewport( vp );
+	renderContext.SetViewport( vp );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( 0 );
 
@@ -1216,8 +1272,7 @@ void TriDevice::LogAllLiveResources( Tr2ALMemoryTypes flags )
 
 bool TriDevice::SupportsRenderTargetFormat( Tr2RenderContextEnum::PixelFormat format ) const
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( renderContext.IsValid() )
+	if( GetGlobalTr2DeviceAL().IsValid() )
 	{
 		return Tr2VideoAdapterInfo::SupportsRenderTargetFormat( unsigned( mAdapter ), format );
 	}
@@ -1294,8 +1349,7 @@ bool TriDevice::GetThrottling( ThrottlingReason reason ) const
 
 bool TriDevice::IsVariableRefreshRateSupported() const
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.GetCaps().SupportsVariableRefreshRate();
+	return GetGlobalTr2DeviceAL().GetCaps().SupportsVariableRefreshRate();
 }
 
 void TriDevice::UpdateAvailableUpscalingTechniques()
@@ -1317,9 +1371,7 @@ void TriDevice::UpdateAvailableUpscalingTechniques()
 	}
 
 	// this method needs to be called after a device has been called
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
-	for( auto& techInfo : renderContext.GetSupportedUpscalingTechniques( mAdapter ) )
+	for( auto& techInfo : GetGlobalTr2DeviceAL().GetSupportedUpscalingTechniques( mAdapter ) )
 	{
 		Tr2UpscalingTechniqueInfo technique{};
 		std::tie( technique.technique, technique.supportedSettings, technique.framegen ) = techInfo;
@@ -1329,16 +1381,14 @@ void TriDevice::UpdateAvailableUpscalingTechniques()
 
 void TriDevice::CreateUpscalingTechnique( uint32_t adapter )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
-	auto upscalingResult = renderContext.EnableUpscaling( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, adapter );
+	auto upscalingResult = GetGlobalTr2DeviceAL().EnableUpscaling( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, adapter );
 	if( upscalingResult != Tr2UpscalingAL::Result::OK )
 	{
 		CCP_LOGWARN( "Could not enable upscaling" );
 	}
 	bool _temporal;
 	// if setting up failed, or we pass in incorrect technique or setting or framegen then this will let us know what was actually applied
-	renderContext.GetUpscalingSetup( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, _temporal );
+	GetGlobalTr2DeviceAL().GetUpscalingSetup( m_upscalingTechnique, m_upscalingSetting, m_upscalingWithFrameGeneration, _temporal );
 
 	m_upscalingChanged = false;
 }
@@ -1364,7 +1414,7 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 	params.sourceFormat = sourceFormat;
 	params.depthFormat = depthFormat;
 
-	auto context = renderContext.CreateUpscalingContext( params, existingContext.IsAssigned() ? existingContext.GetValue() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+	auto context = GetGlobalTr2DeviceAL().CreateUpscalingContext( params, existingContext.IsAssigned() ? existingContext.GetValue() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 	if( context )
 	{
 		return context->GetID();
@@ -1375,16 +1425,14 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 void TriDevice::DeleteUpscalingContext( uint32_t contextID )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.DeleteUpscalingContext( contextID );
+	GetGlobalTr2DeviceAL().DeleteUpscalingContext( contextID );
 }
 
 Vector2 TriDevice::GetRenderResolution( uint32_t upscalingContextId )
 {
 	if( m_upscalingTechnique != Tr2UpscalingAL::Technique::NONE )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		auto upscalingContext = renderContext.GetUpscalingContext( upscalingContextId );
+		auto upscalingContext = GetGlobalTr2DeviceAL().GetUpscalingContext( upscalingContextId );
 
 		if( upscalingContext != nullptr )
 		{
@@ -1398,8 +1446,7 @@ Vector2 TriDevice::GetRenderResolution( uint32_t upscalingContextId )
 
 bool TriDevice::SupportsRaytracing()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return g_raytracingEnabled && renderContext.GetCaps().SupportsRaytracing();
+	return g_raytracingEnabled && GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing();
 }
 
 #if BLUE_WITH_PYTHON
@@ -1417,8 +1464,7 @@ PyObject* TriDevice::PyGetUpscalingInfo( PyObject* args )
 	bool frameGeneration;
 	bool temporal;
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	renderContext.GetUpscalingSetup( technique, setting, frameGeneration, temporal );
+	GetGlobalTr2DeviceAL().GetUpscalingSetup( technique, setting, frameGeneration, temporal );
 
 	auto result = PyDict_New();
 
@@ -1448,7 +1494,7 @@ PyObject* TriDevice::PyGetUpscalingInfo( PyObject* args )
 
 	if( contextId != Tr2UpscalingAL::INVALID_CONTEXT_ID )
 	{
-		auto info = renderContext.GetUpscalingInfo( contextId );
+		auto info = GetGlobalTr2DeviceAL().GetUpscalingInfo( contextId );
 		auto contextInfo = PyDict_New();
 
 		value = PyLong_FromSize_t( contextId );

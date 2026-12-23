@@ -31,7 +31,7 @@ TEST_F( Shader, CanCreateShader )
 		vsBytecode,
 		vsInput,
 		"",
-		*renderContext ) );
+		*device ) );
 
 	EXPECT_TRUE( vs.IsValid() );
 	EXPECT_EQ( VERTEX_SHADER, vs.GetType() );
@@ -57,7 +57,7 @@ TEST_F( Shader, ShaderEqualsItself )
 		vsBytecode,
 		vsInput,
 		"",
-		*renderContext ) );
+		*device ) );
 
 	EXPECT_TRUE( vs == vs );
 }
@@ -77,7 +77,7 @@ TEST_F( Shader, DifferentShadersAreNotEqual )
 		vsBytecode1,
 		vsInput,
 		"",
-		*renderContext ) );
+		*device ) );
 
 	uint8_t vsBytecode2[] = {
 #include INCLUDE_SHADER_CODE( PositionOnlyWithPerObjectData.vs )
@@ -90,7 +90,7 @@ TEST_F( Shader, DifferentShadersAreNotEqual )
 		vsBytecode2,
 		vsInput2,
 		"",
-		*renderContext ) );
+		*device ) );
 
 	EXPECT_FALSE( vs1 == vs2 );
 }

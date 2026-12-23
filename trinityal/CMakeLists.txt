@@ -7,7 +7,6 @@ project(TrinityAL VERSION 1.0.0)
 set(PUBLIC_HEADER_FILES
     ALResult.h
     BcDecompress.h
-    ITr2RenderContextEvents.h
     Tr2AdapterStructures.h
     Tr2DeviceResourceAL.h
     Tr2DrawUPHelper.h
@@ -24,11 +23,11 @@ set(PUBLIC_AL_HEADER_FILES
     include/Tr2BufferAL.h
     include/Tr2CapsAL.h
     include/Tr2ConstantBufferAL.h
+    include/Tr2DeviceAL.h
     include/Tr2FenceAL.h
     include/Tr2GpuTimerAL.h
     include/Tr2OcclusionQueryAL.h
     include/Tr2PipelineStatsQueryAL.h
-    include/Tr2PrimaryRenderContextAL.h
     include/Tr2RegisterMapAL.h
     include/Tr2RenderContextAL.h
     include/Tr2RenderPassAL.h
@@ -49,7 +48,6 @@ set(_SOURCES
     ALResult.h
     BcDecompress.cpp
     BcDecompress.h
-    ITr2RenderContextEvents.h
     StdAfx.cpp
     StdAfx.h
     Tr2AdapterStructures.h
@@ -76,6 +74,8 @@ set(_SOURCES
     dx11/Tr2CapsALDx11.h
     dx11/Tr2ConstantBufferALDx11.cpp
     dx11/Tr2ConstantBufferALDx11.h
+    dx11/Tr2DeviceDx11.cpp
+    dx11/Tr2DeviceDx11.h
     dx11/Tr2FenceALDx11.cpp
     dx11/Tr2FenceALDx11.h
     dx11/Tr2GpuTimerALDx11.cpp
@@ -84,8 +84,6 @@ set(_SOURCES
     dx11/Tr2OcclusionQueryALDx11.h
     dx11/Tr2PipelineStatsQueryALDx11.cpp
     dx11/Tr2PipelineStatsQueryALDx11.h
-    dx11/Tr2PrimaryRenderContextDx11.cpp
-    dx11/Tr2PrimaryRenderContextDx11.h
     dx11/Tr2RenderContextDx11.cpp
     dx11/Tr2RenderContextDx11.h
     dx11/Tr2RenderStateEmulationDx11.cpp
@@ -115,6 +113,8 @@ set(_SOURCES
     dx12/Tr2CapsALDx12.h
     dx12/Tr2ConstantBufferALDx12.cpp
     dx12/Tr2ConstantBufferALDx12.h
+    dx12/Tr2DeviceDx12.cpp
+    dx12/Tr2DeviceDx12.h
     dx12/Tr2FenceALDx12.cpp
     dx12/Tr2FenceALDx12.h
     dx12/Tr2GpuTimerALDx12.cpp
@@ -123,8 +123,6 @@ set(_SOURCES
     dx12/Tr2OcclusionQueryALDx12.h
     dx12/Tr2PipelineStatsQueryALDx12.cpp
     dx12/Tr2PipelineStatsQueryALDx12.h
-    dx12/Tr2PrimaryRenderContextDx12.cpp
-    dx12/Tr2PrimaryRenderContextDx12.h
     dx12/Tr2RenderContextDx12.cpp
     dx12/Tr2RenderContextDx12.h
     dx12/Tr2ResourceHelper.cpp
@@ -182,6 +180,7 @@ set(_SOURCES
     include/Tr2BufferAL.h
     include/Tr2CapsAL.h
     include/Tr2ConstantBufferAL.h
+    include/Tr2DeviceAL.h
     include/Tr2FenceAL.h
     include/Tr2GpuTimerAL.h
     include/Tr2OcclusionQueryAL.h
@@ -190,7 +189,6 @@ set(_SOURCES
     include/Tr2RtShaderTableAL.h
     include/Tr2RtTopLevelAccelerationStructureAL.h
     include/Tr2PipelineStatsQueryAL.h
-    include/Tr2PrimaryRenderContextAL.h
     include/Tr2RegisterMapAL.h
     include/Tr2RenderContextAL.h
     include/Tr2RenderPassAL.h
@@ -225,6 +223,8 @@ set(_SOURCES
     metal/Tr2CapsALMetal.mm
     metal/Tr2ConstantBufferALMetal.h
     metal/Tr2ConstantBufferALMetal.mm
+    metal/Tr2DeviceMetal.h
+    metal/Tr2DeviceMetal.mm
     metal/Tr2FenceALMetal.h
     metal/Tr2FenceALMetal.mm
     metal/Tr2GpuTimerALMetal.h
@@ -233,8 +233,6 @@ set(_SOURCES
     metal/Tr2OcclusionQueryALMetal.mm
     metal/Tr2PipelineStatsQueryALMetal.h
     metal/Tr2PipelineStatsQueryALMetal.mm
-    metal/Tr2PrimaryRenderContextMetal.h
-    metal/Tr2PrimaryRenderContextMetal.mm
     metal/Tr2RenderContextMetal.h
     metal/Tr2RenderContextMetal.mm
     metal/Tr2ResourceBindingsMetal.h
@@ -291,6 +289,8 @@ set(_SOURCES
     stub/Tr2CapsALStub.h
     stub/Tr2ConstantBufferALStub.cpp
     stub/Tr2ConstantBufferALStub.h
+    stub/Tr2DeviceStub.cpp
+    stub/Tr2DeviceStub.h
     stub/Tr2FenceALStub.cpp
     stub/Tr2FenceALStub.h
     stub/Tr2GpuTimerALStub.cpp
@@ -299,7 +299,6 @@ set(_SOURCES
     stub/Tr2OcclusionQueryALStub.h
     stub/Tr2PipelineStatsQueryALStub.cpp
     stub/Tr2PipelineStatsQueryALStub.h
-    stub/Tr2PrimaryRenderContextStub.h
     stub/Tr2RenderContextStub.cpp
     stub/Tr2RenderContextStub.h
     stub/Tr2SamplerStateALStub.cpp

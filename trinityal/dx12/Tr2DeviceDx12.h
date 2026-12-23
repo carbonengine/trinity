@@ -27,62 +27,58 @@
 #define _RT_STRINGIFY__( s ) #s
 #define RT_STRINGIFY( s ) _RT_STRINGIFY__( s )
 //	#define RELEASE_LATER(ownerDevice, comObject) (ownerDevice)->ReleaseLater(comObject, __FILE__ ":" RT_STRINGIFY(__LINE__) " " #comObject);
-#define RELEASE_LATER( ownerDevice, comObject )                                                                                              \
-	{                                                                                                                                        \
-		char __dbo[256];                                                                                                                     \
-		sprintf_s( __dbo, __FILE__ ":" RT_STRINGIFY( __LINE__ ) " " #comObject " Frame(%i)", ( ownerDevice )->GetCurrentBackBufferIndex() ); \
-		( ownerDevice )->ReleaseLater( comObject, __dbo );                                                                                   \
+#define RELEASE_LATER( ownerDevice, comObject )                                                                                         \
+	{                                                                                                                                   \
+		char __dbo[256];                                                                                                                \
+		sprintf_s( __dbo, __FILE__ ":" RT_STRINGIFY( __LINE__ ) " " #comObject " Frame(%i)", ( ownerDevice )->GetCurrentFrameIndex() ); \
+		( ownerDevice )->ReleaseLater( comObject, __dbo );                                                                              \
 	}
 #else
 #define RELEASE_LATER( ownerDevice, comObject ) ( ownerDevice )->ReleaseLater( comObject );
 #endif
 
 
-struct Tr2PresentParametersAL;
+struct Tr2DeviceDescAL;
 namespace TrinityALImpl
 {
 class GenerateMipsResources;
 }
 
 
-class Tr2PrimaryRenderContextAL : public Tr2RenderContextAL
+class Tr2DeviceAL
 {
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 
-	ALResult CreateDevice( uint32_t adapter, Tr2WindowHandle focusWindow, const Tr2PresentParametersAL& presentationParameters );
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 
 	void Destroy();
 	bool IsValid() const;
 
-	ALResult SetPresentParameters( uint32_t adapter, const Tr2PresentParametersAL& presentationParameters );
-
 	const Tr2CapsAL& GetCaps() const;
 
-	ALResult Present();
-
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	bool SupportsBindlessTextures() const;
 
 	uint64_t GetRecordingFrameNumber() const;
 	uint64_t GetRenderedFrameNumber() const;
 
+	/** The render context that records the device's commands */
+	Tr2RenderContextAL& GetRenderContext();
+
+private:
+	// Declared first: constructed before and destroyed after everything else, as the base class used to be
+	Tr2RenderContextAL m_renderContext;
+
 public:
-	Tr2TextureAL m_defaultBackBuffer;
-
-	ITr2RenderContextEvents* m_events;
-
 	TrinityALImpl::GenerateMipsResources* m_genMipsResources;
 
 public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
-
-	Tr2TextureAL& GetDefaultBackBuffer()
-	{
-		return m_defaultBackBuffer;
-	}
 
 	ALResult GetGpuStateMarker( Tr2RenderContextEnum::RenderContextStatus& status, std::string& marker, std::string& offendingShader ) const;
 
@@ -102,7 +98,20 @@ public:
 	ALResult WaitForFenceDx12( uint64_t value );
 	const TrinityALImpl::GpuMarkerBuffer& GetMarkerBuffer() const;
 
-	void ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval );
+	/** Records a present of a swap chain, executed when the frame ends */
+	void ScheduleSwapchainPresentDx12( IDXGISwapChain3* swapChain, const Tr2TextureAL& backbuffer, uint32_t presentInterval, uint32_t presentFlags );
+	void RemoveScheduledPresentDx12( IDXGISwapChain3* swapChain );
+
+	/** The swap chain that receives the upscaler's swap chain integration (frame generation), if any */
+	IDXGISwapChain4* GetFrameGenerationSwapChainDx12() const
+	{
+		return m_frameGenerationSwapChain;
+	}
+	Tr2RenderContextEnum::PixelFormat GetFrameGenerationBackBufferFormatDx12() const
+	{
+		return m_frameGenerationBackBufferFormat;
+	}
+	void SetFrameGenerationSwapChainDx12( IDXGISwapChain4* swapChain, Tr2RenderContextEnum::PixelFormat format );
 
 
 	ID3D12DescriptorHeap* GetGlobalSrvUavHeap() const;
@@ -126,15 +135,20 @@ public:
 	/** Create a DepthStencilView */
 	HRESULT CreateDepthStencilView( ID3D12Resource* resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc, std::shared_ptr<DepthStencilViewDx12>& dsvView );
 
-	/** Get the current buffer index */
-	uint32_t GetCurrentBackBufferIndex() const
+	/** Index of the frame in flight being recorded, in [0, GetFramesInFlight()).
+		Indexes per-frame resources; unrelated to swap chain back buffer indices. */
+	uint32_t GetCurrentFrameIndex() const
 	{
-		return m_currentBackBufferIndex;
+		return m_frameIndex;
 	}
-	uint32_t GetBackBufferCount() const
+	/** Number of frames the CPU can record ahead of the GPU */
+	uint32_t GetFramesInFlight() const
 	{
-		return uint32_t( m_frameFenceValues.size() );
+		return m_maxFramesInFlight;
 	}
+
+	static const uint32_t DEFAULT_FRAMES_IN_FLIGHT = 3;
+	static const uint32_t MAX_FRAMES_IN_FLIGHT = 3;
 
 	bool FormatIsUAVCompatibleDx12( DXGI_FORMAT format ) const;
 	std::shared_ptr<ShaderResourceViewDx12> GetNullSrvDx12( Tr2ShaderRegisterAL::RegisterType type ) const;
@@ -158,16 +172,17 @@ public:
 		const DXGI_SWAP_CHAIN_DESC1* pDesc,
 		const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* pFullscreenDesc,
 		IDXGIOutput* pRestrictToOutput,
-		CComPtr<IDXGISwapChain4>& swapchain );
+		CComPtr<IDXGISwapChain4>& swapchain,
+		bool allowUpscalerReplacement );
 	HRESULT CreateDevice( IUnknown* adapter, D3D_FEATURE_LEVEL featureLevel, CComPtr<ID3D12Device>& device ) const;
 	HRESULT CreateCommandQueue( CComPtr<ID3D12Device>& device, D3D12_COMMAND_QUEUE_DESC* desc, CComPtr<ID3D12CommandQueue>& commandQueue ) const;
-	HRESULT CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory ) const;
+	HRESULT CreateFactory2( UINT flags, CComPtr<IDXGIFactory4>& factory, bool allowUpscalerReplacement = true ) const;
 
 private:
 	void ResetRenderTargets();
 
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 
 	void PopPendingRelease( size_t backBufferIndex );
 
@@ -177,9 +192,9 @@ private:
 
 	Tr2CapsAL m_caps;
 	D3D12_FEATURE_DATA_D3D12_OPTIONS m_options = {};
-	CComPtr<IDXGIOutput> m_output;
 
-	uint32_t m_currentBackBufferIndex;
+	uint32_t m_frameIndex;
+	uint32_t m_maxFramesInFlight;
 
 	CComPtr<ID3D12Fence> m_presentFence;
 	HANDLE m_presentFenceEvent;
@@ -200,7 +215,6 @@ private:
 	std::vector<uint64_t> m_frameFenceValues;
 
 
-	uint32_t m_syncInterval;
 
 	CComPtr<ID3D12DescriptorHeap> m_nullRtHeap;
 	struct NullRtDesc
@@ -253,8 +267,12 @@ private:
 		CComPtr<IDXGISwapChain3> swapChain;
 		Tr2TextureAL backBuffer;
 		uint32_t presentInterval;
+		uint32_t presentFlags;
 	};
 	std::vector<PendingPresent> m_pendingPresents;
+
+	IDXGISwapChain4* m_frameGenerationSwapChain = nullptr;
+	Tr2RenderContextEnum::PixelFormat m_frameGenerationBackBufferFormat = Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN;
 
 
 	/** Descriptor heap specific content */
@@ -286,9 +304,7 @@ private:
 	std::shared_ptr<ShaderResourceViewDx12> m_nullSrv[16];
 	std::shared_ptr<UnorderedAccessViewDx12> m_nullUav[16];
 
-	Tr2PresentParametersAL m_presentationParameters;
 	uint32_t m_adapter;
-	Tr2WindowHandle m_focusWindow;
 	TrinityALImpl::Tr2UpscalingTechniqueDx12* m_upscalingTechnique;
 
 	class MemoryWatchdog;
@@ -298,7 +314,6 @@ public:
 	CComPtr<ID3D12Device> m_device;
 	CComPtr<ID3D12Device1> m_device1;
 	CComPtr<ID3D12Device5> m_device5;
-	CComPtr<IDXGISwapChain4> m_swapchain;
 	CComPtr<ID3D12CommandQueue> m_commandQueue;
 
 	D3D_ROOT_SIGNATURE_VERSION m_rootSignatureVersion;

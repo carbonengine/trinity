@@ -346,8 +346,7 @@ bool Tr2EffectRes::OnPrepareResources()
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.IsValid() )
+	if( !GetGlobalTr2DeviceAL().IsValid() )
 	{
 		// It's possible to get a PrepareResources when there's no valid render context
 		return false;

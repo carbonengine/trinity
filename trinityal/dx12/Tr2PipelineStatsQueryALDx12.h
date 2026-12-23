@@ -21,7 +21,7 @@ public:
 	Tr2PipelineStatsQueryAL();
 	~Tr2PipelineStatsQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 
@@ -48,7 +48,7 @@ private:
 
 	CComPtr<ID3D12QueryHeap> m_query;
 	CComPtr<ID3D12Resource> m_result;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	uint64_t m_frameIndex;
 	std::string m_name;
 };

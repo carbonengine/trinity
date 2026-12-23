@@ -1729,8 +1729,7 @@ void EveSpaceObject2::UpdateVisibility( const EveUpdateContext& updateContext, c
 
 void EveSpaceObject2::UpdateRtMesh( const EveUpdateContext& updateContext )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}
@@ -4478,7 +4477,7 @@ void EveSpaceObject2::SetMute( bool isMute )
 	}
 }
 
-void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* instanceTransform, Tr2PrimaryRenderContext& renderContext, Tr2ConstantBufferAL& perObjectData )
+void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* instanceTransform, Tr2DeviceAL& renderContext, Tr2ConstantBufferAL& perObjectData )
 {
 	auto size = sizeof( EveSpaceObjectPSData ) + ( instanceTransform ? sizeof( Matrix ) : 0 );
 
@@ -4488,13 +4487,14 @@ void UpdateRtPerObjectData( const EveSpaceObjectPSData& psData, const Matrix* in
 	}
 
 	EveSpaceObjectPSData* bufferPtr;
-	perObjectData.Lock( (void**)&bufferPtr, renderContext );
+	auto& context = renderContext.GetRenderContext();
+	perObjectData.Lock( (void**)&bufferPtr, context );
 	*bufferPtr = psData;
 	if( instanceTransform )
 	{
 		*reinterpret_cast<Matrix*>( bufferPtr + 1 ) = Transpose( *instanceTransform );
 	}
-	perObjectData.Unlock( renderContext );
+	perObjectData.Unlock( context );
 }
 
 void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
@@ -4525,7 +4525,7 @@ void EveSpaceObject2::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 
 	const Tr2MeshAreaVector* opaqueAreas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
 
-	UpdateRtPerObjectData( m_psData, nullptr, renderContext, m_rtPerObjectData );
+	UpdateRtPerObjectData( m_psData, nullptr, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 #pragma region geometry
 	uint32_t vertexBufferDataIndex = 0;

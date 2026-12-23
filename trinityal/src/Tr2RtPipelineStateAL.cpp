@@ -24,7 +24,7 @@ Tr2RtPipelineStateAL::Tr2RtPipelineStateAL() :
 {
 }
 
-ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2DeviceAL& renderContext )
 {
 	m_pipeline = std::make_shared<TrinityALImpl::Tr2RtPipelineStateAL>();
 	auto hr = m_pipeline->CreateRtPipelineState( desc, renderContext );
@@ -51,7 +51,7 @@ Tr2RtPipelineStateAL::Tr2RtPipelineStateAL()
 {
 }
 
-ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2DeviceAL& renderContext )
 {
 	return E_FAIL;
 }

@@ -5,7 +5,7 @@
 #include "../Tr2DeviceResourceAL.h"
 #include "../ALResult.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -25,7 +25,7 @@ public:
 
 	Tr2OcclusionQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 
 	ALResult Begin( Tr2RenderContextAL& renderContext );
 	ALResult End( Tr2RenderContextAL& renderContext );

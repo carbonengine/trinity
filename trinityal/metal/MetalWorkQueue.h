@@ -179,7 +179,16 @@ public:
 	void SetCommandQueue( id<MTLCommandQueue> commandQueue );
 
 	void CommitCommandBuffer( MetalCBCommitFlags flags );
-	bool BlitToDrawableAndPresent( id<MTLTexture> srcTexture, NSView* view, uint64_t* renderedFrameNumber );
+	/** Records a present of srcTexture to the view, encoded when the frame is committed. A later call for the same view replaces it. */
+	void SchedulePresent( id<MTLTexture> srcTexture, NSView* view );
+	/** Drops a recorded present of the view, e.g. when its swap chain is destroyed */
+	void RemoveScheduledPresent( NSView* view );
+	/** Waits for a frame in flight to become available, encodes the recorded presents and commits the frame's command buffer */
+	void CommitFrame( uint64_t* renderedFrameNumber );
+	/** Sets the number of frames the CPU can record ahead of the GPU. Only call while no frames are in flight. */
+	void SetMaxFramesInFlight( uint32_t maxFramesInFlight );
+	/** Commits the current command buffer, waits for the GPU and for the completion handlers that access the work queue and its context */
+	void WaitForGpu();
 	void BeginFrame();
 	void EndFrame();
 	void EndCurrentRenderPass();
@@ -351,7 +360,8 @@ public:
 					   uint32_t height,
 					   uint32_t depth );
 
-	void CreateVisibilityQueryBuffer( uint64_t maxNumQueries );
+	/** Starts using the visibility query buffer the Metal context has just created */
+	void OnVisibilityQueryBufferCreated();
 	uint64_t StartVisibilityQuery();
 	void EndVisibilityQuery( uint64_t queryNumber );
 	bool GetVisibilityQueryPixelCount( uint64_t queryNumber, uint64_t* pixelCount, bool finishOutstandingWork );
@@ -527,8 +537,6 @@ private:
 	bool m_pendingClear;
 	bool m_visibilityQueryInProgress;
 	MetalClearState m_clearState;
-	id<MTLBuffer> m_visibilityBuffer;
-	uint64_t m_maxVisibilityQueries;
 	uint64_t m_currentVisibilityQueryIndex;
 	uint64_t m_numCompletedVisibilityQueries;
 	uint64_t m_visibilityQueriesInThisEncoder;
@@ -536,6 +544,18 @@ private:
 	std::vector<Tr2PipelineStatsQueryAL*> m_pipelineQueriesInProgress;
 
 	dispatch_semaphore_t m_frameSemaphore;
+	// Entered for every pending completion handler that accesses the work queue or its context
+	dispatch_group_t m_completionHandlers;
+
+	/** Encodes a blit of srcTexture to the view's next drawable and a present of that drawable into the frame's command buffer */
+	bool EncodePresent( id<MTLTexture> srcTexture, NSView* view );
+
+	struct PendingPresent
+	{
+		id<MTLTexture> texture;
+		NSView* view;
+	};
+	std::vector<PendingPresent> m_pendingPresents;
 };
 
 } // namespace TrinityALImpl

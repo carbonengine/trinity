@@ -56,7 +56,7 @@ struct Vertex
 
 const uint32_t MAX_QUAD_COUNT = 128;
 
-ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryRenderContext& renderContext )
+ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
 {
 	std::vector<Vertex> data( MAX_QUAD_COUNT * 4 );
 	for( uint32_t i = 0; i < MAX_QUAD_COUNT; ++i )
@@ -68,7 +68,7 @@ ALResult GetEveStretch2Quads( Tr2SuballocatedBuffer::Allocation& vb, Tr2PrimaryR
 		}
 	}
 
-	return g_sharedBuffer.Allocate( sizeof( Vertex ), MAX_QUAD_COUNT * 4, data.data(), renderContext, vb );
+	return g_sharedBuffer.Allocate( sizeof( Vertex ), MAX_QUAD_COUNT * 4, data.data(), renderContext.GetRenderContext(), vb );
 }
 
 }
@@ -375,12 +375,10 @@ void EveStretch2::ReleaseResources( TriStorage s )
 
 bool EveStretch2::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::POSITION );
 
-	m_vertexDeclHandle = renderContext.m_esm.GetVertexDeclarationHandle( def );
+	m_vertexDeclHandle = Tr2EffectStateManager::GetVertexDeclarationHandle( def );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_quadCount );
 	return true;

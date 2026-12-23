@@ -275,7 +275,6 @@ bool Tr2ParticleSystem::OnPrepareResources()
 // --------------------------------------------------------------------------------------
 bool Tr2ParticleSystem::CreateVertexBuffer()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( m_maxParticleCount > 0 && m_vertexSizes[Tr2ParticleElementData::GPU] > 0 )
 	{
 		CR_RETURN_VAL( m_vertexBuffer.Create(
@@ -284,7 +283,7 @@ bool Tr2ParticleSystem::CreateVertexBuffer()
 						   Tr2GpuUsage::VERTEX_BUFFER,
 						   Tr2CpuUsage::WRITE_OFTEN,
 						   nullptr,
-						   renderContext ),
+						   GetGlobalTr2DeviceAL() ),
 					   false );
 		m_bufferDirty = true;
 	}

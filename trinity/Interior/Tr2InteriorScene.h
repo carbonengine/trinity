@@ -42,15 +42,7 @@ BLUE_DECLARE( Tr2RenderTarget );
 BLUE_DECLARE_VECTOR( Tr2RenderTarget );
 BLUE_DECLARE( Tr2DepthStencil );
 
-class Tr2InteriorScene : public IInitialize,
-						 public INotify,
-						 public IListNotify,
-						 public ITr2Scene,
-						 public ITr2MultiPassScene,
-						 public ITr2PickableScene,
-						 public Tr2DeviceResource,
-						 public ITr2VisualizationModeRenderer,
-						 public ITr2DebugRenderable
+class Tr2InteriorScene : public IInitialize, public INotify, public IListNotify, public ITr2Scene, public ITr2MultiPassScene, public ITr2PickableScene, public Tr2DeviceResource, public ITr2VisualizationModeRenderer, public ITr2DebugRenderable
 {
 public:
 	Tr2InteriorScene( IRoot* lockobj = NULL );

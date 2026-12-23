@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2TextureALStub.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 
 namespace TrinityALImpl
@@ -24,12 +24,12 @@ Tr2ReadbackAL::~Tr2ReadbackAL()
 	Destroy();
 }
 
-bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext ) const
+bool Tr2ReadbackAL::IsReady( Tr2DeviceAL& renderContext ) const
 {
 	return true;
 }
 
-ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext ) const
+ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext ) const
 {
 	pointer = m_data.get();
 	rowPitch = m_rowPitch;
@@ -63,7 +63,7 @@ Tr2TextureAL::Tr2TextureAL() :
 {
 }
 
-ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -142,7 +142,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDes
 	return S_OK;
 }
 
-ALResult Tr2TextureAL::OpenShared( uintptr_t, Tr2GpuUsage::Type, Tr2PrimaryRenderContextAL& )
+ALResult Tr2TextureAL::OpenShared( uintptr_t, Tr2GpuUsage::Type, Tr2DeviceAL& )
 {
 	return E_FAIL;
 }
@@ -186,7 +186,7 @@ Tr2CpuUsage::Type Tr2TextureAL::GetCpuUsage() const
 }
 
 
-std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext )
+std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext )
 {
 	if( !HasFlag( m_cpuUsage, Tr2CpuUsage::READ ) )
 	{

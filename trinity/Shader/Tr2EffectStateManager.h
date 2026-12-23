@@ -40,7 +40,6 @@ public:
 	Tr2EffectStateManager( Tr2RenderContext& renderContext );
 
 	void Initialize();
-	void Shutdown();
 
 	// This is called when device is reset
 	void ReleaseDeviceResources( TriStorage s );
@@ -162,9 +161,6 @@ private:
 	void DoApplyRenderStates( uint32_t ix );
 
 	Tr2RenderContext& m_renderContext;
-
-	// used by SetPerObjectDataToDevice
-	Tr2ConstantBufferAL m_perObjectConstantBuffers[Tr2RenderContextEnum::CBUFFER_COUNT];
 
 	struct CurrentValues
 	{

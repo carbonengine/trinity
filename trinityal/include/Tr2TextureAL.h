@@ -14,7 +14,7 @@ class Tr2SwapChainAL;
 }
 
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 struct Tr2SubresourceData;
 struct Tr2MsaaDesc;
@@ -26,11 +26,11 @@ class Tr2ReadbackAL
 public:
 	Tr2ReadbackAL();
 
-	bool IsReady( Tr2PrimaryRenderContextAL& renderContext );
+	bool IsReady( Tr2DeviceAL& renderContext );
 
 	bool IsValid();
 
-	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext );
 
 private:
 	Tr2ReadbackAL( std::shared_ptr<TrinityALImpl::Tr2ReadbackAL> readback );
@@ -46,13 +46,13 @@ class Tr2TextureAL
 public:
 	Tr2TextureAL();
 
-	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext );
+	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext );
+	ALResult OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	Tr2ALMemoryType GetMemoryClass();
 
@@ -73,7 +73,7 @@ public:
 
 	bool operator==( const Tr2TextureAL& other ) const;
 
-	Tr2ReadbackAL CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext );
+	Tr2ReadbackAL CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext );
 
 	ALResult MapForReading( const Tr2TextureSubresource& region, const void*& data, uint32_t& pitch, Tr2RenderContextAL& renderContext );
 	void UnmapForReading( Tr2RenderContextAL& renderContext );
@@ -97,7 +97,7 @@ public:
 private:
 	std::shared_ptr<TrinityALImpl::Tr2TextureAL> m_texture;
 
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	friend class Tr2RenderContextAL;
 	friend class TrinityALImpl::Tr2SwapChainAL;
 	friend class TrinityALImpl::Tr2TextureAL;

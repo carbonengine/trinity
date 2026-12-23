@@ -208,7 +208,7 @@ void SetProjectionDerivedValues()
 }
 
 
-void CreateFallbackTexturesWithColor( uint32_t color, Tr2TextureAL* outputTextures, Tr2PrimaryRenderContext& renderContext )
+void CreateFallbackTexturesWithColor( uint32_t color, Tr2TextureAL* outputTextures, Tr2DeviceAL& renderContext )
 {
 	bool tex0Valid = outputTextures[0].IsValid();
 	bool tex1Valid = outputTextures[1].IsValid();
@@ -249,7 +249,7 @@ void DestroyFallbackTextures( Tr2TextureAL* fallbackTextures )
 	fallbackTextures[2] = Tr2TextureAL();
 }
 
-void CreateFallbackTextures( Tr2PrimaryRenderContext& renderContext )
+void CreateFallbackTextures( Tr2DeviceAL& renderContext )
 {
 	if( s_debugFallbackTexture )
 	{
@@ -269,8 +269,8 @@ void AdjustTextureCoordsToViewport( Tr2RenderContext& renderContext, Vector2& to
 {
 	Vector2 tlTexCoordAdjusted = topLeft;
 
-	auto& viewportOnDevice = renderContext.m_esm.GetDeviceViewport();
-	auto& viewport = renderContext.m_esm.GetViewport();
+	auto& viewportOnDevice = GetEffectStateManager().GetDeviceViewport();
+	auto& viewport = GetEffectStateManager().GetViewport();
 
 	int deltaX = (int)viewportOnDevice.m_x - viewport.x;
 	int deltaY = (int)viewportOnDevice.m_y - viewport.y;
@@ -347,29 +347,11 @@ bool Tr2Renderer::Initialize()
 
 	s_poolAllocator = CCP_NEW( "Tr2Renderer/s_poolAllocator" ) TriPoolAllocator();
 
-	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	renderContext.m_esm.Initialize();
+	GetEffectStateManager().Initialize();
 
 	s_viewport2projectionAdjustment = IdentityMatrix();
 
 	return true;
-}
-
-void Tr2Renderer::Shutdown()
-{
-	GlobalStore().UnregisterVariable( "Time" );
-	USE_MAIN_THREAD_RENDER_CONTEXT(); //TODO!
-	renderContext.m_esm.Shutdown();
-
-	CCP_DELETE s_blitter;
-	CCP_DELETE s_debugTextRenderer;
-	CCP_DELETE s_poolAllocator;
-
-	if( s_debugLineSet )
-	{
-		s_debugLineSet->Unlock();
-		s_debugLineSet = NULL;
-	}
 }
 
 void Tr2Renderer::GetBackBufferDimensions( unsigned int& w, unsigned int& h )
@@ -1295,12 +1277,10 @@ void Tr2Renderer::PrepareDeviceResources()
 		BeClasses->CreateInstance( GetTriLineSetClsid(), BlueInterfaceIID<TriLineSet>(), (void**)&s_debugLineSet );
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	// allocate and fill globals vertex/index buffers
 	// just a vertex buffer with an index-like vertex, counting from 0 to 3
 	float pVerts[4] = { 0, 1, 2, 3 };
-	HRESULT hr = s_quadVertexBuffer.Create( sizeof( float ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, pVerts, renderContext );
+	HRESULT hr = s_quadVertexBuffer.Create( sizeof( float ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, pVerts, GetGlobalTr2DeviceAL() );
 	if( FAILED( hr ) )
 	{
 		CCP_LOGERR( "Tr2Renderer::PrepareDeviceResources failed to create quad vertex buffer (%d)", hr );
@@ -1310,7 +1290,7 @@ void Tr2Renderer::PrepareDeviceResources()
 	// just call the Get* function, it will do the alloc...
 	ReserveQuadListIndexBuffer( 128 );
 
-	CreateFallbackTextures( renderContext );
+	CreateFallbackTextures( GetGlobalTr2DeviceAL() );
 }
 
 void Tr2Renderer::ReleaseDeviceResources( TriStorage s )
@@ -1391,8 +1371,7 @@ void Tr2Renderer::RenderDebugInfo( Tr2RenderContext& renderContext )
 
 const TriViewport& Tr2Renderer::GetViewport()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.m_esm.GetViewport();
+	return GetEffectStateManager().GetViewport();
 }
 
 TriSettings& Tr2Renderer::GetSettings()
@@ -1403,8 +1382,7 @@ TriSettings& Tr2Renderer::GetSettings()
 
 bool Tr2Renderer::IsResourceCreationAllowed()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid() && s_isResourceCreationAllowed;
+	return GetGlobalTr2DeviceAL().IsValid() && s_isResourceCreationAllowed;
 }
 
 void Tr2Renderer::SetResourceCreationAllowed( bool isAllowed )
@@ -1420,8 +1398,7 @@ void Tr2Renderer::EnableFallbackTextureDebugging()
 
 		s_debugFallbackTexture = true;
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		CreateFallbackTextures( renderContext );
+		CreateFallbackTextures( GetGlobalTr2DeviceAL() );
 
 		// Reinitialize registered Tr2Effects
 		ReinitializeRegisteredEffects();
@@ -1437,8 +1414,7 @@ void Tr2Renderer::DisableFallbackTextureDebugging()
 
 		s_debugFallbackTexture = false;
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		CreateFallbackTextures( renderContext );
+		CreateFallbackTextures( GetGlobalTr2DeviceAL() );
 
 		// Reinitialize registered Tr2Effects
 		ReinitializeRegisteredEffects();
@@ -1479,17 +1455,14 @@ void Tr2Renderer::InitializeSystemShaderOptions()
 {
 	ModifyGlobalEffectOptions( { { BlueSharedString( "GEOMETRY_SHADER_SUPPORT" ), BlueSharedString( GetGeometryShaderSupport() ? "SUPPORTED" : "UNSUPPORTED" ) } } );
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	extern bool g_bindlessRenderingEnabled;
 
-	ModifyGlobalEffectOptions( { { BlueSharedString( "BINDLESS_RENDERING" ), BlueSharedString( ( g_bindlessRenderingEnabled && renderContext.SupportsBindlessTextures() ) ? "BINDLESS_RENDERING_ENABLED" : "BINDLESS_RENDERING_DISABLED" ) } } );
+	ModifyGlobalEffectOptions( { { BlueSharedString( "BINDLESS_RENDERING" ), BlueSharedString( ( g_bindlessRenderingEnabled && GetGlobalTr2DeviceAL().SupportsBindlessTextures() ) ? "BINDLESS_RENDERING_ENABLED" : "BINDLESS_RENDERING_DISABLED" ) } } );
 }
 
 bool Tr2Renderer::GetGeometryShaderSupport()
 {
 #if TRINITY_PLATFORM == TRINITY_DIRECTX11
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	/*
 	struct Vtx
 	{
@@ -1512,7 +1485,7 @@ bool Tr2Renderer::GetGeometryShaderSupport()
 	};
 
 	Tr2ShaderAL shader;
-	return SUCCEEDED( shader.Create( GEOMETRY_SHADER, bytecode, Tr2ShaderSignatureAL(), "", renderContext ) );
+	return SUCCEEDED( shader.Create( GEOMETRY_SHADER, bytecode, Tr2ShaderSignatureAL(), "", GetGlobalTr2DeviceAL() ) );
 #elif TRINITY_PLATFORM == TRINITY_DIRECTX12
 	return true;
 #else

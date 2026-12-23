@@ -134,8 +134,8 @@ bool Tr2Blitter::DrawHelper( Tr2RenderContext& renderContext, Tr2Shader* shader,
 
 	m_vertexBuffer.UnmapForWriting( renderContext );
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_screenVertexDecl );
-	renderContext.m_esm.ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( Tr2ScreenVertex ) );
+	GetEffectStateManager().ApplyVertexDeclaration( m_screenVertexDecl );
+	GetEffectStateManager().ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( Tr2ScreenVertex ) );
 
 	static CTr2TransientTextureReference textureReference;
 	Tr2TextureAL texCopy;
@@ -177,8 +177,7 @@ bool Tr2Blitter::OnPrepareResources()
 
 	if( !m_vertexBuffer.IsValid() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_vertexBuffer.Create( sizeof( Tr2ScreenVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, renderContext );
+		m_vertexBuffer.Create( sizeof( Tr2ScreenVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, GetGlobalTr2DeviceAL() );
 	}
 
 	return true;

@@ -117,13 +117,13 @@ Tr2Fsr1UpscalingContext::Tr2Fsr1UpscalingContext( Tr2UpscalingAL::Setting settin
 
 	auto& renderContext = params.renderContext;
 	Tr2ShaderAL easuShader;
-	easuShader.Create( Tr2RenderContextEnum::COMPUTE_SHADER, FSR1::SHADER_BYTECODE, signature, "FSR1_EASU", renderContext.GetPrimaryRenderContext() );
-	m_easuProgram.Create( &easuShader, 1, renderContext.GetPrimaryRenderContext() );
+	easuShader.Create( Tr2RenderContextEnum::COMPUTE_SHADER, FSR1::SHADER_BYTECODE, signature, "FSR1_EASU", renderContext.GetDevice() );
+	m_easuProgram.Create( &easuShader, 1, renderContext.GetDevice() );
 
 
 	//Create the sampler for the input
 	Tr2SamplerDescription desc( Tr2RenderContextEnum::TextureFilter::TF_LINEAR, Tr2RenderContextEnum::TextureAddressMode::TA_CLAMP );
-	m_sampler.Create( desc, renderContext.GetPrimaryRenderContext() );
+	m_sampler.Create( desc, renderContext.GetDevice() );
 
 
 	//Create the FSR1 EASU constant buffer
@@ -148,7 +148,7 @@ Tr2Fsr1UpscalingContext::Tr2Fsr1UpscalingContext( Tr2UpscalingAL::Setting settin
 
 		displayWidth_f,
 		displayHeight_f );
-	m_constantBuffer.Create( sizeof( FSR1::FSRConstants ), Tr2ConstantUsageAL::IMMUTABLE, &constants, renderContext.GetPrimaryRenderContext() );
+	m_constantBuffer.Create( sizeof( FSR1::FSRConstants ), Tr2ConstantUsageAL::IMMUTABLE, &constants, renderContext.GetDevice() );
 }
 
 Tr2Fsr1UpscalingContext::~Tr2Fsr1UpscalingContext()

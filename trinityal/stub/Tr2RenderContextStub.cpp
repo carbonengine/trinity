@@ -5,7 +5,6 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2RenderContextStub.h"
-#include "ITr2RenderContextEvents.h"
 #include "ALLog.h"
 #include "Tr2AdapterStructures.h"
 
@@ -18,45 +17,20 @@ using namespace Tr2RenderContextEnum;
 
 bool g_gatherPipelineStatistics = false;
 
-namespace
-{
-
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
-
-}
-
 
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
-	m_isValid( false ),
-	m_events( nullptr ),
-	m_frameNumber( 0 )
+	m_isValid( false )
 {
-	::GetPrimaryRenderContextPointer() = this;
 }
 
 Tr2RenderContextAL::~Tr2RenderContextAL()
 {
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
-{
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy()
@@ -101,12 +75,21 @@ ALResult Tr2RenderContextAL::CopySubBuffer( Tr2BufferAL&, uint32_t, Tr2BufferAL&
 }
 
 ALResult Tr2RenderContextAL::Clear(
-	uint32_t,
+	uint32_t clearFlags,
 	uint32_t,
 	float,
 	uint32_t,
-	uint32_t )
+	uint32_t slot )
 {
+	if( slot >= MAX_RENDER_TARGET )
+	{
+		return E_INVALIDARG;
+	}
+	if( ( clearFlags & Tr2RenderContextEnum::CLEARFLAGS_TARGET ) && !m_boundRenderTarget[slot].IsValid() )
+	{
+		// There is no default back buffer: a render target has to be bound
+		return E_INVALIDCALL;
+	}
 	return S_OK;
 }
 
@@ -227,43 +210,6 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::CreateDevice(
-	uint32_t Adapter,
-	Tr2WindowHandle,
-	const Tr2PresentParametersAL& presentationParameters )
-{
-	m_isValid = true;
-	SetPresentParameters( Adapter, presentationParameters );
-	if( m_events )
-	{
-		m_events->OnContextCreated( *this );
-	}
-
-	return S_OK;
-}
-
-PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const
-{
-	return m_defaultBackBuffer.GetFormat();
-}
-
-ALResult Tr2RenderContextAL::SetPresentParameters( unsigned, const Tr2PresentParametersAL& presentationParameters )
-{
-	CR_RETURN_HR( m_defaultBackBuffer.Create(
-		Tr2BitmapDimensions( presentationParameters.mode.width, presentationParameters.mode.height, 1, PIXEL_FORMAT_B8G8R8A8_UNORM ),
-		Tr2GpuUsage::RENDER_TARGET,
-		*this ) );
-
-	SetRenderTarget( m_defaultBackBuffer );
-
-	return S_OK;
-}
-
-const Tr2CapsAL& Tr2RenderContextAL::GetCaps() const
-{
-	return m_caps;
-}
-
 ALResult Tr2RenderContextAL::BeginScene()
 {
 	return S_OK;
@@ -271,12 +217,6 @@ ALResult Tr2RenderContextAL::BeginScene()
 
 ALResult Tr2RenderContextAL::EndScene()
 {
-	return S_OK;
-}
-
-ALResult Tr2RenderContextAL::Present()
-{
-	++m_frameNumber;
 	return S_OK;
 }
 
@@ -431,9 +371,6 @@ void Tr2RenderContextAL::ReleaseDeviceResources()
 	{
 		m_boundRenderTarget[i] = Tr2TextureAL();
 	}
-
-
-	m_defaultBackBuffer = Tr2TextureAL();
 }
 
 // --------------------------------------------------------------------------------------
@@ -472,63 +409,5 @@ ALResult Tr2RenderContextAL::UseAccelerationStructure( Tr2RtTopLevelAcceleration
 {
 	return S_OK;
 }
-
-bool Tr2RenderContextAL::SupportsBindlessTextures() const
-{
-	return false;
-}
-
-uint64_t Tr2RenderContextAL::GetRecordingFrameNumber() const
-{
-	return m_frameNumber + 1;
-}
-
-
-Tr2UpscalingAL::Result Tr2RenderContextAL::EnableUpscaling( Tr2UpscalingAL::Technique tech, Tr2UpscalingAL::Setting setting, bool frameGeneration, uint32_t adapter )
-{
-	return Tr2UpscalingAL::Result::OK;
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::GetUpscalingContext( uint32_t upscalingContextID )
-{
-	return nullptr;
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params, uint32_t existingContext )
-{
-	return nullptr;
-}
-
-void Tr2RenderContextAL::DeleteUpscalingContext( uint32_t contextID )
-{
-}
-
-Tr2UpscalingAL::UpscalingInfo Tr2RenderContextAL::GetUpscalingInfo( uint32_t upscalingContextID )
-{
-	return Tr2UpscalingAL::UpscalingInfo();
-}
-
-void Tr2PrimaryRenderContextAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& technique, Tr2UpscalingAL::Setting& setting, bool& framegeneration, bool& temporal )
-{
-	technique = Tr2UpscalingAL::Technique::NONE;
-	setting = Tr2UpscalingAL::Setting::NATIVE;
-	framegeneration = false;
-	temporal = false;
-}
-
-std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> Tr2RenderContextAL::GetSupportedUpscalingTechniques( uint32_t adapter )
-{
-	return std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>>();
-}
-
-
-void Tr2RenderContextAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent )
-{
-}
-uint64_t Tr2RenderContextAL::GetRenderedFrameNumber() const
-{
-	return m_frameNumber;
-}
-
 
 #endif

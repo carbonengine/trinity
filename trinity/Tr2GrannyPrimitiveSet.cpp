@@ -72,7 +72,6 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					uint32_t( sizeof( TriangleVertex ) ),
@@ -80,7 +79,7 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					renderContext ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 		}
 
@@ -103,7 +102,6 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 
 	if( m_triangleIndices.size() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		CR_RETURN_VAL(
 			m_triangleIndexBuffer.Create(
 				4,
@@ -111,13 +109,12 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 				Tr2GpuUsage::INDEX_BUFFER,
 				Tr2CpuUsage::NONE,
 				&m_triangleIndices[0],
-				renderContext ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 
 	if( m_lineIndices.size() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		CR_RETURN_VAL(
 			m_lineIndexBuffer.Create(
 				4,
@@ -125,7 +122,7 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 				Tr2GpuUsage::INDEX_BUFFER,
 				Tr2CpuUsage::NONE,
 				&m_lineIndices[0],
-				renderContext ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 

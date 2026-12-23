@@ -7,7 +7,7 @@
 #include "../ALResult.h"
 #include "../Tr2RenderContextEnum.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -24,11 +24,11 @@ public:
 
 	Tr2ResourceHelper();
 
-	ALResult Create( Strategy strategy, size_t size, D3D12_RESOURCE_FLAGS resourceFlags, D3D12_RESOURCE_STATES state, bool requiresImmediateBarriers, uint32_t initialDataCount, const D3D12_SUBRESOURCE_DATA* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	void Destroy( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Strategy strategy, size_t size, D3D12_RESOURCE_FLAGS resourceFlags, D3D12_RESOURCE_STATES state, bool requiresImmediateBarriers, uint32_t initialDataCount, const D3D12_SUBRESOURCE_DATA* initialData, Tr2DeviceAL& renderContext );
+	void Destroy( Tr2DeviceAL& renderContext );
 
-	ALResult MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2PrimaryRenderContextAL& renderContext );
-	void UnmapForWriting( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult MapForWriting( void*& data, Tr2LockType::Type lockType, Tr2DeviceAL& renderContext );
+	void UnmapForWriting( Tr2DeviceAL& renderContext );
 
 	ALResult UpdateBuffer( Tr2LockType::Type lockType, uint32_t offset, uint32_t size, const void* data, Tr2RenderContextAL& renderContext );
 
@@ -47,11 +47,11 @@ private:
 		D3D12_GPU_VIRTUAL_ADDRESS gpuAddress;
 	};
 
-	ALResult CreateScratch( Resource& resource, Tr2PrimaryRenderContextAL& renderContext )
+	ALResult CreateScratch( Resource& resource, Tr2DeviceAL& renderContext )
 	{
 		return CreateScratch( resource, renderContext, m_size );
 	}
-	ALResult CreateScratch( Resource& resource, Tr2PrimaryRenderContextAL& renderContext, size_t size );
+	ALResult CreateScratch( Resource& resource, Tr2DeviceAL& renderContext, size_t size );
 
 	std::vector<Resource> m_resources;
 	Resource m_gpuResource;

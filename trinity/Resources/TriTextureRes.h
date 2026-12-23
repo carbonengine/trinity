@@ -76,16 +76,16 @@ public:
 	const Tr2TextureAL* GetTexture() const;
 	OnTextureChangeEvent& OnTextureChange() override;
 
-	bool SetTextureFromRT( Tr2RenderTarget * renderTarget );
+	bool SetTextureFromRT( Tr2RenderTarget* renderTarget );
 
 	// Make a TriTextureRes that takes a copy of the renderTarget contents and sticks with it (not a live view).
-	bool CreateAndCopyFromRenderTarget( Tr2RenderTarget * renderTarget );
+	bool CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget );
 
 
 	// Make an immutable TriTextureRes that takes a copy of the hostBitmap contents and sticks with it (not a live view).
-	bool CreateFromHostBitmap( Tr2HostBitmap * bitmap );
+	bool CreateFromHostBitmap( Tr2HostBitmap* bitmap );
 	bool CreateEmptyTexture( uint32_t width, uint32_t height, uint32_t mipCount, Tr2RenderContextEnum::PixelFormat format );
-	BlueStdResult CreateFromTexture( TriTextureRes * texture );
+	BlueStdResult CreateFromTexture( TriTextureRes* texture );
 
 	// Create a new TriTextureRes with undefined contents.  It's implied that the usage is dynamic.
 	bool Create( uint32_t width,
@@ -93,7 +93,7 @@ public:
 				 uint32_t mipCount,
 				 Tr2RenderContextEnum::PixelFormat format,
 				 Tr2RenderContextEnum::BufferUsageFlags usage,
-				 Tr2PrimaryRenderContext& renderContext );
+				 Tr2DeviceAL& renderContext );
 
 	ALResult OpenShared( uintptr_t handle );
 
@@ -104,7 +104,7 @@ public:
 	Tr2TexturePipeline* GetPipeline() const;
 
 	void RequestResolution( const uint32_t requestedLod );
-	void UpdateLodRequest( Tr2TextureLodUpdateRequest & request, Tr2TextureLodManager & manager );
+	void UpdateLodRequest( Tr2TextureLodUpdateRequest& request, Tr2TextureLodManager& manager );
 	void ProcessLodRequest( const Tr2TextureLodUpdateRequest& request, Tr2TextureLodManager& manager );
 	uint32_t GetOriginalResolution() const;
 	float GetOriginalResolutionAsFloat() const;
@@ -127,7 +127,7 @@ public:
 	void ReleaseResources( TriStorage s );
 
 #if TRINITYDEV
-	virtual void GetDescription( std::string & desc );
+	virtual void GetDescription( std::string& desc );
 #endif
 
 	//////////////////////////////////////////////////////////////////////////
@@ -190,7 +190,7 @@ private:
 	Color m_averageColor;
 
 private:
-	bool SetTexture( Tr2TextureAL & texture );
+	bool SetTexture( Tr2TextureAL& texture );
 	bool HasALObject( int type, size_t object );
 
 	void TrimLods( uint32_t startLod, Tr2TextureLodManager& manager );

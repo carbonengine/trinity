@@ -10,7 +10,7 @@ namespace TrinityALImpl
 class Tr2GpuTimerAL;
 }
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 class Tr2GpuTimerAL
@@ -18,7 +18,7 @@ class Tr2GpuTimerAL
 public:
 	Tr2GpuTimerAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 
 	bool Begin( Tr2RenderContextAL& renderContext ) const;
 

@@ -11,10 +11,25 @@ struct SwapChainResizing : public WithValidRenderContext
 	{
 		auto window = GetWindow();
 		window->Resize( width, height );
-		presentParameters.windowed = windowed;
-		presentParameters.mode.width = window->GetClientWidth();
-		presentParameters.mode.height = window->GetClientHeight();
-		return renderContext->SetPresentParameters( 0, presentParameters );
+		if( !windowed )
+		{
+			Tr2DisplayModeInfo mode;
+			FORWARD_HR( Tr2VideoAdapterInfo::GetAdapterDisplayMode( Tr2VideoAdapterInfo::DEFAULT_ADAPTER, mode ) );
+			mode.width = window->GetClientWidth();
+			mode.height = window->GetClientHeight();
+			auto hr = swapChain.EnterFullscreen( 0, mode );
+			if( HRESULT( hr ) != E_NOTIMPL )
+			{
+				FORWARD_HR( hr );
+				return BindBackBuffer();
+			}
+		}
+		else if( swapChain.IsFullscreen() )
+		{
+			FORWARD_HR( swapChain.LeaveFullscreen() );
+		}
+		FORWARD_HR( swapChain.Resize( window->GetClientWidth(), window->GetClientHeight() ) );
+		return BindBackBuffer();
 	}
 };
 
@@ -23,7 +38,7 @@ using namespace Tr2RenderContextEnum;
 namespace
 {
 
-ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( PositionOnly.vs )
@@ -34,7 +49,7 @@ ALResult CreatePositionOnlyVS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& r
 	return shader.Create( VERTEX_SHADER, bytecode, input, "", renderContext );
 }
 
-ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2PrimaryRenderContextAL& renderContext )
+ALResult CreateConstantColorPS( Tr2ShaderAL& shader, Tr2DeviceAL& renderContext )
 {
 	uint8_t bytecode[] = {
 #include INCLUDE_SHADER_CODE( ConstantColor.ps )
@@ -49,14 +64,14 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -71,13 +86,13 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -105,7 +120,7 @@ TEST_F( SwapChainResizing, CanResizeSwapChainWhileRendering )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -120,14 +135,14 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -142,13 +157,13 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -173,7 +188,7 @@ TEST_F( SwapChainResizing, CanSwitchToFullScreen )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 
@@ -189,14 +204,14 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2ShaderAL vs;
-	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreatePositionOnlyVS( vs, *device ) );
 
 	Tr2ShaderAL ps;
-	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( CreateConstantColorPS( ps, *device ) );
 
 	Tr2ShaderAL shaders[] = { vs, ps };
 	Tr2ShaderProgramAL sp;
-	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( sp.Create( shaders, 2, *device ) );
 
 	float vertices[] = {
 		-0.5f,
@@ -211,13 +226,13 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 	};
 	const uint32_t vbStride = 3 * sizeof( float );
 	Tr2BufferAL vb;
-	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vb.Create( vbStride, sizeof( vertices ) / vbStride, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, vertices, *device ) );
 
 	Tr2VertexDefinition definition;
 	definition.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 
 	Tr2VertexLayoutAL vertexLayout;
-	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( vertexLayout.Create( definition, *device ) );
 
 	uint32_t g = 127;
 
@@ -246,7 +261,7 @@ TEST_F( SwapChainResizing, CanChangeFullscreenResolution )
 		ASSERT_HRESULT_SUCCEEDED( renderContext->SetRenderState( RS_CULLMODE, CULLMODE_NONE ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->DrawPrimitive( 0, 1 ) );
 		ASSERT_HRESULT_SUCCEEDED( renderContext->EndScene() );
-		ASSERT_HRESULT_SUCCEEDED( renderContext->Present() );
+		ASSERT_HRESULT_SUCCEEDED( WithValidRenderContext::PresentFrame() );
 		g++;
 	};
 

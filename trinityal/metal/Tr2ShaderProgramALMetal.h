@@ -16,7 +16,7 @@ class Tr2ShaderProgramAL : public Tr2DeviceResourceAL<Tr2ShaderProgramAL>
 public:
 	Tr2ShaderProgramAL();
 
-	ALResult Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -39,7 +39,7 @@ public:
 
 private:
 	id<MTLFunction>
-		CompileShader( const ::Tr2ShaderAL& shader, NSString* entryFunction, Tr2PrimaryRenderContextAL& renderContext );
+		CompileShader( const ::Tr2ShaderAL& shader, NSString* entryFunction, Tr2DeviceAL& renderContext );
 
 	id<MTLFunction> m_vertexFunction;
 	id<MTLFunction> m_fragmentFunction;

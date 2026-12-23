@@ -58,7 +58,7 @@ void Tr2RingBuffer::PrepareBuffer( Tr2RenderContext& renderContext )
 {
 	if( m_gpuBufferStale )
 	{
-		CreateGpuBuffer( renderContext.GetPrimaryRenderContext() );
+		CreateGpuBuffer( renderContext.GetDevice() );
 	}
 	for( auto& region : m_dirtyRegions )
 	{
@@ -109,7 +109,7 @@ void Tr2RingBuffer::Resize( uint32_t size )
 	m_gpuBufferStale = true;
 }
 
-void Tr2RingBuffer::CreateGpuBuffer( Tr2PrimaryRenderContextAL& renderContext )
+void Tr2RingBuffer::CreateGpuBuffer( Tr2DeviceAL& renderContext )
 {
 	m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, renderContext );
 	m_buffer.SetName( m_name.c_str() );
@@ -124,11 +124,10 @@ Tr2RingBuffer& Tr2RingBuffer::GetInstance()
 	{
 		self = new CTr2RingBuffer();
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		self->m_stride = sizeof( T );
-		self->SetFrameNumbers( renderContext.GetRecordingFrameNumber(), renderContext.GetRenderedFrameNumber() );
+		self->SetFrameNumbers( GetGlobalTr2DeviceAL().GetRecordingFrameNumber(), GetGlobalTr2DeviceAL().GetRenderedFrameNumber() );
 		self->Resize( INITIAL_SIZE );
-		self->CreateGpuBuffer( renderContext );
+		self->CreateGpuBuffer( GetGlobalTr2DeviceAL() );
 	}
 
 	CCP_ASSERT_M( sizeof( T ) == self->m_stride, "Stride has to match size of datatype!" );
@@ -153,8 +152,7 @@ bool Tr2RingBuffer::OnPrepareResources()
 {
 	if( !m_mirror.empty() && !m_buffer.IsValid() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, m_mirror.data(), renderContext );
+		m_buffer.Create( m_stride, m_size, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, m_mirror.data(), GetGlobalTr2DeviceAL() );
 		m_buffer.SetName( m_name.c_str() );
 		m_gpuBufferStale = false;
 	}

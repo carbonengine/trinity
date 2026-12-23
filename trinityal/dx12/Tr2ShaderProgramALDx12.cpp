@@ -6,7 +6,7 @@
 
 #include "Tr2ShaderProgramALDx12.h"
 #include "Tr2ShaderALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "ALLog.h"
 #include "Utilities.h"
 
@@ -133,7 +133,7 @@ Tr2RootSignatureAL::Tr2RootSignatureAL() :
 {
 }
 
-void Tr2RootSignatureAL::Destroy( Tr2PrimaryRenderContextAL& owner )
+void Tr2RootSignatureAL::Destroy( Tr2DeviceAL& owner )
 {
 	if( m_rootSignature )
 	{
@@ -170,7 +170,7 @@ Tr2ShaderProgramAL::~Tr2ShaderProgramAL()
 	Destroy();
 }
 
-ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -354,7 +354,7 @@ void Tr2ShaderProgramAL::Destroy()
 	}
 }
 
-ALResult Tr2ShaderProgramAL::CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2DeviceAL& renderContext )
 {
 	if( !IsValid() )
 	{

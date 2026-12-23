@@ -6,7 +6,7 @@
 
 #include "Tr2ShaderProgramALDx11.h"
 #include "Tr2ShaderALDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 
 using namespace Tr2RenderContextEnum;
 
@@ -18,7 +18,7 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 {
 }
 
-ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

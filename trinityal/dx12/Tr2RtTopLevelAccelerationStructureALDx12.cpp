@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtTopLevelAccelerationStructureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2BufferALDx12.h"
 #include "Tr2RtBottomLevelAccelerationStructureALDx12.h"
 #include "Utilities.h"
@@ -58,7 +58,7 @@ Tr2RtTopLevelAccelerationStructureAL::~Tr2RtTopLevelAccelerationStructureAL()
 	Destroy();
 }
 
-ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const Tr2RtInstanceAL* instances, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const Tr2RtInstanceAL* instances, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() || !renderContext.GetCaps().SupportsRaytracing() )
 	{
@@ -68,7 +68,8 @@ ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const
 	{
 		return E_INVALIDARG;
 	}
-	if( !renderContext.m_commandList4 )
+	auto& context = renderContext.GetRenderContext();
+	if( !context.m_commandList4 )
 	{
 		return E_INVALIDCALL;
 	}
@@ -78,7 +79,7 @@ ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const
 	uavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 	uavBarrier.UAV.pResource = nullptr;
 	uavBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	TrinityALImpl::ResourceBarrier( renderContext.m_commandList, 1, &uavBarrier );
+	TrinityALImpl::ResourceBarrier( context.m_commandList, 1, &uavBarrier );
 
 	size_t capacity = Align( count, 128 );
 
@@ -145,9 +146,9 @@ ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const
 	desc.ScratchAccelerationStructureData = scratch->GetGPUVirtualAddress();
 	desc.DestAccelerationStructureData = buffer.TrinityALImpl_GetObject()->GetGpuView();
 
-	if( renderContext.m_commandList4 )
+	if( context.m_commandList4 )
 	{
-		renderContext.m_commandList4->BuildRaytracingAccelerationStructure( &desc, 0, nullptr );
+		context.m_commandList4->BuildRaytracingAccelerationStructure( &desc, 0, nullptr );
 	}
 
 	// don't compact things if they animate
@@ -165,7 +166,7 @@ ALResult Tr2RtTopLevelAccelerationStructureAL::Create( const size_t count, const
 	topLevelUavBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
 	topLevelUavBarrier.UAV.pResource = buffer.TrinityALImpl_GetObject()->GetGpuResource();
 	topLevelUavBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	TrinityALImpl::ResourceBarrier( renderContext.m_commandList, 1, &topLevelUavBarrier );
+	TrinityALImpl::ResourceBarrier( context.m_commandList, 1, &topLevelUavBarrier );
 
 	return S_OK;
 }

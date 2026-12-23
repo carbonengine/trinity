@@ -2430,7 +2430,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		{
 			if( !it->rtPerObjectData.IsValid() )
 			{
-				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), renderContext );
+				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), GetGlobalTr2DeviceAL() );
 			}
 
 			EveTurretSetPSData* perObjectData;
@@ -3331,8 +3331,7 @@ bool EveTurretSet::GetClosestTurretAndLocator( unsigned int& closestTurretIx, in
 
 void EveTurretSet::UpdateRtMesh()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}

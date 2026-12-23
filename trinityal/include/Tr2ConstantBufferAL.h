@@ -5,7 +5,7 @@
 #include "../Tr2DeviceResourceAL.h"
 #include "../ALResult.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -29,8 +29,8 @@ public:
 	Tr2ConstantBufferAL();
 
 
-	ALResult Create( uint32_t size, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( uint32_t size, Tr2DeviceAL& renderContext );
+	ALResult Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext );
 
 	ALResult Lock( void** data, Tr2RenderContextAL& renderContext );
 	ALResult Unlock( Tr2RenderContextAL& renderContext );

@@ -6,6 +6,6 @@
 
 TriStepResult TriStepPushViewport::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.PushViewport();
+	GetEffectStateManager().PushViewport();
 	return RS_OK;
 }

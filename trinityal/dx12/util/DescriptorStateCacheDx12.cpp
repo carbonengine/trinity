@@ -6,11 +6,11 @@
 
 #include "DescriptorStateCacheDx12.h"
 
-#include "../Tr2PrimaryRenderContextDx12.h"
+#include "../Tr2DeviceDx12.h"
 
 /** */
-DescriptorStateCache::DescriptorStateCache( CComPtr<ID3D12Device> device, Tr2PrimaryRenderContextAL* context ) :
-	m_primaryContext( context ),
+DescriptorStateCache::DescriptorStateCache( CComPtr<ID3D12Device> device, Tr2DeviceAL* context ) :
+	m_deviceAL( context ),
 	m_device( device )
 {
 	m_allocatorUpload.Initialize( device );
@@ -58,7 +58,7 @@ void DescriptorStateCache::Reset()
 	m_allocatorUpload.Reset( releaseLater );
 	for( auto& it : releaseLater )
 	{
-		m_primaryContext->ReleaseLater( it );
+		m_deviceAL->ReleaseLater( it );
 	}
 
 	m_rootSignature = nullptr;
@@ -132,7 +132,7 @@ void DescriptorStateCache::SetConstantBuffers( Tr2RenderContextEnum::ShaderType 
 
 D3D12_GPU_VIRTUAL_ADDRESS DescriptorStateCache::UploadConstants( const TrinityALImpl::Tr2ConstantBufferAL& constantBuffer )
 {
-	uint64_t frameNr = m_primaryContext->GetRenderedFrameNumber();
+	uint64_t frameNr = m_deviceAL->GetRenderedFrameNumber();
 	D3D12_GPU_VIRTUAL_ADDRESS addr = 0;
 
 	// CB isn't resident
@@ -229,7 +229,7 @@ void DescriptorStateCache::Commit( ID3D12GraphicsCommandList* commandList, ID3D1
 		}
 	}
 
-	D3D12_GPU_VIRTUAL_ADDRESS nullCbv = m_primaryContext->m_nullCB.GetGpuView();
+	D3D12_GPU_VIRTUAL_ADDRESS nullCbv = m_deviceAL->m_nullCB.GetGpuView();
 	auto setConstantBufferView = rootSignature->m_isCompute ? &ID3D12GraphicsCommandList::SetComputeRootConstantBufferView : &ID3D12GraphicsCommandList::SetGraphicsRootConstantBufferView;
 	for( auto it = begin( rootSignature->m_cbRegisters ); it != end( rootSignature->m_cbRegisters ); ++it )
 	{

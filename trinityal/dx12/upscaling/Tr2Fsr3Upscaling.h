@@ -34,6 +34,7 @@ public:
 
 	virtual bool ReplacesSwapchain() const override;
 	virtual void ReplaceSwapchain( CComPtr<IDXGISwapChain4>& swapchain, Tr2WindowHandle hwnd, ID3D12CommandQueue* commandQueue ) override;
+	virtual void OnFrameGenerationSwapChainReleasing( IDXGISwapChain4* swapChain ) override;
 
 private:
 	virtual Tr2UpscalingContextAL* CreateContextInstance( Tr2UpscalingAL::UpscalingContextParams params ) override;
@@ -66,6 +67,7 @@ private:
 	Tr2UpscalingAL::Result SetupFrameGen();
 	void TearDownFrameGen();
 	void DisableFrameGen();
+	void DetachFromSwapChain( IDXGISwapChain4* swapChain );
 	Tr2UpscalingAL::Result SetupUpscaling();
 	Tr2UpscalingAL::Result DispatchUpscaling( Tr2UpscalingAL::DispatchParameters& dispatchParameters );
 	Tr2UpscalingAL::Result DispatchFrameGen( Tr2UpscalingAL::DispatchParameters& dispatchParameters );

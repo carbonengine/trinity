@@ -365,8 +365,6 @@ void EveBannerSet::ReleaseResources( TriStorage )
 
 bool EveBannerSet::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_3, Tr2VertexDefinition::POSITION );
 	def.Add( Tr2VertexDefinition::FLOAT16_4, Tr2VertexDefinition::NORMAL );
@@ -381,7 +379,7 @@ bool EveBannerSet::OnPrepareResources()
 	item.m_instanceStepRate = 0;
 	def.m_items.push_back( item );
 
-	m_vertexDeclaration = renderContext.m_esm.GetVertexDeclarationHandle( def );
+	m_vertexDeclaration = Tr2EffectStateManager::GetVertexDeclarationHandle( def );
 	if( !m_vertexBuffer.IsValid() || !m_indexBuffer.IsValid() )
 	{
 		Rebuild();

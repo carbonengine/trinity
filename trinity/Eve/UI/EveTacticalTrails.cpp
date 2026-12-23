@@ -244,7 +244,7 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_segmentCount * SEGMENT_VERTEX_COUNT )
 	{
 		auto capacity = std::max( 1024u, m_segmentCount * SEGMENT_VERTEX_COUNT * 2 );
-		m_vertexBuffer.Create( sizeof( LineVertex ), capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, renderContext );
+		m_vertexBuffer.Create( sizeof( LineVertex ), capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, GetGlobalTr2DeviceAL() );
 	}
 	void* bufferData = nullptr;
 	if( SUCCEEDED( m_vertexBuffer.MapForWriting( bufferData, renderContext ) ) && bufferData )

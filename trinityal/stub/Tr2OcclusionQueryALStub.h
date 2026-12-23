@@ -14,7 +14,7 @@ public:
 	Tr2OcclusionQueryAL();
 	~Tr2OcclusionQueryAL();
 
-	ALResult Create( Tr2RenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 

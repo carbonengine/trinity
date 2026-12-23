@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtBottomLevelAccelerationStructureALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Tr2BufferALDx12.h"
 #include "Utilities.h"
 
@@ -90,7 +90,7 @@ Tr2RtBottomLevelAccelerationStructureAL::~Tr2RtBottomLevelAccelerationStructureA
 	Destroy();
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() || !renderContext.GetCaps().SupportsRaytracing() )
 	{
@@ -104,7 +104,8 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 	{
 		return E_INVALIDARG;
 	}
-	if( !renderContext.m_commandList4 )
+	auto& context = renderContext.GetRenderContext();
+	if( !context.m_commandList4 )
 	{
 		return E_INVALIDCALL;
 	}
@@ -159,7 +160,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Create( const Tr2RtGeometryAL&
 	desc.ScratchAccelerationStructureData = scratch->GetGPUVirtualAddress();
 	desc.DestAccelerationStructureData = buffer->GetGPUVirtualAddress();
 
-	BuildRaytracingAccelerationStructure( desc, geometry, renderContext );
+	BuildRaytracingAccelerationStructure( desc, geometry, context );
 
 	m_buffer = buffer;
 	m_owner = &renderContext;
@@ -207,7 +208,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Update( const Tr2RtGeometryAL&
 	{
 
 		D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO preBuildInfo = {};
-		renderContext.GetPrimaryRenderContext().m_device5->GetRaytracingAccelerationStructurePrebuildInfo( &inputs, &preBuildInfo );
+		renderContext.GetDevice().m_device5->GetRaytracingAccelerationStructurePrebuildInfo( &inputs, &preBuildInfo );
 
 		if( preBuildInfo.ResultDataMaxSizeInBytes <= 0 || preBuildInfo.ScratchDataSizeInBytes > m_scratch->GetDesc().Width || preBuildInfo.ResultDataMaxSizeInBytes > m_buffer->GetDesc().Width )
 		{
@@ -233,7 +234,7 @@ ALResult Tr2RtBottomLevelAccelerationStructureAL::Update( const Tr2RtGeometryAL&
 	return S_OK;
 }
 
-ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtBottomLevelAccelerationStructureAL::CompactBlas( Tr2DeviceAL& renderContext )
 {
 	/**************** COMPACTION ****************/
 

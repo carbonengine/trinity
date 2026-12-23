@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
 #include "Tr2TextureALMetal.h"
-#include "Tr2RenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "MetalContext.h"
 #include "ALLog.h"
 #include "../BcDecompress.h"
@@ -28,16 +28,16 @@ Tr2ReadbackAL::~Tr2ReadbackAL()
 	Destroy();
 }
 
-bool Tr2ReadbackAL::IsReady( Tr2PrimaryRenderContextAL& renderContext ) const
+bool Tr2ReadbackAL::IsReady( Tr2DeviceAL& renderContext ) const
 {
 	return renderContext.GetRenderedFrameNumber() >= m_frameNumber;
 }
 
-ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext ) const
+ALResult Tr2ReadbackAL::Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext ) const
 {
 	if( !IsReady( renderContext ) )
 	{
-        renderContext.GetMetalWorkQueue()->ReadBackBufferToCPU( m_mtlReadBackBuffer, true );
+        renderContext.GetRenderContext().GetMetalWorkQueue()->ReadBackBufferToCPU( m_mtlReadBackBuffer, true );
 	}
 
 	pointer = m_mtlReadBackBuffer.contents;
@@ -97,7 +97,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc,
 							   Tr2GpuUsage::Type gpuUsage,
 							   Tr2CpuUsage::Type cpuUsage,
 							   Tr2SubresourceData* initialData,
-							   Tr2PrimaryRenderContextAL& renderContext )
+							   Tr2DeviceAL& renderContext )
 {
 	Destroy();
 
@@ -178,7 +178,7 @@ ALResult Tr2TextureAL::Create( const Tr2BitmapDimensions& desc,
 	MTLTextureUsage metalTextureUsage = 0;
 
 	MetalContext* metalContext = renderContext.GetMetalContext();
-	MetalWorkQueue* workQueue = renderContext.GetMetalWorkQueue();
+	MetalWorkQueue* workQueue = renderContext.GetRenderContext().GetMetalWorkQueue();
 
 	// It seems that trinity will assume that a depth stencil can be used as a render target and doesn't set the RENDER_TARGET flag
 	if( HasFlag( gpuUsage, Tr2GpuUsage::RENDER_TARGET ) || HasFlag( gpuUsage, Tr2GpuUsage::DEPTH_STENCIL ) )
@@ -362,7 +362,7 @@ id<MTLTexture> Tr2TextureAL::GetUAVMetalTexture( uint32_t mipLevel )
 }
 
 ALResult
-	Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2PrimaryRenderContextAL& renderContext )
+	Tr2TextureAL::OpenShared( uintptr_t handle, Tr2GpuUsage::Type gpuUsage, Tr2DeviceAL& renderContext )
 {
 	return E_FAIL;
 }
@@ -455,7 +455,7 @@ Tr2CpuUsage::Type Tr2TextureAL::GetCpuUsage() const
 }
 
 
-std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext )
+std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext )
 {
 	MetalContext* metalContext = renderContext.GetMetalContext();
 
@@ -505,9 +505,10 @@ std::shared_ptr<Tr2ReadbackAL> Tr2TextureAL::CreateReadback( const Tr2TextureSub
 	auto mipPitch = m_desc.GetMipPitch( readMipLevel );
 	auto bufferSize = m_desc.GetMipSize( readMipLevel );
 
-	id<MTLBuffer> mtlReadbackBuffer = metalContext->CreateMetalBuffer(renderContext.GetMetalWorkQueue(), bufferSize, MTLResourceStorageModeManaged, nil );
+	auto& context = renderContext.GetRenderContext();
+	id<MTLBuffer> mtlReadbackBuffer = metalContext->CreateMetalBuffer(context.GetMetalWorkQueue(), bufferSize, MTLResourceStorageModeManaged, nil );
 
-	renderContext.GetMetalWorkQueue()->CopyTextureToMTLBuffer( m_mtlTexture,
+	context.GetMetalWorkQueue()->CopyTextureToMTLBuffer( m_mtlTexture,
                                                                mtlReadbackBuffer,
 															   mipPitch,
 															   bufferSize / std::max( 1u, m_desc.GetDepth() ),

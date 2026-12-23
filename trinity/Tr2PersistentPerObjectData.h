@@ -18,8 +18,7 @@
 //   Tr2PerObjectDataWithPersistentBuffers, Tr2PerObjectData
 // --------------------------------------------------------------------------------------
 template <typename Owner>
-class Tr2PersistentPerObjectData
-	: public Tr2DeviceResource
+class Tr2PersistentPerObjectData : public Tr2DeviceResource
 {
 public:
 	Tr2PersistentPerObjectData() :
@@ -52,7 +51,7 @@ public:
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, renderContext.GetPrimaryRenderContext() ) );
+				CR_RETURN( buffer.Create( size, GetGlobalTr2DeviceAL() ) );
 			}
 			void* data = nullptr;
 
@@ -79,7 +78,7 @@ public:
 				auto& buffer = m_constantBuffer;
 				if( !buffer.IsValid() || size > buffer.GetSize() )
 				{
-					CR_RETURN_VAL( buffer.Create( size, renderContext.GetPrimaryRenderContext() ), m_constantBuffer );
+					CR_RETURN_VAL( buffer.Create( size, renderContext.GetDevice() ), m_constantBuffer );
 				}
 				void* data = nullptr;
 
@@ -106,15 +105,9 @@ public:
 	void SetPerObjectDataToDevice(
 		Owner& owner,
 		Tr2RenderContextEnum::ShaderType shaderType,
-		Tr2ConstantBufferAL** buffers,
+		Tr2ConstantBufferAL**,
 		Tr2RenderContext& renderContext )
 	{
-#if TRINITY_PLATFORM == TRINITY_METAL
-		bool isPrimary = &renderContext == Tr2RenderContext::GetPrimaryRenderContextPointer();
-#else
-		bool isPrimary = true;
-#endif
-
 		if( !m_bufferDirty )
 		{
 			renderContext.SetConstants( m_constantBuffer,
@@ -125,10 +118,10 @@ public:
 		uint32_t size = owner.GetPerObjectDataSize( shaderType );
 		if( size > 0 )
 		{
-			auto& buffer = isPrimary ? m_constantBuffer : *buffers[shaderType];
+			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, renderContext.GetPrimaryRenderContext() ) );
+				CR_RETURN( buffer.Create( size, renderContext.GetDevice() ) );
 			}
 			void* data = nullptr;
 
@@ -139,10 +132,7 @@ public:
 				renderContext.SetConstants( buffer, shaderType, Tr2Renderer::GetPerObjectStartRegister( shaderType ) );
 			}
 		}
-		if( isPrimary )
-		{
-			m_bufferDirty = false;
-		}
+		m_bufferDirty = false;
 	}
 
 	virtual void ReleaseResources( TriStorage s )

@@ -154,7 +154,7 @@ ALResult Tr2ShaderAL::Create(
 	const Tr2ShaderBytecodeAL& bytecode,
 	const Tr2ShaderSignatureAL& signature,
 	const char* shaderPath,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	m_shader = std::make_shared<TrinityALImpl::Tr2ShaderAL>();
 	auto result = m_shader->Create( type, bytecode, signature, shaderPath, renderContext );

@@ -7,7 +7,7 @@
 #include "ResourceBindingsDx12.h"
 
 #include "../Tr2BufferALDx12.h"
-#include "../Tr2PrimaryRenderContextDx12.h"
+#include "../Tr2DeviceDx12.h"
 #include "../Tr2RenderContextDx12.h"
 #include "../Tr2SamplerStateALDx12.h"
 #include "../Tr2ShaderProgramALDx12.h"
@@ -264,7 +264,7 @@ ALResult ResourceBindings::Commit( Tr2RenderContextAL& context ) throw()
 		return S_OK;
 	}
 
-	Tr2PrimaryRenderContextAL& renderContext = context.GetPrimaryRenderContext();
+	Tr2DeviceAL& renderContext = context.GetDevice();
 	const TrinityALImpl::Tr2RootSignatureAL& rootSignature = *m_rootSignature;
 	auto& registerMap = rootSignature.m_registerMap;
 
@@ -290,7 +290,7 @@ ALResult ResourceBindings::Commit( Tr2RenderContextAL& context ) throw()
 		m_usedResources.push_back( res );
 	};
 
-	uint32_t bufferIndex = renderContext.GetCurrentBackBufferIndex();
+	uint32_t bufferIndex = renderContext.GetCurrentFrameIndex();
 	auto& descriptorCache = context.m_descriptorCache[bufferIndex];
 
 	for( const auto& reg : rootSignature.m_srvRegisters )

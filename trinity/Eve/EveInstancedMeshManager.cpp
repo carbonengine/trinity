@@ -109,7 +109,7 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-	auto renderedFrame = renderContext.GetRenderedFrameNumber();
+	auto renderedFrame = GetGlobalTr2DeviceAL().GetRenderedFrameNumber();
 	m_staticInstanceBuffer.TrimRegions( renderedFrame );
 	m_dynamicInstanceBuffer.TrimRegions( renderedFrame );
 
@@ -436,8 +436,7 @@ void EveInstancedMeshManager::ReplaceHandle( MeshGroupHandle* oldHandle, MeshGro
 EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::InstanceBuffer::Allocate( uint32_t count )
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
-
-	auto frameNumber = renderContext.GetRecordingFrameNumber();
+	auto frameNumber = GetGlobalTr2DeviceAL().GetRecordingFrameNumber();
 
 	auto offset = GetUnusedRegion( count );
 	if( !offset.has_value() )
@@ -451,7 +450,7 @@ EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::Ins
 		retiredBuffers.push_back( std::move( buffer ) );
 		buffer = std::make_unique<Tr2BufferAL>();
 		uint32_t newCount = std::max( count, oldCount ? oldCount * 2 : 128 * 1024 );
-		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, renderContext );
+		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, GetGlobalTr2DeviceAL() );
 		regions.clear();
 		offset = 0;
 	}

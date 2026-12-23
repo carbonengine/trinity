@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "FrameLocalUploadBufferAllocatorDx12.h"
-#include "../Tr2PrimaryRenderContextDx12.h"
+#include "../Tr2DeviceDx12.h"
 
 
 ConstantBufferAllocator::ConstantBufferAllocator() :

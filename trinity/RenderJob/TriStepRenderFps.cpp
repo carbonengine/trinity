@@ -89,7 +89,7 @@ TriStepResult TriStepRenderFps::Execute( Be::Time realTime, Be::Time simTime, Tr
 
 	// position of the fps, left top corner
 	Tr2Rect screenFPSPos;
-	const TriViewport& vp = renderContext.m_esm.GetViewport();
+	const TriViewport& vp = GetEffectStateManager().GetViewport();
 	screenFPSPos.left = vp.x + m_displayX;
 	screenFPSPos.top = vp.y + m_displayY;
 	screenFPSPos.right = vp.x + vp.width - m_displayX;
@@ -163,9 +163,8 @@ TriStepResult TriStepRenderFps::Execute( Be::Time realTime, Be::Time simTime, Tr
 	uint32_t displayWidth, displayHeight;
 	Tr2UpscalingAL::UpscalingInfo upscalingInfo;
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		renderContext.GetRenderTargetSize( displayWidth, displayHeight );
-		upscalingInfo = renderContext.GetUpscalingInfo( Tr2Renderer::GetUpscalingContextID() );
+		upscalingInfo = GetGlobalTr2DeviceAL().GetUpscalingInfo( Tr2Renderer::GetUpscalingContextID() );
 	}
 	std::string displayResolution = std::to_string( displayWidth ) + "x" + std::to_string( displayHeight );
 

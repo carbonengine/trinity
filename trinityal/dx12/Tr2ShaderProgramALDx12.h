@@ -17,7 +17,7 @@ namespace TrinityALImpl
 struct Tr2RootSignatureAL
 {
 	Tr2RootSignatureAL();
-	void Destroy( Tr2PrimaryRenderContextAL& owner );
+	void Destroy( Tr2DeviceAL& owner );
 
 	CComPtr<ID3D12RootSignature> m_rootSignature;
 
@@ -51,7 +51,7 @@ public:
 	Tr2ShaderProgramAL();
 	~Tr2ShaderProgramAL();
 
-	ALResult Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -65,7 +65,7 @@ public:
 	ALResult SetName( const char* name );
 
 
-	ALResult CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2DeviceAL& renderContext );
 
 	CComPtr<ID3D12CommandSignature> m_drawIndexedInstanced;
 
@@ -102,7 +102,7 @@ private:
 	std::vector<::Tr2ShaderAL> m_shaders;
 	std::vector<Tr2ShaderPipelineInputAL> m_iaInputs;
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 
 	Tr2RegisterMapAL m_registerMap;
 

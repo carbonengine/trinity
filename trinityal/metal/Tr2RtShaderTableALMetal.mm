@@ -12,7 +12,7 @@
 #if TRINITY_PLATFORM == TRINITY_METAL
 
 #include "Tr2RtShaderTableALMetal.h"
-#include "Tr2PrimaryRenderContextMetal.h"
+#include "Tr2DeviceMetal.h"
 #include "Tr2RtPipelineStateALMetal.h"
 #include "Tr2BufferALMetal.h"
 #include "Tr2TextureALMetal.h"
@@ -33,7 +33,7 @@ Tr2RtShaderTableAL::~Tr2RtShaderTableAL()
 // Shader tables contain shader records. Shader records contain a shader identifier and root arguments used to look up resources
 ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc,
 									 const ::Tr2RtPipelineStateAL& pipeline,
-									 Tr2PrimaryRenderContextAL& renderContext )
+									 Tr2DeviceAL& renderContext )
 {
 	if( @available( macOS 13.0, * ) )
 	{
@@ -52,20 +52,21 @@ ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc,
 		std::vector<uint64_t> hitBuffers;
 		hitBuffers.reserve( desc.m_hitGroupNames.size() * BUFFERS_PER_SHADER );
 
+		auto& context = renderContext.GetRenderContext();
 		auto FillMaterial = [&]( auto& ptrs, auto& material ) {
 			for( auto& cb : material.m_constants )
 			{
 				uint64_t address = 0;
 				if( cb && cb->IsValid() )
 				{
-					uint64_t offset = renderContext.UploadConstants( *cb );
+					uint64_t offset = context.UploadConstants( *cb );
 					uint32_t page = uint32_t( offset >> 32 );
 					// have a vector of offsets (gpu address + addr) so for each instance it has it's own pointer into a large buffer.
 					// then bind that vector to the shadertable
 					id<MTLBuffer> cBuffer =
 						renderContext.GetMetalContext()->GetConstantBufferAllocator().GetPage( page );
 
-					renderContext.UseConstantBuffer( cBuffer );
+					context.UseConstantBuffer( cBuffer );
 					address = cBuffer.gpuAddress + offset;
 				}
 				ptrs.push_back( address );
@@ -186,7 +187,7 @@ ALResult Tr2RtShaderTableAL::Create( const Tr2RtShaderTableDescriptionAL& desc,
 
 ALResult Tr2RtShaderTableAL::Update( const Tr2RtShaderTableDescriptionAL& desc,
 									 const ::Tr2RtPipelineStateAL& pipeline,
-									 Tr2PrimaryRenderContextAL& renderContext )
+									 Tr2RenderContextAL& renderContext )
 {
 	return E_NOTIMPL;
 }

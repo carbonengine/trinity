@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2BufferALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 
 
@@ -28,7 +28,7 @@ Tr2BufferAL::~Tr2BufferAL()
 ALResult Tr2BufferAL::Create(
 	const Tr2BufferDescriptionAL& desc,
 	const void* initialData,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

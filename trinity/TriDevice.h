@@ -7,6 +7,10 @@
 
 #include "include/ITriDevice.h"
 #include "TriViewport.h"
+#include "include/TriPresentParameters.h"
+
+BLUE_DECLARE( Tr2SwapChain );
+BLUE_DECLARE( Tr2PythonRenderContext );
 #include <upscaling/Tr2UpscalingAL.h>
 
 BLUE_DECLARE_INTERFACE( ITr2Scene );
@@ -78,7 +82,7 @@ public:
 	bool GetThrottling( ThrottlingReason reason ) const;
 
 	// Window handling
-	bool SetPresentation( int adapter, const Tr2PresentParametersAL* d3dpp );
+	bool SetPresentation( int adapter, const TriPresentParameters* d3dpp );
 
 	//Transform screen (viewport) coordinates into projection coordinates (clip).
 	void ScreenToProjection( int x, int y, float* fx, float* fy );
@@ -98,7 +102,7 @@ public:
 	bool ChangeDevice(
 		uint32_t adapter,
 		Tr2WindowHandle Tr2WindowHandle,
-		const Tr2PresentParametersAL* pp );
+		const TriPresentParameters* pp );
 
 	enum DeviceScreenType
 	{
@@ -132,8 +136,8 @@ public:
 
 	void ApplicationActivated( ApplicationActivation activated );
 
-	static void RegisterResource( Tr2DeviceResource * resource );
-	static void UnregisterResource( Tr2DeviceResource * resource );
+	static void RegisterResource( Tr2DeviceResource* resource );
+	static void UnregisterResource( Tr2DeviceResource* resource );
 
 	// Temporary function created during re-factoring. This method contains common code
 	// that is now re-used in a couple of places through this method. Yay! Now, the difference
@@ -165,7 +169,7 @@ public:
 	Be::Time m_realTime;
 	Be::Time m_simTime;
 
-	void SetRenderJobs( Tr2RenderJobs * renderJobs );
+	void SetRenderJobs( Tr2RenderJobs* renderJobs );
 
 	// Textures and methods for HDR rendering (we use surface level 0 as draw buffer). In order
 	// to use the hardware to perform image processing on these buffers we must be able to texture
@@ -219,13 +223,16 @@ public:
 
 	int GetMinimumModelLOD();
 
+	/** The swap chain of the device window, NULL for a windowless device */
+	Tr2SwapChain* GetMainSwapChain() const;
+
 private:
 	bool InitD3DDevice(); //call when a new device has been set
 	void DestroyRenderContext();
 
 	void DoReleaseDevice();
 
-	bool ResetDevice( unsigned adapter, const Tr2PresentParametersAL* pp );
+	bool ResetDevice( unsigned adapter, const TriPresentParameters* pp );
 
 	void HandleRenderTick( Be::Time realTime, Be::Time simTime );
 
@@ -236,13 +243,16 @@ private:
 	uint32_t CreateUpscalingContext( uint32_t displayWidth, uint32_t displayHeight, Tr2RenderContextEnum::PixelFormat sourceFormat, Tr2RenderContextEnum::DepthStencilFormat depthFormat, bool allowFramegen, Be::Optional<uint32_t> existingContext );
 	void DeleteUpscalingContext( uint32_t contextID );
 #if BLUE_WITH_PYTHON
-	PyObject* PyGetUpscalingInfo( PyObject * args );
+	PyObject* PyGetUpscalingInfo( PyObject* args );
 #endif
 
 	Vector2 GetRenderResolution( uint32_t upscalingContextId );
 	PTr2UpscalingTechniqueInfoStructureList m_supportedUpscalingTechniques;
 
-	bool SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pp );
+	bool SetPresentParameters( unsigned adapter, const TriPresentParameters& pp );
+
+	/** Presents the main swap chain and ends the frame on the main thread render context */
+	ALResult EndFrame();
 
 	static void LogAllLiveResources( Tr2ALMemoryTypes flags = AL_MEMORY_VIDEO | AL_MEMORY_MANAGED );
 
@@ -258,7 +268,11 @@ private:
 	DeviceType m_deviceType;
 
 	int mAdapter;
-	Tr2PresentParametersAL mPresentParam;
+	TriPresentParameters mPresentParam;
+	Tr2SwapChainPtr m_mainSwapChain;
+	Tr2PythonRenderContextPtr m_pythonRenderContext;
+
+	bool PrepareMainSwapChain();
 
 	// We must use a container class that can survive insertions during iteration without invalidating
 	// the iterator.  std::set is such a container and offers fast insertion/removal.
@@ -319,22 +333,22 @@ public:
 	/////////////////////////////////////////
 	// Python thunkers
 #if BLUE_WITH_PYTHON
-	PyObject* PyCreateWindowedDevice( PyObject * args );
-	PyObject* PyCreateFullScreenDevice( PyObject * args );
-	PyObject* PyCreateWindowlessDevice( PyObject * args );
+	PyObject* PyCreateWindowedDevice( PyObject* args );
+	PyObject* PyCreateFullScreenDevice( PyObject* args );
+	PyObject* PyCreateWindowlessDevice( PyObject* args );
 
 	void PyRender();
 
-	PyObject* PyRegisterResource( PyObject * args );
-	PyObject* PyGetPickRayFromViewport( PyObject * args );
+	PyObject* PyRegisterResource( PyObject* args );
+	PyObject* PyGetPickRayFromViewport( PyObject* args );
 
 	void RefreshDeviceResources();
 
-	PyObject* PythonCreateDeviceHelper( PyObject * args, DeviceScreenType screenType );
+	PyObject* PythonCreateDeviceHelper( PyObject* args, DeviceScreenType screenType );
 #endif
 
 	//--bpe stupid hack until I can figure out how to export trinity.renderContext similar to trinity.device
-	Tr2RenderContext* GetRenderContext();
+	Tr2PythonRenderContext* GetRenderContext();
 
 	unsigned GetRenderingPlatformID();
 };

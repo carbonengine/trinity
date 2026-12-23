@@ -279,8 +279,6 @@ void EveChildCloud::ReleaseResources( TriStorage s )
 
 bool EveChildCloud::OnPrepareResources()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	const uint32_t dimension = m_preTesselationLevel;
 
 	if( !m_vertexBuffer.IsValid() )
@@ -293,7 +291,7 @@ bool EveChildCloud::OnPrepareResources()
 				data[i + j * ( dimension + 1 )] = Vector2( ( float( i ) - 0.5f + 0.5f * ( j % 2 ) ) / ( dimension - 0.5f ) * 2 - 1, ( float( j ) / dimension * 2 - 1 ) );
 			}
 		}
-		CR_RETURN_VAL( m_vertexBuffer.Create( sizeof( Vector2 ), uint32_t( data.size() ), Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &data.front(), renderContext ), false );
+		CR_RETURN_VAL( m_vertexBuffer.Create( sizeof( Vector2 ), uint32_t( data.size() ), Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &data.front(), GetGlobalTr2DeviceAL() ), false );
 	}
 
 	if( m_indexBuffers.empty() )
@@ -328,7 +326,7 @@ bool EveChildCloud::OnPrepareResources()
 				}
 			}
 			Tr2BufferAL ib;
-			if( FAILED( ib.Create( 2, index, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, &data.front(), renderContext ) ) )
+			if( FAILED( ib.Create( 2, index, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, &data.front(), GetGlobalTr2DeviceAL() ) ) )
 			{
 				return false;
 			}
@@ -344,7 +342,7 @@ bool EveChildCloud::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_2, s_decl.POSITION );
 		}
 
-		m_declaration = renderContext.m_esm.GetVertexDeclarationHandle( s_decl );
+		m_declaration = Tr2EffectStateManager::GetVertexDeclarationHandle( s_decl );
 	}
 	return true;
 }

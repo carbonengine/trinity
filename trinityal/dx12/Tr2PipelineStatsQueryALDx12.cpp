@@ -3,7 +3,7 @@
 #include "StdAfx.h"
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 #include "Tr2PipelineStatsQueryALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 
 
@@ -47,7 +47,7 @@ Tr2PipelineStatsQueryAL::~Tr2PipelineStatsQueryAL()
 	Destroy();
 }
 
-ALResult Tr2PipelineStatsQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2PipelineStatsQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

@@ -6,7 +6,7 @@
 #include "../ALResult.h"
 #include "../Tr2RenderContextEnum.h"
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 class Tr2RenderContextAL;
 
 namespace TrinityALImpl
@@ -46,7 +46,7 @@ public:
 	ALResult Create(
 		const Tr2BufferDescriptionAL& desc,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	ALResult Create(
 		Tr2RenderContextEnum::PixelFormat format,
@@ -54,7 +54,7 @@ public:
 		Tr2GpuUsage::Type gpuUsage,
 		Tr2CpuUsage::Type cpuUsage,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	ALResult Create(
 		uint32_t stride,
@@ -62,7 +62,7 @@ public:
 		Tr2GpuUsage::Type gpuUsage,
 		Tr2CpuUsage::Type cpuUsage,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 
 	bool IsValid() const;
 	Tr2ALMemoryType GetMemoryClass();
@@ -96,7 +96,7 @@ private:
 	std::shared_ptr<TrinityALImpl::Tr2BufferAL> m_buffer;
 
 	friend class Tr2RenderContextAL;
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 
 

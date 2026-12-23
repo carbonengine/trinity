@@ -40,9 +40,8 @@ bool Tr2PickBuffer::OnPrepareResources()
 	int const size( std::max( m_size, 1 ) );
 
 	// create the pixel buffer as a rendertarget
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	CR( m_pickTarget.Create( Tr2BitmapDimensions( size, size, 1, m_format ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ_OFTEN, renderContext ) );
-	CR( m_depthBuffer.Create( Tr2BitmapDimensions( size, size, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, renderContext ) );
+	CR( m_pickTarget.Create( Tr2BitmapDimensions( size, size, 1, m_format ), Tr2GpuUsage::RENDER_TARGET, Tr2CpuUsage::READ_OFTEN, GetGlobalTr2DeviceAL() ) );
+	CR( m_depthBuffer.Create( Tr2BitmapDimensions( size, size, 1, PIXEL_FORMAT_D24_UNORM_S8_UINT ), Tr2GpuUsage::DEPTH_STENCIL, GetGlobalTr2DeviceAL() ) );
 
 	return true;
 }
@@ -56,12 +55,13 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 		return false;
 	}
 
-	renderContext.m_esm.PushRenderTarget( m_pickTarget );
-	renderContext.m_esm.PushDepthStencilBuffer( m_depthBuffer );
+	auto& esm = GetEffectStateManager();
+	esm.PushRenderTarget( m_pickTarget );
+	esm.PushDepthStencilBuffer( m_depthBuffer );
 
 	CR( renderContext.Clear( CLEARFLAGS_TARGET | CLEARFLAGS_ZBUFFER, m_clearColor, initialDepth ) );
 
-	renderContext.m_esm.SetFullScreenViewport();
+	esm.SetFullScreenViewport();
 
 	return true;
 }
@@ -69,8 +69,8 @@ bool Tr2PickBuffer::BeginRendering( float initialDepth, Tr2RenderContext& render
 // ------------------------------------------------------------------------------------------------------
 bool Tr2PickBuffer::EndRendering( Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.PopDepthStencilBuffer();
-	renderContext.m_esm.PopRenderTarget();
+	GetEffectStateManager().PopDepthStencilBuffer();
+	GetEffectStateManager().PopRenderTarget();
 
 	return true;
 }

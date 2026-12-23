@@ -75,7 +75,7 @@ bool EveLineSet::OnPrepareResources()
 				Tr2GpuUsage::VERTEX_BUFFER,
 				Tr2CpuUsage::WRITE_OFTEN,
 				nullptr,
-				renderContext ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 

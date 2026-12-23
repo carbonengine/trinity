@@ -23,7 +23,6 @@
 #include "../Tr2HalHelperStructures.h"
 
 class Tr2ConstantBufferAL;
-struct ITr2RenderContextEvents;
 
 class Tr2ShaderAL;
 class Tr2RtShaderTableAL;
@@ -56,13 +55,9 @@ public:
 
 	bool IsValid() const throw();
 
-	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CreateDx12( ID3D12CommandAllocator* commandAllocator, Tr2DeviceAL& renderContext );
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* )
-	{
-	}
-	Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
+	Tr2DeviceAL& GetDevice();
 
 	ALResult BeginScene() throw();
 	ALResult EndScene();
@@ -287,14 +282,12 @@ protected:
 public:
 	std::vector<std::shared_ptr<DescriptorStateCache>> m_descriptorCache;
 
-	// If you need this, you're probably doing something wrong :P
-	//Tr2TextureAL&			GetDefaultBackBuffer()
 	CComPtr<ID3D12GraphicsCommandList> m_commandList;
 	CComPtr<ID3D12GraphicsCommandList2> m_commandList2;
 	// extends the interface to support ray tracing and render passes
 	CComPtr<ID3D12GraphicsCommandList4> m_commandList4;
 
-	Tr2PrimaryRenderContextAL* m_ownerDevice;
+	Tr2DeviceAL* m_ownerDevice;
 	bool m_dirtyPso;
 
 protected:
@@ -323,6 +316,8 @@ private:
 
 	Tr2RenderContextAL( const Tr2RenderContextAL& ) /* = delete */;
 	Tr2RenderContextAL& operator=( const Tr2RenderContextAL& ) /* = delete */;
+
+	friend class Tr2DeviceAL;
 };
 
 #endif

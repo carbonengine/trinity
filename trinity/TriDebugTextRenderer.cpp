@@ -225,12 +225,11 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		m_texture.GetWidth() < m_bitmapWidth ||
 		m_texture.GetHeight() < m_bitmapHeight )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		CR_RETURN( m_texture.Create(
 			Tr2BitmapDimensions( m_bitmapWidth, m_bitmapHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::WRITE_OFTEN,
-			renderContext ) );
+			GetGlobalTr2DeviceAL() ) );
 	}
 
 	// Copy to texture
@@ -284,12 +283,11 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		m_texture.GetWidth() < unsigned( size.right ) ||
 		m_texture.GetHeight() < unsigned( size.bottom ) )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		CR_RETURN( m_texture.Create(
 			Tr2BitmapDimensions( size.right, size.bottom, 1, Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM ),
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::WRITE_OFTEN,
-			renderContext ) );
+			GetGlobalTr2DeviceAL() ) );
 	}
 
 	// Copy to texture
@@ -359,10 +357,11 @@ void TriDebugTextRenderer::DrawText( Tr2RenderContext& renderContext, TriDebugFo
 		y = rect.top;
 	}
 
+	auto& esm = GetEffectStateManager();
 	// Render texture
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
-	renderContext.m_esm.PushViewport();
-	renderContext.m_esm.SetViewport( size.right, size.bottom, x, y, 0.f, 1.f );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_SPRITE2D );
+	esm.PushViewport();
+	esm.SetViewport( size.right, size.bottom, x, y, 0.f, 1.f );
 	Tr2Renderer::DrawTexture( renderContext, m_texture, Vector2( 0.f, 0.f ), Vector2( float( size.right ) / m_texture.GetWidth(), float( size.bottom ) / m_texture.GetHeight() ) );
-	renderContext.m_esm.PopViewport();
+	esm.PopViewport();
 }

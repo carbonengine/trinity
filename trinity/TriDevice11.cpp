@@ -5,7 +5,9 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "TriDevice.h"
+#include "Tr2SwapChain.h"
 #include "RenderJob/Tr2RenderJobs.h"
+#include TRINITY_AL_PLATFORM_INCLUDE( Tr2SwapChainAL )
 
 
 #include "TriSettingsRegistrar.h"
@@ -29,7 +31,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		return;
 	}
 
-	if( !Tr2RenderContext_GetMainThreadRenderContext().m_d3dDevice11 )
+	if( !GetGlobalTr2DeviceAL().m_d3dDevice11 )
 	{
 		return;
 	}
@@ -40,7 +42,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		return;
 	}
 
-	HRESULT hr = Tr2RenderContext_GetMainThreadRenderContext().m_d3dDevice11->GetDeviceRemovedReason();
+	HRESULT hr = GetGlobalTr2DeviceAL().m_d3dDevice11->GetDeviceRemovedReason();
 	if( FAILED( hr ) || g_emulateDriverReset )
 	{
 		g_emulateDriverReset = false;
@@ -51,7 +53,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 
 			Tr2RenderContextEnum::RenderContextStatus status = Tr2RenderContextEnum::CONTEXT_STATUS_INVALID;
 			std::string marker, markerMessage;
-			if( SUCCEEDED( Tr2RenderContext_GetMainThreadRenderContext().GetGpuStateMarker( status, marker ) ) )
+			if( SUCCEEDED( GetGlobalTr2DeviceAL().GetRenderContext().GetGpuStateMarker( status, marker ) ) )
 			{
 				markerMessage = ", GPU marker: " + marker;
 			}
@@ -79,7 +81,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 			ReleaseDeviceResources( TRISTORAGE_ALL );
 
 			mDeviceLost = true;
-			Tr2RenderContext::DestroyMainThreadRenderContext();
+			DestroyGlobalTr2DeviceAL();
 
 			LogAllLiveResources();
 			return;
@@ -93,7 +95,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		ReleaseDeviceResources( TRISTORAGE_ALL );
 
 		mDeviceLost = true;
-		Tr2RenderContext::DestroyMainThreadRenderContext();
+		DestroyGlobalTr2DeviceAL();
 
 		LogAllLiveResources();
 		return;
@@ -118,10 +120,10 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	// and do all the other stuff between we get a degree of paralization
 	{
 		TRINITY_STATS_SCOPED_TIME( presentTime );
-		CR_RETURN( Tr2RenderContext_GetMainThreadRenderContext().Present() );
+		CR_RETURN( EndFrame() );
 	}
 
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
 	if( !Render() )
 	{
 		CCP_LOGERR( "Failed to render a frame" );
@@ -134,8 +136,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid();
+	return GetGlobalTr2DeviceAL().IsValid();
 }
 
 // --------------------------------------------------------------------------------------
@@ -153,15 +154,11 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 
 	if( !mPresentParam.windowed && mHwnd )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		if( activated == APP_ACTIVATED )
 		{
-			if( renderContext.m_swapChain )
+			if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() && SUCCEEDED( m_mainSwapChain->GetSwapChainAL().TrinityALImpl_GetObject()->GetSwapChain()->SetFullscreenState( TRUE, nullptr ) ) )
 			{
-				if( SUCCEEDED( renderContext.m_swapChain->SetFullscreenState( TRUE, nullptr ) ) )
-				{
-					return;
-				}
+				return;
 			}
 			CCP_LOGWARN( "TriDevice: SetFullscreenState failed when activating app. Trying to reset device." );
 			ChangeDevice( mAdapter, mHwnd, nullptr );
@@ -169,9 +166,9 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		else
 		{
 #if defined( WIN32 )
-			if( g_fixFullscreenBehaviorForOldWindows && renderContext.m_swapChain )
+			if( g_fixFullscreenBehaviorForOldWindows && m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
 			{
-				CR( renderContext.m_swapChain->SetFullscreenState( FALSE, nullptr ) );
+				CR( m_mainSwapChain->GetSwapChainAL().TrinityALImpl_GetObject()->GetSwapChain()->SetFullscreenState( FALSE, nullptr ) );
 			}
 #endif
 			ShowWindow( mHwnd, SW_MINIMIZE );

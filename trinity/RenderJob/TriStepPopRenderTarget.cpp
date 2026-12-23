@@ -12,7 +12,7 @@ TriStepPopRenderTarget::TriStepPopRenderTarget( IRoot* lockobj ) :
 
 TriStepResult TriStepPopRenderTarget::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
-	renderContext.m_esm.PopRenderTarget( m_slot );
+	GetEffectStateManager().PopRenderTarget( m_slot );
 	return RS_OK;
 }
 

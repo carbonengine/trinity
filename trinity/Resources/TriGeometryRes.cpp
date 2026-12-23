@@ -1949,6 +1949,7 @@ bool TriGeometryRes::RenderAreas( float screenSize, unsigned int meshIx, unsigne
 
 	unsigned int primCount = GetPrimitiveCount( *lod, areaIx, areaCount );
 
+	auto& esm = GetEffectStateManager();
 	if( primCount )
 	{
 		auto indexRange = GetAreaIndexRange( *lod, areaIx, primCount, reversed );
@@ -1957,9 +1958,9 @@ bool TriGeometryRes::RenderAreas( float screenSize, unsigned int meshIx, unsigne
 			return false;
 		}
 
-		renderContext.m_esm.ApplyVertexDeclaration( mesh->m_vertexDeclarationHandle );
-		renderContext.m_esm.ApplyStreamSource( 0, lod->m_vertexAllocation );
-		renderContext.m_esm.ApplyIndexBuffer( *indexRange.indices );
+		esm.ApplyVertexDeclaration( mesh->m_vertexDeclarationHandle );
+		esm.ApplyStreamSource( 0, lod->m_vertexAllocation );
+		esm.ApplyIndexBuffer( *indexRange.indices );
 
 		renderContext.SetTopology( TOP_TRIANGLES );
 		renderContext.DrawIndexedPrimitive( lod->m_vertexCount, indexRange.startIndex, primCount );
@@ -2027,7 +2028,7 @@ float CalculateMorphDeformationAmount( bool dataIsDeltas, int32_t vertexCount, u
 }
 #endif
 
-bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cmf::Mesh& cmfMesh, const cmf::MeshLod& cmfMeshLod, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContext& renderContext )
+bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cmf::Mesh& cmfMesh, const cmf::MeshLod& cmfMeshLod, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2153,7 +2154,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 }
 
 #if WITH_GRANNY
-bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContext& renderContext, void* pVBOverride )
+bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext, void* pVBOverride )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2208,7 +2209,6 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 		std::vector<uint8_t> tempBuffer( indexCount * bytesPerIndex );
 		GrannyCopyMeshIndices( grannyMesh, bytesPerIndex, &tempBuffer[0] );
 
-		USE_MAIN_THREAD_RENDER_CONTEXT();
 		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, &tempBuffer[0], renderContext, lod->m_indexAllocation );
 		if( FAILED( hr ) )
 		{
@@ -2379,7 +2379,7 @@ static std::unique_ptr<AudioGeometryResData> ExtractAudioGeometry( Tr2CmfContent
 	return audioGeometry;
 }
 
-bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContext& renderContext )
+bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2409,7 +2409,7 @@ bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2Cp
 }
 
 #if WITH_GRANNY
-bool TriGeometryRes::CreateMeshesFromGrannyFile( granny_file_info* gi, Tr2CpuUsage::Type cpuUsage, Tr2PrimaryRenderContext& renderContext )
+bool TriGeometryRes::CreateMeshesFromGrannyFile( granny_file_info* gi, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2465,7 +2465,7 @@ Be::Result<std::string> TriGeometryRes::SaveMesh( const char* filename, uint32_t
 
 bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
+	auto& renderContext = GetGlobalTr2DeviceAL().GetRenderContext();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{

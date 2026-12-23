@@ -31,7 +31,7 @@ TEST_F( SamplerState, CanCreateSamplerState )
 		0.1f,
 		3.2f );
 
-	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *device ) );
 	EXPECT_TRUE( ss.IsValid() );
 }
 
@@ -55,7 +55,7 @@ TEST_F( SamplerState, SamplerStateEqualsItself )
 		0.1f,
 		3.2f );
 
-	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *device ) );
 	EXPECT_TRUE( ss == ss );
 }
 
@@ -78,7 +78,7 @@ TEST_F( SamplerState, DifferentSamplerStatesAreNotEqual )
 		0.1f,
 		3.2f );
 	Tr2SamplerStateAL ss1;
-	ASSERT_HRESULT_SUCCEEDED( ss1.Create( desc1, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ss1.Create( desc1, *device ) );
 
 	Tr2SamplerDescription desc2(
 		TF_LINEAR,
@@ -95,7 +95,7 @@ TEST_F( SamplerState, DifferentSamplerStatesAreNotEqual )
 		0.1f,
 		3.2f );
 	Tr2SamplerStateAL ss2;
-	ASSERT_HRESULT_SUCCEEDED( ss2.Create( desc2, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ss2.Create( desc2, *device ) );
 
 	EXPECT_FALSE( ss1 == ss2 );
 }
@@ -119,7 +119,7 @@ TEST_F( SamplerState, SamplerStateHasMemoryClass )
 		borderColor,
 		0.1f,
 		3.2f );
-	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *renderContext ) );
+	ASSERT_HRESULT_SUCCEEDED( ss.Create( desc, *device ) );
 
 	auto memoryClass = ss.GetMemoryClass();
 	EXPECT_TRUE( memoryClass == AL_MEMORY_VIDEO || memoryClass == AL_MEMORY_MANAGED );

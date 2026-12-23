@@ -324,7 +324,7 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 	const uint32_t vertexStride = static_cast<uint32_t>( sizeof( EllipseVertex ) );
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetSize() < vertexStride * vertexCount )
 	{
-		CR_RETURN( m_vertexBuffer.Create( vertexStride, vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, nullptr, renderContext ) );
+		CR_RETURN( m_vertexBuffer.Create( vertexStride, vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, nullptr, GetGlobalTr2DeviceAL() ) );
 	}
 	{
 		void* dst = nullptr;
@@ -335,7 +335,7 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 
 	if( !m_indexBuffer.IsValid() || m_indexBuffer.GetSize() < sizeof( uint32_t ) * indexCount )
 	{
-		CR_RETURN( m_indexBuffer.Create( sizeof( uint32_t ), indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::WRITE, nullptr, renderContext ) );
+		CR_RETURN( m_indexBuffer.Create( sizeof( uint32_t ), indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::WRITE, nullptr, GetGlobalTr2DeviceAL() ) );
 	}
 	{
 		void* dst = nullptr;

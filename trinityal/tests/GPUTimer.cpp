@@ -20,7 +20,7 @@ TEST_F( GpuTimer, TimerIsInvalidBeforeCreation )
 TEST_F( WithRenderContext, CreatingWithoutRenderContext )
 {
 	Tr2GpuTimerAL timer;
-	auto hrResult = timer.Create( *renderContext );
+	auto hrResult = timer.Create( *device );
 	ASSERT_HRESULT_FAILED( hrResult );
 }
 
@@ -31,7 +31,7 @@ TEST_F( GpuTimer, IsValidAfterCreation )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2GpuTimerAL timer;
-	auto hrResult = timer.Create( *renderContext );
+	auto hrResult = timer.Create( *device );
 	ASSERT_HRESULT_SUCCEEDED( hrResult );
 	EXPECT_TRUE( timer.IsValid() );
 }
@@ -40,7 +40,7 @@ TEST_F( GpuTimer, Begins )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2GpuTimerAL timer;
-	const auto hrResult = timer.Create( *renderContext );
+	const auto hrResult = timer.Create( *device );
 	ASSERT_HRESULT_SUCCEEDED( hrResult );
 	const auto begins = timer.Begin( *renderContext );
 	EXPECT_TRUE( begins );
@@ -50,7 +50,7 @@ TEST_F( GpuTimer, ValidAfterStopping )
 {
 	ENSURE_GPU_OR_SKIP
 	Tr2GpuTimerAL timer;
-	const auto hrResult = timer.Create( *renderContext );
+	const auto hrResult = timer.Create( *device );
 	ASSERT_HRESULT_SUCCEEDED( hrResult );
 	timer.Begin( *renderContext );
 	timer.End( *renderContext );

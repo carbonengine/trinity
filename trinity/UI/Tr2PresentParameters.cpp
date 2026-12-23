@@ -7,9 +7,6 @@
 Tr2PresentParameters::Tr2PresentParameters( IRoot* lockobj /*= nullptr */ )
 {
 	backBufferCount = 0;
-	msaaType = 0;
-	msaaQuality = 0;
-	swapEffect = Tr2RenderContextEnum::SWAP_EFFECT_DISCARD;
 	outputWindow = 0;
 	windowed = false;
 	software = false;

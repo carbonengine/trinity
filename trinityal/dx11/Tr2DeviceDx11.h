@@ -1,8 +1,8 @@
 // Copyright © 2023 CCP ehf.
 
 #pragma once
-#ifndef Tr2PrimaryRenderContextDx11_h_
-#define Tr2PrimaryRenderContextDx11_h_
+#ifndef Tr2DeviceDx11_h_
+#define Tr2DeviceDx11_h_
 
 
 #include "../Tr2MemoryCounterAL.h"
@@ -14,32 +14,27 @@
 #include "upscaling/Tr2UpscalingAL.h"
 
 
-struct Tr2PresentParametersAL;
+struct Tr2DeviceDescAL;
 
 
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
-class Tr2PrimaryRenderContextAL : public Tr2RenderContextAL
+class Tr2DeviceAL
 {
 public:
-	Tr2PrimaryRenderContextAL();
-	~Tr2PrimaryRenderContextAL();
+	Tr2DeviceAL();
+	~Tr2DeviceAL();
 	void Destroy();
 
-	ALResult CreateDevice(
-		uint32_t Adapter,
-		Tr2WindowHandle hFocusWindow,
-		const Tr2PresentParametersAL& pPresentationParameters );
-
-	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& pPresentationParameters );
+	/** Creates the device only; swap chains are created with Tr2SwapChainAL */
+	ALResult CreateDevice( uint32_t adapter, const Tr2DeviceDescAL& desc );
 
 	const Tr2CapsAL& GetCaps() const;
 
-	ALResult Present();
+	/** Executes the presents recorded by swap chains and advances to the next frame */
+	ALResult EndFrame();
 
 	bool IsValid();
-
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
 
 	bool SupportsBindlessTextures() const;
 
@@ -56,25 +51,26 @@ public:
 
 	void MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent );
 
+	/** Records a present of a swap chain, executed when the frame ends */
+	void ScheduleSwapChainPresentDx11( IDXGISwapChain* swapChain, const Tr2TextureAL& backBuffer, uint32_t presentInterval );
+
+	/** The render context that records the device's commands */
+	Tr2RenderContextAL& GetRenderContext();
+
+private:
+	// Declared first: constructed before and destroyed after everything else, as the base class used to be
+	Tr2RenderContextAL m_renderContext;
+
 public:
 	bool m_usingEXDevice;
 
 	CComPtr<ID3D11Device> m_d3dDevice11;
 
-	CComPtr<IDXGISwapChain> m_swapChain;
-	CComPtr<IDXGIFactory> m_dxgiFactory;
-	CComPtr<IDXGIOutput> m_dxgiOutput;
 	bool m_softwareAdapter;
 
-	Tr2TextureAL m_defaultBackBuffer;
-
 private:
-	ALResult CreateBackBuffers( const Tr2PresentParametersAL& presentationParameters );
-
 	uint64_t m_recodingFrame;
 	uint64_t m_renderedFrame;
-
-	uint32_t m_vsyncInterval;
 
 	// Device statistics
 	//CComPtr<ID3D11Query> m_deviceStatistics;
@@ -101,14 +97,23 @@ private:
 	Tr2MemoryCounterAL m_memory;
 	TrinityALImpl::Tr2UpscalingTechniqueDx11* m_upscalingTechnique;
 
+	struct PendingPresent
+	{
+		CComPtr<IDXGISwapChain> swapChain;
+		Tr2TextureAL backBuffer;
+		uint32_t presentInterval;
+	};
+	std::vector<PendingPresent> m_pendingPresents;
+	void ExecutePendingPresents();
+
 public:
 	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
 
 private:
-	Tr2PrimaryRenderContextAL( const Tr2PrimaryRenderContextAL& ) /* = delete */;
-	Tr2PrimaryRenderContextAL& operator=( const Tr2PrimaryRenderContextAL& ) /* = delete */;
+	Tr2DeviceAL( const Tr2DeviceAL& ) /* = delete */;
+	Tr2DeviceAL& operator=( const Tr2DeviceAL& ) /* = delete */;
 };
 
 #endif // ( TRINITY_PLATFORM==TRINITY_DIRECTX11 )
 
-#endif //Tr2PrimaryRenderContextDx11_h_
+#endif //Tr2DeviceDx11_h_

@@ -35,16 +35,17 @@ void TriStepPushDepthStencil::py__init__( Be::Optional<Tr2DepthStencil*> depthSt
 
 TriStepResult TriStepPushDepthStencil::Execute( Be::Time realTime, Be::Time simTime, Tr2RenderContext& renderContext )
 {
+	auto& esm = GetEffectStateManager();
 	if( m_depthStencil )
 	{
-		return renderContext.m_esm.PushDepthStencilBuffer( *m_depthStencil ) ? RS_OK : RS_FAILED;
+		return esm.PushDepthStencilBuffer( *m_depthStencil ) ? RS_OK : RS_FAILED;
 	}
 	else if( m_pushCurrent )
 	{
-		renderContext.m_esm.PushDepthStencilBuffer();
+		esm.PushDepthStencilBuffer();
 		return RS_OK;
 	}
 
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 	return RS_OK;
 }

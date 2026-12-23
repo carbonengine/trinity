@@ -6,7 +6,7 @@
 
 #include "Tr2ShaderProgramALStub.h"
 #include "Tr2ShaderALStub.h"
-#include "Tr2PrimaryRenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 using namespace Tr2RenderContextEnum;
 
@@ -18,7 +18,7 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 {
 }
 
-ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::Create( ::Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

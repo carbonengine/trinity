@@ -498,13 +498,12 @@ uint32_t Tr2EffectStateManager::RegisterShader(
 
 	// New shader, add it; created using the primary rendercontext.
 	std::unique_ptr<Tr2ShaderAL> shader( new Tr2ShaderAL );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	CR_RETURN_VAL( shader->Create(
 					   type,
 					   bytecode,
 					   signature,
 					   shaderPath,
-					   renderContext ),
+					   GetGlobalTr2DeviceAL() ),
 				   UNKNOWN );
 
 	s_shaders.push_back( shader.release() );
@@ -570,8 +569,7 @@ uint32_t Tr2EffectStateManager::RegisterShaderProgram( uint32_t* shaders, size_t
 	}
 
 	std::unique_ptr<Tr2ShaderProgramAL> shader( new Tr2ShaderProgramAL );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	CR_RETURN_VAL( shader->Create( &args[0], count, renderContext ), UNKNOWN );
+	CR_RETURN_VAL( shader->Create( &args[0], count, GetGlobalTr2DeviceAL() ), UNKNOWN );
 
 	s_shaderPrograms.push_back( std::make_pair( shader.release(), shaderHandles ) );
 
@@ -647,22 +645,6 @@ void Tr2EffectStateManager::SetRenderStateOverride( Tr2RenderContextEnum::Render
 	{
 		it->dirty = true;
 	}
-}
-
-void Tr2EffectStateManager::Shutdown()
-{
-	for( auto it = s_shaders.begin(); it != s_shaders.end(); ++it )
-	{
-		delete *it;
-	}
-	s_shaders.clear();
-
-	for( auto it = s_shaderLibraries.begin(); it != s_shaderLibraries.end(); ++it )
-	{
-		//delete[]( *it )->bytecode;
-		delete *it;
-	}
-	s_shaderLibraries.clear();
 }
 
 void Tr2EffectStateManager::BeginManagedRendering( Tr2RenderContextEnum::CullMode cullmode )
@@ -899,9 +881,7 @@ void Tr2EffectStateManager::ApplyVertexDeclaration( uint32_t declaration )
 			Tr2VertexLayoutAL& hvl = *s_vertexLayoutMap[declaration].second;
 			if( !hvl.IsValid() )
 			{
-				USE_MAIN_THREAD_RENDER_CONTEXT();
-
-				hvl.Create( s_vertexLayoutMap[declaration].first, renderContext );
+				hvl.Create( s_vertexLayoutMap[declaration].first, GetGlobalTr2DeviceAL() );
 			}
 			m_renderContext.SetVertexLayout( hvl );
 		}
@@ -981,11 +961,9 @@ void Tr2EffectStateManager::ApplyIndexBuffer( const Tr2BufferAL& indices, const 
 
 void Tr2EffectStateManager::ReleaseDeviceResources( TriStorage s )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	if( ( s & TRISTORAGE_ALL ) == TRISTORAGE_ALL )
 	{
-		if( renderContext.IsValid() )
+		if( m_renderContext.IsValid() )
 		{
 			for( uint32_t i = 0; i < VERTEX_STREAM_MAX_COUNT; ++i )
 			{
@@ -1014,11 +992,6 @@ void Tr2EffectStateManager::ReleaseDeviceResources( TriStorage s )
 
 		s_renderStateSetups.erase( s_renderStateSetups.begin() + RM_COUNT, s_renderStateSetups.end() );
 		m_renderStates.clear();
-
-		for( uint32_t i = 0; i != CBUFFER_COUNT; ++i )
-		{
-			m_perObjectConstantBuffers[i] = Tr2ConstantBufferAL();
-		}
 	}
 }
 

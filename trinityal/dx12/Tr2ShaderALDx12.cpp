@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2ShaderALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 
 namespace TrinityALImpl
 {
@@ -20,7 +20,7 @@ ALResult Tr2ShaderAL::Create(
 	const Tr2ShaderBytecodeAL& bytecode,
 	const Tr2ShaderSignatureAL& signature,
 	const char* shaderPath,
-	Tr2PrimaryRenderContextAL& renderContext )
+	Tr2DeviceAL& renderContext )
 {
 	m_bytecode.resize( "Tr2ShaderAL::m_bytecode", bytecode.size );
 	if( m_bytecode.empty() )

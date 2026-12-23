@@ -5,10 +5,9 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "Tr2RenderContextDx11.h"
-#include "ITr2RenderContextEvents.h"
 #include "ALLog.h"
 
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "Tr2VertexLayoutALDx11.h"
 #include "Tr2SamplerStateALDx11.h"
 #include "Tr2ShaderALDx11.h"
@@ -31,12 +30,6 @@ using namespace Tr2RenderContextEnum;
 
 namespace
 {
-
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
 
 const D3D11_RENDER_TARGET_BLEND_DESC defaultBlend = {
 	FALSE,
@@ -762,7 +755,7 @@ struct NullContext : ID3D11DeviceContext
 #pragma warning( default : 4100 )
 
 Tr2RenderContextAL::Tr2RenderContextAL() throw() :
-	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_lastSetVertexLayoutVSHash( 0 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false ), m_events( nullptr )
+	m_topology( TOP_INVALID ), m_lastSetTopology( TOP_INVALID ), m_renderTargetHighWaterMark( 1 ), m_lastSetVertexLayoutVSHash( 0 ), m_stackDS( "Tr2RenderContextAL::m_stackDS" ), m_useReadOnlyDepthView( false ), m_isDepthReadOnly( false ), m_isSrgbRenderTarget( false ), m_previouslyHadHullShader( false )
 {
 	m_dirtyFlag.mask = 0;
 
@@ -798,20 +791,9 @@ Tr2RenderContextAL::~Tr2RenderContextAL()
 	Destroy();
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
-{
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy() throw()
@@ -822,8 +804,6 @@ void Tr2RenderContextAL::Destroy() throw()
 	}
 
 	m_secondaryDevice11 = nullptr;
-
-	m_secondaryDefaultBackBuffer = Tr2TextureAL();
 	m_context.Attach( &Tr2RenderContextImpl::s_nullContext );
 	m_annotation = nullptr;
 
@@ -876,12 +856,6 @@ void Tr2RenderContextAL::Destroy() throw()
 
 	memset( m_allRenderStates, 0xff, sizeof( m_allRenderStates ) );
 	m_allRenderStates[RS_SRGBWRITEENABLE] = 0;
-}
-
-PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const throw()
-{
-	auto& renderContext = Tr2RenderContextAL::GetPrimaryRenderContext();
-	return renderContext.GetBackBufferFormat();
 }
 
 ALResult Tr2RenderContextAL::BeginScene() throw()
@@ -1093,7 +1067,7 @@ ALResult Tr2RenderContextAL::DrawPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawPrimitiveUP( m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawPrimitiveUP( m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
@@ -1103,7 +1077,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
@@ -1113,7 +1087,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP(
 	const void* vertexStreamZeroData,
 	uint32_t vertexStreamZeroStride ) throw()
 {
-	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+	return m_drawUP.DrawIndexedPrimitiveUP( m_topology, numVertices, primitiveCount, indexData, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 // --------------------------------------------------------------------------------------
@@ -1191,7 +1165,7 @@ ALResult Tr2RenderContextAL::SetConstants(
 		cb.size = buffer.GetSize();
 		if( !cb.constantBuffer.IsValid() || cb.constantBuffer.GetSize() < constantDataSize )
 		{
-			auto& renderContext = Tr2RenderContextAL::GetPrimaryRenderContext();
+			auto& renderContext = Tr2RenderContextAL::GetDevice();
 			CR_RETURN_HR( cb.constantBuffer.Create( ( constantDataSize + 15 ) / 16 * 16, renderContext ) );
 			alreadySet = false;
 		}
@@ -1256,11 +1230,19 @@ ALResult Tr2RenderContextAL::Clear(
 	uint32_t stencil,
 	uint32_t slot ) throw()
 {
+	if( slot >= MAX_RENDER_TARGET )
+	{
+		return E_INVALIDARG;
+	}
+	if( ( clearFlags & CLEARFLAGS_TARGET ) && !m_boundRenderTarget[slot].texture.IsValid() )
+	{
+		// There is no default back buffer: a render target has to be bound
+		return E_INVALIDCALL;
+	}
+
 	if( clearFlags & CLEARFLAGS_TARGET )
 	{
-		ID3D11RenderTargetView* rtView =
-			m_boundRenderTarget[slot].texture.IsValid() ? m_boundRenderTarget[slot].texture.m_texture->m_renderTarget[COLOR_SPACE_LINEAR + m_boundRenderTarget[slot].slice * 2] : slot == 0 ? ( m_secondaryDefaultBackBuffer.m_texture->m_renderTarget.empty() ? nullptr : m_secondaryDefaultBackBuffer.m_texture->m_renderTarget[COLOR_SPACE_LINEAR] ) :
-																																															  nullptr;
+		ID3D11RenderTargetView* rtView = m_boundRenderTarget[slot].texture.m_texture->m_renderTarget[COLOR_SPACE_LINEAR + m_boundRenderTarget[slot].slice * 2];
 
 		if( rtView )
 		{
@@ -1273,8 +1255,6 @@ ALResult Tr2RenderContextAL::Clear(
 			};
 			m_context->ClearRenderTargetView( rtView, colorComponents );
 		}
-		// else can happen if we get here in the middle of a reset/resize -- no valid RT nor backbuffer bound -- or
-		// trying to clear slot > 0 with nothing in it.
 	}
 
 	uint32_t d3dFlags = 0;
@@ -1304,7 +1284,6 @@ ALResult Tr2RenderContextAL::SetRtDsToDevice( uint32_t changedSlot ) throw()
 	m_bindings.UnbindShaderResources( m_context, false );
 
 	ID3D11RenderTargetView* rtViews[MAX_RENDER_TARGET];
-	// Follow the DX9 behavior: null means 'default backbuffer' for slot 0, and 'nothing' for everything else.
 	for( uint32_t i = 0; i != m_renderTargetHighWaterMark; ++i )
 	{
 		auto srgb = m_isSrgbRenderTarget ? COLOR_SPACE_SRGB : COLOR_SPACE_LINEAR;
@@ -1318,7 +1297,7 @@ ALResult Tr2RenderContextAL::SetRtDsToDevice( uint32_t changedSlot ) throw()
 		}
 	}
 
-	auto& bb = m_boundRenderTarget[0].texture.IsValid() ? m_boundRenderTarget[0].texture : m_secondaryDefaultBackBuffer;
+	auto& bb = m_boundRenderTarget[0].texture;
 
 	// Msaa zero is the same as one, so does need to show up as 'compatible'
 	const uint32_t dsMsaaType = m_boundDepthStencil.IsValid() ? std::max( m_boundDepthStencil.GetMsaaDesc().samples, 1u ) : 1;
@@ -2104,26 +2083,7 @@ ALResult Tr2RenderContextAL::GetRenderTargetSize( uint32_t& width, uint32_t& hei
 		return S_OK;
 	}
 
-	if( slot == 0 && m_secondarySwapChain )
-	{
-		DXGI_SWAP_CHAIN_DESC desc;
-		m_secondarySwapChain->GetDesc( &desc );
-		width = desc.BufferDesc.Width;
-		height = desc.BufferDesc.Height;
-		return S_OK;
-	}
-
 	return E_FAIL;
-}
-
-bool Tr2RenderContextAL::IsBackBuffer( const Tr2TextureAL& rt ) const throw()
-{
-	return m_secondaryDefaultBackBuffer == rt;
-}
-
-Tr2TextureAL& Tr2RenderContextAL::GetDefaultBackBuffer()
-{
-	return m_secondaryDefaultBackBuffer;
 }
 
 void Tr2RenderContextAL::ReleaseDeviceResources() throw()

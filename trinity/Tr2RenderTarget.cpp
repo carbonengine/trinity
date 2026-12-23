@@ -84,7 +84,6 @@ int32_t Tr2RenderTarget::Create(
 	Tr2RenderContextEnum::TextureType type )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( IsAttached() )
 	{
 		return E_INVALIDARG;
@@ -104,7 +103,7 @@ int32_t Tr2RenderTarget::Create(
 								gpuUsage,
 								cpuUsage,
 								nullptr,
-								renderContext )
+								GetGlobalTr2DeviceAL() )
 				  .GetResult();
 	if( SUCCEEDED( hr ) )
 	{
@@ -137,7 +136,6 @@ int32_t Tr2RenderTarget::CreateArray(
 	Tr2RenderContextEnum::TextureType type )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( IsAttached() )
 	{
 		return E_INVALIDARG;
@@ -162,7 +160,7 @@ int32_t Tr2RenderTarget::CreateArray(
 								gpuUsage,
 								cpuUsage,
 								nullptr,
-								renderContext )
+								GetGlobalTr2DeviceAL() )
 				  .GetResult();
 	if( SUCCEEDED( hr ) )
 	{
@@ -198,7 +196,6 @@ int32_t Tr2RenderTarget::CreateManual(
 	Tr2GpuUsage::Type gpuUsage )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( IsAttached() )
 	{
 		return E_INVALIDARG;
@@ -210,7 +207,7 @@ int32_t Tr2RenderTarget::CreateManual(
 								gpuUsage,
 								cpuUsage,
 								nullptr,
-								renderContext )
+								GetGlobalTr2DeviceAL() )
 				  .GetResult();
 	if( SUCCEEDED( hr ) )
 	{
@@ -499,9 +496,7 @@ bool Tr2RenderTarget::OnPrepareResources()
 {
 	if( !m_renderTarget.IsValid() && m_width != 0 )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-
-		m_renderTarget.Create( Tr2BitmapDimensions( m_type, m_format, m_width, m_height, 1, m_mipCount, m_arraySize ), m_msaa, m_gpuUsage, m_cpuUsage, nullptr, renderContext );
+		m_renderTarget.Create( Tr2BitmapDimensions( m_type, m_format, m_width, m_height, 1, m_mipCount, m_arraySize ), m_msaa, m_gpuUsage, m_cpuUsage, nullptr, GetGlobalTr2DeviceAL() );
 		m_onTextureChange();
 	}
 	return true;

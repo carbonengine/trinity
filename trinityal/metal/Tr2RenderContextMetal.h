@@ -29,7 +29,6 @@ class Tr2ConstantBufferAL;
 class Tr2ShaderAL;
 class Tr2RtShaderTableAL;
 class Tr2RtPipelineStateAL;
-struct ITr2RenderContextEvents;
 
 
 class Tr2BindlessResourcesAL
@@ -57,20 +56,10 @@ public:
 	~Tr2RenderContextAL();
 	void Destroy();
 
-	static void SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* );
-	static Tr2PrimaryRenderContextAL& GetPrimaryRenderContext();
-	static Tr2PrimaryRenderContextAL* GetPrimaryRenderContextPointer();
-
-	ALResult CreateDevice( uint32_t Adapter,
-						   Tr2WindowHandle hFocusWindow,
-						   const Tr2PresentParametersAL& presentationParameters );
-	ALResult SetPresentParameters( unsigned adapter, const Tr2PresentParametersAL& presentationParameters );
-
-	const Tr2CapsAL& GetCaps() const;
+	Tr2DeviceAL& GetDevice();
 
 	ALResult BeginScene();
 	ALResult EndScene();
-	ALResult Present();
 
 	bool IsValid();
 
@@ -199,8 +188,6 @@ public:
 
 	long GetTotalVideoMemory();
 
-	Tr2RenderContextEnum::PixelFormat GetBackBufferFormat() const;
-
 	static const uint32_t SHADER_TYPE_MASK = ( 1 << Tr2RenderContextEnum::VERTEX_SHADER ) |
 		( 1 << Tr2RenderContextEnum::PIXEL_SHADER ) | ( 1 << Tr2RenderContextEnum::COMPUTE_SHADER );
 
@@ -212,14 +199,6 @@ public:
 	size_t GetStackSizeDS() const
 	{
 		return 0;
-	}
-
-	Tr2CapsAL m_caps;
-
-	ITr2RenderContextEvents* m_events;
-	Tr2TextureAL& GetDefaultBackBuffer()
-	{
-		return m_defaultBackBuffer;
 	}
 
 	void AddGpuMarker( const char* marker );
@@ -235,10 +214,6 @@ public:
 	{
 		return m_workQueue;
 	}
-	Tr2PresentParametersAL* GetPresentParamaters()
-	{
-		return &m_presentParameters;
-	}
 
 	uint32_t ComputeVertexCount( uint32_t primitiveCount );
 
@@ -250,31 +225,6 @@ public:
 	ALResult UseAccelerationStructure( Tr2RtTopLevelAccelerationStructureAL tlas );
 	ALResult UseConstantBuffer( id<MTLBuffer> constantBuffer );
 
-	bool SupportsBindlessTextures() const;
-
-	uint64_t GetRecordingFrameNumber() const;
-	uint64_t GetRenderedFrameNumber() const;
-
-
-
-	Tr2UpscalingAL::Result EnableUpscaling( Tr2UpscalingAL::Technique tech,
-											Tr2UpscalingAL::Setting setting,
-											bool frameGeneration,
-											uint32_t adapter );
-	Tr2UpscalingContextAL* GetUpscalingContext( uint32_t upscalingContextID ) const;
-	Tr2UpscalingContextAL* CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params,
-												   uint32_t existingContext = Tr2UpscalingAL::INVALID_CONTEXT_ID );
-	void DeleteUpscalingContext( uint32_t contextID );
-	Tr2UpscalingAL::UpscalingInfo GetUpscalingInfo( uint32_t upscalingContextID ) const;
-	void GetUpscalingSetup( Tr2UpscalingAL::Technique& technique,
-							Tr2UpscalingAL::Setting& setting,
-							bool& framegeneration,
-							bool& temporal ) const;
-	std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>>
-		GetSupportedUpscalingTechniques( uint32_t adapter );
-
-	void MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent );
-
 	void ReleaseLater( id<NSObject> obj );
 
 protected:
@@ -284,7 +234,6 @@ protected:
 	{
 		MAX_RENDER_TARGET = 8
 	};
-	Tr2SwapChainAL m_swapChain;
 
 	struct BoundRT
 	{
@@ -295,16 +244,16 @@ protected:
 	Tr2TextureAL m_boundDepthStencil;
 	TrackableStdStack<BoundRT> m_stackRT[MAX_RENDER_TARGET];
 	TrackableStdStack<Tr2TextureAL> m_stackDS;
-	Tr2TextureAL m_defaultBackBuffer;
 
 	Tr2Viewport m_viewport;
 	TrinityALImpl::MetalContext* m_metalContext;
 	TrinityALImpl::MetalWorkQueue* m_workQueue;
 
-	Tr2PresentParametersAL m_presentParameters;
 
 	Tr2ShaderProgramAL m_shaderProgram;
 	Tr2VertexLayoutAL m_vertexLayout;
+
+	Tr2DeviceAL* m_owner = nullptr;
 
 private:
 	Tr2ResourceBindings m_bindings;
@@ -322,7 +271,6 @@ protected:
 
 	MetalPrimitiveInfo m_metalPrimitiveInfo;
 	MTLCompareFunction m_depthCompareFunction;
-	CAMetalLayer* m_caMetalLayer;
 
 	static const uint32_t VERTEX_STREAM_COUNT = METAL_VERTEX_STREAM_BUFFER_COUNT;
 
@@ -342,20 +290,20 @@ protected:
 	bool m_srgbWriteEnable;
 	bool m_alphaBlendEnable;
 	bool m_separateAlphaBlendEnabled;
-	bool m_isPrimary;
 
 	uint32_t m_queueIndex;
 
-	void SetAsPrimary();
-	Tr2UpscalingTechniqueAL* m_upscalingTechnique;
+	friend class Tr2DeviceAL;
+	/** Uses the device's Metal context */
+	void AttachToMetalContext( TrinityALImpl::MetalContext* metalContext );
+	/** Releases the resources the render context holds on to, before the Metal context goes away */
+	void ReleaseState();
 
 public:
 	void CheckDrawResources();
 
 	MTLIndexType m_metalIndexType;
 	id<MTLBuffer> m_metalIndexBuffer;
-
-	TrinityALImpl::Tr2SamplerStateALFactory m_samplerStateFactory;
 };
 
 #endif

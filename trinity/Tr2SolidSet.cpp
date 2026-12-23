@@ -60,7 +60,6 @@ bool Tr2SolidSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || ( m_currentSubmittedTriangleCount < m_triangles.size() ) )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					sizeof( TriangleVertex ),
@@ -68,7 +67,7 @@ bool Tr2SolidSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					renderContext ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}

@@ -107,13 +107,11 @@ bool Tr2SuballocatedBuffer::OnPrepareResources()
 		return true;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	uint32_t bufferSize = static_cast<uint32_t>( m_allocator.GetCurrentSize() );
 
 	Tr2BufferAL buffer;
 	Tr2BufferDescriptionAL desc( 4, bufferSize / 4, m_gpuUsage, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE );
-	buffer.Create( desc, nullptr, renderContext );
+	buffer.Create( desc, nullptr, GetGlobalTr2DeviceAL() );
 
 	m_buffer = buffer;
 
@@ -136,7 +134,7 @@ ALResult Tr2SuballocatedBuffer::Expand()
 
 	Tr2BufferAL newBuffer;
 	Tr2BufferDescriptionAL desc( 1, newBufferSize, m_gpuUsage, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE );
-	ALResult result = newBuffer.Create( desc, nullptr, renderContext );
+	ALResult result = newBuffer.Create( desc, nullptr, GetGlobalTr2DeviceAL() );
 	if( FAILED( result ) )
 	{
 		CCP_LOGERR( "Failed to allocate %zu MBs for buffer '%s'.", newBufferSize / size_t( 1024 * 1024 ), m_name.c_str() );

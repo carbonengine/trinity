@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2GpuTimerALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "Utilities.h"
 
 
@@ -24,7 +24,7 @@ Tr2GpuTimerAL::~Tr2GpuTimerAL()
 	Destroy();
 }
 
-ALResult Tr2GpuTimerAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2GpuTimerAL::Create( Tr2DeviceAL& renderContext )
 {
 	Destroy();
 	if( !renderContext.IsValid() )

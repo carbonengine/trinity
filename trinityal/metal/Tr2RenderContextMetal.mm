@@ -4,8 +4,7 @@
 
 #if ( TRINITY_PLATFORM == TRINITY_METAL )
 
-#include "Tr2RenderContextMetal.h"
-#include "ITr2RenderContextEvents.h"
+#include "Tr2DeviceMetal.h"
 #include "ALLog.h"
 #include "Tr2AdapterStructures.h"
 #include "Tr2BufferALMetal.h"
@@ -48,11 +47,6 @@ bool g_enableMetalCounters = false;
 
 namespace
 {
-Tr2PrimaryRenderContextAL*& GetPrimaryRenderContextPointer()
-{
-	static Tr2PrimaryRenderContextAL* primaryRenderContext = nullptr;
-	return primaryRenderContext;
-}
 
 MTLClearColor MakeClearColor( uint32_t color )
 {
@@ -67,7 +61,6 @@ MTLClearColor MakeClearColor( uint32_t color )
 
 Tr2RenderContextAL::Tr2RenderContextAL() :
 	m_isValid( false ),
-	m_events( nullptr ),
 	m_metalContext( nil ),
 	m_workQueue( nil ),
 	m_depthWriteEnabled( true ),
@@ -75,73 +68,56 @@ Tr2RenderContextAL::Tr2RenderContextAL() :
 	m_readOnlyDepth( false ),
 	m_alphaBlendEnable( false ),
 	m_separateAlphaBlendEnabled( false ),
-	m_srgbWriteEnable( false ),
-	m_isPrimary( false ),
-	m_caps(),
-	m_upscalingTechnique( nullptr )
+	m_srgbWriteEnable( false )
 {
 }
 
 Tr2RenderContextAL::~Tr2RenderContextAL()
 {
+	ReleaseState();
+}
 
-	if( m_upscalingTechnique )
-	{
-		m_upscalingTechnique->ReleaseResources();
-		delete m_upscalingTechnique;
-		m_upscalingTechnique = nullptr;
-	}
+void Tr2RenderContextAL::ReleaseState()
+{
+	// Before the shader program: the bindings refer to it
+	Destroy();
+	m_drawUPHelper.Destroy();
 
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_shaderProgram = Tr2ShaderProgramAL();
 
-	std::fill( std::begin( m_boundRenderTargets ), std::end( m_boundRenderTargets ), BoundRT{} );
 	std::fill( std::begin( m_stackRT ), std::end( m_stackRT ), TrackableStdStack<BoundRT>{} );
 	m_stackDS = TrackableStdStack<Tr2TextureAL>();
-	m_boundDepthStencil = {};
-	m_defaultBackBuffer = {};
-	m_swapChain = Tr2SwapChainAL();
-
-	if( m_isPrimary )
+	m_metalIndexBuffer = nil;
+	for( auto& stream : m_boundVertexStreams )
 	{
-		delete m_metalContext;
+		stream = {};
 	}
+
 	m_metalContext = nil;
 	m_workQueue = nil;
 }
 
-void Tr2RenderContextAL::SetAsPrimary()
+void Tr2RenderContextAL::AttachToMetalContext( TrinityALImpl::MetalContext* metalContext )
 {
-	m_isPrimary = true;
-	m_metalContext = new TrinityALImpl::MetalContext;
+	m_metalContext = metalContext;
+
+	// Same initial state as in the constructor: a new context starts with a new work queue
 	m_depthCompareFunction = MTLCompareFunctionAlways;
+	m_depthWriteEnabled = true;
+	m_depthCompareEnabled = false;
+	m_readOnlyDepth = false;
+	m_alphaBlendEnable = false;
+	m_separateAlphaBlendEnabled = false;
+	m_srgbWriteEnable = false;
 
 	m_metalIndexBuffer = nil;
-	m_caMetalLayer = nil;
-	m_defaultBackBuffer.m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 	m_boundDepthStencil.m_texture = nullptr;
-
-	m_swapChain.m_swapChain = std::make_shared<TrinityALImpl::Tr2SwapChainAL>();
 }
 
-void Tr2RenderContextAL::SetPrimaryRenderContext( Tr2PrimaryRenderContextAL* renderContext )
+Tr2DeviceAL& Tr2RenderContextAL::GetDevice()
 {
-	if( renderContext )
-	{
-		renderContext->SetAsPrimary();
-	}
-	::GetPrimaryRenderContextPointer() = renderContext;
-}
-
-Tr2PrimaryRenderContextAL& Tr2RenderContextAL::GetPrimaryRenderContext()
-{
-	CCP_ASSERT( GetPrimaryRenderContextPointer() );
-	return *GetPrimaryRenderContextPointer();
-}
-
-Tr2PrimaryRenderContextAL* Tr2RenderContextAL::GetPrimaryRenderContextPointer()
-{
-	return ::GetPrimaryRenderContextPointer();
+	return *m_owner;
 }
 
 void Tr2RenderContextAL::Destroy()
@@ -562,7 +538,7 @@ ALResult Tr2RenderContextAL::DrawPrimitiveUP( uint32_t primitiveCount,
 	CheckDrawResources();
 
 	return m_drawUPHelper.DrawPrimitiveUP(
-		m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetPrimaryRenderContext() );
+		m_topology, primitiveCount, vertexStreamZeroData, vertexStreamZeroStride, *this, GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
@@ -584,7 +560,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
 												  vertexStreamZeroData,
 												  vertexStreamZeroStride,
 												  *this,
-												  GetPrimaryRenderContext() );
+												  GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
@@ -606,7 +582,7 @@ ALResult Tr2RenderContextAL::DrawIndexedPrimitiveUP( uint32_t numVertices,
 												  vertexStreamZeroData,
 												  vertexStreamZeroStride,
 												  *this,
-												  GetPrimaryRenderContext() );
+												  GetDevice() );
 }
 
 ALResult Tr2RenderContextAL::RunComputeShader( unsigned groupDimX, unsigned groupDimY, unsigned groupDimZ )
@@ -781,95 +757,6 @@ ALResult Tr2RenderContextAL::SetRenderTarget( const Tr2TextureAL& renderTarget, 
 	return S_OK;
 }
 
-ALResult Tr2RenderContextAL::CreateDevice( uint32_t Adapter,
-										   Tr2WindowHandle hFocusWindow,
-										   const Tr2PresentParametersAL& presentationParameters )
-{
-	m_isValid = true;
-	m_workQueue = m_metalContext->GetPrimaryWorkQueue();
-#if 0
-	NSView *view = (NSView *)hFocusWindow;
-#else
-	NSView* view = (NSView*)presentationParameters.outputWindow;
-#endif
-	m_caMetalLayer = (CAMetalLayer*)view.layer;
-	METAL_LOG( @"Creating device" );
-	SetPresentParameters( Adapter, presentationParameters );
-
-	if( m_events )
-	{
-		m_events->OnContextCreated( *this );
-	}
-
-	if( @available( macOS 11.0, * ) )
-	{
-		auto device = m_metalContext->GetDevice();
-		bool isAppleSilicon = [device supportsFamily:MTLGPUFamilyMac2] && [device supportsFamily:MTLGPUFamilyApple7];
-		bool raytracingAvailable = device.supportsRaytracing && isAppleSilicon;
-		m_caps.m_supportsRaytracing = raytracingAvailable;
-		if( m_caps.m_supportsRaytracing )
-		{
-			CCP_LOGNOTICE( "Device supports raytracing" );
-		}
-		else
-		{
-			CCP_LOGNOTICE( "Device does not support raytracing" );
-		}
-	}
-	return S_OK;
-}
-
-PixelFormat Tr2RenderContextAL::GetBackBufferFormat() const
-{
-	return m_defaultBackBuffer.GetFormat();
-}
-
-ALResult Tr2RenderContextAL::SetPresentParameters( unsigned adapter,
-												   const Tr2PresentParametersAL& presentationParameters )
-{
-	TrinityALImpl::MetalContext* metalContext = GetMetalContext();
-#if 0
-	m_caMetalLayer.device               = metalContext->GetDevice();
-	m_caMetalLayer.pixelFormat          = metalContext->m_utils->GetMTLPixelFormat(PIXEL_FORMAT_B8G8R8A8_UNORM);
-	// This will assert if the value is not 2 or 3
-	m_caMetalLayer.maximumDrawableCount = presentationParameters.backBufferCount;
-	m_caMetalLayer.drawableSize         = CGSizeMake(presentationParameters.mode.width, presentationParameters.mode.height);
-	m_caMetalLayer.framebufferOnly      = false;
-	m_caMetalLayer.wantsExtendedDynamicRangeContent = false;
-	id<CAMetalDrawable> drawable = m_caMetalLayer.nextDrawable;
-	id<MTLTexture> drawableTexture = drawable.texture;
-#endif
-
-	m_presentParameters = presentationParameters;
-	if( m_presentParameters.mode.format == PIXEL_FORMAT_UNKNOWN )
-	{
-		m_presentParameters.mode.format = PIXEL_FORMAT_B8G8R8A8_UNORM;
-	}
-	m_swapChain.m_swapChain->Create( presentationParameters.outputWindow, *this );
-
-	NSView* view = (NSView*)presentationParameters.outputWindow;
-	if( view.layer && [view.layer isKindOfClass:CAMetalLayer.class] )
-	{
-		( (CAMetalLayer*)view.layer ).displaySyncEnabled =
-			presentationParameters.presentInterval == Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE ? NO : YES;
-	}
-	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
-
-	// Set a default viewport based around this
-	m_workQueue->SetViewport( 0.0, 0.0, m_defaultBackBuffer.GetWidth(), m_defaultBackBuffer.GetHeight(), 0.0, 1.0 );
-
-	ResetRenderTargets();
-	SetRenderTarget( m_defaultBackBuffer );
-	Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0, 0 );
-
-	return S_OK;
-}
-
-const Tr2CapsAL& Tr2RenderContextAL::GetCaps() const
-{
-	return m_caps;
-}
-
 ALResult Tr2RenderContextAL::BeginScene()
 {
 	m_workQueue->BeginFrame();
@@ -884,16 +771,6 @@ ALResult Tr2RenderContextAL::EndScene()
 	m_vertexLayout = Tr2VertexLayoutAL();
 	m_shaderProgram = Tr2ShaderProgramAL();
 	m_bindings.Discard();
-
-	return S_OK;
-}
-
-ALResult Tr2RenderContextAL::Present()
-{
-	m_swapChain.Present( *this );
-	m_defaultBackBuffer = m_swapChain.GetBackBuffer();
-
-	ResetRenderTargets();
 
 	return S_OK;
 }
@@ -1309,11 +1186,8 @@ void Tr2RenderContextAL::ResetRenderTargets()
 {
 	Tr2TextureAL nullTex;
 	SetDepthStencil( nullTex );
-	//ResourceBarrierDx12( TrinityALImpl::Transition( m_defaultBackBuffer.m_texture->GetResourceDx12(), D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET ) );
 
-	// Setting a default render target here means we will get unoptimal depth only ed
-	SetRenderTarget( m_defaultBackBuffer );
-	for( uint32_t i = 1; i < METAL_MAX_RENDER_TARGETS; ++i )
+	for( uint32_t i = 0; i < METAL_MAX_RENDER_TARGETS; ++i )
 	{
 		SetRenderTarget( nullTex, i );
 	}
@@ -1326,8 +1200,6 @@ void Tr2RenderContextAL::ReleaseDeviceResources()
 		m_boundRenderTargets[i] = {};
 	}
 	m_boundDepthStencil = Tr2TextureAL();
-
-	m_defaultBackBuffer = Tr2TextureAL();
 }
 
 void Tr2RenderContextAL::AddGpuMarker( const char* )
@@ -1381,167 +1253,6 @@ void Tr2RenderContextAL::EndRenderPassHint()
 	m_workQueue->EndRenderPassHint();
 }
 
-Tr2UpscalingAL::Result Tr2RenderContextAL::EnableUpscaling( Tr2UpscalingAL::Technique tech,
-															Tr2UpscalingAL::Setting setting,
-															bool frameGeneration,
-															uint32_t adapter )
-{
-	if( m_upscalingTechnique )
-	{
-		delete m_upscalingTechnique;
-		m_upscalingTechnique = nullptr;
-	}
-
-	if( tech == Tr2UpscalingAL::Technique::NONE )
-	{
-		return Tr2UpscalingAL::Result::OK;
-	}
-
-	// find the technique
-	auto supportedTechnique = std::find( TrinityALImpl::AVAILABLE_UPSCALING_TECHNIQUES.begin(),
-										 TrinityALImpl::AVAILABLE_UPSCALING_TECHNIQUES.end(),
-										 tech );
-	if( supportedTechnique == TrinityALImpl::AVAILABLE_UPSCALING_TECHNIQUES.end() )
-	{
-		return Tr2UpscalingAL::Result::TECHNIQUE_NOT_SUPPORTED;
-	}
-
-	m_upscalingTechnique = TrinityALImpl::CreateUpscalingTechnique( *this, tech, setting, frameGeneration, adapter );
-	if( m_upscalingTechnique == nullptr )
-	{
-		return Tr2UpscalingAL::Result::TECHNIQUE_NOT_SUPPORTED;
-	}
-
-	return Tr2UpscalingAL::Result::OK;
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::GetUpscalingContext( uint32_t upscalingContextID ) const
-{
-	if( m_upscalingTechnique == nullptr )
-	{
-		return nullptr;
-	}
-
-	return m_upscalingTechnique->GetContext( upscalingContextID );
-}
-
-Tr2UpscalingContextAL* Tr2RenderContextAL::CreateUpscalingContext( Tr2UpscalingAL::UpscalingContextParams params,
-																   uint32_t existingContext )
-{
-	if( m_upscalingTechnique == nullptr )
-	{
-		return nullptr;
-	}
-
-	return m_upscalingTechnique->CreateContext( params, existingContext );
-}
-
-void Tr2PrimaryRenderContextAL::DeleteUpscalingContext( uint32_t contextID )
-{
-	if( m_upscalingTechnique == nullptr )
-	{
-		return;
-	}
-
-	return m_upscalingTechnique->DeleteContext( contextID );
-}
-
-std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>>
-	Tr2RenderContextAL::GetSupportedUpscalingTechniques( uint32_t adapter )
-{
-	Tr2UpscalingAL::Technique activeTechnique = Tr2UpscalingAL::Technique::NONE;
-	if( m_upscalingTechnique )
-	{
-		Tr2UpscalingAL::Setting setting;
-		bool framegeneration;
-		m_upscalingTechnique->GetState( activeTechnique, setting, framegeneration );
-	}
-
-	std::vector<std::tuple<Tr2UpscalingAL::Technique, uint32_t, bool>> supportedTechniques;
-	for( auto& technique : TrinityALImpl::AVAILABLE_UPSCALING_TECHNIQUES )
-	{
-		if( technique == activeTechnique && m_upscalingTechnique )
-		{
-			uint32_t allSettings = 0;
-
-			for( auto& setting : m_upscalingTechnique->GetAvailableSettings() )
-			{
-				allSettings |= setting;
-			}
-
-			supportedTechniques.push_back(
-				{ technique, allSettings, m_upscalingTechnique->SupportsFrameGeneration() } );
-			continue;
-		}
-
-		auto tech = TrinityALImpl::CreateUpscalingTechnique(
-			*this, technique, Tr2UpscalingAL::Setting::NATIVE, false, adapter );
-		if( tech )
-		{
-			uint32_t allSettings = 0;
-
-			for( auto& setting : tech->GetAvailableSettings() )
-			{
-				allSettings |= setting;
-			}
-
-			supportedTechniques.push_back( { technique, allSettings, tech->SupportsFrameGeneration() } );
-			tech = nullptr;
-		}
-
-		if( tech )
-		{
-			tech = nullptr;
-		}
-	}
-	return supportedTechniques;
-}
-
-Tr2UpscalingAL::UpscalingInfo Tr2RenderContextAL::GetUpscalingInfo( uint32_t upscalingContextID ) const
-{
-	auto context = GetUpscalingContext( upscalingContextID );
-	Tr2UpscalingAL::UpscalingInfo info = Tr2UpscalingAL::UpscalingInfo();
-
-	if( context != nullptr )
-	{
-		info.temporal = m_upscalingTechnique->IsTemporal();
-		info.upscalingAmount = context->GetUpscalingAmount();
-		info.mipLevelBias = context->GetMipLevelBias( info.temporal );
-		info.hasSharpening = context->HasSharpening();
-		context->GetJitter( info.jitterX, info.jitterY );
-		context->GetRenderDimensions( info.renderWidth, info.renderHeight );
-		context->GetDisplayDimensions( info.displayWidth, info.displayHeight );
-		m_upscalingTechnique->GetState( info.technique, info.setting, info.frameGeneration );
-	}
-	return info;
-}
-
-void Tr2RenderContextAL::GetUpscalingSetup( Tr2UpscalingAL::Technique& technique,
-											Tr2UpscalingAL::Setting& setting,
-											bool& framegeneration,
-											bool& temporal ) const
-{
-	if( m_upscalingTechnique )
-	{
-		m_upscalingTechnique->GetState( technique, setting, framegeneration );
-		temporal = m_upscalingTechnique->IsTemporal();
-		return;
-	}
-	technique = Tr2UpscalingAL::Technique::NONE;
-	setting = Tr2UpscalingAL::Setting::NATIVE;
-	framegeneration = false;
-	temporal = false;
-}
-
-void Tr2RenderContextAL::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent frameEvent )
-{
-	if( m_upscalingTechnique == nullptr )
-	{
-		return;
-	}
-
-	return m_upscalingTechnique->MarkFrameEvent( frameEvent );
-}
 ALResult Tr2RenderContextAL::UseResources( Tr2UseResourceDestination dest,
 										   Tr2GpuUsage::Type usage,
 										   const Tr2BindlessResourcesAL& resources )
@@ -1645,29 +1356,6 @@ ALResult Tr2RenderContextAL::UseConstantBuffer( id<MTLBuffer> constantBuffer )
 		return S_OK;
 	}
 	return E_FAIL;
-}
-
-bool Tr2RenderContextAL::SupportsBindlessTextures() const
-{
-	if( @available( macOS 13.0, * ) )
-	{
-		if( !m_metalContext || !m_metalContext->GetDevice() )
-		{
-			return false;
-		}
-		return m_metalContext->GetDevice().argumentBuffersSupport == MTLArgumentBuffersTier2;
-	}
-	return false;
-}
-
-uint64_t Tr2RenderContextAL::GetRecordingFrameNumber() const
-{
-	return m_metalContext->GetRecordingFrameNumber();
-}
-
-uint64_t Tr2RenderContextAL::GetRenderedFrameNumber() const
-{
-	return m_metalContext->GetRenderedFrameNumber();
 }
 
 void Tr2RenderContextAL::ReleaseLater( id<NSObject> obj )

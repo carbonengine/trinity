@@ -56,7 +56,7 @@ void Tr2GpuProfiler::EndFrame()
 	if( m_capturing )
 	{
 		USE_MAIN_THREAD_RENDER_CONTEXT();
-		CR( m_frameFence.Create( renderContext ) );
+		CR( m_frameFence.Create( GetGlobalTr2DeviceAL() ) );
 		CR( m_frameFence.PutFence( renderContext ) );
 
 		while( !m_stack.empty() )
@@ -74,9 +74,8 @@ void Tr2GpuProfiler::Begin( IRoot* owner, const char* label, Tr2RenderContextAL&
 		Zone capture;
 		capture.type = Zone::REGION_BEGIN;
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			CR( capture.query.Create( renderContext ) );
-			CR( capture.timer.Create( renderContext ) );
+			CR( capture.query.Create( GetGlobalTr2DeviceAL() ) );
+			CR( capture.timer.Create( GetGlobalTr2DeviceAL() ) );
 		}
 		capture.owner = owner;
 		capture.message = label;

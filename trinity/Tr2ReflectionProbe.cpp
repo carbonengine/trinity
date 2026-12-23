@@ -171,17 +171,15 @@ bool Tr2ReflectionProbe::OnPrepareResources()
 		return false;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-	auto rtFormat = renderContext.FormatIsUAVCompatibleDx12( DXGI_FORMAT_R11G11B10_FLOAT ) ? PIXEL_FORMAT_R11G11B10_FLOAT : PIXEL_FORMAT_R16G16B16A16_FLOAT;
+	auto rtFormat = GetGlobalTr2DeviceAL().FormatIsUAVCompatibleDx12( DXGI_FORMAT_R11G11B10_FLOAT ) ? PIXEL_FORMAT_R11G11B10_FLOAT : PIXEL_FORMAT_R16G16B16A16_FLOAT;
 #else
 	auto rtFormat = PIXEL_FORMAT_R11G11B10_FLOAT;
 #endif
-	return DoPrepareResources( rtFormat, renderContext );
+	return DoPrepareResources( rtFormat, GetGlobalTr2DeviceAL() );
 }
 
-bool Tr2ReflectionProbe::DoPrepareResources( ImageIO::PixelFormat rtFormat, Tr2PrimaryRenderContext& renderContext )
+bool Tr2ReflectionProbe::DoPrepareResources( ImageIO::PixelFormat rtFormat, Tr2DeviceAL& renderContext )
 {
 	if( !m_renderTargetCube->IsValid() )
 	{
@@ -304,7 +302,7 @@ void Tr2ReflectionProbe::RunFilter()
 {
 	USE_MAIN_THREAD_RENDER_CONTEXT();
 	DestroyRenderTargets();
-	DoPrepareResources( PIXEL_FORMAT_R16G16B16A16_FLOAT, renderContext );
+	DoPrepareResources( PIXEL_FORMAT_R16G16B16A16_FLOAT, GetGlobalTr2DeviceAL() );
 	Filter( Tr2Renderer::GetInverseViewTransform().GetZ(), renderContext );
 }
 

@@ -7,7 +7,7 @@
 #include "Tr2DlssUpscaling.h"
 #include "../Tr2TextureALDx12.h"
 #include "../Tr2RenderContextDx12.h"
-#include "../Tr2PrimaryRenderContextDx12.h"
+#include "../Tr2DeviceDx12.h"
 #include "../Tr2VideoAdapterInfoALDx12.h"
 #include "../Utilities.h"
 #include "include/Tr2StreamlineAL.h"

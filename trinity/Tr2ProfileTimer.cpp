@@ -45,8 +45,7 @@ bool Tr2ProfileTimer::OnPrepareResources()
 {
 	if( m_captureGpuTime && !m_gpuTimer.IsValid() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_gpuTimer.Create( renderContext ).GetResult();
+		m_gpuTimer.Create( GetGlobalTr2DeviceAL() ).GetResult();
 	}
 	return true;
 }
@@ -133,8 +132,7 @@ void Tr2ProfileTimer::SetCaptureGpuTime( bool capture )
 	m_captureGpuTime = capture;
 	if( capture )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		m_gpuTimer.Create( renderContext ).GetResult();
+		m_gpuTimer.Create( GetGlobalTr2DeviceAL() ).GetResult();
 	}
 	else
 	{

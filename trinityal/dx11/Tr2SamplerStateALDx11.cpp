@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "Tr2SamplerStateALDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "Tr2HalHelperStructures.h"
 
 using namespace Tr2RenderContextEnum;
@@ -18,7 +18,7 @@ Tr2SamplerStateAL::Tr2SamplerStateAL()
 {
 }
 
-ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.m_d3dDevice11 )
 	{

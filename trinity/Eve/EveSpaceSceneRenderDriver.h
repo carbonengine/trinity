@@ -163,7 +163,7 @@ private:
 	TextureSize2D GetRenderSize( const TextureSize2D& displaySize ) const;
 	EveSceneView::Camera GetMainCamera( const TextureSize2D& renderSize, const Matrix& jitterMatrix, float mipLodBias ) const;
 
-	Matrix GetJitterMatrix( uint32_t renderWidth, uint32_t renderHeight, Tr2RenderContext& renderContext ) const;
+	Matrix GetJitterMatrix( uint32_t renderWidth, uint32_t renderHeight ) const;
 	float GetMipLodBias() const;
 
 	Tr2GpuResourcePool::Texture GetDistortionMapIfNeeded( const TextureSize2D& size, bool distortion );

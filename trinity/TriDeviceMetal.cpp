@@ -15,9 +15,7 @@ CCP_STATS_DECLARED_ELSEWHERE( presentTime );
 
 void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
-	if( !renderContext.IsValid() )
+	if( !GetGlobalTr2DeviceAL().IsValid() )
 	{
 		return;
 	}
@@ -40,29 +38,29 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 	{
 		return;
 	}
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_STARTED );
 
 	if( m_renderJobs )
 	{
 		m_renderJobs->RunUpdate( realTime, simTime );
 	}
-	Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_UPDATE_FINISHED );
 
 	m_postUpdateCallbacks->Update();
 
 	{
-		Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED );
+		GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_STARTED );
 		TRINITY_STATS_SCOPED_TIME( presentTime );
-		CR_RETURN( renderContext.Present() );
-		Tr2RenderContext_GetMainThreadRenderContext().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
+		CR_RETURN( EndFrame() );
+		GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
 	}
 
-	renderContext.MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
 	if( !Render() )
 	{
 		CCP_LOGERR( "Failed to render a frame" );
 	}
-	renderContext.MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
 }
 
 // -- Smaller helpers to enable big methods like TriDevice::Render to be mostly API neutral.
@@ -71,8 +69,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	return renderContext.IsValid();
+	return GetGlobalTr2DeviceAL().IsValid();
 }
 
 // --------------------------------------------------------------------------------------

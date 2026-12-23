@@ -11,14 +11,14 @@ struct WithRenderContext : public WithWindow
 public:
 	void SetUp()
 	{
-		renderContext = new Tr2PrimaryRenderContextAL();
-		Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( renderContext );
+		device = new Tr2DeviceAL();
+		renderContext = &device->GetRenderContext();
 	}
 
 	void TearDown()
 	{
-		delete renderContext;
-		Tr2PrimaryRenderContextAL::SetPrimaryRenderContext( nullptr );
+		renderContext = nullptr;
+		delete device;
 	}
 
 	static bool MachineHasGfxAdapter()
@@ -28,7 +28,9 @@ public:
 		return count > 0;
 	}
 
-	Tr2PrimaryRenderContextAL* renderContext;
+	Tr2DeviceAL* device;
+	/** The render context of the device */
+	Tr2RenderContextAL* renderContext;
 };
 
 #endif

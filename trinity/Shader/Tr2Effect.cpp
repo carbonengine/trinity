@@ -607,8 +607,6 @@ void Tr2Effect::RebuildSamplerOverrides()
 		return;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-
 	auto UpdateSamplers = [&]( ShaderType shaderType, const Tr2EffectStageInput& stage, Tr2StaticResourceBindings& staticBindings ) {
 		bool modified = false;
 		for( auto& samplerOverride : m_samplerOverrides )
@@ -677,7 +675,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 
 			for( auto& over : m_samplerOverrides )
 			{
-				over.sampler.Create( CreateSamplerDescription( over ), renderContext );
+				over.sampler.Create( CreateSamplerDescription( over ), GetGlobalTr2DeviceAL() );
 			}
 
 			m_parametersForPasses.clear();

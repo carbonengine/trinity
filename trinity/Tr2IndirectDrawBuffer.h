@@ -8,7 +8,7 @@
 struct Tr2IndirectDrawBufferLayout
 {
 	Tr2IndirectDrawBufferLayout() = default;
-	Tr2IndirectDrawBufferLayout( const Tr2ShaderProgramAL& program, Tr2PrimaryRenderContextAL& renderContext );
+	Tr2IndirectDrawBufferLayout( const Tr2ShaderProgramAL& program, Tr2DeviceAL& renderContext );
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	Tr2ShaderProgramAL m_shaderProgram;

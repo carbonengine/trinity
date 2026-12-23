@@ -26,7 +26,7 @@ public:
 		const void* vertexStreamZeroData,
 		uint32_t vertexStreamZeroStride,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	ALResult DrawIndexedPrimitiveUP(
 		Tr2RenderContextEnum::Topology topology,
@@ -36,7 +36,7 @@ public:
 		const void* vertexStreamZeroData,
 		uint32_t vertexStreamZeroStride,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	ALResult DrawPrimitiveUP(
 		Tr2RenderContextEnum::Topology topology,
@@ -44,7 +44,7 @@ public:
 		const void* vertexStreamZeroData,
 		uint32_t VertexStreamZeroStride,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	void Destroy();
 
@@ -63,21 +63,21 @@ private:
 		uint32_t vertexStreamZeroStride,
 		::Tr2BufferAL& buffer,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	ALResult FillUPIndexBuffer(
 		uint32_t indexCount,
 		const uint16_t* indices,
 		::Tr2BufferAL& buffer,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	ALResult FillUPIndexBuffer(
 		uint32_t indexCount,
 		const uint32_t* indices,
 		::Tr2BufferAL& buffer,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	ALResult FillUPIndexBuffer(
 		uint32_t indexCount,
@@ -85,7 +85,7 @@ private:
 		uint32_t bytesPerIndex,
 		::Tr2BufferAL& buffer,
 		Tr2RenderContextAL& renderContext,
-		Tr2PrimaryRenderContextAL& device );
+		Tr2DeviceAL& device );
 
 	Tr2DrawUPHelper( const Tr2DrawUPHelper& ) /* = delete */;
 	Tr2DrawUPHelper& operator=( const Tr2DrawUPHelper& ) /* = delete */;

@@ -142,11 +142,11 @@ BlueSharedStringW Tr2RaytracingPipelineStateManager::AddHitGroup( const Tr2Effec
 	return hitGroup;
 }
 
-Tr2RtPipelineStateAL Tr2RaytracingPipelineStateManager::GetPipelineState( Tr2RenderContext& renderContext )
+Tr2RtPipelineStateAL Tr2RaytracingPipelineStateManager::GetPipelineState()
 {
 	if( m_isDirty || !m_pipelineState.IsValid() )
 	{
-		if( SUCCEEDED( m_pipelineState.CreateRtPipelineState( m_pipelineDesc, renderContext.GetPrimaryRenderContext() ) ) )
+		if( SUCCEEDED( m_pipelineState.CreateRtPipelineState( m_pipelineDesc, GetGlobalTr2DeviceAL() ) ) )
 		{
 			m_isDirty = false;
 		}
@@ -400,7 +400,7 @@ const Tr2RtBottomLevelAccelerationStructureAL& Tr2RaytracingMeshArea::BuildBlas(
 
 		if( update )
 		{
-			if( FAILED( m_blas.Update( geometry, renderContext.GetPrimaryRenderContext() ) ) )
+			if( FAILED( m_blas.Update( geometry, renderContext ) ) )
 			{
 				//This will fail gracefully whenever the LOD changes, so fall back to rebuild in this case.
 				//CCP_LOGERR( "Failed to update BLAS, recreating it instead" );
@@ -428,7 +428,7 @@ const Tr2RtBottomLevelAccelerationStructureAL& Tr2RaytracingMeshArea::BuildBlas(
 				capacity.indices = Tr2RtIndicesStreamAL( highestLod->m_indexAllocation.GetBuffer(), highestLod->m_indexAllocation.GetStride(), highestLod->m_indexAllocation.GetStartIndex() + highestLod->m_areas[m_areaIndex].m_firstIndex, highestLod->m_areas[m_areaIndex].m_primitiveCount * 3 );
 			}
 
-			if( FAILED( m_blas.Create( geometry, capacity, Tr2RtBlasGeometryFlags::OPAQUE_GEOMETRY, Tr2RtBuildFlags::PREFER_FAST_BUILD | Tr2RtBuildFlags::ALLOW_UPDATE, renderContext.GetPrimaryRenderContext() ) ) )
+			if( FAILED( m_blas.Create( geometry, capacity, Tr2RtBlasGeometryFlags::OPAQUE_GEOMETRY, Tr2RtBuildFlags::PREFER_FAST_BUILD | Tr2RtBuildFlags::ALLOW_UPDATE, GetGlobalTr2DeviceAL() ) ) )
 			{
 				CCP_LOGERR( "Failed to create BLAS!" );
 			}
@@ -458,7 +458,7 @@ const Tr2RtBottomLevelAccelerationStructureAL& Tr2RaytracingMeshArea::BuildBlas(
 			{ vertexStream, indexStream },
 			Tr2RtBlasGeometryFlags::OPAQUE_GEOMETRY,
 			Tr2RtBuildFlags::PREFER_FAST_TRACE,
-			renderContext.GetPrimaryRenderContext() );
+			GetGlobalTr2DeviceAL() );
 	}
 	return lod->m_areas[m_areaIndex].m_staticBlas;
 }
@@ -474,7 +474,7 @@ const Tr2ConstantBufferAL* Tr2RaytracingMeshArea::GetGeometryConstants( Tr2Raytr
 
 	if( !lod->m_areas[m_areaIndex].m_rtGeometryConstants.IsValid() )
 	{
-		if( SUCCEEDED( lod->m_areas[m_areaIndex].m_rtGeometryConstants.Create( sizeof( TriRtGeometryConstants ), renderContext.GetPrimaryRenderContext() ) ) )
+		if( SUCCEEDED( lod->m_areas[m_areaIndex].m_rtGeometryConstants.Create( sizeof( TriRtGeometryConstants ), GetGlobalTr2DeviceAL() ) ) )
 		{
 			TriRtGeometryConstants* data;
 			if( SUCCEEDED( lod->m_areas[m_areaIndex].m_rtGeometryConstants.Lock( (void**)&data, renderContext ) ) )
@@ -847,7 +847,7 @@ void Tr2RaytracingGeometry::TransformMeshes( Tr2RenderContext& renderContext )
 	if( !m_skinnedVertices.IsValid() || m_skinnedVertices.GetDesc().count < 3 * skinnedVertexCount )
 	{
 		const uint32_t vertexSize = sizeof( float );
-		m_skinnedVertices.Create( Tr2BufferDescriptionAL( vertexSize, 3 * skinnedVertexCount, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ ), nullptr, renderContext.GetPrimaryRenderContext() );
+		m_skinnedVertices.Create( Tr2BufferDescriptionAL( vertexSize, 3 * skinnedVertexCount, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ ), nullptr, GetGlobalTr2DeviceAL() );
 	}
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
@@ -897,7 +897,7 @@ void Tr2RaytracingGeometry::TransformMeshes( Tr2RenderContext& renderContext )
 		bool firstIteration = true;
 		if( !m_skinVerticesData.IsValid() )
 		{
-			m_skinVerticesData.Create( uint32_t( sizeof( SkinningShaderCBuffer ) ), renderContext.GetPrimaryRenderContext() );
+			m_skinVerticesData.Create( uint32_t( sizeof( SkinningShaderCBuffer ) ), GetGlobalTr2DeviceAL() );
 		}
 
 #if TRINITY_PLATFORM != TRINITY_DIRECTX12
@@ -961,8 +961,8 @@ void Tr2RaytracingGeometry::TransformMeshes( Tr2RenderContext& renderContext )
 				firstIteration = false;
 
 				// ApplyAllStateForPass(0, i)
-				renderContext.m_esm.ApplyShaderProgram( pass.shaderProgram );
-				renderContext.m_esm.ApplyRenderStates( pass.renderStates );
+				GetEffectStateManager().ApplyShaderProgram( pass.shaderProgram );
+				GetEffectStateManager().ApplyRenderStates( pass.renderStates );
 
 				// for future performance:
 				// to speed things up is we could skip the ApplyMaterialDataForPass()
@@ -1048,7 +1048,7 @@ void Tr2RaytracingGeometry::BuildAccelerationStructures( Tr2RenderContext& rende
 		else if( FAILED( m_tlas.Update( instances.size(), instances.data(), renderContext ) ) )
 		{
 			TRINITY_STATS_ZONE( "TLAS create" );
-			m_tlas.Create( instances.size(), instances.data(), Tr2RtBuildFlags::PREFER_FAST_TRACE, renderContext.GetPrimaryRenderContext() );
+			m_tlas.Create( instances.size(), instances.data(), Tr2RtBuildFlags::PREFER_FAST_TRACE, GetGlobalTr2DeviceAL() );
 		}
 	}
 }

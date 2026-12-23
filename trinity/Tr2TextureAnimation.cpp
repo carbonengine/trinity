@@ -141,8 +141,6 @@ void Tr2TextureAnimation::AdvanceTime( float dt )
 
 	if( m_asyncState->bitmapsReady && m_grids.empty() )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-
 		m_grids.resize( m_asyncState->decoders.size() );
 		for( uint32_t i = 0; i < m_asyncState->reader.GetGridCount(); ++i )
 		{
@@ -155,7 +153,7 @@ void Tr2TextureAnimation::AdvanceTime( float dt )
 			mip0.m_sysMemSlicePitch = bitmap.GetMipSize( 0 ) / std::max( bitmap.GetMipDepth( 0 ), 1u );
 			mip0.m_sysMemPitch = bitmap.GetMipPitch( 0 );
 
-			if( FAILED( m_grids[i].frame.Create( bitmap, Tr2MsaaDesc(), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, &mip0, renderContext ) ) )
+			if( FAILED( m_grids[i].frame.Create( bitmap, Tr2MsaaDesc(), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::WRITE, &mip0, GetGlobalTr2DeviceAL() ) ) )
 			{
 				CCP_LOGERR( "Failed to create texture (%S)", m_filename.c_str() );
 			}

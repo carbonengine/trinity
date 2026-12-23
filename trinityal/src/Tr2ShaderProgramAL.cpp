@@ -20,7 +20,7 @@ Tr2ShaderProgramAL::Tr2ShaderProgramAL() :
 {
 }
 
-ALResult Tr2ShaderProgramAL::Create( Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::Create( Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext )
 {
 	m_program = std::make_shared<TrinityALImpl::Tr2ShaderProgramAL>();
 	auto result = m_program->Create( shaders, count, renderContext );
@@ -31,7 +31,7 @@ ALResult Tr2ShaderProgramAL::Create( Tr2ShaderAL* shaders, size_t count, Tr2Prim
 	return result;
 }
 
-ALResult Tr2ShaderProgramAL::CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ShaderProgramAL::CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2DeviceAL& renderContext )
 {
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	return m_program->CreateCommandSignatures( bufferLayout, renderContext );

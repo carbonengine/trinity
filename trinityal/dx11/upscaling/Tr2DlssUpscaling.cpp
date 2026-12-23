@@ -217,7 +217,7 @@ Tr2DlssUpscalingContext::Tr2DlssUpscalingContext(
 	}
 
 	auto dims = Tr2BitmapDimensions( m_displayWidth, m_displayHeight, 1, params.sourceFormat );
-	m_dlssOutput.Create( dims, Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, params.renderContext.GetPrimaryRenderContext() );
+	m_dlssOutput.Create( dims, Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS, params.renderContext.GetDevice() );
 
 	CCP_LOGNOTICE( "DLSS Options set successfully" );
 

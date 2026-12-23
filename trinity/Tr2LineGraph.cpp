@@ -69,14 +69,13 @@ bool Tr2LineGraph::OnPrepareResources()
 		int vbSize = m_primitiveCount * 2 * sizeof( LineGraphVertex );
 		if( vbSize )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL( m_vertexBuffer.Create(
 							   1,
 							   vbSize,
 							   Tr2GpuUsage::VERTEX_BUFFER,
 							   Tr2CpuUsage::WRITE_OFTEN,
 							   nullptr,
-							   renderContext ),
+							   GetGlobalTr2DeviceAL() ),
 						   true );
 		}
 	}
@@ -299,8 +298,8 @@ void Tr2LineGraph::Render( float scale, Tr2RenderContext& renderContext )
 	effectRes->ApplyAllStateForPass( 0, 0, renderContext );
 	s_lineGraphEffect->ApplyMaterialDataForPass( 0, 0, renderContext );
 
-	renderContext.m_esm.ApplyVertexDeclaration( m_vertexDeclaration );
-	renderContext.m_esm.ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( LineGraphVertex ) );
+	GetEffectStateManager().ApplyVertexDeclaration( m_vertexDeclaration );
+	GetEffectStateManager().ApplyStreamSource( 0, m_vertexBuffer, 0, sizeof( LineGraphVertex ) );
 	renderContext.SetTopology( Tr2RenderContextEnum::TOP_LINES );
 	renderContext.DrawPrimitive( 0, m_primitiveCount );
 }

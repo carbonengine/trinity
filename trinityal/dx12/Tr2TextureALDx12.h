@@ -28,13 +28,13 @@ namespace TrinityALImpl
 class Tr2ReadbackAL : public Tr2DeviceResourceAL<Tr2ReadbackAL>
 {
 public:
-	Tr2ReadbackAL( CComPtr<ID3D12Resource> readScratch, uint32_t rowPitch, uint64_t frameNumber, Tr2PrimaryRenderContextAL* owner );
+	Tr2ReadbackAL( CComPtr<ID3D12Resource> readScratch, uint32_t rowPitch, uint64_t frameNumber, Tr2DeviceAL* owner );
 
 	~Tr2ReadbackAL();
 
-	bool IsReady( Tr2PrimaryRenderContextAL& renderContext ) const;
+	bool IsReady( Tr2DeviceAL& renderContext ) const;
 
-	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Map( const void*& pointer, uint32_t& rowPitch, Tr2DeviceAL& renderContext );
 
 	void Destroy();
 
@@ -48,7 +48,7 @@ private:
 	CComPtr<ID3D12Resource> m_readScratch = nullptr;
 	uint32_t m_rowPitch = 0;
 	uint64_t m_frameNumber = 0;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 
 	void* m_pointer = nullptr;
 };
@@ -59,8 +59,8 @@ public:
 	Tr2TextureAL();
 	~Tr2TextureAL();
 
-	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult OpenShared( uintptr_t, Tr2GpuUsage::Type, Tr2PrimaryRenderContextAL& )
+	ALResult Create( const Tr2BitmapDimensions& desc, const Tr2MsaaDesc& msaa, Tr2GpuUsage::Type gpuUsage, Tr2CpuUsage::Type cpuUsage, Tr2SubresourceData* initialData, Tr2DeviceAL& renderContext );
+	ALResult OpenShared( uintptr_t, Tr2GpuUsage::Type, Tr2DeviceAL& )
 	{
 		return E_NOTIMPL;
 	}
@@ -74,7 +74,7 @@ public:
 	Tr2GpuUsage::Type GetGpuUsage() const;
 	Tr2CpuUsage::Type GetCpuUsage() const;
 
-	std::shared_ptr<Tr2ReadbackAL> CreateReadback( const Tr2TextureSubresource& region, Tr2PrimaryRenderContextAL& renderContext );
+	std::shared_ptr<Tr2ReadbackAL> CreateReadback( const Tr2TextureSubresource& region, Tr2DeviceAL& renderContext );
 
 	ALResult MapForReading( const Tr2TextureSubresource& region, const void*& data, uint32_t& pitch, Tr2RenderContextAL& renderContext );
 	void UnmapForReading( Tr2RenderContextAL& renderContext );
@@ -94,7 +94,7 @@ public:
 	ID3D12Resource* GetResourceDx12() const;
 	D3D12_RESOURCE_STATES GetResourceState() const;
 	const std::shared_ptr<RenderTargetViewDx12>& GetRtvDescriptorHandleDx12( Tr2RenderContextEnum::ColorSpace colorSpace = Tr2RenderContextEnum::COLOR_SPACE_LINEAR, uint32_t slice = 0 ) const;
-	void AssignFromSwapChainDx12( const std::vector<CComPtr<ID3D12Resource>>& backBuffers, const std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs, Tr2PrimaryRenderContextAL& renderContext );
+	void AssignFromSwapChainDx12( const std::vector<CComPtr<ID3D12Resource>>& backBuffers, const std::vector<std::shared_ptr<RenderTargetViewDx12>>& rtvs, Tr2DeviceAL& renderContext );
 	void SetSwapChainBufferIndexDx12( uint32_t index );
 
 	void Describe( Tr2DeviceResourceDescriptionAL& description ) const;
@@ -130,7 +130,7 @@ private:
 	CComPtr<ID3D12Resource> m_readScratch;
 	Tr2TextureSubresource m_mappedRegion;
 
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	uint32_t m_currentTextureIndex;
 	D3D12_RESOURCE_STATES m_defaultState;
 

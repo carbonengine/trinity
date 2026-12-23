@@ -214,8 +214,7 @@ void Tr2QuadRenderer::RecreateQuadBuffers( uint32_t quadCount )
 			{
 				quad[i] = float( i );
 			}
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			m_quad.Create( sizeof( float ), 4 * quadCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad.get(), renderContext );
+			m_quad.Create( sizeof( float ), 4 * quadCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, quad.get(), GetGlobalTr2DeviceAL() );
 		}
 		if( !m_quadIB.IsValid() || m_quadIB.GetDesc().count < quadCount * 6 )
 		{
@@ -228,8 +227,7 @@ void Tr2QuadRenderer::RecreateQuadBuffers( uint32_t quadCount )
 					quadIB[i * 6 + j] = uint16_t( i * 4 + quad[j] );
 				}
 			}
-			USE_MAIN_THREAD_RENDER_CONTEXT();
-			m_quadIB.Create( 2, quadCount * 6, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, quadIB.get(), renderContext );
+			m_quadIB.Create( 2, quadCount * 6, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, quadIB.get(), GetGlobalTr2DeviceAL() );
 		}
 	}
 }

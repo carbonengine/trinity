@@ -45,12 +45,8 @@
 #pragma warning( pop )
 #endif
 
-#if TRINITY_PLATFORM != TRINITY_DIRECTX11 && TRINITY_PLATFORM != TRINITY_DIRECTX12
-#define TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT 0
-#define Tr2PrimaryRenderContextAL Tr2RenderContextAL
-#else
-#define TRINITY_PLATFORM_HAS_PRIMARY_CONTEXT 1
-#endif
+class Tr2RenderContextAL;
+class Tr2DeviceAL;
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX11
 

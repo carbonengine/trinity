@@ -510,8 +510,8 @@ ALResult Tr2LightManager::DoUpdateLists( View& view, const Tr2TextureAL& depthMa
 	perFrameData.projInverse = Transpose( Tr2Renderer::GetInverseProjectionTransform() );
 	perFrameData.viewInverse = Transpose( Tr2Renderer::GetInverseViewTransform() );
 	perFrameData.cameraPos = Tr2Renderer::GetViewPosition();
-	perFrameData.width = uint32_t( renderContext.m_esm.GetRenderTargetWidth() );
-	perFrameData.height = uint32_t( renderContext.m_esm.GetRenderTargetHeight() );
+	perFrameData.width = uint32_t( GetEffectStateManager().GetRenderTargetWidth() );
+	perFrameData.height = uint32_t( GetEffectStateManager().GetRenderTargetHeight() );
 	perFrameData.tilesX = ( perFrameData.width + ( TILE_WIDTH - 1 ) ) / TILE_WIDTH;
 	perFrameData.tilesY = ( perFrameData.height + ( TILE_HEIGHT - 1 ) ) / TILE_HEIGHT;
 	perFrameData.lightCount = std::min( view.lightBuffer->GetGpuBuffer( 0 )->GetDesc().count, uint32_t( view.lightData.size() ) );
@@ -768,7 +768,7 @@ bool Tr2LightManager::OnPrepareResources()
 	{
 		CreateViewBuffers( view, renderContext );
 	}
-	m_perFrameData.Create( sizeof( PerFrameData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, renderContext );
+	m_perFrameData.Create( sizeof( PerFrameData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, renderContext.GetDevice() );
 
 	m_effect->SetParameter( BlueSharedString( "DepthMap" ), Tr2TextureAL() );
 
@@ -963,7 +963,7 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 	BlueSharedStringW rayGenName, missName;
 	m_Raytracing.m_pipelineManager.AddLibrary( rayGenName, missName, m_Raytracing.m_effect, RtShadowTechniqueName );
 
-	auto pipelineState = m_Raytracing.m_pipelineManager.GetPipelineState( renderContext );
+	auto pipelineState = m_Raytracing.m_pipelineManager.GetPipelineState();
 
 	if( !pipelineState.IsValid() )
 	{
@@ -972,7 +972,7 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 
 	if( !m_Raytracing.m_perFrameData.IsValid() )
 	{
-		m_Raytracing.m_perFrameData.Create( sizeof( RtShadowPerFrameData ), renderContext.GetPrimaryRenderContext() );
+		m_Raytracing.m_perFrameData.Create( sizeof( RtShadowPerFrameData ), renderContext.GetDevice() );
 	}
 
 	{
@@ -1009,9 +1009,9 @@ Tr2GpuResourcePool::Texture Tr2LightManager::RenderRaytracedShadows(
 		m_Raytracing.m_shaderTableDesc.AddRayGenShader( rayGenName.c_str(), material );
 		m_Raytracing.m_shaderTableDesc.AddMissShader( missName.c_str(), material );
 		auto& shaderTable = m_Raytracing.m_shaderTable;
-		if( !shaderTable.IsValid() || FAILED( shaderTable.Update( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() ) ) )
+		if( !shaderTable.IsValid() || FAILED( shaderTable.Update( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext ) ) )
 		{
-			shaderTable.Create( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
+			shaderTable.Create( m_Raytracing.m_shaderTableDesc, pipelineState, renderContext.GetDevice() );
 		}
 		if( !shaderTable.IsValid() )
 		{

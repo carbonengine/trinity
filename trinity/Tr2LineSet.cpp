@@ -82,7 +82,6 @@ bool Tr2LineSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || ( m_currentSubmittedLineCount < m_lines.size() ) )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					sizeof( LineData ),
@@ -90,7 +89,7 @@ bool Tr2LineSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					renderContext ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedLineCount = (unsigned int)m_lines.size();
 		}
@@ -116,7 +115,6 @@ bool Tr2LineSet::OnPrepareResources()
 	{
 		if( !m_pickingVertexBuffer.IsValid() || ( m_currentSubmittedTriangleCount < m_triangles.size() ) )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			CR_RETURN_VAL(
 				m_pickingVertexBuffer.Create(
 					sizeof( Triangle ),
@@ -124,7 +122,7 @@ bool Tr2LineSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					renderContext ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}

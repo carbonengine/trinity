@@ -28,7 +28,7 @@ public:
 	ALResult Create( const size_t count,
 					 const Tr2RtInstanceAL* instances,
 					 Tr2RtBuildFlags::Type buildFlags,
-					 Tr2PrimaryRenderContextAL& renderContext );
+					 Tr2DeviceAL& renderContext );
 	ALResult Update( const size_t count, const Tr2RtInstanceAL* instances, Tr2RenderContextAL& renderContext );
 
 	bool IsValid() const;

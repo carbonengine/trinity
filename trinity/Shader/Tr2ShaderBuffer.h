@@ -6,7 +6,6 @@
 #define Tr2ShaderBuffer_H
 
 BLUE_DECLARE( Tr2ShaderBuffer );
-BLUE_DECLARE( Tr2RenderContext );
 
 BLUE_CLASS( Tr2ShaderBuffer ) :
 	public IRoot
@@ -17,7 +16,7 @@ public:
 	Tr2ShaderBuffer( IRoot* lockobj = NULL );
 	~Tr2ShaderBuffer();
 
-	void ApplyBuffer( Tr2RenderContext & renderContext );
+	void ApplyBuffer( Tr2RenderContext& renderContext );
 	void SetData( void* data, int size );
 	void SetDataFromScript( const char* data, int size );
 	void SetShaderType( Tr2RenderContextEnum::ShaderType shaderType )

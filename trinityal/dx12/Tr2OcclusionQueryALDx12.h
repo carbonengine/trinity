@@ -14,7 +14,7 @@ public:
 	Tr2OcclusionQueryAL();
 	~Tr2OcclusionQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -34,7 +34,7 @@ private:
 	CComPtr<ID3D12QueryHeap> m_query;
 	CComPtr<ID3D12Resource> m_result;
 	uint64_t m_frameIndex;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	std::string m_name;
 };
 }

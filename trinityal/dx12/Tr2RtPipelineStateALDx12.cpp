@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 
 #include "Tr2RtPipelineStateALDx12.h"
-#include "Tr2PrimaryRenderContextDx12.h"
+#include "Tr2DeviceDx12.h"
 #include "../ALLog.h"
 
 extern uint32_t g_forceAnisotropy;
@@ -59,7 +59,7 @@ Tr2RtPipelineStateAL::~Tr2RtPipelineStateAL()
 	Destroy();
 }
 
-ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtPipelineStateAL::CreateRtPipelineState( const Tr2RtPipelineStateDescriptionAL& desc, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{
@@ -324,7 +324,7 @@ ID3D12StateObject* Tr2RtPipelineStateAL::GetStateObject() const
 	return m_state;
 }
 
-ALResult Tr2RtPipelineStateAL::CreateRootSignature( TrinityALImpl::Tr2RootSignatureAL& rootSignature, const Tr2ShaderSignatureAL& signature, D3D12_ROOT_SIGNATURE_FLAGS flags, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2RtPipelineStateAL::CreateRootSignature( TrinityALImpl::Tr2RootSignatureAL& rootSignature, const Tr2ShaderSignatureAL& signature, D3D12_ROOT_SIGNATURE_FLAGS flags, Tr2DeviceAL& renderContext )
 {
 	D3D12_ROOT_SIGNATURE_DESC signatureDesc;
 	memset( &signatureDesc, 0, sizeof( signatureDesc ) );

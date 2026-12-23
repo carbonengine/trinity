@@ -237,8 +237,7 @@ bool Tr2AtlasTexture::DoPrepare()
 
 	if( !isOK )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, renderContext ) )
+		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, GetGlobalTr2DeviceAL() ) )
 		{
 			m_x = 0;
 			m_y = 0;

@@ -14,9 +14,9 @@ public:
 	Tr2RtBottomLevelAccelerationStructureAL();
 	~Tr2RtBottomLevelAccelerationStructureAL();
 
-	ALResult Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2RtGeometryAL& geometry, const Tr2RtGeometryAL& capacity, Tr2RtBlasGeometryFlags::Type geometryFlags, Tr2RtBuildFlags::Type buildFlags, Tr2DeviceAL& renderContext );
 	ALResult Update( const Tr2RtGeometryAL& geometry, Tr2RenderContextAL& renderContext );
-	ALResult CompactBlas( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult CompactBlas( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 
 	void Destroy();
@@ -33,7 +33,7 @@ private:
 	D3D12_RAYTRACING_GEOMETRY_DESC m_geometryDesc;
 	Tr2RtBlasGeometryFlags::Type m_geometryFlags;
 	Tr2RtBuildFlags::Type m_buildFlags;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 };
 }
 

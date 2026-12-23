@@ -19,7 +19,7 @@ public:
 	ALResult Create(
 		const Tr2BufferDescriptionAL& desc,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -52,7 +52,7 @@ public:
 
 private:
 	Tr2BufferDescriptionAL m_desc;
-	Tr2RenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	MetalContext* m_metalContext;
 	MTLResourceOptions m_resourceMode;
 	id<MTLBuffer> m_mtlBuffer;
@@ -71,7 +71,7 @@ private:
 	std::string m_name;
 
 	friend class ::Tr2RenderContextAL;
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 }
 

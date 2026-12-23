@@ -5,7 +5,7 @@
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 #include "Tr2Fsr3Upscaling.h"
 #include "Tr2RenderContextAL.h"
-#include "Tr2PrimaryRenderContextAL.h"
+#include "Tr2DeviceAL.h"
 
 extern bool g_upscalingDebug;
 CCP_STATS_DECLARED_ELSEWHERE( generatedFrames );
@@ -221,6 +221,15 @@ void Tr2Fsr3UpscalingTechnique::MarkFrameEvent( Tr2RenderContextEnum::FrameEvent
 	}
 }
 
+void Tr2Fsr3UpscalingTechnique::OnFrameGenerationSwapChainReleasing( IDXGISwapChain4* swapChain )
+{
+	for( auto& keyAndContext : m_contexts )
+	{
+		// every context of this technique is created by CreateContextInstance
+		static_cast<Tr2Fsr3UpscalingContext*>( keyAndContext.second.get() )->DetachFromSwapChain( swapChain );
+	}
+}
+
 Tr2UpscalingContextAL* Tr2Fsr3UpscalingTechnique::CreateContextInstance( Tr2UpscalingAL::UpscalingContextParams params )
 {
 	return new Tr2Fsr3UpscalingContext( *this, m_setting, m_frameGeneration, m_swapChainContext, params );
@@ -260,7 +269,7 @@ Tr2Fsr3UpscalingContext::Tr2Fsr3UpscalingContext( Tr2Fsr3UpscalingTechnique& tec
 	}
 
 	m_backendDesc.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12;
-	m_backendDesc.device = params.renderContext.GetPrimaryRenderContext().m_device;
+	m_backendDesc.device = params.renderContext.GetDevice().m_device;
 
 	m_renderWidth = Tr2UpscalingAL::ConvertDisplaySizeToRenderSize( m_displayWidth, m_upscaling );
 	m_renderHeight = Tr2UpscalingAL::ConvertDisplaySizeToRenderSize( m_displayHeight, m_upscaling );
@@ -287,7 +296,7 @@ Tr2Fsr3UpscalingContext::~Tr2Fsr3UpscalingContext()
 		// disable frame generation before destroying context
 		// also unset present callback, HUDLessColor and UiTexture to have the swapchain only present the backbuffer
 		m_frameGenerationConfig.frameGenerationEnabled = false;
-		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+		m_frameGenerationConfig.swapChain = m_params.renderContext.GetDevice().GetFrameGenerationSwapChainDx12();
 		m_frameGenerationConfig.presentCallback = nullptr;
 		m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 		ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -312,7 +321,7 @@ void Tr2Fsr3UpscalingContext::DisableFrameGen()
 		return;
 	}
 	m_frameGenerationConfig.frameGenerationEnabled = false;
-	m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+	m_frameGenerationConfig.swapChain = m_params.renderContext.GetDevice().GetFrameGenerationSwapChainDx12();
 	// don't keep a HUD-less texture that may be released while frame generation is off, SetHudLessTexture sets it again
 	m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 	auto retCode = ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -324,6 +333,27 @@ void Tr2Fsr3UpscalingContext::DisableFrameGen()
 	CCP_LOGNOTICE( "FSR3: frame generation disabled, no frame generation was prepared for this frame" );
 }
 
+void Tr2Fsr3UpscalingContext::DetachFromSwapChain( IDXGISwapChain4* swapChain )
+{
+	if( !m_framegenerationFfxContext )
+	{
+		return;
+	}
+	// FFX only reaches the swap chain through the configure's swapChain: with a null one it leaves frame generation
+	// on in the swap chain, still calling this context's callback. So configure against the outgoing swap chain.
+	m_frameGenerationConfig.frameGenerationEnabled = false;
+	m_frameGenerationConfig.swapChain = swapChain;
+	m_frameGenerationConfig.frameGenerationCallback = nullptr;
+	m_frameGenerationConfig.presentCallback = nullptr;
+	m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
+	auto retCode = ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
+	if( retCode != ffx::ReturnCode::Ok )
+	{
+		CCP_LOGERR( "FSR3 error while detaching frame generation from the swapchain %d", retCode );
+	}
+	m_frameGenerationConfig.swapChain = nullptr;
+}
+
 void Tr2Fsr3UpscalingContext::SetupForReuse()
 {
 	if( m_setup )
@@ -332,7 +362,7 @@ void Tr2Fsr3UpscalingContext::SetupForReuse()
 		{
 			// disable frame generation just for a moment (reenabled in dispatch)
 			m_frameGenerationConfig.frameGenerationEnabled = false;
-			m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+			m_frameGenerationConfig.swapChain = m_params.renderContext.GetDevice().GetFrameGenerationSwapChainDx12();
 			m_frameGenerationConfig.frameGenerationCallback = nullptr;
 			m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} );
 			ffx::Configure( m_framegenerationFfxContext, m_frameGenerationConfig );
@@ -387,7 +417,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::SetupFrameGen()
 		createFg.maxRenderSize = { m_renderWidth, m_renderHeight };
 		createFg.flags |= FFX_FRAMEGENERATION_ENABLE_DEPTH_INVERTED | FFX_FRAMEGENERATION_ENABLE_HIGH_DYNAMIC_RANGE;
 
-		createFg.backBufferFormat = Fsr3Utils::GetFfxSurfaceFormat( m_params.renderContext.GetPrimaryRenderContext().GetBackBufferFormat() );
+		createFg.backBufferFormat = Fsr3Utils::GetFfxSurfaceFormat( m_params.renderContext.GetDevice().GetFrameGenerationBackBufferFormatDx12() );
 
 		ffx::ReturnCode retCode;
 		ffx::CreateContextDescFrameGenerationHudless createFgHudless{};
@@ -409,7 +439,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::SetupFrameGen()
 		m_frameGenerationConfig.presentCallback = nullptr;
 		m_frameGenerationConfig.presentCallbackUserContext = nullptr;
 
-		m_frameGenerationConfig.swapChain = m_params.renderContext.GetPrimaryRenderContext().m_swapchain;
+		m_frameGenerationConfig.swapChain = m_params.renderContext.GetDevice().GetFrameGenerationSwapChainDx12();
 		m_frameGenerationConfig.HUDLessColor = FfxApiResource( {} ); // we don't have a HUDless texture yet
 
 		m_frameGenerationConfig.frameID = 0;
@@ -535,7 +565,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::Dispatch( Tr2UpscalingAL::Dispat
 Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchUpscaling( Tr2UpscalingAL::DispatchParameters& dispatchParameters )
 {
 	ffx::DispatchDescUpscale dispatchUpscale{};
-	dispatchUpscale.commandList = m_params.renderContext.GetPrimaryRenderContext().m_commandList;
+	dispatchUpscale.commandList = m_params.renderContext.m_commandList;
 	dispatchUpscale.color = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.input, L"FSR3_InputColor" );
 	dispatchUpscale.depth = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.depth, L"FSR3_InputDepth" );
 	dispatchUpscale.motionVectors = Fsr3Utils::ConvertTextureToFfxResource( dispatchParameters.velocity, L"FSR3_InputMotionVectors" );
@@ -595,7 +625,7 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 	dispatchFgPrep.cameraFovAngleVertical = dispatchParameters.fieldOfView;
 	dispatchFgPrep.cameraFar = dispatchParameters.frontClip;
 	dispatchFgPrep.cameraNear = dispatchParameters.backClip;
-	dispatchFgPrep.commandList = m_params.renderContext.GetPrimaryRenderContext().m_commandList;
+	dispatchFgPrep.commandList = m_params.renderContext.m_commandList;
 	dispatchFgPrep.viewSpaceToMetersFactor = 1.f;
 	dispatchFgPrep.frameID = dispatchParameters.currentFrameIndex;
 
@@ -606,6 +636,13 @@ Tr2UpscalingAL::Result Tr2Fsr3UpscalingContext::DispatchFrameGen( Tr2UpscalingAL
 	std::copy( std::begin( dispatchParameters.cameraPos ), std::end( dispatchParameters.cameraPos ), cameraInfo.cameraPosition );
 
 	dispatchFgPrep.header.pNext = &cameraInfo.header;
+
+	// the frame generation swap chain may have changed since the last dispatch, or be gone (DetachFromSwapChain)
+	m_frameGenerationConfig.swapChain = m_params.renderContext.GetDevice().GetFrameGenerationSwapChainDx12();
+	if( !m_frameGenerationConfig.swapChain )
+	{
+		return Tr2UpscalingAL::Result::OK;
+	}
 
 	const bool wasEnabled = m_frameGenerationConfig.frameGenerationEnabled;
 	m_frameGenerationConfig.frameID = dispatchParameters.currentFrameIndex;

@@ -21,7 +21,7 @@ Tr2PipelineStatsQueryAL::Tr2PipelineStatsQueryAL() :
 {
 }
 
-ALResult Tr2PipelineStatsQueryAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2PipelineStatsQueryAL::Create( Tr2DeviceAL& renderContext )
 {
 	m_query = std::make_shared<TrinityALImpl::Tr2PipelineStatsQueryAL>();
 	auto result = m_query->Create( renderContext );

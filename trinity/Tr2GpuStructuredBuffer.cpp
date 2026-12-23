@@ -133,14 +133,13 @@ ALResult Tr2GpuStructuredBuffer::CreateBuffer()
 		cpuUsage = Tr2CpuUsage::WRITE_OFTEN;
 	}
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
 	auto hr = m_buffer.Create(
 		m_stride,
 		m_count,
 		gpuUsage,
 		cpuUsage,
 		nullptr,
-		renderContext );
+		GetGlobalTr2DeviceAL() );
 	if( !m_name.empty() && SUCCEEDED( hr ) )
 	{
 		m_buffer.SetName( m_name.c_str() );

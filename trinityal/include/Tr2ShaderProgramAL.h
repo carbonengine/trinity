@@ -7,7 +7,7 @@
 #include "../Tr2RenderContextEnum.h"
 
 class Tr2ShaderAL;
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 struct Tr2RegisterMapAL;
 namespace TrinityALImpl
 {
@@ -34,8 +34,8 @@ class Tr2ShaderProgramAL
 public:
 	Tr2ShaderProgramAL();
 
-	ALResult Create( Tr2ShaderAL* shaders, size_t count, Tr2PrimaryRenderContextAL& renderContext );
-	ALResult CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2ShaderAL* shaders, size_t count, Tr2DeviceAL& renderContext );
+	ALResult CreateCommandSignatures( Tr2IndirectBufferLayoutAL& bufferLayout, Tr2DeviceAL& renderContext );
 
 	bool IsValid() const;
 	Tr2ALMemoryType GetMemoryClass() const;
@@ -52,6 +52,6 @@ private:
 	std::shared_ptr<TrinityALImpl::Tr2ShaderProgramAL> m_program;
 
 	friend class Tr2RenderContextAL;
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 	friend class TrinityALImpl::PSODescription;
 };

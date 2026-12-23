@@ -78,8 +78,6 @@ Tr2VolumetricsRenderer::Tr2VolumetricsRenderer( IRoot* ) :
 
 	int noiseResolution = 64;
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-
 		int numTexels = noiseResolution * noiseResolution * noiseResolution;
 		Tr2BitmapDimensions dimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_R8_SNORM, noiseResolution, noiseResolution, noiseResolution, 1, 1 );
 
@@ -95,7 +93,7 @@ Tr2VolumetricsRenderer::Tr2VolumetricsRenderer( IRoot* ) :
 		initialData.m_sysMemSlicePitch = noiseResolution * noiseResolution;
 
 		m_froxel3DNoise.CreateInstance();
-		m_froxel3DNoise->GetTexture()->Create( dimensions, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, &initialData, renderContext );
+		m_froxel3DNoise->GetTexture()->Create( dimensions, Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::NONE, &initialData, GetGlobalTr2DeviceAL() );
 
 		delete[] noiseData;
 	}
@@ -235,11 +233,12 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 	m_lastRequestedWidth = width;
 	m_lastRequestedHeight = height;
 
-	renderContext.m_esm.PushRenderTarget( 0 );
-	renderContext.m_esm.PushRenderTarget( 1 );
-	renderContext.m_esm.PushRenderTarget( 2 );
-	renderContext.m_esm.PushRenderTarget( 3 );
-	renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+	auto& esm = GetEffectStateManager();
+	esm.PushRenderTarget( 0 );
+	esm.PushRenderTarget( 1 );
+	esm.PushRenderTarget( 2 );
+	esm.PushRenderTarget( 3 );
+	esm.PushDepthStencilBuffer( Tr2TextureAL() );
 
 	Tr2GpuResourcePool::Texture volumetricDepth;
 	if( originalWidth == width && originalHeight == height )
@@ -251,8 +250,8 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 		volumetricDepth = gpuResourcePool.GetTempTexture( "VolumetricDepth", width, height, Tr2RenderContextEnum::PIXEL_FORMAT_R32_FLOAT, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
 		m_volumeBlit->SetOption( BlueSharedString( "CLOUD_UPSAMPLING" ), BlueSharedString( "CLOUD_UPSAMPLING_BILINEAR" ) );
 
-		renderContext.m_esm.SetRenderTarget( 0, volumetricDepth );
-		renderContext.m_esm.SetRenderTarget( 1, Tr2TextureAL() );
+		esm.SetRenderTarget( 0, volumetricDepth );
+		esm.SetRenderTarget( 1, Tr2TextureAL() );
 		m_downsampleDepth->SetParameter( BlueSharedString( "DepthSizes" ), Vector4( float( width ), float( height ), float( originalWidth ), float( originalHeight ) ) );
 		m_downsampleDepth->SetParameter( BlueSharedString( "DepthMap" ), sceneDepth );
 		Tr2GpuProfiler::GetProfiler().Begin( m_downsampleDepth->GetRawRoot(), "Pass #1", renderContext );
@@ -263,10 +262,10 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 
 	GlobalStore().RegisterVariable( "VolumetricDepthMap", volumetricDepth.IsValid() ? volumetricDepth.Get() : sceneDepth );
 
-	renderContext.m_esm.SetRenderTarget( 0, volumeSlices, true, 0 );
-	renderContext.m_esm.SetRenderTarget( 1, volumeSlices, true, 1 );
-	renderContext.m_esm.SetRenderTarget( 2, volumeSlices, true, 2 );
-	renderContext.m_esm.SetRenderTarget( 3, volumeSlices, true, 3 );
+	esm.SetRenderTarget( 0, volumeSlices, true, 0 );
+	esm.SetRenderTarget( 1, volumeSlices, true, 1 );
+	esm.SetRenderTarget( 2, volumeSlices, true, 2 );
+	esm.SetRenderTarget( 3, volumeSlices, true, 3 );
 
 	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0, 0, 0 );
 	renderContext.Clear( Tr2RenderContextEnum::CLEARFLAGS_TARGET, 0, 0, 0, 1 );
@@ -289,8 +288,8 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 	if( m_batches->GetBatchCount() )
 	{
 		m_batches->Finalize();
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatches( m_batches.get() );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		RenderBatches( renderContext, m_batches.get() );
 		m_batches->Clear();
 	}
 
@@ -298,11 +297,11 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 	{
 		auto blurScratch = gpuResourcePool.GetTempTexture( "VolumetricBlurScratch", width, height, Tr2RenderContextEnum::PIXEL_FORMAT_R16G16B16A16_FLOAT, Tr2GpuUsage::RENDER_TARGET | Tr2GpuUsage::SHADER_RESOURCE );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
-		renderContext.m_esm.SetRenderTarget( 0, blurScratch );
-		renderContext.m_esm.SetRenderTarget( 1, Tr2TextureAL() );
-		renderContext.m_esm.SetRenderTarget( 2, Tr2TextureAL() );
-		renderContext.m_esm.SetRenderTarget( 3, Tr2TextureAL() );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_FULLSCREEN );
+		esm.SetRenderTarget( 0, blurScratch );
+		esm.SetRenderTarget( 1, Tr2TextureAL() );
+		esm.SetRenderTarget( 2, Tr2TextureAL() );
+		esm.SetRenderTarget( 3, Tr2TextureAL() );
 		m_hBlur->SetParameter( BlueSharedString( "EveSceneFogVolumeMap" ), volumeSlices );
 		m_hBlur->SetParameter( BlueSharedString( "DepthSizes" ), Vector4( float( width ), float( height ), 1.f / float( width ), 0 ) );
 		Tr2GpuProfiler::GetProfiler().Begin( m_hBlur->GetRawRoot(), "Pass #1", renderContext );
@@ -310,7 +309,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 		Tr2GpuProfiler::GetProfiler().End( renderContext );
 		m_hBlur->SetParameter( BlueSharedString( "EveSceneFogVolumeMap" ), Tr2TextureAL{} );
 
-		renderContext.m_esm.SetRenderTarget( 0, volumeSlices, true, 3 );
+		esm.SetRenderTarget( 0, volumeSlices, true, 3 );
 		m_vBlur->SetParameter( BlueSharedString( "DepthSizes" ), Vector4( float( width ), float( height ), 0, 1.f / float( height ) ) );
 		m_vBlur->SetParameter( BlueSharedString( "SourceMap" ), blurScratch );
 		Tr2GpuProfiler::GetProfiler().Begin( m_vBlur->GetRawRoot(), "Pass #1", renderContext );
@@ -319,12 +318,12 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 		m_vBlur->SetParameter( BlueSharedString( "SourceMap" ), Tr2TextureAL{} );
 	}
 
-	renderContext.m_esm.PopRenderTarget( 3 );
-	renderContext.m_esm.PopRenderTarget( 2 );
-	renderContext.m_esm.PopRenderTarget( 1 );
-	renderContext.m_esm.PopRenderTarget( 0 );
+	esm.PopRenderTarget( 3 );
+	esm.PopRenderTarget( 2 );
+	esm.PopRenderTarget( 1 );
+	esm.PopRenderTarget( 0 );
 
-	renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+	esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
 	Tr2GpuProfiler::GetProfiler().Begin( m_volumeBlit->GetRawRoot(), "Pass #1", renderContext );
 	m_volumeBlit->SetParameter( BlueSharedString( "DepthSizes" ), Vector4( float( width ), float( height ), float( originalWidth ), float( originalHeight ) ) );
 	m_volumeBlit->SetParameter( BlueSharedString( "EveSceneFogVolumeMap" ), volumeSlices );
@@ -332,7 +331,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderVolumetrics(
 	m_volumeBlit->SetParameter( BlueSharedString( "EveSceneFogVolumeMap" ), Tr2TextureAL{} );
 	Tr2GpuProfiler::GetProfiler().End( renderContext );
 
-	renderContext.m_esm.PopDepthStencilBuffer();
+	esm.PopDepthStencilBuffer();
 
 	GlobalStore().RegisterVariable( "VolumetricDepthMap", Tr2TextureAL{} );
 
@@ -418,8 +417,6 @@ void Tr2VolumetricsRenderer::UpdateFogEnvironmentMap( Tr2RenderContext& renderCo
 	auto& mieEnvironmentMap = *m_mieEnvironmentMap->GetTexture();
 	if( !mieEnvironmentMap.IsValid() || mieEnvironmentMap.GetWidth() != environmentMapResolution )
 	{
-		USE_MAIN_THREAD_RENDER_CONTEXT();
-
 		m_environmentBlendCounter = 0; //reset counter so we start back from 0 when we enabled it next time.
 
 		if( environmentLightingEnabled )
@@ -427,7 +424,7 @@ void Tr2VolumetricsRenderer::UpdateFogEnvironmentMap( Tr2RenderContext& renderCo
 			//Full 32-bit precision is needed due to blending to this texture with a low weight.
 			Tr2BitmapDimensions dimensions( Tr2RenderContextEnum::TEX_TYPE_CUBE, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT, environmentMapResolution, environmentMapResolution, 1, 1, 6 );
 
-			mieEnvironmentMap.Create( dimensions, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, renderContext );
+			mieEnvironmentMap.Create( dimensions, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, GetGlobalTr2DeviceAL() );
 		}
 		else
 		{
@@ -443,7 +440,7 @@ void Tr2VolumetricsRenderer::UpdateFogEnvironmentMap( Tr2RenderContext& renderCo
 				initialData[i].m_sysMemSlicePitch = 4;
 			}
 
-			mieEnvironmentMap.Create( dimensions, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, initialData, renderContext );
+			mieEnvironmentMap.Create( dimensions, Tr2GpuUsage::UNORDERED_ACCESS | Tr2GpuUsage::SHADER_RESOURCE, initialData, GetGlobalTr2DeviceAL() );
 		}
 		if( !mieEnvironmentMap.IsValid() )
 		{
@@ -664,7 +661,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 
 	if( !m_fogConstantBuffer.IsValid() )
 	{
-		m_fogConstantBuffer.Create( uint32_t( sizeof( FogPerObjectData ) ), renderContext.GetPrimaryRenderContext() );
+		m_fogConstantBuffer.Create( uint32_t( sizeof( FogPerObjectData ) ), renderContext.GetDevice() );
 	}
 
 	FogPerObjectData* data;
@@ -706,7 +703,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 				BlueSharedStringW missName;
 				m_pipelineManager.AddLibrary( rayGenName, missName, resources.rtCalculateFroxels, MEMOIZED_STRING( "RtShadow" ) );
 
-				Tr2RtPipelineStateAL pipelineState = m_pipelineManager.GetPipelineState( renderContext );
+				Tr2RtPipelineStateAL pipelineState = m_pipelineManager.GetPipelineState();
 
 				if( !pipelineState.IsValid() )
 				{
@@ -721,9 +718,9 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 					TRINITY_STATS_ZONE( "Create shader table" );
 					m_shaderTableDesc.AddRayGenShader( rayGenName.c_str(), material );
 					m_shaderTableDesc.AddMissShader( missName.c_str(), material );
-					if( !m_rtShadowShaderTable.IsValid() || FAILED( m_rtShadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() ) ) )
+					if( !m_rtShadowShaderTable.IsValid() || FAILED( m_rtShadowShaderTable.Update( m_shaderTableDesc, pipelineState, renderContext ) ) )
 					{
-						m_rtShadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetPrimaryRenderContext() );
+						m_rtShadowShaderTable.Create( m_shaderTableDesc, pipelineState, renderContext.GetDevice() );
 					}
 					if( !m_rtShadowShaderTable.IsValid() )
 					{
@@ -807,7 +804,7 @@ Tr2GpuResourcePool::Texture Tr2VolumetricsRenderer::RenderFog(
 
 	{
 		GPU_REGION( renderContext, "Apply to scene" );
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
 
 		resources.applyFroxels->SetOption( BlueSharedString( "ENVIRONMENT_LIGHTING" ), BlueSharedString( m_froxelFogSettings.environmentIntensity.value > 0 ? "ENVIRONMENT_LIGHTING_ENABLED" : "ENVIRONMENT_LIGHTING_DISABLED" ) );
 		resources.applyFroxels->SetParameter( BlueSharedString( "EveSceneFroxelFogMap" ), fogFroxels );
@@ -1138,21 +1135,22 @@ void Tr2VolumetricsRenderer::RenderShadows(
 
 	registry.ProcessComponents<ITr2VolumetricRenderable>( [&accumulator]( ITr2VolumetricRenderable* volumetric ) { volumetric->GetVolumetricShadowBatches( accumulator ); } );
 
+	auto& esm = GetEffectStateManager();
 	if( m_batches->GetBatchCount() )
 	{
 		GPU_REGION( renderContext, "Volumetric Shadows" );
 
 		m_batches->Finalize();
 
-		renderContext.m_esm.PushRenderTarget( shadowMap );
-		renderContext.m_esm.PushDepthStencilBuffer( Tr2TextureAL() );
+		esm.PushRenderTarget( shadowMap );
+		esm.PushDepthStencilBuffer( Tr2TextureAL() );
 
-		renderContext.m_esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
-		renderContext.RenderBatches( m_batches.get(), BlueSharedString( "Shadow" ) );
+		esm.ApplyStandardStates( Tr2EffectStateManager::RM_ALPHA );
+		RenderBatches( renderContext, m_batches.get(), BlueSharedString( "Shadow" ) );
 		m_batches->Clear();
 
-		renderContext.m_esm.PopRenderTarget();
-		renderContext.m_esm.PopDepthStencilBuffer();
+		esm.PopRenderTarget();
+		esm.PopDepthStencilBuffer();
 	}
 }
 

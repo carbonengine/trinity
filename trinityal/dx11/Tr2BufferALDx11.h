@@ -17,7 +17,7 @@ public:
 	ALResult Create(
 		const Tr2BufferDescriptionAL& desc,
 		const void* initialData,
-		Tr2PrimaryRenderContextAL& renderContext );
+		Tr2DeviceAL& renderContext );
 	void Destroy();
 
 	bool IsValid() const;
@@ -57,7 +57,7 @@ private:
 
 	friend class Tr2RenderContextAL;
 	friend class Tr2ResourceBindings;
-	friend class Tr2PrimaryRenderContextAL;
+	friend class Tr2DeviceAL;
 };
 }
 

@@ -2,7 +2,7 @@
 
 #include "StdAfx.h"
 #include "../include/Tr2SamplerStateAL.h"
-#include "../include/Tr2PrimaryRenderContextAL.h"
+#include "../include/Tr2DeviceAL.h"
 #include TRINITY_AL_PLATFORM_INCLUDE( Tr2SamplerStateAL )
 
 namespace
@@ -22,7 +22,7 @@ Tr2SamplerStateAL::Tr2SamplerStateAL() :
 {
 }
 
-ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2SamplerStateAL::Create( const Tr2SamplerDescription& description, Tr2DeviceAL& renderContext )
 {
 	return renderContext.m_samplerStateFactory.Get( m_sampler, description, renderContext );
 }

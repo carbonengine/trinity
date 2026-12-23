@@ -5,7 +5,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_DIRECTX11 )
 
 #include "Tr2ConstantBufferALDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "ALLog.h"
 
 namespace TrinityALImpl
@@ -17,7 +17,7 @@ Tr2ConstantBufferAL::Tr2ConstantBufferAL() :
 {
 }
 
-ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2ConstantBufferAL::Create( uint32_t size, Tr2ConstantUsageAL::Type usage, const void* initialData, Tr2DeviceAL& renderContext )
 {
 	Destroy();
 

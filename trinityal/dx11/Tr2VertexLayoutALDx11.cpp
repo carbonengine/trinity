@@ -8,7 +8,7 @@
 #include "Tr2VertexDefinition.h"
 #include "ALLog.h"
 #include "Tr2RenderContextDx11.h"
-#include "Tr2PrimaryRenderContextDx11.h"
+#include "Tr2DeviceDx11.h"
 #include "Tr2ShaderALDx11.h"
 
 using namespace Tr2RenderContextEnum;
@@ -106,7 +106,7 @@ DXGI_FORMAT GetDxgiDataType( Tr2VertexDefinition::DataType dataType )
 namespace TrinityALImpl
 {
 
-ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2VertexLayoutAL::Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

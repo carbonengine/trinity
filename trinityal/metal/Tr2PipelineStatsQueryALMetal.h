@@ -35,7 +35,7 @@ public:
 	Tr2PipelineStatsQueryAL();
 	~Tr2PipelineStatsQueryAL();
 
-	ALResult Create( Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 

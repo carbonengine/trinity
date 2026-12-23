@@ -26,7 +26,7 @@ TriStepResult TriStepSetRenderTarget::Execute( Be::Time realTime, Be::Time simTi
 {
 	if( m_renderTarget )
 	{
-		renderContext.m_esm.SetRenderTarget( 0, *m_renderTarget );
+		GetEffectStateManager().SetRenderTarget( 0, *m_renderTarget );
 	}
 	return RS_OK;
 }

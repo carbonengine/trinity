@@ -200,7 +200,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 	psData.customMaskClamps = m_perObjectData.customMaskClamps;
 	psData.customData = m_perObjectData.customData;
 
-	UpdateRtPerObjectData( psData, nullptr, renderContext, m_rtPerObjectData );
+	UpdateRtPerObjectData( psData, nullptr, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 	for( auto& mesh : m_meshes )
 	{
@@ -439,8 +439,7 @@ void EveChildInstancedMeshes::UpdateAsyncronous( const EveUpdateContext& updateC
 
 	m_hasUpdated = true;
 
-	USE_MAIN_THREAD_RENDER_CONTEXT();
-	if( !renderContext.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}

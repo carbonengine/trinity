@@ -33,13 +33,12 @@ static PyObject* PyInit( PyObject* self, PyObject* args )
 
 		if( width && height && mipCount && format )
 		{
-			USE_MAIN_THREAD_RENDER_CONTEXT();
 			pThis->Create( width,
 						   height,
 						   mipCount,
 						   static_cast<PixelFormat>( format ),
 						   static_cast<BufferUsageFlags>( usage ),
-						   renderContext );
+						   GetGlobalTr2DeviceAL() );
 		}
 		Py_RETURN_NONE;
 	}

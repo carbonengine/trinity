@@ -16,7 +16,7 @@ namespace
 {
 const Tr2RenderContextEnum::PixelFormat BACK_BUFFER_FORMAT = Tr2RenderContextEnum::PIXEL_FORMAT_B8G8R8A8_UNORM;
 
-ALResult PopulatePresentParams( Tr2PresentParametersAL& presentParams, Tr2WindowMode::Type windowMode, uint32_t adapter, uint32_t width, uint32_t height, Tr2RenderContextEnum::PresentInterval presentInterval )
+ALResult PopulatePresentParams( TriPresentParameters& presentParams, Tr2WindowMode::Type windowMode, uint32_t adapter, uint32_t width, uint32_t height, Tr2RenderContextEnum::PresentInterval presentInterval )
 {
 	unsigned adapterCount;
 	CR_RETURN_HR( Tr2VideoAdapterInfo::GetAdapterCount( adapterCount ) );
@@ -27,11 +27,8 @@ ALResult PopulatePresentParams( Tr2PresentParametersAL& presentParams, Tr2Window
 
 	presentParams.backBufferCount = 1;
 	presentParams.presentInterval = presentInterval;
-	presentParams.msaaType = 1;
-	presentParams.msaaQuality = 0;
 	presentParams.software = false;
 	presentParams.windowed = windowMode != Tr2WindowMode::FULL_SCREEN;
-	presentParams.swapEffect = Tr2RenderContextEnum::SWAP_EFFECT_DISCARD;
 
 	if( windowMode == Tr2WindowMode::FULL_SCREEN )
 	{
@@ -174,7 +171,7 @@ bool Tr2MainWindowState::State::RequiresDeviceReset( const State& other ) const
 	return windowMode != other.windowMode || adapter != other.adapter || width != other.width || height != other.height || presentInterval != other.presentInterval;
 }
 
-ALResult Tr2MainWindowState::State::PopulatePresentParameters( Tr2PresentParametersAL& presentParams ) const
+ALResult Tr2MainWindowState::State::PopulatePresentParameters( TriPresentParameters& presentParams ) const
 {
 	return ::PopulatePresentParams( presentParams, windowMode, adapter, width, height, presentInterval );
 }
@@ -243,7 +240,7 @@ ALResult Tr2MainWindow::SetState( bool adjustWindow, const Tr2MainWindowState::S
 
 	CCP_LOG_CH( s_moduleChannel, "Trying to change main window to %s", state.ToString().c_str() );
 
-	Tr2PresentParametersAL presentParams;
+	TriPresentParameters presentParams;
 
 	m_isResizing = true;
 	bool justCreatedWindow = false;

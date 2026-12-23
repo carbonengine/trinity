@@ -4,9 +4,11 @@
 #ifndef Tr2PresentParameters_h
 #define Tr2PresentParameters_h
 
+#include "../include/TriPresentParameters.h"
+
 BLUE_CLASS( Tr2PresentParameters ) :
 	public IRoot,
-	public Tr2PresentParametersAL
+	public TriPresentParameters
 {
 public:
 	EXPOSE_TO_BLUE();

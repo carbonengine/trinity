@@ -16,7 +16,7 @@ public:
 	Tr2VertexLayoutAL();
 	~Tr2VertexLayoutAL();
 
-	ALResult Create( const Tr2VertexDefinition& definition, Tr2PrimaryRenderContextAL& renderContext );
+	ALResult Create( const Tr2VertexDefinition& definition, Tr2DeviceAL& renderContext );
 	bool IsValid() const;
 	void Destroy();
 
@@ -32,7 +32,7 @@ private:
 
 	uint32_t m_vertexStreamMask;
 	std::vector<D3D12_INPUT_ELEMENT_DESC> m_elements;
-	Tr2PrimaryRenderContextAL* m_owner;
+	Tr2DeviceAL* m_owner;
 	std::string m_name;
 
 	friend class Tr2RenderContextAL;

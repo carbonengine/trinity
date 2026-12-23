@@ -4,7 +4,7 @@
 #if ( TRINITY_PLATFORM == TRINITY_STUB )
 
 #include "Tr2FenceALStub.h"
-#include "Tr2RenderContextStub.h"
+#include "Tr2DeviceStub.h"
 
 namespace TrinityALImpl
 {
@@ -19,7 +19,7 @@ Tr2FenceAL::~Tr2FenceAL()
 {
 }
 
-ALResult Tr2FenceAL::Create( Tr2PrimaryRenderContextAL& renderContext )
+ALResult Tr2FenceAL::Create( Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )
 	{

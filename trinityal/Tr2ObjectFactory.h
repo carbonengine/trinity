@@ -2,7 +2,7 @@
 
 #pragma once
 
-class Tr2PrimaryRenderContextAL;
+class Tr2DeviceAL;
 
 namespace TrinityALImpl
 {
@@ -11,7 +11,7 @@ template <typename ObjectType, typename CreateArgument>
 class Tr2ObjectFactory
 {
 public:
-	ALResult Get( std::shared_ptr<ObjectType>& object, const CreateArgument& argument, Tr2PrimaryRenderContextAL& renderContext )
+	ALResult Get( std::shared_ptr<ObjectType>& object, const CreateArgument& argument, Tr2DeviceAL& renderContext )
 	{
 		auto found = m_objects.find( argument );
 		if( found != m_objects.end() )
