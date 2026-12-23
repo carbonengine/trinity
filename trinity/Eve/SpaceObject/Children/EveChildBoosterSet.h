@@ -75,15 +75,7 @@ BLUE_DECLARE( EveChildBoosterSet );
 //   EveSpriteSet
 // --------------------------------------------------------------------------------
 BLUE_CLASS_IMPL( EveChildBoosterSet )
-class EveChildBoosterSet : public EveSpaceObjectChild,
-						   public IInitialize,
-						   public INotify,
-						   public Tr2DeviceResource,
-						   public ITr2LightOwner,
-						   public EveEntity,
-						   public ITr2Renderable,
-						   public ITr2ControllerOwner,
-						   public ITr2DebugRenderable
+class EveChildBoosterSet : public EveSpaceObjectChild, public IInitialize, public INotify, public Tr2DeviceResource, public ITr2LightOwner, public EveEntity, public ITr2Renderable, public ITr2ControllerOwner, public ITr2DebugRenderable
 {
 public:
 	EXPOSE_TO_BLUE();
@@ -199,6 +191,11 @@ private:
 	EveSpriteSetPtr m_glows;
 	bool m_flareLodEnabled;
 	bool m_glowsVisible;
+
+	// Keep the boosters visible while the parent object is at medium LOD or
+	// above. For booster sets whose own bounding sphere is much smaller than the
+	// object carrying them, such as one set per thruster on a modular hull.
+	bool m_lodFromParent;
 
 	float m_warpIntensity;
 
