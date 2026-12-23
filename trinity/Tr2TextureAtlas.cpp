@@ -131,7 +131,7 @@ bool Tr2TextureAtlas::DoPrepare( Tr2AtlasTexture* tex )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	unsigned int width = tex->m_loadedBitmap->GetWidth();
 	unsigned int height = tex->m_loadedBitmap->GetHeight();
@@ -865,7 +865,7 @@ Tr2RenderContextEnum::PixelFormat Tr2TextureAtlas::GetFormat() const
 
 void Tr2TextureAtlas::PaintEmptyArea( Tr2TextureAtlasArea* area )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !area || !m_paintEmptyAreas || !m_texture.IsValid() )
 	{
@@ -1036,7 +1036,7 @@ bool Tr2TextureAtlas::CopyTextureIntoAtlas( Tr2AtlasTexture* tex )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !m_texture.IsValid() || !tex || !tex->GetTexture() )
 	{
@@ -1284,7 +1284,7 @@ bool Tr2TextureAtlas::EjectTexture( Tr2AtlasTexture* tex )
 
 bool Tr2TextureAtlas::EjectTextureHelper( Tr2AtlasTexture* tex )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	CCP_ASSERT( tex );
 	if( !tex )

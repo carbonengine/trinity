@@ -236,7 +236,7 @@ private:
 	// This is a python only wrapper function for just picking an object
 	IRoot* PickObjectOnly( int x, int y, TriProjection* proj, TriView* view, TriViewport* vp, Be::Optional<Tr2PickTypes> )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_OBJECT;
 		PickObject( renderContext, x, y, proj, view, vp, results );
@@ -245,7 +245,7 @@ private:
 
 	Vector2 PickObjectUV( int x, int y, TriProjection* proj, TriView* view, TriViewport* vp )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_UV;
 		PickObject( renderContext, x, y, proj, view, vp, results );

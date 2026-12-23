@@ -108,7 +108,7 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	auto renderedFrame = GetGlobalTr2DeviceAL().GetRenderedFrameNumber();
 	m_staticInstanceBuffer.TrimRegions( renderedFrame );
 	m_dynamicInstanceBuffer.TrimRegions( renderedFrame );
@@ -435,7 +435,7 @@ void EveInstancedMeshManager::ReplaceHandle( MeshGroupHandle* oldHandle, MeshGro
 
 EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::InstanceBuffer::Allocate( uint32_t count )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	auto frameNumber = GetGlobalTr2DeviceAL().GetRecordingFrameNumber();
 
 	auto offset = GetUnusedRegion( count );
@@ -511,13 +511,13 @@ void EveInstancedMeshManager::InstanceBuffer::DoneCopying()
 {
 	if( mappedData )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		buffer->UnmapForWriting( renderContext );
 		mappedData = nullptr;
 	}
 	for( auto& buf : mappedRetiredBuffers )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		buf->UnmapForWriting( renderContext );
 	}
 	mappedRetiredBuffers.clear();

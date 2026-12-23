@@ -79,7 +79,7 @@ Tr2DeviceAL& GetGlobalTr2DeviceAL();
 void DestroyGlobalTr2DeviceAL();
 
 
-#define USE_MAIN_RENDER_CONTEXT() Tr2RenderContextAL& renderContext = GetGlobalTr2DeviceAL().GetRenderContext()
+#define USE_MAIN_THREAD_RENDER_CONTEXT() Tr2RenderContextAL& renderContext = GetGlobalTr2DeviceAL().GetRenderContext()
 
 
 extern const Be::VarChooser Tr2RenderContextEnum_ConstantType_Chooser[];

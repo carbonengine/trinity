@@ -1065,7 +1065,7 @@ void Tr2ParticleSystem::UpdateViewDependentData( const TriFrustum* frustum, cons
 
 void Tr2ParticleSystem::SortParticles()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !m_bufferDirty && !m_requiresSorting )
 	{
 		return;

@@ -430,7 +430,7 @@ void EveBannerSet::Rebuild()
 
 	if( !vertices.empty() )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		g_sharedBuffer.Allocate( sizeof( Vertex ), uint32_t( vertices.size() ), &vertices[0], renderContext, m_vertexBuffer );
 		g_sharedBuffer.Allocate( sizeof( uint16_t ), uint32_t( indices.size() ), &indices[0], renderContext, m_indexBuffer );
 	}

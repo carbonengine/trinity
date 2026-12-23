@@ -770,7 +770,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	const Tr2MeshAreaVector* opaqueAreas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
 

@@ -308,7 +308,7 @@ unsigned int Tr2AtlasTexture::GetTextureHeight() const
 
 bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -351,7 +351,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 
 bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigned& margin )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -396,7 +396,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )

@@ -463,7 +463,7 @@ bool TriTextureRes::OnPrepareResources()
 
 bool TriTextureRes::Save( const wchar_t* filename )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// Only permit saving of 2d and cube textures
 	if( m_type == TEX_TYPE_INVALID )
@@ -514,7 +514,7 @@ bool TriTextureRes::SaveAsync( const wchar_t* filename )
 
 bool TriTextureRes::DoPrepareAsyncSave( void )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !m_asyncSaveImage )
 	{
@@ -850,7 +850,7 @@ void TriTextureRes::TrimLods( uint32_t startLod, Tr2TextureLodManager& manager )
 
 long TriTextureRes::UpdateSubresource( unsigned left, unsigned top, unsigned right, unsigned bottom, const void* source, unsigned sourcePitch )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( Tr2TextureAL* texture = GetTexture() )
 	{
 		uint32_t slicePitch = 0;
@@ -892,7 +892,7 @@ bool TriTextureRes::SetTextureFromRT( Tr2RenderTarget* renderTarget )
 
 bool TriTextureRes::CreateAndCopyFromRenderTarget( Tr2RenderTarget* renderTarget )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	DestroyOwnTexture();
 
@@ -1043,7 +1043,7 @@ BlueStdResult TriTextureRes::CreateFromTexture( TriTextureRes* texture )
 	auto width = other.GetWidth();
 	auto height = other.GetHeight();
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2BitmapDimensions bd( other.GetDesc() );
 

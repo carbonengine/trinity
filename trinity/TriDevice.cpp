@@ -518,7 +518,7 @@ void TriDevice::ReleaseDeviceResources( TriStorage s )
 	}
 	s_resourcesToBeRemoved.clear();
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// Same goes for the effect state manager
 	GetEffectStateManager().ReleaseDeviceResources( s );
@@ -1207,7 +1207,7 @@ bool TriDevice::Render()
 	// We need to throttle the client right after Present call, so that GPU can have a break
 	Throttle();
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2SyncToGpu::GetInstance().Tick();
 
@@ -1405,7 +1405,7 @@ uint32_t TriDevice::CreateUpscalingContext( uint32_t displayWidth, uint32_t disp
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext );
 	params.allowFramegen = allowFramegen;

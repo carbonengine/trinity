@@ -90,7 +90,7 @@ void Tr2DataTextureManager::SetVariables()
 // --------------------------------------------------------------------------------
 void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// 0
 	m_maxPixelCount = m_maxBlockCount = 0;

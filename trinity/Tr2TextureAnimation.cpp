@@ -220,7 +220,7 @@ void Tr2TextureAnimation::AdvanceTime( float dt )
 
 void Tr2TextureAnimation::UpdateGrids()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	for( size_t i = 0; i < m_grids.size(); ++i )
 	{

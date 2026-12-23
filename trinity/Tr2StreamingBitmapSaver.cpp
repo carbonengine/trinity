@@ -203,7 +203,7 @@ ALResult Tr2StreamingBitmapSaver::CopyFromRenderTargetRegion(
 	unsigned width = min( unsigned( right - left ), m_width - offsetX );
 	unsigned height = min( unsigned( bottom - top ), m_rowsPerBatch - offsetY );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	const void* data;
 	unsigned srcPitch;
 	HRESULT hr;

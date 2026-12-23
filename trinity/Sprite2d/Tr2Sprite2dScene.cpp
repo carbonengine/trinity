@@ -1061,7 +1061,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 	IssueDrawCall();
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	auto& esm = GetEffectStateManager();
 	esm.ApplyIndexBuffer( indices );
@@ -1082,7 +1082,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 void Tr2Sprite2dScene::IssueDrawCall()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	CCP_STATS_INC( spriteSceneDrawCallCount );
@@ -2027,7 +2027,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 
 	HRESULT hr;
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// Create a vertex buffer for capturing upcoming vertices. This is a static vertex buffer,
 	// even though it may be short-lived. Filling a vertex buffer in the managed pool is faster
@@ -2116,7 +2116,7 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	IssueDrawCall();
 
@@ -2180,7 +2180,7 @@ bool Tr2Sprite2dScene::IsCapturing() const
 
 void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	auto& esm = GetEffectStateManager();
 	esm.EndManagedRendering();

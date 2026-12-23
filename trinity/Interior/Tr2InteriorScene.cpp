@@ -1459,7 +1459,7 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 {
 	if( renderer.HasOption( GetRawRoot(), "Shadow Maps" ) || m_debugRenderShadowMaps )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		auto& esm = GetEffectStateManager();
 		esm.PushViewport();
 		int i = 0;

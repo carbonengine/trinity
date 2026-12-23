@@ -439,7 +439,7 @@ void TriLineSet::AddLines( std::vector<std::pair<Vector3, Vector3>> lines )
 
 void TriLineSet::RenderFromScript()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Render( renderContext );
 }
 

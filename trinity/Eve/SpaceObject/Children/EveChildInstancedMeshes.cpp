@@ -179,7 +179,7 @@ void EveChildInstancedMeshes::PushRtGeometry( Tr2RaytracingManager& rtManager ) 
 	{
 		return;
 	}
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	EveSpaceObjectPSData psData = {};
 
 	psData.worldTransform = m_perObjectData.worldTransform;

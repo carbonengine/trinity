@@ -762,7 +762,7 @@ void Tr2LightManager::ReleaseResources( TriStorage s )
 
 bool Tr2LightManager::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	for( auto& view : m_views )
 	{

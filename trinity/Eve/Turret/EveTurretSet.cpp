@@ -301,7 +301,7 @@ void EveTurretSet::InitializeInstanceBuffer()
 	{
 		pBufferData[i] = (float)i;
 	}
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	CR_RETURN( g_sharedBuffer.Allocate(
 		sizeof( float ),
@@ -2421,7 +2421,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 
 	for( auto it = m_singleTurrets.begin(); it != m_singleTurrets.end(); ++it )

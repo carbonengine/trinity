@@ -1000,7 +1000,7 @@ void EveBoosterSet2::ReleaseResources( TriStorage s )
 // --------------------------------------------------------------------------------
 bool EveBoosterSet2::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	static Tr2VertexDefinition s_boosterInstancedVertex;
 	if( s_boosterInstancedVertex.empty() )
@@ -1076,7 +1076,7 @@ void EveBoosterSet2::RebuildInstanceData( Tr2RenderContext& /*renderContext*/ )
 		vertices[i].atlasIndex0 = float( item.atlasIndex0 );
 		vertices[i].atlasIndex1 = float( item.atlasIndex1 );
 	}
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	CR_RETURN( g_sharedBuffer.Allocate( sizeof( InstanceVertex ),
 										boosterCount,
 										&vertices[0],

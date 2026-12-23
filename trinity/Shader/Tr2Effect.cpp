@@ -671,7 +671,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 		if( m_shader )
 		{
 			TRINITY_STATS_ZONE( __FUNCTION__ );
-			USE_MAIN_RENDER_CONTEXT();
+			USE_MAIN_THREAD_RENDER_CONTEXT();
 
 			for( auto& over : m_samplerOverrides )
 			{

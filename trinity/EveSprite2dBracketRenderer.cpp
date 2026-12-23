@@ -21,7 +21,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	using namespace Tr2RenderContextEnum;
 
 	if( !m_display )

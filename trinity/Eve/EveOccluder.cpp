@@ -111,7 +111,7 @@ void Tr2OcclusionBuffer::ResizeBuffer()
 
 	if( old.IsValid() )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		renderContext.CopySubBuffer( *m_buffer->GetGpuBuffer( 0 ), 0, old, 0, old.GetSize() );
 	}
 

@@ -46,7 +46,7 @@ void Tr2GpuProfiler::BeginFrame( uint64_t frameNumber )
 		char buffer[128];
 		sprintf_s( buffer, "Frame %llu", frameNumber );
 
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		Begin( nullptr, buffer, renderContext );
 	}
 }
@@ -55,7 +55,7 @@ void Tr2GpuProfiler::EndFrame()
 {
 	if( m_capturing )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		CR( m_frameFence.Create( GetGlobalTr2DeviceAL() ) );
 		CR( m_frameFence.PutFence( renderContext ) );
 
@@ -103,7 +103,7 @@ void Tr2GpuProfiler::End( Tr2RenderContextAL& renderContext )
 
 bool Tr2GpuProfiler::IsDataReady()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	bool result = false;
 	m_frameFence.IsReached( result, renderContext ).GetResult();
 	return result;
@@ -139,7 +139,7 @@ BlueScriptValue Tr2GpuProfiler::GetFrameReport()
 BlueScriptValue Tr2GpuProfiler::GetRegionReport( size_t& index )
 {
 #if BLUE_WITH_PYTHON
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	auto result = PyList_New( 0 );
 

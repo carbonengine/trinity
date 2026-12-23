@@ -300,7 +300,7 @@ void Tr2ReflectionProbe::Filter( const Vector3& viewDirection, Tr2RenderContext&
 
 void Tr2ReflectionProbe::RunFilter()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	DestroyRenderTargets();
 	DoPrepareResources( PIXEL_FORMAT_R16G16B16A16_FLOAT, GetGlobalTr2DeviceAL() );
 	Filter( Tr2Renderer::GetInverseViewTransform().GetZ(), renderContext );

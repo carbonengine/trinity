@@ -267,7 +267,7 @@ void Tr2IndirectDrawBuffer::CopyArguments()
 {
 
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 
 	/*

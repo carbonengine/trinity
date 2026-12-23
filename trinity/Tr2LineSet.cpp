@@ -48,7 +48,7 @@ void Tr2LineSet::ReleaseResources( TriStorage s )
 
 bool Tr2LineSet::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 
 	// Visible lines

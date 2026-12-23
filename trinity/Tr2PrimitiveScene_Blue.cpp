@@ -45,7 +45,7 @@ static PyObject* PyPickPointAndObject( PyObject* self, PyObject* args )
 	results.components = ITr2PickableScene::PICK_OBJECT | ITr2PickableScene::PICK_POSITION;
 	results.object = NULL;
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	pThis->PickObject( renderContext, x, y, projection, view, viewport, results );
 
 	if( results.object )

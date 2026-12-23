@@ -199,7 +199,7 @@ void Tr2GpuParticleSystem::ReleaseResources( TriStorage s )
 
 bool Tr2GpuParticleSystem::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !m_drawParameters->IsValid() )
 	{

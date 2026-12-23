@@ -294,7 +294,7 @@ void AdjustTextureCoordsToViewport( Tr2RenderContext& renderContext, Vector2& to
 template <typename T>
 bool CreateIndexBuffer( T count, Tr2SuballocatedBuffer::Allocation& buffer, bool reversedWinding = false )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	// Re-create the index buffer with the correct type
 
 	const T forwardPattern[6] = { 0, 2, 1, 0, 3, 2 };
@@ -685,7 +685,7 @@ void Tr2Renderer::Printf( TriDebugFont font, const Vector3& pos, uint32_t color,
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Tr2Viewport vp;
 	renderContext.GetViewport( vp );
 
@@ -713,7 +713,7 @@ void Tr2Renderer::Printf( TriDebugFont font, int fontStyle, const Vector3& pos, 
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Tr2Viewport vp;
 	renderContext.GetViewport( vp );
 
@@ -1050,7 +1050,7 @@ void Tr2Renderer::EndFrame()
 
 HRESULT Tr2Renderer::BeginRenderContext()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	return renderContext.BeginScene();
 }
 
@@ -1061,7 +1061,7 @@ HRESULT Tr2Renderer::EndRenderContext()
 		s_poolAllocator->Clear();
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	return renderContext.EndScene();
 }
 

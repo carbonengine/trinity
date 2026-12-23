@@ -285,7 +285,7 @@ void EveTrailsSet::InitializeInstanceBuffer()
 	{
 		verts[i].transform = Vector4( m_trailData[i].transform._41, m_trailData[i].transform._42, m_trailData[i].transform._43, m_trailData[i].size );
 	}
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 
 	CR_RETURN( g_sharedBuffer.Allocate(

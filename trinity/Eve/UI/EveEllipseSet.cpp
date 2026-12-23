@@ -319,7 +319,7 @@ void EveEllipseSet::RebuildGeometry( const EveUpdateContext& updateContext )
 		}
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	const uint32_t vertexStride = static_cast<uint32_t>( sizeof( EllipseVertex ) );
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetSize() < vertexStride * vertexCount )

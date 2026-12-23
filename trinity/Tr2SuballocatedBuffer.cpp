@@ -120,7 +120,7 @@ bool Tr2SuballocatedBuffer::OnPrepareResources()
 
 ALResult Tr2SuballocatedBuffer::Expand()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	//We have reached the allocator's max size. This probably means we're leaking a lot of memory.
 	if( m_allocator.GetCurrentSize() == m_allocator.GetMaxSize() )

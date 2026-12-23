@@ -38,7 +38,7 @@ void Tr2Sprite2dLayer::SetChildDirty( ITr2SpriteObject* child )
 
 void Tr2Sprite2dLayer::GatherSprites( Tr2Sprite2dScene* renderer )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !m_display )
 	{

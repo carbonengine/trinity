@@ -358,7 +358,7 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	// collect this while looping through the list
 	m_currentSubmittedLineCount = 0;

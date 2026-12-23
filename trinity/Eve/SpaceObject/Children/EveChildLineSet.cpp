@@ -279,7 +279,7 @@ void EveChildLineSet::UpdateSyncronous( const EveUpdateContext& updateContext, c
 
 	if( m_type == OBJECT_RENDER || m_type == BOTH )
 	{
-		USE_MAIN_RENDER_CONTEXT();
+		USE_MAIN_THREAD_RENDER_CONTEXT();
 		UpdateBuffer( renderContext );
 	}
 

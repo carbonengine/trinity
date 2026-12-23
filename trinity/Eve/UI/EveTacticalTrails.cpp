@@ -179,7 +179,7 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 		return;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !renderContext.IsValid() )
 	{
 		m_segmentCount = 0;

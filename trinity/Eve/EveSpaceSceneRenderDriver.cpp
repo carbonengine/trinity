@@ -185,7 +185,7 @@ bool EveSpaceSceneRenderDriver::OnPrepareResources()
 
 void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( m_settings.enableUpscaling )
 	{

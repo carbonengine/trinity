@@ -176,7 +176,7 @@ void* Tr2DirectInstanceData::GetData( unsigned count )
 		return nullptr;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_count )
 	{
@@ -215,7 +215,7 @@ void Tr2DirectInstanceData::UpdateData()
 		return;
 	}
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	m_vertexBuffer.UnmapForWriting( renderContext );
 }
 

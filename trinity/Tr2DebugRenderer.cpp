@@ -726,7 +726,7 @@ void Tr2DebugRenderer::DrawText( TriDebugFont font, const Vector3& pos, const Co
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	Tr2Viewport vp;
 	renderContext.GetViewport( vp );
 

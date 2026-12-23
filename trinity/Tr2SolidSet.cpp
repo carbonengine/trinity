@@ -40,7 +40,7 @@ void Tr2SolidSet::ReleaseResources( TriStorage s )
 
 bool Tr2SolidSet::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{

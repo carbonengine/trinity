@@ -528,7 +528,7 @@ void Tr2FontMeasurer::DrawToTexture( TriTextureRes* texture )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !texture )
 	{

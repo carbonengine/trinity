@@ -45,7 +45,7 @@ bool Tr2HostBitmap::CopyFromRenderTarget( Tr2TextureAL& rtAL, const int* srcRect
 
 bool Tr2HostBitmap::CopyFromRenderTargetPython( Tr2RenderTarget* rt )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
@@ -167,7 +167,7 @@ bool Tr2HostBitmap::SharedCopyFaceFromRenderTarget( Tr2RenderContextEnum::Cubema
 
 bool Tr2HostBitmap::CopyFaceFromRenderTargetPython( unsigned face, Tr2RenderTarget* rt )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
@@ -177,7 +177,7 @@ bool Tr2HostBitmap::CopyFaceFromRenderTargetPython( unsigned face, Tr2RenderTarg
 
 bool Tr2HostBitmap::CopyFromRenderTargetRegionPython( Tr2RenderTarget* rt, int left, int top, int right, int bottom, unsigned offsetX, unsigned offsetY )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
@@ -371,7 +371,7 @@ bool Tr2HostBitmap::CopyFromTextureRes( TriTextureRes& res, Tr2RenderContext& re
 
 bool Tr2HostBitmap::CopyFromTextureResPython( TriTextureRes* tr )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !tr )
 	{
 		return false;

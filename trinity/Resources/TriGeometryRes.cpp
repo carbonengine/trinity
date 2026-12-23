@@ -612,7 +612,7 @@ bool TriGeometryRes::DoPrepare()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( !Tr2Renderer::IsResourceCreationAllowed() )
 	{
@@ -1306,7 +1306,7 @@ bool TriGeometryRes::ReadGrannyFile()
 void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( g->IsUsingCMF() )
 	{
@@ -1351,7 +1351,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 void TriGeometryRes::RecalculateBoundingSphere()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	for( auto& mesh : m_meshes )
 	{
@@ -1432,7 +1432,7 @@ static void ConvertTriangleData( Tr2VertexDefinition::DataType elementType, unsi
 void TriGeometryRes::ProcessMeshTriangles( int meshIx, PerTriangleCallback cb, void* cbContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	int i = meshIx;
 
@@ -1701,7 +1701,7 @@ bool TriGeometryRes::GetIntersectionPoints( const Vector3& pos, const Vector3& d
 // Careful: This function is slow and only works on main thread!
 bool TriGeometryRes::GetIntersectionPointsLegacy( const Vector3& pos, const Vector3& dir, RayCastResult& result, uint32_t areaIx, float rayLength )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	bool hit = false;
 
@@ -2587,7 +2587,7 @@ bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char
 #if WITH_GRANNY
 bool TriGeometryRes::SaveMeshToGrannyFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{

@@ -46,7 +46,7 @@ public:
 		uint32_t size = owner.GetPerObjectDataSize( shaderType );
 		if( size > 0 )
 		{
-			USE_MAIN_RENDER_CONTEXT();
+			USE_MAIN_THREAD_RENDER_CONTEXT();
 
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )

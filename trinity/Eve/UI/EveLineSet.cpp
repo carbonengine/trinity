@@ -51,7 +51,7 @@ void EveLineSet::ReleaseResources( TriStorage s )
 
 bool EveLineSet::OnPrepareResources()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -245,7 +245,7 @@ unsigned int EveLineSet::AddLine( const Vector3& position1, const Vector4& color
 
 bool EveLineSet::SubmitChanges()
 {
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 
 	if( m_lines.size() > m_maxCurrentLineCount )
 	{

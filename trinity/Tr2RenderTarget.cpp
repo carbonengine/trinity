@@ -357,14 +357,14 @@ bool Tr2RenderTarget::IsReadable() const
 int32_t Tr2RenderTarget::GenerateMipMaps()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	return GetRenderTarget().GenerateMipMaps( renderContext ).GetResult();
 }
 
 int32_t Tr2RenderTarget::Resolve( Tr2RenderTarget* destination )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_MAIN_RENDER_CONTEXT();
+	USE_MAIN_THREAD_RENDER_CONTEXT();
 	if( !destination )
 	{
 		return E_FAIL;
