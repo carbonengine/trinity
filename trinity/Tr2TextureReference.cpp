@@ -25,11 +25,10 @@ BeResultChoice<BlueStdResult, ImageIO::Result> Tr2TextureReference::Save( const 
 		return BlueStdResult( BLUE_STD_RESULT_VALUE_ERROR, "Referenced texture is invalid" );
 	}
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 	const void* src;
 	uint32_t srcPitch;
-	if( FAILED( m_texture.MapForReading( Tr2TextureSubresource(), src, srcPitch, context ) ) )
+	if( FAILED( m_texture.MapForReading( Tr2TextureSubresource(), src, srcPitch, renderContext ) ) )
 	{
 		return BlueStdResult( BLUE_STD_RESULT_RUNTIME_ERROR, "Failed to map referenced texture" );
 	}
@@ -50,7 +49,7 @@ BeResultChoice<BlueStdResult, ImageIO::Result> Tr2TextureReference::Save( const 
 			dstRow += dstPitch;
 		}
 	}
-	m_texture.UnmapForReading( context );
+	m_texture.UnmapForReading( renderContext );
 
 	auto path = BePaths->ResolvePathForWritingW( resPath );
 	Be::Clsid resFileClsid( "blue", "ResFile" );

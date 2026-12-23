@@ -136,8 +136,7 @@ bool EveChildBulletStorm::OnPrepareResources()
 		verts[3].cornerID = 3.f;
 
 		// crate vertexbuffer and init it
-		USE_DEVICE();
-		CR_RETURN_VAL( m_vertexBuffer.Create( sizeof( BulletStormVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &verts[0], device ), false );
+		CR_RETURN_VAL( m_vertexBuffer.Create( sizeof( BulletStormVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &verts[0], GetGlobalTr2DeviceAL() ), false );
 	}
 
 	// now build the pre-instance buffer
@@ -197,8 +196,7 @@ void EveChildBulletStorm::Rebuild()
 			}
 		}
 		// crate vertexbuffer and init it
-		USE_DEVICE();
-		CR_RETURN( m_perInstanceBuffer.Create( sizeof( PerInstanceVertex ), m_objectCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &verts[0], device ) );
+		CR_RETURN( m_perInstanceBuffer.Create( sizeof( PerInstanceVertex ), m_objectCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, &verts[0], GetGlobalTr2DeviceAL() ) );
 	}
 }
 

@@ -54,9 +54,8 @@ void DeleteUpscalingContext( Tr2UpscalingContextAL* context )
 {
 	if( context )
 	{
-		USE_DEVICE();
 		context->SetHudLessTexture( nullptr );
-		device.DeleteUpscalingContext( context->GetID() );
+		GetGlobalTr2DeviceAL().DeleteUpscalingContext( context->GetID() );
 	}
 }
 
@@ -186,8 +185,7 @@ bool EveSpaceSceneRenderDriver::OnPrepareResources()
 
 void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( m_settings.enableUpscaling )
 	{
@@ -199,16 +197,16 @@ void EveSpaceSceneRenderDriver::SetupUpscaling( const TextureSize2D& displaySize
 		}
 		if( width != displaySize.width || height != displaySize.height )
 		{
-			Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( context );
+			Tr2UpscalingAL::UpscalingContextParams params = Tr2UpscalingAL::UpscalingContextParams( renderContext );
 			params.allowFramegen = true;
 			params.displayWidth = displaySize.width;
 			params.displayHeight = displaySize.height;
 			params.sourceFormat = m_internalPixelFormat;
 			params.depthFormat = Tr2RenderContextEnum::DSFMT_D32F;
 
-			m_upscalingContext = device.CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingContext = GetGlobalTr2DeviceAL().CreateUpscalingContext( params, m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 			// m_upscalingContext may not have been successfully created, so we need to check it before calling GetUpscalingInfo
-			m_upscalingInfo = device.GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
+			m_upscalingInfo = GetGlobalTr2DeviceAL().GetUpscalingInfo( m_upscalingContext ? m_upscalingContext->GetID() : Tr2UpscalingAL::INVALID_CONTEXT_ID );
 		}
 	}
 	else if( m_upscalingContext )

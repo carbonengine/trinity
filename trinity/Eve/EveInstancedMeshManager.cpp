@@ -108,9 +108,8 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
-	auto renderedFrame = device.GetRenderedFrameNumber();
+	USE_MAIN_RENDER_CONTEXT();
+	auto renderedFrame = GetGlobalTr2DeviceAL().GetRenderedFrameNumber();
 	m_staticInstanceBuffer.TrimRegions( renderedFrame );
 	m_dynamicInstanceBuffer.TrimRegions( renderedFrame );
 
@@ -133,13 +132,13 @@ void EveInstancedMeshManager::CollectMeshes( EveComponentRegistry& registry )
 		}
 
 		uint8_t* mappedData = nullptr;
-		m_perObjectDataBuffer->GetGpuBuffer( 0 )->MapForWriting( mappedData, context );
+		m_perObjectDataBuffer->GetGpuBuffer( 0 )->MapForWriting( mappedData, renderContext );
 		for( auto& pod : m_perObjectData )
 		{
 			memcpy( mappedData, pod.first, sizeof( EveSpacePerObjectData ) );
 			mappedData += sizeof( EveSpacePerObjectData );
 		}
-		m_perObjectDataBuffer->GetGpuBuffer( 0 )->UnmapForWriting( context );
+		m_perObjectDataBuffer->GetGpuBuffer( 0 )->UnmapForWriting( renderContext );
 
 		CCP_STATS_ADD( eimmPerInstanceSize, sizeof( EveSpacePerObjectData ) * m_perObjectData.size() );
 	}
@@ -436,9 +435,8 @@ void EveInstancedMeshManager::ReplaceHandle( MeshGroupHandle* oldHandle, MeshGro
 
 EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::InstanceBuffer::Allocate( uint32_t count )
 {
-	USE_DEVICE();
-
-	auto frameNumber = device.GetRecordingFrameNumber();
+	USE_MAIN_RENDER_CONTEXT();
+	auto frameNumber = GetGlobalTr2DeviceAL().GetRecordingFrameNumber();
 
 	auto offset = GetUnusedRegion( count );
 	if( !offset.has_value() )
@@ -452,12 +450,12 @@ EveInstancedMeshManager::InstanceBuffer::Allocation EveInstancedMeshManager::Ins
 		retiredBuffers.push_back( std::move( buffer ) );
 		buffer = std::make_unique<Tr2BufferAL>();
 		uint32_t newCount = std::max( count, oldCount ? oldCount * 2 : 128 * 1024 );
-		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, device );
+		buffer->Create( 4, newCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN | Tr2CpuUsage::NON_SYNCRONIZED_WRITE, nullptr, GetGlobalTr2DeviceAL() );
 		regions.clear();
 		offset = 0;
 	}
 
-	buffer->MapForWriting( mappedData, device.GetRenderContext() );
+	buffer->MapForWriting( mappedData, renderContext );
 
 	if( !regions.empty() && regions.back().recordedFrame == frameNumber && regions.back().offset + regions.back().length == offset )
 	{
@@ -513,14 +511,14 @@ void EveInstancedMeshManager::InstanceBuffer::DoneCopying()
 {
 	if( mappedData )
 	{
-		USE_DEVICE();
-		buffer->UnmapForWriting( device.GetRenderContext() );
+		USE_MAIN_RENDER_CONTEXT();
+		buffer->UnmapForWriting( renderContext );
 		mappedData = nullptr;
 	}
 	for( auto& buf : mappedRetiredBuffers )
 	{
-		USE_DEVICE();
-		buf->UnmapForWriting( device.GetRenderContext() );
+		USE_MAIN_RENDER_CONTEXT();
+		buf->UnmapForWriting( renderContext );
 	}
 	mappedRetiredBuffers.clear();
 }

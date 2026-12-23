@@ -301,13 +301,13 @@ void EveTurretSet::InitializeInstanceBuffer()
 	{
 		pBufferData[i] = (float)i;
 	}
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	CR_RETURN( g_sharedBuffer.Allocate(
 		sizeof( float ),
 		EVE_MAX_TURRETS_PER_SET,
 		pBufferData,
-		device.GetRenderContext(),
+		renderContext,
 		m_instanceBuffer ) );
 }
 
@@ -2421,8 +2421,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 
 	for( auto it = m_singleTurrets.begin(); it != m_singleTurrets.end(); ++it )
@@ -2431,12 +2430,12 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		{
 			if( !it->rtPerObjectData.IsValid() )
 			{
-				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), device );
+				it->rtPerObjectData.Create( sizeof( EveSpaceObjectPSData ), GetGlobalTr2DeviceAL() );
 			}
 
 			EveTurretSetPSData* perObjectData;
 
-			it->rtPerObjectData.Lock( (void**)&perObjectData, context );
+			it->rtPerObjectData.Lock( (void**)&perObjectData, renderContext );
 
 			perObjectData->m_shipData = m_parentData.shipData;
 			perObjectData->m_clipData1 = Vector4( TransformCoord( m_parentData.clipSphereCenter, Inverse( it->localMatrix ) ), m_parentData.clipRadiusSq );
@@ -2450,7 +2449,7 @@ void EveTurretSet::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 				memset( perObjectData->m_shLightingCoefficients, 0, sizeof( perObjectData->m_shLightingCoefficients ) );
 			}
 
-			it->rtPerObjectData.Unlock( context );
+			it->rtPerObjectData.Unlock( renderContext );
 
 			rtManager.GetGeometry().AddGeometry( *it->rtMesh, *it->rtMeshArea, m_turretEffect, &it->rtPerObjectData, nullptr, it->worldMatrix );
 		}
@@ -3332,8 +3331,7 @@ bool EveTurretSet::GetClosestTurretAndLocator( unsigned int& closestTurretIx, in
 
 void EveTurretSet::UpdateRtMesh()
 {
-	USE_DEVICE();
-	if( !device.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}

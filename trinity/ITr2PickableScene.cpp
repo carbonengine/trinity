@@ -273,8 +273,7 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 									   ITriRenderBatchAccumulator* pPickingBatches,
 									   PickComponents pass )
 {
-	USE_DEVICE(); //TODO
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT(); //TODO
 
 	// Use a shader variable for identifying which components are expected.
 	// We can't use situations here because the flags might change during a single
@@ -293,7 +292,7 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 	// Get the pick buffer
 	Tr2PickBuffer& pickBuffer = GetPickBuffer();
 
-	if( !pickBuffer.BeginRendering( initialDepth, context ) )
+	if( !pickBuffer.BeginRendering( initialDepth, renderContext ) )
 	{
 		return false;
 	}
@@ -303,7 +302,7 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 		pOpaquePickingBatches->Finalize();
 
 		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-		RenderBatchesForPicking( context, pOpaquePickingBatches, BlueSharedString( "Picking" ) );
+		RenderBatchesForPicking( renderContext, pOpaquePickingBatches, BlueSharedString( "Picking" ) );
 	}
 
 	if( pPickingBatches && RenderPickingAreasForComponents( pass ) )
@@ -311,10 +310,10 @@ bool ITr2PickableScene::RenderPicking( ITriRenderBatchAccumulator* pOpaquePickin
 		pPickingBatches->Finalize();
 
 		GetEffectStateManager().ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-		RenderBatchesForPicking( context, pPickingBatches, DEFAULT_TECHNIQUE );
+		RenderBatchesForPicking( renderContext, pPickingBatches, DEFAULT_TECHNIQUE );
 	}
 
-	if( !pickBuffer.EndRendering( context ) )
+	if( !pickBuffer.EndRendering( renderContext ) )
 	{
 		return false;
 	}

@@ -285,14 +285,14 @@ void EveTrailsSet::InitializeInstanceBuffer()
 	{
 		verts[i].transform = Vector4( m_trailData[i].transform._41, m_trailData[i].transform._42, m_trailData[i].transform._43, m_trailData[i].size );
 	}
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 
 	CR_RETURN( g_sharedBuffer.Allocate(
 		sizeof( InstanceVertex ),
 		trailCount,
 		&verts[0],
-		device.GetRenderContext(),
+		renderContext,
 		m_instanceBuffer ) );
 }
 

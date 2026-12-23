@@ -107,13 +107,11 @@ bool Tr2SuballocatedBuffer::OnPrepareResources()
 		return true;
 	}
 
-	USE_DEVICE();
-
 	uint32_t bufferSize = static_cast<uint32_t>( m_allocator.GetCurrentSize() );
 
 	Tr2BufferAL buffer;
 	Tr2BufferDescriptionAL desc( 4, bufferSize / 4, m_gpuUsage, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE );
-	buffer.Create( desc, nullptr, device );
+	buffer.Create( desc, nullptr, GetGlobalTr2DeviceAL() );
 
 	m_buffer = buffer;
 
@@ -122,7 +120,7 @@ bool Tr2SuballocatedBuffer::OnPrepareResources()
 
 ALResult Tr2SuballocatedBuffer::Expand()
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	//We have reached the allocator's max size. This probably means we're leaking a lot of memory.
 	if( m_allocator.GetCurrentSize() == m_allocator.GetMaxSize() )
@@ -136,7 +134,7 @@ ALResult Tr2SuballocatedBuffer::Expand()
 
 	Tr2BufferAL newBuffer;
 	Tr2BufferDescriptionAL desc( 1, newBufferSize, m_gpuUsage, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE );
-	ALResult result = newBuffer.Create( desc, nullptr, device );
+	ALResult result = newBuffer.Create( desc, nullptr, GetGlobalTr2DeviceAL() );
 	if( FAILED( result ) )
 	{
 		CCP_LOGERR( "Failed to allocate %zu MBs for buffer '%s'.", newBufferSize / size_t( 1024 * 1024 ), m_name.c_str() );
@@ -147,7 +145,7 @@ ALResult Tr2SuballocatedBuffer::Expand()
 	//If the previous buffer had valid data, we copy it over to the new buffer.
 	if( m_buffer.IsValid() )
 	{
-		device.GetRenderContext().CopySubBuffer( newBuffer, 0, m_buffer, 0, oldBufferSize );
+		renderContext.CopySubBuffer( newBuffer, 0, m_buffer, 0, oldBufferSize );
 	}
 
 	m_buffer = newBuffer;

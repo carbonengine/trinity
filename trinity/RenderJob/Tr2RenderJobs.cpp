@@ -28,13 +28,12 @@ void Tr2RenderJobs::Run( Be::Time realTime, Be::Time simTime )
 
 	D3DPERF_EVENT( L"RenderJobs" );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	std::vector<TriRenderJobPtr> copyOfJobs;
 
-	Tr2PushPopRT pushPopRT( context );
-	Tr2PushPopDS pushPopDS( context );
+	Tr2PushPopRT pushPopRT( renderContext );
+	Tr2PushPopDS pushPopDS( renderContext );
 
 	copyOfJobs.insert( copyOfJobs.end(), m_scheduledRecurring.begin(), m_scheduledRecurring.end() );
 

@@ -386,8 +386,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_DEVICE();
-	return device.IsValid();
+	return GetGlobalTr2DeviceAL().IsValid();
 }
 
 // --------------------------------------------------------------------------------------
@@ -405,7 +404,6 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 
 	if( !mPresentParam.windowed && mHwnd )
 	{
-		USE_DEVICE();
 		if( activated == APP_ACTIVATED )
 		{
 #if !USE_BORDERLESS_WINDOW

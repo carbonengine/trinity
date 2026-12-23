@@ -117,8 +117,7 @@ bool Tr2SwapChain::OnPrepareResources()
 		return false;
 	}
 
-	USE_DEVICE();
-	if( FAILED( m_swapChain.Create( m_windowHandle, m_desc, device ) ) )
+	if( FAILED( m_swapChain.Create( m_windowHandle, m_desc, GetGlobalTr2DeviceAL() ) ) )
 	{
 		return false;
 	}

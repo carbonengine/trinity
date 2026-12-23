@@ -607,8 +607,6 @@ void Tr2Effect::RebuildSamplerOverrides()
 		return;
 	}
 
-	USE_DEVICE();
-
 	auto UpdateSamplers = [&]( ShaderType shaderType, const Tr2EffectStageInput& stage, Tr2StaticResourceBindings& staticBindings ) {
 		bool modified = false;
 		for( auto& samplerOverride : m_samplerOverrides )
@@ -673,12 +671,11 @@ void Tr2Effect::RebuildCachedDataInternal()
 		if( m_shader )
 		{
 			TRINITY_STATS_ZONE( __FUNCTION__ );
-			USE_DEVICE();
-			auto& context = device.GetRenderContext();
+			USE_MAIN_RENDER_CONTEXT();
 
 			for( auto& over : m_samplerOverrides )
 			{
-				over.sampler.Create( CreateSamplerDescription( over ), device );
+				over.sampler.Create( CreateSamplerDescription( over ), GetGlobalTr2DeviceAL() );
 			}
 
 			m_parametersForPasses.clear();
@@ -715,7 +712,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						}
 
 						auto& input = pp.m_stageInput[i];
-						MapPassParameters( Tr2RenderContextEnum::ShaderType( i ), input, pp, stage, desc, context );
+						MapPassParameters( Tr2RenderContextEnum::ShaderType( i ), input, pp, stage, desc, renderContext );
 
 						if( !stage.resources.empty() )
 						{
@@ -751,7 +748,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						auto& stage = desc.techniques[technique].libraries[libIx].globalInput;
 						auto& input = lib.m_globalInput;
 
-						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, context );
+						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, renderContext );
 
 						if( !stage.resources.empty() )
 						{
@@ -768,7 +765,7 @@ void Tr2Effect::RebuildCachedDataInternal()
 						auto& input = lib.m_localInput;
 
 
-						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, context );
+						MapPassParameters( Tr2RenderContextEnum::COMPUTE_SHADER, input, lib, stage, desc, renderContext );
 
 						if( !stage.resources.empty() )
 						{

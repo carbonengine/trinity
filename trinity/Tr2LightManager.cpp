@@ -762,13 +762,13 @@ void Tr2LightManager::ReleaseResources( TriStorage s )
 
 bool Tr2LightManager::OnPrepareResources()
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	for( auto& view : m_views )
 	{
-		CreateViewBuffers( view, device.GetRenderContext() );
+		CreateViewBuffers( view, renderContext );
 	}
-	m_perFrameData.Create( sizeof( PerFrameData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, device );
+	m_perFrameData.Create( sizeof( PerFrameData ), Tr2ConstantUsageAL::ONE_SHOT, nullptr, renderContext.GetDevice() );
 
 	m_effect->SetParameter( BlueSharedString( "DepthMap" ), Tr2TextureAL() );
 

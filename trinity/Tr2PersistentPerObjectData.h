@@ -46,20 +46,19 @@ public:
 		uint32_t size = owner.GetPerObjectDataSize( shaderType );
 		if( size > 0 )
 		{
-			USE_DEVICE();
-			auto& context = device.GetRenderContext();
+			USE_MAIN_RENDER_CONTEXT();
 
 			auto& buffer = m_constantBuffer;
 			if( !buffer.IsValid() || size > buffer.GetSize() )
 			{
-				CR_RETURN( buffer.Create( size, device ) );
+				CR_RETURN( buffer.Create( size, GetGlobalTr2DeviceAL() ) );
 			}
 			void* data = nullptr;
 
-			if( SUCCEEDED( buffer.Lock( &data, context ) ) && data )
+			if( SUCCEEDED( buffer.Lock( &data, renderContext ) ) && data )
 			{
 				owner.UpdatePerObjectBuffer( shaderType, size, data );
-				buffer.Unlock( context );
+				buffer.Unlock( renderContext );
 			}
 		}
 		m_bufferDirty = false;

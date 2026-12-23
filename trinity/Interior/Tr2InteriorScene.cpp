@@ -1197,8 +1197,6 @@ void Tr2InteriorScene::GatherFullForwardBatches( Tr2VisibilityResults* results )
 // ------------------------------------------------------------------------------------------------------
 void Tr2InteriorScene::SetupTransformsForPicking( float fx, float fy, TriProjection* proj, TriView* view, TriViewport* viewport )
 {
-	USE_DEVICE();
-
 	Tr2Renderer::SetViewTransform( view->GetTransform() );
 	proj->SetProjection();
 
@@ -1461,8 +1459,7 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 {
 	if( renderer.HasOption( GetRawRoot(), "Shadow Maps" ) || m_debugRenderShadowMaps )
 	{
-		USE_DEVICE();
-		auto& context = device.GetRenderContext();
+		USE_MAIN_RENDER_CONTEXT();
 		auto& esm = GetEffectStateManager();
 		esm.PushViewport();
 		int i = 0;
@@ -1470,7 +1467,7 @@ void Tr2InteriorScene::RenderDebugInfo( ITr2DebugRenderer2& renderer )
 		{
 			esm.SetViewport( 200, 200, 10, 10 + i * 210, 0.0, 1.0 );
 			auto tex = dynamic_cast<Tr2RenderTarget*>( *it )->GetTexture();
-			Tr2Renderer::DrawTexture( context, *tex );
+			Tr2Renderer::DrawTexture( renderContext, *tex );
 			i++;
 		}
 		esm.PopViewport();

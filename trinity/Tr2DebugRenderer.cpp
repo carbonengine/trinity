@@ -726,9 +726,9 @@ void Tr2DebugRenderer::DrawText( TriDebugFont font, const Vector3& pos, const Co
 	va_start( args, msg );
 
 	Tr2Rect rect;
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	Tr2Viewport vp;
-	device.GetRenderContext().GetViewport( vp );
+	renderContext.GetViewport( vp );
 
 	Vector3 screenPos = Tr2Renderer::ProjectWorldToScreen( pos, vp );
 

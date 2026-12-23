@@ -9,7 +9,7 @@ class Tr2ProceduralBuffer
 {
 public:
 	typedef Tr2SuballocatedBuffer::Allocation ResourceType;
-	typedef ALResult ( *FactoryFunction )( Tr2SuballocatedBuffer::Allocation& result, Tr2DeviceAL& renderContext );
+	typedef ALResult ( *FactoryFunction )( Tr2SuballocatedBuffer::Allocation& result, Tr2DeviceAL& device );
 
 	Tr2ProceduralBuffer( const BlueSharedString& name, FactoryFunction factory );
 

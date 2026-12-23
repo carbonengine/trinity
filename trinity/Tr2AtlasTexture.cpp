@@ -237,8 +237,7 @@ bool Tr2AtlasTexture::DoPrepare()
 
 	if( !isOK )
 	{
-		USE_DEVICE();
-		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, device ) )
+		if( Tr2ImageIOHelpers::Create2DTexture( *m_loadedBitmap, m_texture, m_memoryUsage, GetGlobalTr2DeviceAL() ) )
 		{
 			m_x = 0;
 			m_y = 0;
@@ -309,7 +308,7 @@ unsigned int Tr2AtlasTexture::GetTextureHeight() const
 
 bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -336,7 +335,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x ), uint32_t( m_y ), uint32_t( m_x + m_width ), uint32_t( m_y + m_height ) ),
 						 pData,
 						 pitch,
-						 device.GetRenderContext() )
+						 renderContext )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -352,7 +351,7 @@ bool Tr2AtlasTexture::LockBuffer( void*& pData, unsigned int& pitch )
 
 bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigned& margin )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -375,7 +374,7 @@ bool Tr2AtlasTexture::LockBufferAndMargin( void*& data, unsigned& pitch, unsigne
 						 Tr2TextureSubresource( 0 ).SetRect( uint32_t( m_x - margin ), uint32_t( m_y - margin ), uint32_t( m_x + m_width + margin ), uint32_t( m_y + m_height + margin ) ),
 						 data,
 						 pitch,
-						 device.GetRenderContext() )
+						 renderContext )
 				  .GetResult();
 
 	if( FAILED( hr ) )
@@ -397,7 +396,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	Tr2TextureAL* texture = nullptr;
 	if( m_textureAtlas && m_atlasArea )
@@ -414,7 +413,7 @@ void Tr2AtlasTexture::UnlockBuffer()
 		return;
 	}
 
-	texture->UnmapForWriting( device.GetRenderContext() );
+	texture->UnmapForWriting( renderContext );
 
 	m_isLocked = false;
 	SetGood( true );

@@ -211,8 +211,7 @@ bool Tr2PrimitiveScene::RenderPicking(
 	ITriRenderBatchAccumulator* pPickingBatches,
 	PickComponents pass )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 	auto& esm = GetEffectStateManager();
 	esm.SetInvertedDepthTest( true );
 	ON_BLOCK_EXIT( [&] { esm.SetInvertedDepthTest( false ); } );
@@ -231,7 +230,7 @@ bool Tr2PrimitiveScene::RenderPicking(
 	// Get the pick buffer
 	Tr2PickBuffer& pickBuffer = GetPickBuffer();
 
-	if( !pickBuffer.BeginRendering( 0, context ) )
+	if( !pickBuffer.BeginRendering( 0, renderContext ) )
 	{
 		return false;
 	}
@@ -241,10 +240,10 @@ bool Tr2PrimitiveScene::RenderPicking(
 		pPickingBatches->Finalize();
 
 		esm.ApplyStandardStates( Tr2EffectStateManager::RM_PICKING );
-		RenderBatchesForPicking( context, pPickingBatches, DEFAULT_TECHNIQUE );
+		RenderBatchesForPicking( renderContext, pPickingBatches, DEFAULT_TECHNIQUE );
 	}
 
-	if( !pickBuffer.EndRendering( context ) )
+	if( !pickBuffer.EndRendering( renderContext ) )
 	{
 		return false;
 	}

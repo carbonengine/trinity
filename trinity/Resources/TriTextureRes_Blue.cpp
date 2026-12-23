@@ -33,13 +33,12 @@ static PyObject* PyInit( PyObject* self, PyObject* args )
 
 		if( width && height && mipCount && format )
 		{
-			USE_DEVICE();
 			pThis->Create( width,
 						   height,
 						   mipCount,
 						   static_cast<PixelFormat>( format ),
 						   static_cast<BufferUsageFlags>( usage ),
-						   device );
+						   GetGlobalTr2DeviceAL() );
 		}
 		Py_RETURN_NONE;
 	}

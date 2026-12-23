@@ -15,9 +15,7 @@ CCP_STATS_DECLARED_ELSEWHERE( presentTime );
 
 void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 {
-	USE_DEVICE();
-
-	if( !device.IsValid() )
+	if( !GetGlobalTr2DeviceAL().IsValid() )
 	{
 		return;
 	}
@@ -57,12 +55,12 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 		GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_PRESENT_FINISHED );
 	}
 
-	device.MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_STARTED );
 	if( !Render() )
 	{
 		CCP_LOGERR( "Failed to render a frame" );
 	}
-	device.MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
+	GetGlobalTr2DeviceAL().MarkFrameEvent( Tr2RenderContextEnum::FRAME_EVENT_RENDERING_FINISHED );
 }
 
 // -- Smaller helpers to enable big methods like TriDevice::Render to be mostly API neutral.
@@ -71,8 +69,7 @@ void TriDevice::HandleRenderTick( Be::Time realTime, Be::Time simTime )
 // so first question may be true while second one is still false.
 bool TriDevice::DeviceExists()
 {
-	USE_DEVICE();
-	return device.IsValid();
+	return GetGlobalTr2DeviceAL().IsValid();
 }
 
 // --------------------------------------------------------------------------------------

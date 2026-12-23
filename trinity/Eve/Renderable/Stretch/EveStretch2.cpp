@@ -378,7 +378,7 @@ bool EveStretch2::OnPrepareResources()
 	Tr2VertexDefinition def;
 	def.Add( Tr2VertexDefinition::FLOAT32_2, Tr2VertexDefinition::POSITION );
 
-	m_vertexDeclHandle = GetEffectStateManager().GetVertexDeclarationHandle( def );
+	m_vertexDeclHandle = Tr2EffectStateManager::GetVertexDeclarationHandle( def );
 
 	Tr2Renderer::ReserveQuadListIndexBuffer( m_quadCount );
 	return true;

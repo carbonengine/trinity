@@ -46,8 +46,8 @@ void Tr2GpuProfiler::BeginFrame( uint64_t frameNumber )
 		char buffer[128];
 		sprintf_s( buffer, "Frame %llu", frameNumber );
 
-		USE_DEVICE();
-		Begin( nullptr, buffer, device.GetRenderContext() );
+		USE_MAIN_RENDER_CONTEXT();
+		Begin( nullptr, buffer, renderContext );
 	}
 }
 
@@ -55,14 +55,13 @@ void Tr2GpuProfiler::EndFrame()
 {
 	if( m_capturing )
 	{
-		USE_DEVICE();
-		auto& context = device.GetRenderContext();
-		CR( m_frameFence.Create( device ) );
-		CR( m_frameFence.PutFence( context ) );
+		USE_MAIN_RENDER_CONTEXT();
+		CR( m_frameFence.Create( GetGlobalTr2DeviceAL() ) );
+		CR( m_frameFence.PutFence( renderContext ) );
 
 		while( !m_stack.empty() )
 		{
-			End( context );
+			End( renderContext );
 		}
 		m_capturing = false;
 	}
@@ -75,9 +74,8 @@ void Tr2GpuProfiler::Begin( IRoot* owner, const char* label, Tr2RenderContextAL&
 		Zone capture;
 		capture.type = Zone::REGION_BEGIN;
 		{
-			USE_DEVICE();
-			CR( capture.query.Create( device ) );
-			CR( capture.timer.Create( device ) );
+			CR( capture.query.Create( GetGlobalTr2DeviceAL() ) );
+			CR( capture.timer.Create( GetGlobalTr2DeviceAL() ) );
 		}
 		capture.owner = owner;
 		capture.message = label;
@@ -105,9 +103,9 @@ void Tr2GpuProfiler::End( Tr2RenderContextAL& renderContext )
 
 bool Tr2GpuProfiler::IsDataReady()
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	bool result = false;
-	m_frameFence.IsReached( result, device.GetRenderContext() ).GetResult();
+	m_frameFence.IsReached( result, renderContext ).GetResult();
 	return result;
 }
 
@@ -141,8 +139,7 @@ BlueScriptValue Tr2GpuProfiler::GetFrameReport()
 BlueScriptValue Tr2GpuProfiler::GetRegionReport( size_t& index )
 {
 #if BLUE_WITH_PYTHON
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	auto result = PyList_New( 0 );
 
@@ -166,12 +163,12 @@ BlueScriptValue Tr2GpuProfiler::GetRegionReport( size_t& index )
 
 		auto stats = PyDict_New();
 		{
-			auto value = PyFloat_FromDouble( zone.timer.GetTime( context ) );
+			auto value = PyFloat_FromDouble( zone.timer.GetTime( renderContext ) );
 			PyDict_SetItemString( stats, "GPU Time", value );
 			Py_DecRef( value );
 		}
 		Tr2PipelineStatsDataAL data;
-		if( SUCCEEDED( zone.query.GetStats( data, context ) ) )
+		if( SUCCEEDED( zone.query.GetStats( data, renderContext ) ) )
 		{
 			auto count = Tr2PipelineStatsQueryAL::GetValueCount( data );
 			for( size_t i = 0; i < count; ++i )

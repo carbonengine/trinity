@@ -31,8 +31,7 @@ std::pair<Tr2SharedConstantBuffers::Key, Tr2ConstantBufferAL> Tr2SharedConstantB
 		auto& value = found->second;
 		if( !value.buffer.IsValid() )
 		{
-			USE_DEVICE();
-			if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, device ) ) )
+			if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, GetGlobalTr2DeviceAL() ) ) )
 			{
 				return std::make_pair( Key(), Tr2ConstantBufferAL() );
 			}
@@ -42,12 +41,9 @@ std::pair<Tr2SharedConstantBuffers::Key, Tr2ConstantBufferAL> Tr2SharedConstantB
 	}
 
 	Value value;
+	if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, GetGlobalTr2DeviceAL() ) ) )
 	{
-		USE_DEVICE();
-		if( FAILED( value.buffer.Create( size, Tr2ConstantUsageAL::ONE_SHOT, contents, device ) ) )
-		{
-			return std::make_pair( Key(), Tr2ConstantBufferAL() );
-		}
+		return std::make_pair( Key(), Tr2ConstantBufferAL() );
 	}
 
 	value.refCount = 1;
@@ -145,12 +141,11 @@ void Tr2MaterialStageInput::AllocateConstants( uint32_t size )
 
 	if( size )
 	{
-		USE_DEVICE();
 		m_constantBuffer.Create(
 			size,
 			Tr2ConstantUsageAL::ONE_SHOT,
 			nullptr,
-			device );
+			GetGlobalTr2DeviceAL() );
 		// Zero, so constants that neither a default value nor a parameter sets read as zero.
 		m_constantMirror.assign( size, 0 );
 		m_constantBufferDirty = true;
@@ -215,7 +210,7 @@ void Tr2Material::ApplyMaterialDataForPassWithOverride( uint32_t techniqueIndex,
 	{
 		return;
 	}
-	auto sp = GetEffectStateManager().GetShaderProgram( overrideProgram );
+	auto sp = Tr2EffectStateManager::GetShaderProgram( overrideProgram );
 	if( !sp )
 	{
 		return;

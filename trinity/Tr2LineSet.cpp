@@ -48,8 +48,7 @@ void Tr2LineSet::ReleaseResources( TriStorage s )
 
 bool Tr2LineSet::OnPrepareResources()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 
 	// Visible lines
@@ -83,7 +82,6 @@ bool Tr2LineSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || ( m_currentSubmittedLineCount < m_lines.size() ) )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					sizeof( LineData ),
@@ -91,7 +89,7 @@ bool Tr2LineSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					device ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedLineCount = (unsigned int)m_lines.size();
 		}
@@ -102,9 +100,9 @@ bool Tr2LineSet::OnPrepareResources()
 		ComputeBoundingSphere( static_cast<Vector3*>( &m_lines[0].m_position1 ), (unsigned int)m_lines.size() * 2, sizeof( LineData ) / 2, center, radius );
 
 		void* vertexBuffer;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 		memcpy( vertexBuffer, &m_lines[0], sizeof( LineData ) * m_lines.size() );
-		m_vertexBuffer.UnmapForWriting( context );
+		m_vertexBuffer.UnmapForWriting( renderContext );
 
 		m_boundingSphere.x = center.x;
 		m_boundingSphere.y = center.y;
@@ -117,7 +115,6 @@ bool Tr2LineSet::OnPrepareResources()
 	{
 		if( !m_pickingVertexBuffer.IsValid() || ( m_currentSubmittedTriangleCount < m_triangles.size() ) )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL(
 				m_pickingVertexBuffer.Create(
 					sizeof( Triangle ),
@@ -125,14 +122,14 @@ bool Tr2LineSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					device ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}
 		void* vertexBuffer;
-		CR_RETURN_VAL( m_pickingVertexBuffer.MapForWriting( vertexBuffer, context ), false );
+		CR_RETURN_VAL( m_pickingVertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 		memcpy( vertexBuffer, &m_triangles[0], sizeof( Triangle ) * m_triangles.size() );
-		m_pickingVertexBuffer.UnmapForWriting( context );
+		m_pickingVertexBuffer.UnmapForWriting( renderContext );
 	}
 
 	return true;

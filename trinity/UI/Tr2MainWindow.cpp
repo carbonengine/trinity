@@ -27,11 +27,8 @@ ALResult PopulatePresentParams( TriPresentParameters& presentParams, Tr2WindowMo
 
 	presentParams.backBufferCount = 1;
 	presentParams.presentInterval = presentInterval;
-	presentParams.msaaType = 1;
-	presentParams.msaaQuality = 0;
 	presentParams.software = false;
 	presentParams.windowed = windowMode != Tr2WindowMode::FULL_SCREEN;
-	presentParams.swapEffect = Tr2RenderContextEnum::SWAP_EFFECT_DISCARD;
 
 	if( windowMode == Tr2WindowMode::FULL_SCREEN )
 	{

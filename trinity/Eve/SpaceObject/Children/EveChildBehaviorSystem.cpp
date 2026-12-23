@@ -188,8 +188,6 @@ void EveChildBehaviorSystem::OnListModified( long event, ssize_t key, ssize_t ke
 // Tr2DeviceResource
 bool EveChildBehaviorSystem::OnPrepareResources()
 {
-	USE_DEVICE();
-
 	// Start with a fresh buffer
 	m_shipInstanceBuffer = Tr2BufferAL();
 	m_boosterInstanceBuffer = Tr2BufferAL();
@@ -528,7 +526,6 @@ void EveChildBehaviorSystem::UpdateTunnelRegistry()
 
 void EveChildBehaviorSystem::ChangeBufferInstanceCount()
 {
-	USE_DEVICE();
 	size_t temp = 0;
 
 	for( auto it = begin( m_behaviorGroups ); it != end( m_behaviorGroups ); ++it )
@@ -552,7 +549,7 @@ void EveChildBehaviorSystem::ChangeBufferInstanceCount()
 		Tr2GpuUsage::VERTEX_BUFFER, // VERTEX_BUFFER
 		Tr2CpuUsage::WRITE_OFTEN, // WRITE_OFTEN
 		nullptr,
-		device ) );
+		GetGlobalTr2DeviceAL() ) );
 
 	CR_RETURN( m_boosterInstanceBuffer.Create(
 		m_boosterStride, // 12 * sizeof( float )
@@ -560,7 +557,7 @@ void EveChildBehaviorSystem::ChangeBufferInstanceCount()
 		Tr2GpuUsage::VERTEX_BUFFER, // VERTEX_BUFFER
 		Tr2CpuUsage::WRITE_OFTEN, // WRITE_OFTEN
 		nullptr,
-		device ) );
+		GetGlobalTr2DeviceAL() ) );
 }
 
 // for validation and objects interacting with the shader attributes
@@ -634,8 +631,8 @@ void EveChildBehaviorSystem::GetRenderables( std::vector<ITr2Renderable*>& rende
 
 	renderables.push_back( this );
 
-	USE_DEVICE();
-	UpdateBuffer( device.GetRenderContext() );
+	USE_MAIN_RENDER_CONTEXT();
+	UpdateBuffer( renderContext );
 
 	for( auto it = begin( m_behaviorGroups ); it != end( m_behaviorGroups ); ++it )
 	{

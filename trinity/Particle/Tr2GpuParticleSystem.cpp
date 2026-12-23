@@ -199,7 +199,7 @@ void Tr2GpuParticleSystem::ReleaseResources( TriStorage s )
 
 bool Tr2GpuParticleSystem::OnPrepareResources()
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( !m_drawParameters->IsValid() )
 	{
@@ -237,7 +237,7 @@ bool Tr2GpuParticleSystem::OnPrepareResources()
 		m_counters->SetName( "GPU Particle Counters" );
 		m_clearRequested = true;
 	}
-	UpdateGpuEmitterParams( device.GetRenderContext() );
+	UpdateGpuEmitterParams( renderContext );
 	return true;
 }
 

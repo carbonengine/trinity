@@ -236,19 +236,19 @@ private:
 	// This is a python only wrapper function for just picking an object
 	IRoot* PickObjectOnly( int x, int y, TriProjection* proj, TriView* view, TriViewport* vp, Be::Optional<Tr2PickTypes> )
 	{
-		USE_DEVICE();
+		USE_MAIN_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_OBJECT;
-		PickObject( device.GetRenderContext(), x, y, proj, view, vp, results );
+		PickObject( renderContext, x, y, proj, view, vp, results );
 		return results.object;
 	}
 
 	Vector2 PickObjectUV( int x, int y, TriProjection* proj, TriView* view, TriViewport* vp )
 	{
-		USE_DEVICE();
+		USE_MAIN_RENDER_CONTEXT();
 		PickResults results;
 		results.components = PICK_UV;
-		PickObject( device.GetRenderContext(), x, y, proj, view, vp, results );
+		PickObject( renderContext, x, y, proj, view, vp, results );
 		return results.uv;
 	}
 

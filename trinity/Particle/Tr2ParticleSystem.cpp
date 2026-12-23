@@ -275,7 +275,6 @@ bool Tr2ParticleSystem::OnPrepareResources()
 // --------------------------------------------------------------------------------------
 bool Tr2ParticleSystem::CreateVertexBuffer()
 {
-	USE_DEVICE();
 	if( m_maxParticleCount > 0 && m_vertexSizes[Tr2ParticleElementData::GPU] > 0 )
 	{
 		CR_RETURN_VAL( m_vertexBuffer.Create(
@@ -284,7 +283,7 @@ bool Tr2ParticleSystem::CreateVertexBuffer()
 						   Tr2GpuUsage::VERTEX_BUFFER,
 						   Tr2CpuUsage::WRITE_OFTEN,
 						   nullptr,
-						   device ),
+						   GetGlobalTr2DeviceAL() ),
 					   false );
 		m_bufferDirty = true;
 	}
@@ -1066,8 +1065,7 @@ void Tr2ParticleSystem::UpdateViewDependentData( const TriFrustum* frustum, cons
 
 void Tr2ParticleSystem::SortParticles()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 	if( !m_bufferDirty && !m_requiresSorting )
 	{
 		return;
@@ -1110,8 +1108,8 @@ void Tr2ParticleSystem::SortParticles()
 			if( m_vertexBuffer.IsValid() )
 			{
 				float* data;
-				CR_RETURN( m_vertexBuffer.MapForWriting( data, context ) );
-				ON_BLOCK_EXIT( [&] { m_vertexBuffer.UnmapForWriting( context ); } );
+				CR_RETURN( m_vertexBuffer.MapForWriting( data, renderContext ) );
+				ON_BLOCK_EXIT( [&] { m_vertexBuffer.UnmapForWriting( renderContext ); } );
 				for( unsigned i = 0; i < m_aliveCount; ++i )
 				{
 					std::copy(
@@ -1124,8 +1122,8 @@ void Tr2ParticleSystem::SortParticles()
 		else if( m_vertexBuffer.IsValid() )
 		{
 			float* data;
-			CR_RETURN( m_vertexBuffer.MapForWriting( data, context ) );
-			ON_BLOCK_EXIT( [&] { m_vertexBuffer.UnmapForWriting( context ); } );
+			CR_RETURN( m_vertexBuffer.MapForWriting( data, renderContext ) );
+			ON_BLOCK_EXIT( [&] { m_vertexBuffer.UnmapForWriting( renderContext ); } );
 			std::copy(
 				m_buffers[Tr2ParticleElementData::GPU],
 				m_buffers[Tr2ParticleElementData::GPU] + m_aliveCount * m_vertexSizes[Tr2ParticleElementData::GPU],

@@ -51,8 +51,7 @@ void EveLineSet::ReleaseResources( TriStorage s )
 
 bool EveLineSet::OnPrepareResources()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -76,19 +75,19 @@ bool EveLineSet::OnPrepareResources()
 				Tr2GpuUsage::VERTEX_BUFFER,
 				Tr2CpuUsage::WRITE_OFTEN,
 				nullptr,
-				device ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 
 	void* vertexBuffer;
-	CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
+	CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 
 	if( !m_lines.empty() )
 	{
 		memcpy( vertexBuffer, &m_lines[0], sizeof( EveLineData ) * m_lines.size() );
 	}
 
-	m_vertexBuffer.UnmapForWriting( context );
+	m_vertexBuffer.UnmapForWriting( renderContext );
 	m_currentSubmittedLineCount = (unsigned int)m_lines.size();
 
 	return true;
@@ -246,8 +245,7 @@ unsigned int EveLineSet::AddLine( const Vector3& position1, const Vector4& color
 
 bool EveLineSet::SubmitChanges()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( m_lines.size() > m_maxCurrentLineCount )
 	{
@@ -265,11 +263,11 @@ bool EveLineSet::SubmitChanges()
 	}
 
 	void* vertexBuffer;
-	CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
+	CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 
 	memcpy( vertexBuffer, &m_lines[0], sizeof( EveLineData ) * m_lines.size() );
 
-	m_vertexBuffer.UnmapForWriting( context );
+	m_vertexBuffer.UnmapForWriting( renderContext );
 
 	m_currentSubmittedLineCount = (unsigned int)m_lines.size();
 

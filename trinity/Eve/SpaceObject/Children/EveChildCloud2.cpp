@@ -269,8 +269,6 @@ void EveChildCloud2::CreateEmptyLightMap()
 {
 	if( !m_emptyLightMap->GetTexture()->IsValid() )
 	{
-		USE_DEVICE();
-
 		uint8_t gray[4] = { 127, 127, 127, 127 };
 		Tr2SubresourceData initialData;
 		initialData.m_sysMem = gray;
@@ -282,7 +280,7 @@ void EveChildCloud2::CreateEmptyLightMap()
 			Tr2GpuUsage::SHADER_RESOURCE,
 			Tr2CpuUsage::NONE,
 			&initialData,
-			device );
+			GetGlobalTr2DeviceAL() );
 		m_emptyLightMap->GetTexture()->SetName( "EveChildCloud2 Empty Lightmap" );
 		m_emptyLightMap->OnTextureChange().Broadcast();
 	}
@@ -315,12 +313,11 @@ bool EveChildCloud2::UpdateVolumetricLightmap( Tr2RenderContext& renderContext )
 		auto& lightMap = *m_lightMap->GetTexture();
 		if( lightMap.GetWidth() != lightmapWidth || lightMap.GetHeight() != lightmapHeight || lightMap.GetDesc().GetDepth() != lightmapDepth )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL( lightMap.Create(
 							   Tr2BitmapDimensions( Tr2RenderContextEnum::TEX_TYPE_3D, Tr2RenderContextEnum::PIXEL_FORMAT_R8G8_UNORM, lightmapWidth, lightmapHeight, lightmapDepth, 1 ),
 							   Tr2GpuUsage::SHADER_RESOURCE | Tr2GpuUsage::UNORDERED_ACCESS,
 							   Tr2CpuUsage::NONE,
-							   device ),
+							   GetGlobalTr2DeviceAL() ),
 						   false );
 			lightMap.SetName( "EveChildCloud2 Lightmap" );
 			m_lightMap->OnTextureChange().Broadcast();
@@ -434,8 +431,6 @@ void EveChildCloud2::ClearVariableStore()
 
 bool EveChildCloud2::OnPrepareResources()
 {
-	USE_DEVICE();
-
 	if( !m_vertexBuffer.IsValid() )
 	{
 
@@ -495,8 +490,8 @@ bool EveChildCloud2::OnPrepareResources()
 			3
 		};
 
-		m_vertexBuffer.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, data, device );
-		m_indexBuffer.Create( 2, 36, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, device );
+		m_vertexBuffer.Create( sizeof( Vector3 ), 8, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::NONE, data, GetGlobalTr2DeviceAL() );
+		m_indexBuffer.Create( 2, 36, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::NONE, indices, GetGlobalTr2DeviceAL() );
 	}
 
 	if( m_declaration == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
@@ -507,7 +502,7 @@ bool EveChildCloud2::OnPrepareResources()
 			s_decl.Add( s_decl.FLOAT32_3, s_decl.POSITION );
 		}
 
-		m_declaration = GetEffectStateManager().GetVertexDeclarationHandle( s_decl );
+		m_declaration = Tr2EffectStateManager::GetVertexDeclarationHandle( s_decl );
 	}
 
 	return true;

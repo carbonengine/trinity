@@ -498,13 +498,12 @@ uint32_t Tr2EffectStateManager::RegisterShader(
 
 	// New shader, add it; created using the primary rendercontext.
 	std::unique_ptr<Tr2ShaderAL> shader( new Tr2ShaderAL );
-	USE_DEVICE();
 	CR_RETURN_VAL( shader->Create(
 					   type,
 					   bytecode,
 					   signature,
 					   shaderPath,
-					   device ),
+					   GetGlobalTr2DeviceAL() ),
 				   UNKNOWN );
 
 	s_shaders.push_back( shader.release() );
@@ -570,8 +569,7 @@ uint32_t Tr2EffectStateManager::RegisterShaderProgram( uint32_t* shaders, size_t
 	}
 
 	std::unique_ptr<Tr2ShaderProgramAL> shader( new Tr2ShaderProgramAL );
-	USE_DEVICE();
-	CR_RETURN_VAL( shader->Create( &args[0], count, device ), UNKNOWN );
+	CR_RETURN_VAL( shader->Create( &args[0], count, GetGlobalTr2DeviceAL() ), UNKNOWN );
 
 	s_shaderPrograms.push_back( std::make_pair( shader.release(), shaderHandles ) );
 
@@ -883,9 +881,7 @@ void Tr2EffectStateManager::ApplyVertexDeclaration( uint32_t declaration )
 			Tr2VertexLayoutAL& hvl = *s_vertexLayoutMap[declaration].second;
 			if( !hvl.IsValid() )
 			{
-				USE_DEVICE();
-
-				hvl.Create( s_vertexLayoutMap[declaration].first, device );
+				hvl.Create( s_vertexLayoutMap[declaration].first, GetGlobalTr2DeviceAL() );
 			}
 			m_renderContext.SetVertexLayout( hvl );
 		}
@@ -965,11 +961,9 @@ void Tr2EffectStateManager::ApplyIndexBuffer( const Tr2BufferAL& indices, const 
 
 void Tr2EffectStateManager::ReleaseDeviceResources( TriStorage s )
 {
-	USE_DEVICE();
-
 	if( ( s & TRISTORAGE_ALL ) == TRISTORAGE_ALL )
 	{
-		if( device.IsValid() )
+		if( m_renderContext.IsValid() )
 		{
 			for( uint32_t i = 0; i < VERTEX_STREAM_MAX_COUNT; ++i )
 			{

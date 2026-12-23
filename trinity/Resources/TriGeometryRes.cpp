@@ -612,7 +612,7 @@ bool TriGeometryRes::DoPrepare()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( !Tr2Renderer::IsResourceCreationAllowed() )
 	{
@@ -628,7 +628,7 @@ bool TriGeometryRes::DoPrepare()
 	{
 		if( m_cmfContents )
 		{
-			CreateMeshesFromCMFFile( m_cmfContents, Tr2CpuUsage::READ, device );
+			CreateMeshesFromCMFFile( m_cmfContents, Tr2CpuUsage::READ, renderContext );
 			const auto* cmfData = m_cmfContents.GetData();
 			if( cmfData && cmfData->animations.empty() )
 			{
@@ -649,7 +649,7 @@ bool TriGeometryRes::DoPrepare()
 
 		granny_file_info* gi = GrannyGetFileInfo( m_pGrannyFile );
 
-		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ, device );
+		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ, renderContext );
 
 		if( gi->AnimationCount == 0 && m_pGrannyFile )
 		{
@@ -1306,7 +1306,7 @@ bool TriGeometryRes::ReadGrannyFile()
 void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( g->IsUsingCMF() )
 	{
@@ -1321,7 +1321,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 
 		SetupMeshes( *cmfData );
 		SetupSkeletons( *cmfData );
-		CreateMeshesFromCMFFile( g->GetCMFContents(), Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, device );
+		CreateMeshesFromCMFFile( g->GetCMFContents(), Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, renderContext );
 	}
 #if WITH_GRANNY
 	else
@@ -1337,7 +1337,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 
 		SetupMeshes( gi );
 		SetupSkeletons( gi );
-		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, device );
+		CreateMeshesFromGrannyFile( gi, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, renderContext );
 	}
 #endif
 
@@ -1351,8 +1351,7 @@ void TriGeometryRes::PrepareFromGrannyRes( TriGrannyRes* g )
 void TriGeometryRes::RecalculateBoundingSphere()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	for( auto& mesh : m_meshes )
 	{
@@ -1372,7 +1371,7 @@ void TriGeometryRes::RecalculateBoundingSphere()
 		//Get the vertex data of the
 
 		const uint8_t* pVertices;
-		if( !lod->m_allocationsValid || FAILED( lod->m_vertexAllocation.MapForReading( pVertices, context ) ) )
+		if( !lod->m_allocationsValid || FAILED( lod->m_vertexAllocation.MapForReading( pVertices, renderContext ) ) )
 		{
 			continue;
 		}
@@ -1387,7 +1386,7 @@ void TriGeometryRes::RecalculateBoundingSphere()
 
 		// all is done in this recursive function
 		BoundingSphereFromPoints( mesh->m_boundingSphere, &points[0], points.size() );
-		lod->m_vertexAllocation.UnmapForReading( context );
+		lod->m_vertexAllocation.UnmapForReading( renderContext );
 	}
 }
 
@@ -1433,8 +1432,7 @@ static void ConvertTriangleData( Tr2VertexDefinition::DataType elementType, unsi
 void TriGeometryRes::ProcessMeshTriangles( int meshIx, PerTriangleCallback cb, void* cbContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	int i = meshIx;
 
@@ -1457,16 +1455,16 @@ void TriGeometryRes::ProcessMeshTriangles( int meshIx, PerTriangleCallback cb, v
 
 	int vertSize = mesh->m_bytesPerVertex;
 
-	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, context ) ) )
+	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, renderContext ) ) )
 	{
 		return;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( context ); } );
-	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, context ) ) )
+	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
+	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, renderContext ) ) )
 	{
 		return;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( context ); } );
+	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( renderContext ); } );
 
 	const uint16_t* pShortIndices = (uint16_t*)pIndices;
 	const uint32_t* pLongIndices = (uint32_t*)pIndices;
@@ -1703,8 +1701,7 @@ bool TriGeometryRes::GetIntersectionPoints( const Vector3& pos, const Vector3& d
 // Careful: This function is slow and only works on main thread!
 bool TriGeometryRes::GetIntersectionPointsLegacy( const Vector3& pos, const Vector3& dir, RayCastResult& result, uint32_t areaIx, float rayLength )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	bool hit = false;
 
@@ -1722,16 +1719,16 @@ bool TriGeometryRes::GetIntersectionPointsLegacy( const Vector3& pos, const Vect
 		const uint8_t* pIndices;
 
 		int vertSize = m_meshes[i]->m_bytesPerVertex;
-		if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, context ) ) )
+		if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, renderContext ) ) )
 		{
 			return false;
 		}
-		ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( context ); } );
-		if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, context ) ) )
+		ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
+		if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, renderContext ) ) )
 		{
 			return false;
 		}
-		ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( context ); } );
+		ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( renderContext ); } );
 
 		const uint16_t* pShortIndices = (uint16_t*)pIndices;
 		const uint32_t* pLongIndices = (uint32_t*)pIndices;
@@ -2031,7 +2028,7 @@ float CalculateMorphDeformationAmount( bool dataIsDeltas, int32_t vertexCount, u
 }
 #endif
 
-bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cmf::Mesh& cmfMesh, const cmf::MeshLod& cmfMeshLod, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext )
+bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cmf::Mesh& cmfMesh, const cmf::MeshLod& cmfMeshLod, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2053,8 +2050,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 
 	int indexCount = cmf::GetStreamElementCount( cmfMeshLod.ib );
 
-	auto& context = renderContext.GetRenderContext();
-	CR_RETURN_VAL( g_sharedBuffer.Allocate( bytesPerVertex, vertexCount, const_cast<void*>( pSrcVB ), context, lod->m_vertexAllocation ), false );
+	CR_RETURN_VAL( g_sharedBuffer.Allocate( bytesPerVertex, vertexCount, const_cast<void*>( pSrcVB ), renderContext, lod->m_vertexAllocation ), false );
 
 	// create d3d index buffer, this one is shared, either for dynamic or static geometry
 	int ibSize = indexCount * bytesPerIndex;
@@ -2063,7 +2059,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 
 	if( indexCount > 0 )
 	{
-		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, const_cast<void*>( pSrcIB ), context, lod->m_indexAllocation );
+		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, const_cast<void*>( pSrcIB ), renderContext, lod->m_indexAllocation );
 		if( FAILED( hr ) )
 		{
 			g_sharedBuffer.Free( lod->m_vertexAllocation );
@@ -2081,7 +2077,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 			std::reverse( reinterpret_cast<uint32_t*>( tempBuffer.data() ), reinterpret_cast<uint32_t*>( tempBuffer.data() + cmfMeshLod.ib.size ) );
 		}
 
-		if( FAILED( g_sharedBuffer.Allocate( bytesPerIndex, indexCount, tempBuffer.data(), context, lod->m_reversedIndexAllocation ) ) )
+		if( FAILED( g_sharedBuffer.Allocate( bytesPerIndex, indexCount, tempBuffer.data(), renderContext, lod->m_reversedIndexAllocation ) ) )
 		{
 			g_sharedBuffer.Free( lod->m_vertexAllocation );
 			g_sharedBuffer.Free( lod->m_indexAllocation );
@@ -2104,7 +2100,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 							   4,
 							   morphTargetBufferSize >> 2,
 							   nullptr,
-							   context,
+							   renderContext,
 							   lod->m_morphTargetAllocation ),
 						   false );
 
@@ -2112,9 +2108,9 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 				morphTargetVertexDefinition,
 				lod->m_bytesPerMorphTargetVertex,
 				vertexCount,
-				context );
+				renderContext );
 
-			lod->m_morphTargetAllocation.Update( &morphTargetConstants, 0, sizeof( TriMorphTargetGeometryConstants ), context );
+			lod->m_morphTargetAllocation.Update( &morphTargetConstants, 0, sizeof( TriMorphTargetGeometryConstants ), renderContext );
 
 			for( int i = 0; i < cmfMesh.morphTargets.targets.size(); ++i )
 			{
@@ -2138,7 +2134,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 					const_cast<void*>( pMorphSrc ),
 					morphDataSize * i + sizeof( TriMorphTargetGeometryConstants ),
 					morphDataSize,
-					context );
+					renderContext );
 
 				lod->m_morphTargetDeformationAmounts.push_back( morphTarget.maxDisplacement );
 			}
@@ -2158,7 +2154,7 @@ bool TriGeometryRes::CreateLodFromCMFMesh( Tr2CmfContents& cmfContents, const cm
 }
 
 #if WITH_GRANNY
-bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext, void* pVBOverride )
+bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeometryResLodData* lod, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext, void* pVBOverride )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2204,8 +2200,7 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 		}
 	}
 
-	auto& context = renderContext.GetRenderContext();
-	CR_RETURN_VAL( g_sharedBuffer.Allocate( bytesPerVertex, vertexCount, pSrc, context, lod->m_vertexAllocation ), false );
+	CR_RETURN_VAL( g_sharedBuffer.Allocate( bytesPerVertex, vertexCount, pSrc, renderContext, lod->m_vertexAllocation ), false );
 
 	// create d3d index buffer, this one is shared, either for dynamic or static geometry
 	int ibSize = indexCount * bytesPerIndex;
@@ -2214,9 +2209,7 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 		std::vector<uint8_t> tempBuffer( indexCount * bytesPerIndex );
 		GrannyCopyMeshIndices( grannyMesh, bytesPerIndex, &tempBuffer[0] );
 
-		USE_DEVICE();
-		auto& context = device.GetRenderContext();
-		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, &tempBuffer[0], context, lod->m_indexAllocation );
+		ALResult hr = g_sharedBuffer.Allocate( bytesPerIndex, indexCount, &tempBuffer[0], renderContext, lod->m_indexAllocation );
 		if( FAILED( hr ) )
 		{
 			g_sharedBuffer.Free( lod->m_vertexAllocation );
@@ -2232,7 +2225,7 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 			std::reverse( reinterpret_cast<uint32_t*>( tempBuffer.data() ), reinterpret_cast<uint32_t*>( tempBuffer.data() + tempBuffer.size() ) );
 		}
 
-		if( FAILED( g_sharedBuffer.Allocate( bytesPerIndex, indexCount, tempBuffer.data(), context, lod->m_reversedIndexAllocation ) ) )
+		if( FAILED( g_sharedBuffer.Allocate( bytesPerIndex, indexCount, tempBuffer.data(), renderContext, lod->m_reversedIndexAllocation ) ) )
 		{
 			g_sharedBuffer.Free( lod->m_vertexAllocation );
 			g_sharedBuffer.Free( lod->m_indexAllocation );
@@ -2256,7 +2249,7 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 							   4,
 							   morphTargetBufferSize >> 2,
 							   nullptr,
-							   renderContext.GetRenderContext(),
+							   renderContext,
 							   lod->m_morphTargetAllocation ),
 						   false );
 
@@ -2264,9 +2257,9 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 				firstMorphTargetVertexDefinition,
 				lod->m_bytesPerMorphTargetVertex,
 				firstMorphTarget.VertexData->VertexCount,
-				renderContext.GetRenderContext() );
+				renderContext );
 
-			lod->m_morphTargetAllocation.Update( &morphTargetConstants, 0, sizeof( TriMorphTargetGeometryConstants ), renderContext.GetRenderContext() );
+			lod->m_morphTargetAllocation.Update( &morphTargetConstants, 0, sizeof( TriMorphTargetGeometryConstants ), renderContext );
 
 			for( int i = 0; i < grannyMesh->MorphTargetCount; ++i )
 			{
@@ -2298,7 +2291,7 @@ bool TriGeometryRes::CreateLodFromGrannyMesh( granny_mesh* grannyMesh, TriGeomet
 					pMorphSrc,
 					morphDataSize * i + sizeof( TriMorphTargetGeometryConstants ),
 					morphDataSize,
-					renderContext.GetRenderContext() );
+					renderContext );
 
 				float deformationAmount = CalculateMorphDeformationAmount( morphTarget.DataIsDeltas, vertexCount, (uint8_t*)pMorphSrc, morphTargetVertexDefinition, (uint8_t*)pSrc, vertexDefinition );
 				lod->m_morphTargetDeformationAmounts.push_back( deformationAmount );
@@ -2386,7 +2379,7 @@ static std::unique_ptr<AudioGeometryResData> ExtractAudioGeometry( Tr2CmfContent
 	return audioGeometry;
 }
 
-bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext )
+bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2416,7 +2409,7 @@ bool TriGeometryRes::CreateMeshesFromCMFFile( Tr2CmfContents& cmfContents, Tr2Cp
 }
 
 #if WITH_GRANNY
-bool TriGeometryRes::CreateMeshesFromGrannyFile( granny_file_info* gi, Tr2CpuUsage::Type cpuUsage, Tr2DeviceAL& renderContext )
+bool TriGeometryRes::CreateMeshesFromGrannyFile( granny_file_info* gi, Tr2CpuUsage::Type cpuUsage, Tr2RenderContext& renderContext )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
@@ -2472,8 +2465,7 @@ Be::Result<std::string> TriGeometryRes::SaveMesh( const char* filename, uint32_t
 
 bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	auto& renderContext = GetGlobalTr2DeviceAL().GetRenderContext();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -2505,20 +2497,20 @@ bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char
 	uint32_t vertexBufferSize = lod->m_vertexAllocation.GetSize();
 	uint32_t vertexBufferStride = lod->m_vertexAllocation.GetStride();
 	const void* pVertices;
-	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, context ) ) )
+	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, renderContext ) ) )
 	{
 		return false;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( context ); } );
+	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
 
 	uint32_t indexBufferSize = lod->m_indexAllocation.GetSize();
 	uint32_t indexBufferStride = lod->m_indexAllocation.GetStride();
 	const void* pIndices;
-	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, context ) ) )
+	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, renderContext ) ) )
 	{
 		return false;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( context ); } );
+	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( renderContext ); } );
 
 
 	cmf::Data cmfData;
@@ -2595,8 +2587,7 @@ bool TriGeometryRes::SaveMeshToCMFFile( TriGeometryResMeshData& mesh, const char
 #if WITH_GRANNY
 bool TriGeometryRes::SaveMeshToGrannyFile( TriGeometryResMeshData& mesh, const char* filename )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( mesh.m_vertexDeclarationHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -2624,18 +2615,18 @@ bool TriGeometryRes::SaveMeshToGrannyFile( TriGeometryResMeshData& mesh, const c
 	}
 
 	const void* pVertices;
-	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, context ) ) )
+	if( FAILED( lod->m_vertexAllocation.MapForReading( pVertices, renderContext ) ) )
 	{
 		return false;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( context ); } );
+	ON_BLOCK_EXIT( [&] { lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
 
 	const void* pIndices;
-	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, context ) ) )
+	if( FAILED( lod->m_indexAllocation.MapForReading( pIndices, renderContext ) ) )
 	{
 		return false;
 	}
-	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( context ); } );
+	ON_BLOCK_EXIT( [&] { lod->m_indexAllocation.UnmapForReading( renderContext ); } );
 
 
 	granny_vertex_data myVertexData;

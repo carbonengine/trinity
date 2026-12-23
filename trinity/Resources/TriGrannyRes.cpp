@@ -1778,7 +1778,7 @@ Be::Result<std::string> TriGrannyRes::BakeBlendshapeFromScript( unsigned int mes
 		}
 	}
 #endif
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 
 
@@ -1792,7 +1792,7 @@ Be::Result<std::string> TriGrannyRes::BakeBlendshapeFromScript( unsigned int mes
 		return Be::Result<std::string>( "Trying to bake to a null vertex buffer" );
 	}
 
-	bool success = BakeBlendshape( meshIx, weights, lod->m_vertexAllocation, device.GetRenderContext(), lod->m_vertexCount * lod->m_mesh->m_bytesPerVertex );
+	bool success = BakeBlendshape( meshIx, weights, lod->m_vertexAllocation, renderContext, lod->m_vertexCount * lod->m_mesh->m_bytesPerVertex );
 
 	return success ? Be::Result<std::string>() : Be::Result<std::string>( " TriGrannyRes::BakeBlendshape encountered problems. " );
 }

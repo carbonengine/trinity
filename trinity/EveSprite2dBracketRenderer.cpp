@@ -21,8 +21,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 	using namespace Tr2RenderContextEnum;
 
 	if( !m_display )
@@ -43,15 +42,14 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 	if( m_bracketCountInBuffers != m_brackets.size() )
 	{
 		{
-			USE_DEVICE();
 			// Allocate new vertex/index buffers
-			if( FAILED( m_vertexBuffer.Create( sizeof( Tr2Sprite2dD3DVertex ), vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, device ) ) )
+			if( FAILED( m_vertexBuffer.Create( sizeof( Tr2Sprite2dD3DVertex ), vertexCount, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, GetGlobalTr2DeviceAL() ) ) )
 			{
 				CCP_LOGERR( "%s failed to create vertex buffer", __FUNCTION__ );
 				return;
 			}
 
-			if( FAILED( m_indexBuffer.Create( 2, indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, device ) ) )
+			if( FAILED( m_indexBuffer.Create( 2, indexCount, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, nullptr, GetGlobalTr2DeviceAL() ) ) )
 			{
 				CCP_LOGERR( "%s failed to create index buffer", __FUNCTION__ );
 				return;
@@ -61,7 +59,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 		m_bracketCountInBuffers = (unsigned int)m_brackets.size();
 
 		// Fill in the parts of the vertex buffer that don't change
-		HRESULT hr = m_vertexBuffer.MapForWriting( vertices, context );
+		HRESULT hr = m_vertexBuffer.MapForWriting( vertices, renderContext );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock vertex buffer (%d)", __FUNCTION__, hr );
@@ -70,13 +68,13 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 
 		// Fill the index buffer now - it only changes when the count changes.
 		unsigned short* indices;
-		hr = m_indexBuffer.MapForWriting( indices, context );
+		hr = m_indexBuffer.MapForWriting( indices, renderContext );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock index buffer (%d)", __FUNCTION__, hr );
 			return;
 		}
-		ON_BLOCK_EXIT( [&] { m_indexBuffer.UnmapForWriting( context ); } );
+		ON_BLOCK_EXIT( [&] { m_indexBuffer.UnmapForWriting( renderContext ); } );
 
 		unsigned short* curIndex = indices;
 		unsigned int spriteIx = 0;
@@ -109,7 +107,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 	}
 	else
 	{
-		auto hr = m_vertexBuffer.MapForWriting( vertices, context );
+		auto hr = m_vertexBuffer.MapForWriting( vertices, renderContext );
 		if( FAILED( hr ) )
 		{
 			CCP_LOGERR( "%s failed to lock vertex buffer", __FUNCTION__ );
@@ -194,7 +192,7 @@ void EveSprite2dBracketRenderer::GatherSprites( Tr2Sprite2dScene* renderer )
 		curVertex += 4;
 	}
 
-	m_vertexBuffer.UnmapForWriting( context );
+	m_vertexBuffer.UnmapForWriting( renderContext );
 
 	renderer->SetTexture( 0, m_iconAtlas, S2D_TS_NONE );
 	renderer->RenderTriangleVerts( m_vertexBuffer, vertexCount, m_indexBuffer, indexCount );

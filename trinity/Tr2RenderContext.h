@@ -70,13 +70,7 @@ void CreateGlobalTr2DeviceAL();
 // The returned object has a stable address for the lifetime of the process, so any thread may call
 // this and hold on to the reference. The GPU device inside it is destroyed and recreated in place
 // (DestroyGlobalTr2DeviceAL(), then Tr2DeviceAL::CreateDevice()) when TriDevice recreates or loses
-// the device; other threads must not use the device while that happens.
-// If you're tempted to use this, then...
-// - make sure you don't have access to a Tr2DeviceAL& (or a render context, via GetDevice()) from
-//   higher up the callstack, and if you do, pass it down and use that one;
-// - otherwise use the USE_DEVICE() macro instead, so it clearly marks a spot that still reaches for
-//   the global. Going on to use device.GetRenderContext() there ties the code to the main thread's
-//   immediate render context, so it is not multi-threaded-rendering-ready.
+// the device.
 Tr2DeviceAL& GetGlobalTr2DeviceAL();
 
 // Destroys the GPU device inside the global device object, and the engine-side GPU resources that
@@ -84,8 +78,8 @@ Tr2DeviceAL& GetGlobalTr2DeviceAL();
 // in place with Tr2DeviceAL::CreateDevice().
 void DestroyGlobalTr2DeviceAL();
 
-// Defines a local 'device' variable that refers to GetGlobalTr2DeviceAL(); see that function for details.
-#define USE_DEVICE() Tr2DeviceAL& device = GetGlobalTr2DeviceAL()
+
+#define USE_MAIN_RENDER_CONTEXT() Tr2RenderContextAL& renderContext = GetGlobalTr2DeviceAL().GetRenderContext()
 
 
 extern const Be::VarChooser Tr2RenderContextEnum_ConstantType_Chooser[];

@@ -179,9 +179,8 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 		return;
 	}
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
-	if( !device.IsValid() )
+	USE_MAIN_RENDER_CONTEXT();
+	if( !renderContext.IsValid() )
 	{
 		m_segmentCount = 0;
 		return;
@@ -245,13 +244,13 @@ void EveTacticalTrails::UpdateGraphicsState( Be::Time now )
 	if( !m_vertexBuffer.IsValid() || m_vertexBuffer.GetDesc().count < m_segmentCount * SEGMENT_VERTEX_COUNT )
 	{
 		auto capacity = std::max( 1024u, m_segmentCount * SEGMENT_VERTEX_COUNT * 2 );
-		m_vertexBuffer.Create( sizeof( LineVertex ), capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, device );
+		m_vertexBuffer.Create( sizeof( LineVertex ), capacity, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, GetGlobalTr2DeviceAL() );
 	}
 	void* bufferData = nullptr;
-	if( SUCCEEDED( m_vertexBuffer.MapForWriting( bufferData, context ) ) && bufferData )
+	if( SUCCEEDED( m_vertexBuffer.MapForWriting( bufferData, renderContext ) ) && bufferData )
 	{
 		memcpy( bufferData, data, m_segmentCount * SEGMENT_VERTEX_COUNT * sizeof( LineVertex ) );
-		m_vertexBuffer.UnmapForWriting( context );
+		m_vertexBuffer.UnmapForWriting( renderContext );
 	}
 	else
 	{

@@ -177,8 +177,7 @@ bool Tr2Blitter::OnPrepareResources()
 
 	if( !m_vertexBuffer.IsValid() )
 	{
-		USE_DEVICE();
-		m_vertexBuffer.Create( sizeof( Tr2ScreenVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, device );
+		m_vertexBuffer.Create( sizeof( Tr2ScreenVertex ), 4, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE_OFTEN, nullptr, GetGlobalTr2DeviceAL() );
 	}
 
 	return true;

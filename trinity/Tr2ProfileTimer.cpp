@@ -45,8 +45,7 @@ bool Tr2ProfileTimer::OnPrepareResources()
 {
 	if( m_captureGpuTime && !m_gpuTimer.IsValid() )
 	{
-		USE_DEVICE();
-		m_gpuTimer.Create( device ).GetResult();
+		m_gpuTimer.Create( GetGlobalTr2DeviceAL() ).GetResult();
 	}
 	return true;
 }
@@ -133,8 +132,7 @@ void Tr2ProfileTimer::SetCaptureGpuTime( bool capture )
 	m_captureGpuTime = capture;
 	if( capture )
 	{
-		USE_DEVICE();
-		m_gpuTimer.Create( device ).GetResult();
+		m_gpuTimer.Create( GetGlobalTr2DeviceAL() ).GetResult();
 	}
 	else
 	{
@@ -159,8 +157,8 @@ float Tr2ProfileTimer::GpuTime() const
 {
 	if( m_gpuTimer.IsValid() )
 	{
-		USE_DEVICE();
-		return m_gpuTimer.GetTime( device.GetRenderContext() ) * 1000.f;
+		USE_MAIN_RENDER_CONTEXT();
+		return m_gpuTimer.GetTime( renderContext ) * 1000.f;
 	}
 	return -1.f;
 }

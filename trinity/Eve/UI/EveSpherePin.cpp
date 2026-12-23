@@ -138,15 +138,13 @@ void EveSpherePin::CreateIndexBuffer()
 		return;
 	}
 
-	USE_DEVICE();
-
 	CR_RETURN( m_indexBuffer.Create(
 		2,
 		m_primitiveCount * 3,
 		Tr2GpuUsage::INDEX_BUFFER,
 		Tr2CpuUsage::NONE,
 		&indices[0],
-		device ) );
+		GetGlobalTr2DeviceAL() ) );
 
 	m_rebuildIndices = 0;
 }

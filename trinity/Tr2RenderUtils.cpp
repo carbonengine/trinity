@@ -105,8 +105,7 @@ bool FillAndSetConstants( Tr2ConstantBufferAL& buffer, const void* const data, c
 	}
 	if( !buffer.IsValid() || dataSize > buffer.GetSize() )
 	{
-		USE_DEVICE();
-		CR_RETURN_VAL( buffer.Create( (unsigned int)dataSize, device ), false );
+		CR_RETURN_VAL( buffer.Create( (unsigned int)dataSize, GetGlobalTr2DeviceAL() ), false );
 	}
 
 	void* mapped = nullptr;

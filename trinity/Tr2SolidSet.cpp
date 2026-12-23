@@ -40,8 +40,7 @@ void Tr2SolidSet::ReleaseResources( TriStorage s )
 
 bool Tr2SolidSet::OnPrepareResources()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
@@ -61,7 +60,6 @@ bool Tr2SolidSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() || ( m_currentSubmittedTriangleCount < m_triangles.size() ) )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					sizeof( TriangleVertex ),
@@ -69,7 +67,7 @@ bool Tr2SolidSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					device ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_currentSubmittedTriangleCount = (unsigned int)m_triangles.size();
 		}
@@ -99,9 +97,9 @@ bool Tr2SolidSet::OnPrepareResources()
 		ComputeBoundingSphere( &vertexBuffer[0].m_position, (unsigned int)m_triangles.size() * 3, sizeof( TriangleVertex ), center, radius );
 
 		TriangleVertex* data;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( data, context ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( data, renderContext ), false );
 		memcpy( data, vertexBuffer.data(), vertexBuffer.size() * sizeof( TriangleVertex ) );
-		m_vertexBuffer.UnmapForWriting( context );
+		m_vertexBuffer.UnmapForWriting( renderContext );
 
 		m_boundingSphere.x = center.x;
 		m_boundingSphere.y = center.y;

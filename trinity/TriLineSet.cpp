@@ -439,8 +439,8 @@ void TriLineSet::AddLines( std::vector<std::pair<Vector3, Vector3>> lines )
 
 void TriLineSet::RenderFromScript()
 {
-	USE_DEVICE();
-	Render( device.GetRenderContext() );
+	USE_MAIN_RENDER_CONTEXT();
+	Render( renderContext );
 }
 
 #endif

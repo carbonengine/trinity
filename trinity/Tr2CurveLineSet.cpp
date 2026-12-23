@@ -358,8 +358,7 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	// collect this while looping through the list
 	m_currentSubmittedLineCount = 0;
@@ -386,8 +385,6 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 		if( !m_vertexBuffer.IsValid() || ( currentNumOfLines > m_vertexBufferSize ) )
 		{
 			// release old and create new
-			USE_DEVICE();
-
 			Tr2CpuUsage::Type cpuUsage = m_dynamic ? Tr2CpuUsage::WRITE_OFTEN : Tr2CpuUsage::WRITE;
 
 			CR_RETURN_VAL(
@@ -397,7 +394,7 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					cpuUsage,
 					nullptr,
-					device ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 			m_vertexBufferSize = currentNumOfLines;
 		}
@@ -593,11 +590,11 @@ bool Tr2CurveLineSet::FillVertexBuffer()
 		}
 
 		// lock and fill it
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 
 		memcpy( vertexBuffer, buffer, byteSize );
 
-		m_vertexBuffer.UnmapForWriting( context );
+		m_vertexBuffer.UnmapForWriting( renderContext );
 	}
 
 	return true;

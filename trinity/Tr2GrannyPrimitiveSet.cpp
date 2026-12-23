@@ -53,8 +53,7 @@ void Tr2GrannyPrimitiveSet::ReleaseResources( TriStorage s )
 
 bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 	if( m_vertexDeclHandle == Tr2EffectStateManager::UNINITIALIZED_DECLARATION )
 	{
 		Tr2VertexDefinition vd;
@@ -73,7 +72,6 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 	{
 		if( !m_vertexBuffer.IsValid() )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL(
 				m_vertexBuffer.Create(
 					uint32_t( sizeof( TriangleVertex ) ),
@@ -81,12 +79,12 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 					Tr2GpuUsage::VERTEX_BUFFER,
 					Tr2CpuUsage::WRITE_OFTEN,
 					nullptr,
-					device ),
+					GetGlobalTr2DeviceAL() ),
 				false );
 		}
 
 		TriangleVertex* vertexBuffer;
-		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, context ), false );
+		CR_RETURN_VAL( m_vertexBuffer.MapForWriting( vertexBuffer, renderContext ), false );
 
 		memcpy( vertexBuffer, &m_points[0], sizeof( TriangleVertex ) * m_points.size() );
 
@@ -99,12 +97,11 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 		m_boundingSphere.z = center.z;
 		m_boundingSphere.w = radius;
 
-		m_vertexBuffer.UnmapForWriting( context );
+		m_vertexBuffer.UnmapForWriting( renderContext );
 	}
 
 	if( m_triangleIndices.size() )
 	{
-		USE_DEVICE();
 		CR_RETURN_VAL(
 			m_triangleIndexBuffer.Create(
 				4,
@@ -112,13 +109,12 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 				Tr2GpuUsage::INDEX_BUFFER,
 				Tr2CpuUsage::NONE,
 				&m_triangleIndices[0],
-				device ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 
 	if( m_lineIndices.size() )
 	{
-		USE_DEVICE();
 		CR_RETURN_VAL(
 			m_lineIndexBuffer.Create(
 				4,
@@ -126,7 +122,7 @@ bool Tr2GrannyPrimitiveSet::OnPrepareResources()
 				Tr2GpuUsage::INDEX_BUFFER,
 				Tr2CpuUsage::NONE,
 				&m_lineIndices[0],
-				device ),
+				GetGlobalTr2DeviceAL() ),
 			false );
 	}
 

@@ -11,19 +11,14 @@
 // --------------------------------------------------------------------------------------
 struct TriPresentParameters
 {
-	Tr2DisplayModeInfo mode;
+	Tr2DisplayModeInfo mode = {};
 	/** Number of swap chain buffers; 0 or 1 means the platform's default */
-	uint32_t backBufferCount;
-	/** Ignored: swap chains have no MSAA */
-	uint32_t msaaType;
-	/** Ignored: swap chains have no MSAA */
-	uint32_t msaaQuality;
-	Tr2RenderContextEnum::SwapEffect swapEffect;
-	Tr2WindowHandle outputWindow;
-	bool windowed;
-	bool software;
-	Tr2RenderContextEnum::PresentInterval presentInterval;
-	bool variableRefreshRateSupported;
+	uint32_t backBufferCount = 0;
+	Tr2WindowHandle outputWindow = {};
+	bool windowed = true;
+	bool software = false;
+	Tr2RenderContextEnum::PresentInterval presentInterval = {};
+	bool variableRefreshRateSupported = false;
 };
 
 #endif // TriPresentParameters_H

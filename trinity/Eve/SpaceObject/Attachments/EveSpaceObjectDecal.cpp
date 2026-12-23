@@ -593,8 +593,7 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	// is loaded and good?
 	if( !geomRes )
@@ -659,21 +658,21 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 
 		if( readingBuffers )
 		{
-			if( FAILED( lod->m_vertexAllocation.MapForReading( originalVertices, context ) ) )
+			if( FAILED( lod->m_vertexAllocation.MapForReading( originalVertices, renderContext ) ) )
 			{
 				return;
 			}
 		}
-		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_vertexAllocation.UnmapForReading( context ); } );
+		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_vertexAllocation.UnmapForReading( renderContext ); } );
 
 		if( readingBuffers )
 		{
-			if( FAILED( lod->m_indexAllocation.MapForReading( originalIndices, context ) ) )
+			if( FAILED( lod->m_indexAllocation.MapForReading( originalIndices, renderContext ) ) )
 			{
 				return;
 			}
 		}
-		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_indexAllocation.UnmapForReading( context ); } );
+		ON_BLOCK_EXIT( [&] { if( readingBuffers ) lod->m_indexAllocation.UnmapForReading( renderContext ); } );
 
 		if( i == meshCache.buffers.size() )
 		{
@@ -799,7 +798,7 @@ void EveSpaceObjectDecal::CreateDecalIndexBuffers( TriGeometryResPtr geomRes, De
 	// dont create empty buffer
 	if( !allIndices.empty() )
 	{
-		if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( allIndices.size() ), allIndices.data(), context, newDecal->m_indexBuffer ) ) )
+		if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( allIndices.size() ), allIndices.data(), renderContext, newDecal->m_indexBuffer ) ) )
 		{
 			return;
 		}
@@ -829,7 +828,7 @@ void EveSpaceObjectDecal::CreateStaticIndexBuffers( TriGeometryResPtr geomRes )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 
 	// is loaded and good?
 	if( !geomRes )
@@ -896,7 +895,7 @@ void EveSpaceObjectDecal::CreateStaticIndexBuffers( TriGeometryResPtr geomRes )
 
 		indices.insert( end( indices ), begin( buffer ), end( buffer ) );
 	}
-	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), device.GetRenderContext(), newDecal->m_indexBuffer ) ) )
+	if( !SUCCEEDED( g_sharedBuffer.Allocate( 4, uint32_t( indices.size() ), indices.data(), renderContext, newDecal->m_indexBuffer ) ) )
 	{
 		return;
 	}

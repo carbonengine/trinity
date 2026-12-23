@@ -61,12 +61,10 @@ void Tr2DataTextureManager::GetDescription( std::string& desc )
 // --------------------------------------------------------------------------------
 bool Tr2DataTextureManager::OnPrepareResources()
 {
-	USE_DEVICE();
-
 	// create the data texture here, prefill it with zeros
 	std::vector<Vector4> t( m_textureWidth * m_textureHeight, Vector4( 0.f, 0.f, 0.f, 0.f ) );
 	Tr2SubresourceData init = { &t[0], m_textureWidth * uint32_t( sizeof( Vector4 ) ), m_textureWidth * m_textureHeight * uint32_t( sizeof( Vector4 ) ) };
-	if( FAILED( m_dataTexture->GetTexture()->Create( Tr2BitmapDimensions( m_textureWidth, m_textureHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, &init, device ) ) )
+	if( FAILED( m_dataTexture->GetTexture()->Create( Tr2BitmapDimensions( m_textureWidth, m_textureHeight, 1, Tr2RenderContextEnum::PIXEL_FORMAT_R32G32B32A32_FLOAT ), Tr2GpuUsage::SHADER_RESOURCE, Tr2CpuUsage::READ | Tr2CpuUsage::WRITE, &init, GetGlobalTr2DeviceAL() ) ) )
 	{
 		m_dataTexture->OnTextureChange().Broadcast();
 		return false;
@@ -92,8 +90,7 @@ void Tr2DataTextureManager::SetVariables()
 // --------------------------------------------------------------------------------
 void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	// 0
 	m_maxPixelCount = m_maxBlockCount = 0;
@@ -109,7 +106,7 @@ void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 	uint32_t pitch = 0;
 	int32_t pixelOffset = 0;
 	m_dataTextureOffsets.clear();
-	if( SUCCEEDED( m_dataTexture->GetTexture()->MapForWriting( Tr2TextureSubresource( 0 ), data, pitch, context ) ) )
+	if( SUCCEEDED( m_dataTexture->GetTexture()->MapForWriting( Tr2TextureSubresource( 0 ), data, pitch, renderContext ) ) )
 	{
 		uint8_t* mem = (uint8_t*)data;
 
@@ -152,7 +149,7 @@ void Tr2DataTextureManager::Update( EveUpdateContext& updateContext )
 				pixelOffset += block->blockLength + 1;
 			}
 		}
-		m_dataTexture->GetTexture()->UnmapForWriting( context );
+		m_dataTexture->GetTexture()->UnmapForWriting( renderContext );
 	}
 
 	// keep track of some numbers, just for debugging

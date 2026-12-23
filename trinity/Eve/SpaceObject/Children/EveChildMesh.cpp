@@ -468,8 +468,7 @@ void EveChildMesh::UpdateVisibility( const EveUpdateContext& updateContext, cons
 
 void EveChildMesh::UpdateRtMesh()
 {
-	USE_DEVICE();
-	if( !device.GetCaps().SupportsRaytracing() )
+	if( !GetGlobalTr2DeviceAL().GetCaps().SupportsRaytracing() )
 	{
 		return;
 	}
@@ -771,8 +770,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		return;
 	}
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	const Tr2MeshAreaVector* opaqueAreas = m_mesh->GetAreas( TRIBATCHTYPE_OPAQUE );
 
@@ -799,7 +797,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 		}
 
 		auto idm = IdentityMatrix();
-		UpdateRtPerObjectData( m_psData, &idm, device, m_rtPerObjectData );
+		UpdateRtPerObjectData( m_psData, &idm, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 		uint32_t vertexBufferDataIndex = 0;
 		for( Tr2MeshAreaVector::const_iterator it = opaqueAreas->begin(); it != opaqueAreas->end(); ++it, ++vertexBufferDataIndex )
@@ -813,7 +811,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 					const Tr2ConstantBufferAL* vertexBufferData = nullptr;
 					if( area->HasVertexBufferAccessInRtShadow() )
 					{
-						vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, context );
+						vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, renderContext );
 					}
 					rtManager.GetGeometry().AddGeometry( *rtMesh, *geometry, area->GetMaterialInterface(), &m_rtPerObjectData, vertexBufferData, m_instanceWorldTransforms.data(), m_instanceWorldTransforms.size(), bakedMorphOffset );
 				}
@@ -822,7 +820,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 	}
 	else
 	{
-		UpdateRtPerObjectData( m_psData, nullptr, device, m_rtPerObjectData );
+		UpdateRtPerObjectData( m_psData, nullptr, GetGlobalTr2DeviceAL(), m_rtPerObjectData );
 
 		uint32_t vertexBufferDataIndex = 0;
 		for( Tr2MeshAreaVector::const_iterator it = opaqueAreas->begin(); it != opaqueAreas->end(); ++it, ++vertexBufferDataIndex )
@@ -836,7 +834,7 @@ void EveChildMesh::PushRtGeometry( Tr2RaytracingManager& rtManager ) const
 					const Tr2ConstantBufferAL* vertexBufferData = nullptr;
 					if( area->HasVertexBufferAccessInRtShadow() )
 					{
-						vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, context );
+						vertexBufferData = area->GetRtMeshArea()->GetGeometryConstants( *rtMesh, renderContext );
 					}
 					rtManager.GetGeometry().AddGeometry( *rtMesh, *geometry, area->GetMaterialInterface(), &m_rtPerObjectData, vertexBufferData, m_worldTransform, bakedMorphOffset );
 				}

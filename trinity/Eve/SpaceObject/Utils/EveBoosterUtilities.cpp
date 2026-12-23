@@ -21,7 +21,7 @@ struct EveChildBoosterVertex
 };
 
 template <typename Vertex>
-ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
+ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& device )
 {
 	const uint32_t vertexCount = 4 * 6;
 	Vertex vertices[vertexCount];
@@ -56,10 +56,10 @@ ALResult GetBoxVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderCon
 	( p++ )->position = Vector3( 1.0f, 1.0f, -1.0f );
 	( p++ )->position = Vector3( -1.0f, 1.0f, -1.0f );
 
-	return g_sharedBuffer.Allocate( sizeof( Vertex ), vertexCount, &vertices[0], renderContext.GetRenderContext(), vb );
+	return g_sharedBuffer.Allocate( sizeof( Vertex ), vertexCount, &vertices[0], device.GetRenderContext(), vb );
 }
 
-ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderContext )
+ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& device )
 {
 	const uint32_t vertexCount = 4 * 4;
 	EveBoosterVertex vertices[vertexCount];
@@ -83,7 +83,7 @@ ALResult GetStarVB( Tr2SuballocatedBuffer::Allocation& vb, Tr2DeviceAL& renderCo
 		++p;
 	}
 
-	return g_sharedBuffer.Allocate( sizeof( EveBoosterVertex ), vertexCount, &vertices[0], renderContext.GetRenderContext(), vb );
+	return g_sharedBuffer.Allocate( sizeof( EveBoosterVertex ), vertexCount, &vertices[0], device.GetRenderContext(), vb );
 }
 
 }

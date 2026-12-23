@@ -69,14 +69,13 @@ bool Tr2LineGraph::OnPrepareResources()
 		int vbSize = m_primitiveCount * 2 * sizeof( LineGraphVertex );
 		if( vbSize )
 		{
-			USE_DEVICE();
 			CR_RETURN_VAL( m_vertexBuffer.Create(
 							   1,
 							   vbSize,
 							   Tr2GpuUsage::VERTEX_BUFFER,
 							   Tr2CpuUsage::WRITE_OFTEN,
 							   nullptr,
-							   device ),
+							   GetGlobalTr2DeviceAL() ),
 						   true );
 		}
 	}

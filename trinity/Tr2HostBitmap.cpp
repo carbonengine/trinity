@@ -45,12 +45,12 @@ bool Tr2HostBitmap::CopyFromRenderTarget( Tr2TextureAL& rtAL, const int* srcRect
 
 bool Tr2HostBitmap::CopyFromRenderTargetPython( Tr2RenderTarget* rt )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
 	}
-	return CopyFromRenderTarget( *rt, device.GetRenderContext() );
+	return CopyFromRenderTarget( *rt, renderContext );
 }
 
 bool Tr2HostBitmap::CopyFaceFromRenderTarget( Tr2RenderContextEnum::CubemapFace face, Tr2TextureAL& rtAL, Tr2RenderContext& renderContext )
@@ -167,23 +167,23 @@ bool Tr2HostBitmap::SharedCopyFaceFromRenderTarget( Tr2RenderContextEnum::Cubema
 
 bool Tr2HostBitmap::CopyFaceFromRenderTargetPython( unsigned face, Tr2RenderTarget* rt )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
 	}
-	return CopyFaceFromRenderTarget( Tr2RenderContextEnum::CubemapFace( face ), *rt, device.GetRenderContext() );
+	return CopyFaceFromRenderTarget( Tr2RenderContextEnum::CubemapFace( face ), *rt, renderContext );
 }
 
 bool Tr2HostBitmap::CopyFromRenderTargetRegionPython( Tr2RenderTarget* rt, int left, int top, int right, int bottom, unsigned offsetX, unsigned offsetY )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	if( !rt )
 	{
 		return false;
 	}
 	int rect[] = { left, top, right, bottom };
-	return CopyFromRenderTarget( *rt, rect, offsetX, offsetY, device.GetRenderContext() );
+	return CopyFromRenderTarget( *rt, rect, offsetX, offsetY, renderContext );
 }
 
 bool Tr2HostBitmap::CopyFromTexture( Tr2TextureAL& texture, Tr2RenderContext& renderContext )
@@ -371,12 +371,12 @@ bool Tr2HostBitmap::CopyFromTextureRes( TriTextureRes& res, Tr2RenderContext& re
 
 bool Tr2HostBitmap::CopyFromTextureResPython( TriTextureRes* tr )
 {
-	USE_DEVICE();
+	USE_MAIN_RENDER_CONTEXT();
 	if( !tr )
 	{
 		return false;
 	}
-	return CopyFromTextureRes( *tr, device.GetRenderContext() );
+	return CopyFromTextureRes( *tr, renderContext );
 }
 
 /// --------------------------------------------------

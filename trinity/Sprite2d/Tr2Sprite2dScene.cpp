@@ -1061,8 +1061,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 	IssueDrawCall();
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	auto& esm = GetEffectStateManager();
 	esm.ApplyIndexBuffer( indices );
@@ -1073,7 +1072,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 	if( m_effect )
 	{
-		m_effect->Render( this, context );
+		m_effect->Render( this, renderContext );
 	}
 
 	m_vertexCount = 0;
@@ -1083,8 +1082,7 @@ void Tr2Sprite2dScene::RenderTriangleVerts( Tr2BufferAL& verticesSrc, unsigned i
 
 void Tr2Sprite2dScene::IssueDrawCall()
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 	CCP_STATS_INC( spriteSceneDrawCallCount );
@@ -1104,7 +1102,7 @@ void Tr2Sprite2dScene::IssueDrawCall()
 
 		if( effectOK )
 		{
-			context.AddGpuMarker( "Tr2Sprite2dScene::IssueDrawCall Captured" );
+			renderContext.AddGpuMarker( "Tr2Sprite2dScene::IssueDrawCall Captured" );
 
 			Tr2Sprite2dDisplayList::Entry entry;
 
@@ -1141,14 +1139,14 @@ void Tr2Sprite2dScene::IssueDrawCall()
 
 	if( effectOK && ( m_drawCallsRendered < m_maxDrawCallsToRender ) )
 	{
-		context.AddGpuMarker( "Tr2Sprite2dScene::IssueDrawCall Direct" );
+		renderContext.AddGpuMarker( "Tr2Sprite2dScene::IssueDrawCall Direct" );
 
 		uint32_t vertexBufferOffset;
 		if( FAILED( m_vertexBuffer.PutData(
 				m_vertexBufferData.get(),
 				m_vertexCount * sizeof( Tr2Sprite2dD3DVertex ),
 				vertexBufferOffset,
-				context ) ) )
+				renderContext ) ) )
 		{
 			CCP_LOGERR( "Failed to update stream vertex buffer for UI" );
 		}
@@ -1158,7 +1156,7 @@ void Tr2Sprite2dScene::IssueDrawCall()
 					m_indexBufferData.get(),
 					m_indexCount * sizeof( uint32_t ),
 					m_drawCallStartIndex,
-					context ) ) )
+					renderContext ) ) )
 			{
 				CCP_LOGERR( "Failed to update stream index buffer for UI" );
 			}
@@ -1167,10 +1165,10 @@ void Tr2Sprite2dScene::IssueDrawCall()
 				m_drawCallStartIndex /= sizeof( uint32_t );
 				GetEffectStateManager().ApplyStreamSource( 0, m_vertexBuffer.GetBuffer(), vertexBufferOffset, sizeof( Tr2Sprite2dD3DVertex ) );
 				GetEffectStateManager().ApplyIndexBuffer( m_indexBuffer.GetBuffer() );
-				m_effect->Render( this, context );
-				m_indexBuffer.DoneUsingData( context );
+				m_effect->Render( this, renderContext );
+				m_indexBuffer.DoneUsingData( renderContext );
 			}
-			m_vertexBuffer.DoneUsingData( context );
+			m_vertexBuffer.DoneUsingData( renderContext );
 		}
 
 		ResetBufferPointers();
@@ -2029,8 +2027,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 
 	HRESULT hr;
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	// Create a vertex buffer for capturing upcoming vertices. This is a static vertex buffer,
 	// even though it may be short-lived. Filling a vertex buffer in the managed pool is faster
@@ -2050,7 +2047,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 		if( previousDisplayList && previousDisplayList->vertexBuffer.IsValid() &&
 			previousDisplayList->vertexBuffer.GetSize() >= vbSize && previousDisplayList->vertexBuffer.GetSize() / 2 <= vbSize )
 		{
-			if( SUCCEEDED( previousDisplayList->vertexBuffer.UpdateBuffer( 0, vbSize, m_captureVertexData.get(), context ) ) )
+			if( SUCCEEDED( previousDisplayList->vertexBuffer.UpdateBuffer( 0, vbSize, m_captureVertexData.get(), renderContext ) ) )
 			{
 				m_captureDisplayList->vertexBuffer = previousDisplayList->vertexBuffer;
 				previousDisplayList->vertexBuffer = Tr2BufferAL();
@@ -2060,7 +2057,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 		if( !reusedVb )
 		{
 			vbSize = std::min( m_captureVertexDataCapacity, m_captureVertexDataSize + m_captureVertexDataSize / 4 ) * sizeof( Tr2Sprite2dD3DVertex );
-			hr = m_captureDisplayList->vertexBuffer.Create( 1, vbSize, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, m_captureVertexData.get(), device );
+			hr = m_captureDisplayList->vertexBuffer.Create( 1, vbSize, Tr2GpuUsage::VERTEX_BUFFER, Tr2CpuUsage::WRITE, m_captureVertexData.get(), GetGlobalTr2DeviceAL() );
 			if( FAILED( hr ) )
 			{
 				CCP_LOGERR( "%s failed (%d) to create vertex buffer for %d vertices (%d KiB)", __FUNCTION__, hr, m_captureVertexDataSize, vbSize / 1024 );
@@ -2080,7 +2077,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 		if( previousDisplayList && previousDisplayList->indexBuffer.IsValid() &&
 			previousDisplayList->indexBuffer.GetSize() >= ibSize && previousDisplayList->indexBuffer.GetSize() / 2 <= ibSize )
 		{
-			if( SUCCEEDED( previousDisplayList->indexBuffer.UpdateBuffer( 0, ibSize, m_captureIndexData.get(), context ) ) )
+			if( SUCCEEDED( previousDisplayList->indexBuffer.UpdateBuffer( 0, ibSize, m_captureIndexData.get(), renderContext ) ) )
 			{
 				m_captureDisplayList->indexBuffer = previousDisplayList->indexBuffer;
 				previousDisplayList->indexBuffer = Tr2BufferAL();
@@ -2091,7 +2088,7 @@ Tr2Sprite2dDisplayList* Tr2Sprite2dScene::EndCapture( Tr2Sprite2dDisplayList* pr
 		{
 			m_captureIndexDataSize = std::min( m_captureIndexDataCapacity, m_captureIndexDataSize + m_captureIndexDataSize / 4 );
 			ibSize = m_captureIndexDataSize * sizeof( unsigned int );
-			hr = m_captureDisplayList->indexBuffer.Create( 4, m_captureIndexDataSize, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::WRITE, m_captureIndexData.get(), device );
+			hr = m_captureDisplayList->indexBuffer.Create( 4, m_captureIndexDataSize, Tr2GpuUsage::INDEX_BUFFER, Tr2CpuUsage::WRITE, m_captureIndexData.get(), GetGlobalTr2DeviceAL() );
 
 			if( FAILED( hr ) )
 			{
@@ -2119,8 +2116,7 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 {
 	TRINITY_STATS_ZONE( __FUNCTION__ );
 
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	IssueDrawCall();
 
@@ -2165,7 +2161,7 @@ void Tr2Sprite2dScene::ReplayCapture( Tr2Sprite2dDisplayList* dl )
 
 			CCP_STATS_INC( spriteSceneDrawCallCount );
 
-			entry.effect->Render( &entry, context );
+			entry.effect->Render( &entry, renderContext );
 		}
 	}
 
@@ -2184,15 +2180,14 @@ bool Tr2Sprite2dScene::IsCapturing() const
 
 void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 {
-	USE_DEVICE();
-	auto& context = device.GetRenderContext();
+	USE_MAIN_RENDER_CONTEXT();
 
 	auto& esm = GetEffectStateManager();
 	esm.EndManagedRendering();
 
 	if( m_useLinearColorSpace )
 	{
-		context.SetRenderState( Tr2RenderContextEnum::RS_SRGBWRITEENABLE, 0 );
+		renderContext.SetRenderState( Tr2RenderContextEnum::RS_SRGBWRITEENABLE, 0 );
 	}
 
 	// When rendering of this scene started, a NULL value was pushed
@@ -2216,7 +2211,7 @@ void Tr2Sprite2dScene::RunJobHelper( TriRenderJob* job )
 
 	if( m_useLinearColorSpace )
 	{
-		context.SetRenderState( Tr2RenderContextEnum::RS_SRGBWRITEENABLE, 1 );
+		renderContext.SetRenderState( Tr2RenderContextEnum::RS_SRGBWRITEENABLE, 1 );
 	}
 
 	esm.ApplyVertexDeclaration( m_vertexDecl );

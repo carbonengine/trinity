@@ -145,7 +145,6 @@ bool Tr2TextureArray::OnPrepareResources()
 
 Tr2TextureAL Tr2TextureArray::CreateTexture() const
 {
-	USE_DEVICE();
 	std::vector<Tr2SubresourceData> initialData;
 	Tr2SubresourceData filler;
 	bool validFiller = false;
@@ -189,11 +188,11 @@ Tr2TextureAL Tr2TextureArray::CreateTexture() const
 				data = filler;
 			}
 		}
-		newTexture.Create( m_dimensions, Tr2MsaaDesc(), m_gpuUsage, m_cpuUsage, initialData.data(), device );
+		newTexture.Create( m_dimensions, Tr2MsaaDesc(), m_gpuUsage, m_cpuUsage, initialData.data(), GetGlobalTr2DeviceAL() );
 	}
 	else
 	{
-		newTexture.Create( m_dimensions, Tr2MsaaDesc(), m_gpuUsage, m_cpuUsage, nullptr, device );
+		newTexture.Create( m_dimensions, Tr2MsaaDesc(), m_gpuUsage, m_cpuUsage, nullptr, GetGlobalTr2DeviceAL() );
 	}
 
 	return newTexture;
