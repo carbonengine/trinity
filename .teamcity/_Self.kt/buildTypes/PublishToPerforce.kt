@@ -43,6 +43,9 @@ class Publish(perforce_publish_path: String) : BuildType({
         param("env.TC_PERFORCE_PATH_TO_PUBLISH_INTO", "%perforce_path_to_publish_into%")
         param("env.EXECUTABLE_FILENAMES_MATCH", "ShaderCompiler")
 
+        checkbox("update_target", "false", label = "Update the target to this version?", description = "Frontier Stream only. In the same changelist, points carbon.json and updateBinaries.py at the published version and deletes all other versions of this component.", display = ParameterDisplay.PROMPT,
+                checked = "true", unchecked = "false")
+
         text("reverse.dep.*.carbon_ref", "", label = "Ref  Carbon Component", description = "REF for carbon component e.g. refs/heads/main or refs/tags/v1.0.0 or refs/heads/frontier", display = ParameterDisplay.PROMPT, allowEmpty = true)
     }
 
@@ -89,6 +92,9 @@ class Publish(perforce_publish_path: String) : BuildType({
                         raise ValueError("Check failed: The variable is equal to 'EVE MAINLINE'")
                     else:
                         print("##teamcity[message text='Not publishing to EVE MAINLINE' status='NORMAL']")
+
+                    if '%update_target%' == 'true' and ('%project%' != 'frontier' or '%eve_branch_path%' != '//frontier/%eve_branch_shortname%/'):
+                        raise ValueError("Updating the target requires project 'Frontier Stream' and Perforce branch 'Frontier Stream'")
                 """.trimIndent()
             }
         }
@@ -172,6 +178,17 @@ class Publish(perforce_publish_path: String) : BuildType({
             }
         }
         python {
+            name = "Update target to published version"
+            id = "Update_target"
+            conditions {
+                equals("update_target", "true")
+            }
+            command = file {
+                filename = "carbon/update-perforce-target.py"
+                scriptArguments = """--depot-root "%eve_branch_path%" --publish-path "%perforce_path_to_publish_into%" --tag "${Windows.Release.depParamRefs["env.GIT_TAG_HASH"]}" --workdir "%system.teamcity.build.workingDir%""""
+            }
+        }
+        python {
             name = "Publish-to-Perforce"
             environment = venv {
                 requirementsFile = ""
@@ -179,6 +196,17 @@ class Publish(perforce_publish_path: String) : BuildType({
             command = file {
                 filename = "carbon/publish-to-perforce.py"
                 scriptArguments = "%system.teamcity.build.workingDir%"
+            }
+        }
+        python {
+            name = "Verify target update"
+            id = "Verify_target_update"
+            conditions {
+                equals("update_target", "true")
+            }
+            command = file {
+                filename = "carbon/update-perforce-target.py"
+                scriptArguments = """--depot-root "%eve_branch_path%" --publish-path "%perforce_path_to_publish_into%" --tag "${Windows.Release.depParamRefs["env.GIT_TAG_HASH"]}" --workdir "%system.teamcity.build.workingDir%" --verify"""
             }
         }
         powerShell {
@@ -198,6 +226,8 @@ class Publish(perforce_publish_path: String) : BuildType({
                 content = """
                     ${'$'}clientName = "TC_p4_%teamcity.agent.name%_%teamcity.build.default.checkoutDir%_%eve_branch_shortname%"
                     Write-Host "Deleting workspace ${'$'}clientName"
+                    # A failed publish leaves files open, which would block deleting the workspace
+                    p4 -c ${'$'}clientName revert -k //...
                     p4 client -d ${'$'}clientName
                 """.trimIndent()
             }
