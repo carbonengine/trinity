@@ -160,7 +160,7 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 
 	m_backBuffer.m_texture->Destroy();
 
-	CR_RETURN_HR( m_swapChain->ResizeBuffers(
+	CR( m_swapChain->ResizeBuffers(
 		m_desc.bufferCount,
 		width,
 		height,
@@ -267,19 +267,10 @@ ALResult Tr2SwapChainAL::EnterFullscreen( uint32_t adapter, const Tr2DisplayMode
 
 	CR( m_swapChain->ResizeBuffers( m_desc.bufferCount, mode.width, mode.height, modeDesc.Format, DXGI_SWAP_CHAIN_FLAG_ALLOW_MODE_SWITCH ) );
 	CR( m_swapChain->ResizeTarget( &modeDesc ) );
-	auto hr = m_swapChain->SetFullscreenState( TRUE, output );
-	if( SUCCEEDED( hr ) )
-	{
-		m_fullscreenOutput = output;
-	}
-	else
-	{
-		CCP_AL_LOGERR( "Tr2SwapChainAL::EnterFullscreen: SetFullscreenState failed (0x%08x)", hr );
-		m_fullscreenOutput = nullptr;
-	}
+	CR( m_swapChain->SetFullscreenState( TRUE, output ) );
+	m_fullscreenOutput = output;
 
-	FORWARD_HR( AttachBackBuffer() );
-	return hr;
+	return AttachBackBuffer();
 }
 
 bool Tr2SwapChainAL::IsFullscreen() const
@@ -334,6 +325,12 @@ ALResult Tr2SwapChainAL::SetName( const char* name )
 	m_backBuffer.SetName( name );
 	return m_swapChain->SetPrivateData( WKPDID_D3DDebugObjectName, UINT( strlen( name ) ), name );
 }
+
+CComPtr<IDXGISwapChain> Tr2SwapChainAL::GetSwapChain() const
+{
+	return m_swapChain;
+}
+
 
 }
 #endif

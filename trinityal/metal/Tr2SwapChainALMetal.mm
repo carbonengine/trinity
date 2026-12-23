@@ -48,6 +48,11 @@ Tr2SwapChainAL::Tr2SwapChainAL() :
 	m_backBuffer.m_texture = std::make_shared<TrinityALImpl::Tr2TextureAL>();
 }
 
+Tr2SwapChainAL::~Tr2SwapChainAL()
+{
+	Destroy();
+}
+
 ALResult Tr2SwapChainAL::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext )
 {
 	if( !renderContext.IsValid() )

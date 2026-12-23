@@ -15,6 +15,7 @@ class Tr2SwapChainAL : public Tr2DeviceResourceAL<Tr2SwapChainAL>
 {
 public:
 	Tr2SwapChainAL();
+	~Tr2SwapChainAL();
 
 	ALResult Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, Tr2DeviceAL& renderContext );
 	void Destroy();

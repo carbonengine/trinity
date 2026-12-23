@@ -23,7 +23,7 @@ public:
 	bool CreateForWindow( size_t windowHandle );
 	/** Sets the window and creation parameters. The AL swap chain is (re)created when resources are prepared;
 		if it already exists it is resized to the new parameters. */
-	bool Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil );
+	bool ReCreate( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc );
 	/** Requests exclusive fullscreen (DX11 only) on the given adapter's monitor with the given mode.
 		If the AL swap chain doesn't exist yet, it enters fullscreen when it is created. */
 	bool EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode );
@@ -56,8 +56,6 @@ private:
 	bool OnPrepareResources();
 	bool OnSwapChainChanged();
 	bool OnFullscreenChanged( ALResult hr );
-	/** Whether the AL swap chain's size or format differs from m_desc */
-	bool IsResizeNeeded() const;
 
 	Tr2WindowHandle m_windowHandle;
 	Tr2SwapChainDescAL m_desc;

@@ -129,3 +129,8 @@ ALResult Tr2SwapChainAL::SetName( const char* name )
 	}
 	return m_swapChain->SetName( name );
 }
+
+TrinityALImpl::Tr2SwapChainAL* Tr2SwapChainAL::TrinityALImpl_GetObject() const
+{
+	return m_swapChain.get();
+}

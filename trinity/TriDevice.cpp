@@ -484,6 +484,7 @@ void TriDevice::DestroyRenderContext()
 	{
 		ReleaseDeviceResources( TRISTORAGE_ALL ); //we are about to release device.
 		DestroyGlobalTr2DeviceAL();
+		m_mainSwapChain = nullptr;
 	}
 }
 
@@ -1060,7 +1061,7 @@ bool TriDevice::SetPresentParameters( unsigned adapter, const TriPresentParamete
 	desc.enableFrameGeneration = true;
 
 	// The main swap chain has no depth buffer, like the device's built-in back buffer it replaces
-	if( !m_mainSwapChain->Create( window, desc, false ) ||
+	if( !m_mainSwapChain->ReCreate( window, desc ) ||
 		!( pp.windowed ? m_mainSwapChain->LeaveFullscreen() : m_mainSwapChain->EnterFullscreen( adapter, pp.mode ) ) )
 	{
 		LogAllLiveResources( TRISTORAGE_VIDEOMEMORY );

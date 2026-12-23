@@ -56,6 +56,8 @@ public:
 
 	ALResult SetName( const char* name );
 
+	TrinityALImpl::Tr2SwapChainAL* TrinityALImpl_GetObject() const;
+
 private:
 	std::shared_ptr<TrinityALImpl::Tr2SwapChainAL> m_swapChain;
 	friend class Tr2RenderContextAL;

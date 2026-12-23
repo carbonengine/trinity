@@ -207,15 +207,22 @@ ALResult Tr2SwapChainAL::Resize( uint32_t width, uint32_t height, Tr2RenderConte
 	// including the ones held by frames in flight.
 	m_owner->RemoveScheduledPresentDx12( m_swapChain );
 	m_backBuffer.m_texture->Destroy();
-	FORWARD_HR( m_owner->FlushAndSyncDx12( m_owner->GetRenderContext() ) );
+	CR( m_owner->FlushAndSyncDx12( m_owner->GetRenderContext() ) );
 	m_owner->FlushPendingRelease();
 
-	CR_RETURN_HR( m_swapChain->ResizeBuffers( m_desc.bufferCount, width, height, DXGI_FORMAT( m_desc.format ), m_swapChainFlags ) );
+	CR( m_swapChain->ResizeBuffers( m_desc.bufferCount, width, height, DXGI_FORMAT( m_desc.format ), m_swapChainFlags ) );
 
 	DXGI_SWAP_CHAIN_DESC1 scDesc;
-	CR_RETURN_HR( m_swapChain->GetDesc1( &scDesc ) );
-	m_desc.width = scDesc.Width;
-	m_desc.height = scDesc.Height;
+	if( SUCCEEDED( m_swapChain->GetDesc1( &scDesc ) ) )
+	{
+		m_desc.width = scDesc.Width;
+		m_desc.height = scDesc.Height;
+	}
+	else
+	{
+		m_desc.width = width;
+		m_desc.height = height;
+	}
 
 	FORWARD_HR( AttachBackBuffers() );
 

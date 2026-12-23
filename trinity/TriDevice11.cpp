@@ -7,6 +7,7 @@
 #include "TriDevice.h"
 #include "Tr2SwapChain.h"
 #include "RenderJob/Tr2RenderJobs.h"
+#include TRINITY_AL_PLATFORM_INCLUDE( Tr2SwapChainAL )
 
 
 #include "TriSettingsRegistrar.h"
@@ -157,7 +158,7 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		USE_DEVICE();
 		if( activated == APP_ACTIVATED )
 		{
-			if( m_mainSwapChain && m_mainSwapChain->EnterFullscreen( mAdapter, mPresentParam.mode ) )
+			if( m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() && SUCCEEDED( m_mainSwapChain->GetSwapChainAL().TrinityALImpl_GetObject()->GetSwapChain()->SetFullscreenState( TRUE, nullptr ) ) )
 			{
 				return;
 			}
@@ -167,9 +168,9 @@ void TriDevice::ApplicationActivated( ApplicationActivation activated )
 		else
 		{
 #if defined( WIN32 )
-			if( g_fixFullscreenBehaviorForOldWindows && m_mainSwapChain )
+			if( g_fixFullscreenBehaviorForOldWindows && m_mainSwapChain && m_mainSwapChain->GetSwapChainAL().IsValid() )
 			{
-				m_mainSwapChain->LeaveFullscreen();
+				CR( m_mainSwapChain->GetSwapChainAL().TrinityALImpl_GetObject()->GetSwapChain()->SetFullscreenState( FALSE, nullptr ) );
 			}
 #endif
 			ShowWindow( mHwnd, SW_MINIMIZE );

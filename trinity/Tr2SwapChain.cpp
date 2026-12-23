@@ -7,7 +7,7 @@
 
 Tr2SwapChain::Tr2SwapChain( IRoot* lockobj ) :
 	m_windowHandle( 0 ),
-	m_createDepthStencil( true ),
+	m_createDepthStencil( false ),
 	m_presentInterval( Tr2RenderContextEnum::PRESENT_INTERVAL_IMMEDIATE )
 {
 }
@@ -21,21 +21,22 @@ bool Tr2SwapChain::CreateForWindow( size_t windowHandle )
 	m_windowHandle = (Tr2WindowHandle)windowHandle;
 #endif
 	m_swapChain = Tr2SwapChainAL();
+	m_createDepthStencil = true;
 	return PrepareResources();
 }
 
-bool Tr2SwapChain::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc, bool createDepthStencil )
+bool Tr2SwapChain::ReCreate( Tr2WindowHandle windowHandle, const Tr2SwapChainDescAL& desc )
 {
 	const bool recreate = windowHandle != m_windowHandle ||
 		desc.bufferCount != m_desc.bufferCount ||
 		desc.swapEffect != m_desc.swapEffect ||
 		desc.allowTearing != m_desc.allowTearing ||
 		desc.enableFrameGeneration != m_desc.enableFrameGeneration ||
-		createDepthStencil != m_createDepthStencil;
+		m_createDepthStencil;
 
 	m_windowHandle = windowHandle;
 	m_desc = desc;
-	m_createDepthStencil = createDepthStencil;
+	m_createDepthStencil = false;
 
 	if( !m_swapChain.IsValid() )
 	{
@@ -46,17 +47,8 @@ bool Tr2SwapChain::Create( Tr2WindowHandle windowHandle, const Tr2SwapChainDescA
 		m_swapChain = Tr2SwapChainAL();
 		return PrepareResources();
 	}
-	if( IsResizeNeeded() )
-	{
-		CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
-		return OnSwapChainChanged();
-	}
-	return true;
-}
-
-bool Tr2SwapChain::IsResizeNeeded() const
-{
-	return m_desc.width != m_swapChain.GetWidth() || m_desc.height != m_swapChain.GetHeight() || ( m_desc.format != Tr2RenderContextEnum::PIXEL_FORMAT_UNKNOWN && m_desc.format != m_swapChain.GetFormat() );
+	CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
+	return OnSwapChainChanged();
 }
 
 bool Tr2SwapChain::EnterFullscreen( uint32_t adapter, const Tr2DisplayModeInfo& mode )
@@ -84,12 +76,7 @@ bool Tr2SwapChain::LeaveFullscreen()
 		return true;
 	}
 	CR_RETURN_VAL( HRESULT( hr ), false );
-	// Leaving fullscreen sizes the back buffers to the window's client area, which may not have its windowed size yet:
-	// go back to the size asked for in Create
-	if( IsResizeNeeded() )
-	{
-		CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
-	}
+	CR_RETURN_VAL( HRESULT( m_swapChain.Resize( m_desc.width, m_desc.height, m_desc.format ) ), false );
 	return OnSwapChainChanged();
 }
 
@@ -113,9 +100,6 @@ bool Tr2SwapChain::IsFullscreen() const
 
 void Tr2SwapChain::ReleaseResources( TriStorage s )
 {
-	// A swap chain lives as long as the device: a device reset (TRISTORAGE_VIDEOMEMORY) resizes it
-	// in Create instead. Recreating it there would fail, because a window can have only one swap chain
-	// and the old one is released later, after the frames in flight.
 	if( s & TRISTORAGE_MANAGEDMEMORY )
 	{
 		m_swapChain = Tr2SwapChainAL();
