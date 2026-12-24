@@ -114,11 +114,13 @@ public:
 
 	bool HasMaterialConstants( Tr2RenderContextEnum::ShaderType stage ) const;
 	bool HasPerObjectData( Tr2RenderContextEnum::ShaderType stage ) const;
+	bool IsPerObjectDataWritten( Tr2RenderContextEnum::ShaderType stage ) const;
 
 private:
 	const Tr2IndirectDrawBufferLayout& m_layout;
 	Tr2RenderContextAL& m_renderContext;
 	uint32_t m_commandCount;
+	uint32_t m_writtenPerObjectData = 0;
 #if TRINITY_PLATFORM == TRINITY_DIRECTX12
 	Tr2IndirectDrawBuffer::Allocation m_allocation;
 	uint8_t* m_buffer;

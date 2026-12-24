@@ -423,6 +423,11 @@ ConstantBufferAllocator::Entry ConstantBufferAllocator::Allocate( const void* da
 
 id<MTLBuffer> ConstantBufferAllocator::GetPage( uint32_t page )
 {
+	CCP_ASSERT( page < MAX_PAGE_COUNT );
+	if( page >= MAX_PAGE_COUNT )
+	{
+		return nil;
+	}
 	return m_pages[page];
 }
 
